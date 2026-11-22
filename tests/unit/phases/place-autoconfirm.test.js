@@ -3,9 +3,10 @@ import { createGame } from '../../../server/create.js';
 import { load } from '../../../server/party.js';
 import { runAction, runUi } from '#shared/publicApi.js';
 import { startAreaCellIds, numberedCellId } from '#shared/helpers/placement.js';
+import place from '#shared/phases/place.js';
 import { aiStep, think } from '../../../bot/play/ai.js';
 import { AI_TIME_MS } from '../../../app/composables/game/useGameAi.js';
-import { player } from '../../fixtures/state.js';
+import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 const create = () => {
   createGame(
@@ -14,7 +15,7 @@ const create = () => {
       mode: 'hotseat',
       heroes: [
         { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-        { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+        { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
       ],
     },
     { testId: 'place_auto', testSeed: 5 },
@@ -46,28 +47,56 @@ const placeAll = (state, playerId = 'medusa') => {
 };
 
 describe('расстановка: подтверждение без нажатия «ОК»', () => {
-  it('герой без помощников подтверждается сам: расставлять нечего, двигать его нельзя', () => {
-    const state = create();
+  /**
+   * Героя без помощников в пуле пока нет — такой пак появится в сезоне. Сама ветка «нечего
+   * расставлять» от контента не зависит, поэтому её состояние собираем руками: один герой, и он уже
+   * стоит на своей номерной клетке.
+   */
+  const soloHeroState = () => {
+    const state = createState({
+      hook: PHASES.gameStart,
+      map: {
+        id: 'test',
+        name: 'Test',
+        nodes: [
+          { id: 1, neighbors: [2], terrain: ['lava'], heroStart: true, position: 1 },
+          { id: 2, neighbors: [1, 3], terrain: ['lava'], heroStart: true, position: 2 },
+          { id: 3, neighbors: [2], terrain: ['lava'] },
+        ],
+      },
+    });
+    const seat = player(state, '0');
+    seat.placementReady = false;
+    seat.fighters = [
+      fighter({ id: 'alpha', type: 'hero', currentHp: 10, currentPosition: 1, move: 2 }),
+    ];
+    return state;
+  };
 
-    expect(player(state, 'tesla').placementReady).toBe(true);
-    expect(player(state, 'tesla').fighters).toHaveLength(1);
-    expect(player(state, 'tesla').fighters[0].currentPosition).toBe(numberedCellId(state, 'tesla'));
-    // игра всё ещё в расстановке: ждём второго игрока
-    expect(state.hook).toBe('gameStart');
-    expect(runUi(state, 'tesla').hint).toBe('Ожидание расстановки бойцов всех игроков');
+  it('герой без помощников подтверждается сам: расставлять нечего, двигать его нельзя', () => {
+    const state = soloHeroState();
+    const next = place.enter(state, '0');
+
+    expect(player(next, '0').placementReady).toBe(true);
+    expect(player(next, '0').fighters).toHaveLength(1);
   });
 
   it('у кого есть кого расставлять — «ОК» остаётся за игроком', () => {
     const created = create();
     expect(player(created, 'medusa').placementReady).toBe(false);
 
-    const placed = placeAll(created);
+    const placed = placeAll(placeAll(created, 'medusa'), 'dorothy');
     expect(player(placed, 'medusa').placementReady).toBe(false);
+    expect(player(placed, 'dorothy').placementReady).toBe(false);
     expect(placed.hook).toBe('gameStart');
 
-    const ready = runAction(placed, { type: 'UI_OK', playerId: 'medusa' });
+    const medusaReady = runAction(placed, { type: 'UI_OK', playerId: 'medusa' });
+    expect(player(medusaReady, 'medusa').placementReady).toBe(true);
+    // второй игрок ещё не подтвердил — партия ждёт его «ОК»
+    expect(medusaReady.hook).toBe('gameStart');
 
-    expect(player(ready, 'medusa').placementReady).toBe(true);
+    const ready = runAction(medusaReady, { type: 'UI_OK', playerId: 'dorothy' });
+
     expect(ready.hook).toBe('turn');
     expect(ready.turn.playerId).toBe('medusa');
   });
@@ -158,16 +187,5 @@ describe('расстановка: компьютер подтверждаетс�
     );
     // партия ждёт человека: компьютер подтвердится сам, когда до него дойдёт очередь
     expect(humanPlaced.hook).toBe('gameStart');
-  });
-
-  it('герой без помощников (у компьютера) подтверждается сам, как только человек расставился', () => {
-    const state = createVsAi('tesla');
-
-    expect(player(state, 'tesla').placementReady).toBe(true);
-    expect(state.hook).toBe('gameStart');
-
-    const ready = runAction(placeAll(state, 'medusa'), { type: 'UI_OK', playerId: 'medusa' });
-
-    expect(ready.hook).toBe('turn');
   });
 });

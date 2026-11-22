@@ -8,7 +8,12 @@ import {
   rearValue,
   routeBlockValue,
 } from '../../../bot/play/actionFeatures.js';
-import { actionsFor, banishValue, cellPlacementWeight, swapDelta } from '../../../bot/play/decide.js';
+import {
+  actionsFor,
+  banishValue,
+  cellPlacementWeight,
+  swapDelta,
+} from '../../../bot/play/decide.js';
 import { assistantImportance } from '../../../bot/play/pool.js';
 import { handTerrains } from '../../../bot/play/cards.js';
 import {
@@ -172,7 +177,7 @@ describe('позиция: за кого платить картой', () => {
     expect(assistantImportance('anubis', 'amat')).toBeGreaterThanOrEqual(0.5);
     expect(assistantImportance('snow-queen', 'crow')).toBeGreaterThanOrEqual(0.5);
     expect(assistantImportance('medusa', 'harpies')).toBeLessThan(0.5);
-    expect(assistantImportance('tesla', null)).toBe(0);
+    expect(assistantImportance('dorothy', null)).toBe(0);
   });
 
   it('защита обычного тела с 2 hp стоит дешевле, чем защита героя', () => {

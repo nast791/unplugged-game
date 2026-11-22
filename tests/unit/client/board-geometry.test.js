@@ -366,20 +366,20 @@ describe('геометрия доски: подписи и номер героя
       { id: 2, x: 400, y: 0, heroStart: true, position: 2 },
     ];
     const medusa = { id: 'medusa', placementReady: false };
-    const tesla = { id: 'tesla', placementReady: true };
+    const solo = { id: 'solo', placementReady: true };
     const ai = { id: 'ai', placementReady: false };
 
     // герой без помощников подтверждается сам, но пока второй игрок расставляет — номера нужны
-    expect(placementOngoing([medusa, tesla])).toBe(true);
-    expect(placementMarkers(nodes, 50, [medusa, tesla])).toHaveLength(2);
+    expect(placementOngoing([medusa, solo])).toBe(true);
+    expect(placementMarkers(nodes, 50, [medusa, solo])).toHaveLength(2);
 
     // человек подтвердил — маркеров нет, хотя фаза во вью могла ещё не обновиться
-    const done = [{ ...medusa, placementReady: true }, tesla];
+    const done = [{ ...medusa, placementReady: true }, solo];
     expect(placementOngoing(done)).toBe(false);
     expect(placementMarkers(nodes, 50, done)).toEqual([]);
 
     // все подтверждены автоматически — тоже ничего
-    expect(placementMarkers(nodes, 50, [tesla, { ...ai, placementReady: true }])).toEqual([]);
+    expect(placementMarkers(nodes, 50, [solo, { ...ai, placementReady: true }])).toEqual([]);
     // пустой список игроков (доска без данных) номеров не рисует
     expect(placementMarkers(nodes, 50, [])).toEqual([]);
     expect(placementMarkers(nodes, 50, null)).toEqual([]);

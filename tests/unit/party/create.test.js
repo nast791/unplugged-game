@@ -10,7 +10,7 @@ const validBody = {
   mode: 'vs_ai',
   heroes: [
     { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-    { heroId: 'tesla', team: 'B', order: 2, control: 'ai' },
+    { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
   ],
 };
 
@@ -88,7 +88,7 @@ describe('POST /api/game/create', () => {
         mapId: 'generated',
         heroes: [
           { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-          { heroId: 'tesla', team: 'B', order: 2, control: 'ai' },
+          { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
         ],
       },
       { testId: 'default_mode', testSeed: 1 },
@@ -103,7 +103,7 @@ describe('POST /api/game/create', () => {
         mode: 'vs_ai',
         heroes: [
           { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-          { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+          { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
         ],
       }),
     ).toThrow(/vs_ai/);
@@ -126,7 +126,7 @@ describe('POST /api/game/create', () => {
         mode: 'hotseat',
         heroes: [
           { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-          { heroId: 'tesla', team: 'A', order: 2, control: 'human' },
+          { heroId: 'dorothy', team: 'A', order: 2, control: 'human' },
         ],
       }),
     ).toThrow(/FFA/);
@@ -251,7 +251,7 @@ describe('POST /api/game/create', () => {
         ...validBody,
         heroes: [
           { heroId: 'medusa', team: 'A', order: 1, control: 'human', name: 'я'.repeat(25) },
-          { heroId: 'tesla', team: 'B', order: 2, control: 'ai' },
+          { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
         ],
       }),
     ).toThrow(/name/);
@@ -261,21 +261,21 @@ describe('POST /api/game/create', () => {
     const playerSlots = sortPlayersByTeam([
       { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
       { heroId: 'alice', team: 'A', order: 2, control: 'human' },
-      { heroId: 'tesla', team: 'B', order: 3, control: 'ai' },
+      { heroId: 'dorothy', team: 'B', order: 3, control: 'ai' },
       { heroId: 'gamma', team: 'B', order: 4, control: 'ai' },
     ]);
     expect(playerSlots.map(slot => slot.team)).toEqual(['A', 'B', 'A', 'B']);
-    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'tesla', 'alice', 'gamma']);
+    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'dorothy', 'alice', 'gamma']);
     expect(playerSlots.map(slot => slot.order)).toEqual([1, 2, 3, 4]);
   });
 
   it('sortPlayersByTeam: уже чередуются — порядок внутри команд сохраняется', () => {
     const playerSlots = sortPlayersByTeam([
       { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-      { heroId: 'tesla', team: 'B', order: 2, control: 'ai' },
+      { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
       { heroId: 'alice', team: 'A', order: 3, control: 'human' },
       { heroId: 'gamma', team: 'B', order: 4, control: 'ai' },
     ]);
-    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'tesla', 'alice', 'gamma']);
+    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'dorothy', 'alice', 'gamma']);
   });
 });

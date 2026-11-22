@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { describeSweep, failuresOf, runSweep, showReport } from '../../bot/tools/sweep.js';
 
 /**
- * Фаззинг дуэли Медуза против Теслы: бот играет партии сам и ищет баги.
+ * Фаззинг дуэли Медуза против Анубиса: бот играет партии сам и ищет баги.
  * Прогон воспроизводим: у каждого сида своя партия, лог действий есть в отчёте.
  *
  * Когда бот находит баг, здесь печатается сид, шаг, действие и сообщение движка — по этому
@@ -15,7 +15,7 @@ import { describeSweep, failuresOf, runSweep, showReport } from '../../bot/tools
 const SEED_COUNT = Number(process.env.FUZZ_SEEDS) || 60;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 
-describe('фаззинг: бот играет дуэль Медуза против Теслы', () => {
+describe('фаззинг: бот играет дуэль Медуза против Анубиса', () => {
   // серия длинная (по умолчанию 60 партий, через FUZZ_SEEDS — тысячи), поэтому лимит поднят
   it('ни одна партия не падает и не встаёт без действий', () => {
     const reports = runSweep(SEEDS);

@@ -74,7 +74,7 @@ const buildState = ({ assistant = false } = {}) =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Атакующий бьёт Дороти, Дороти защищается «Чужой землёй». */
+/** Атакующий бьёт Дороти, Дороти защищается «Упрямство странницы». */
 const battle = state => {
   const opened = runAction(state, {
     type: 'PICK',
@@ -93,7 +93,7 @@ const battle = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта dorothy_05 «Чужая земля»', () => {
+describe('карта dorothy_05 «Упрямство странницы»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules).toHaveLength(1);
     expect(card.rules[0].moment).toBe('duringCombat');

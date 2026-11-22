@@ -37,7 +37,7 @@ const SAMPLE = {
   },
   'waiting.waitingMovement': { name: 'Медуза' },
   'waiting.waitingChoice': { name: 'Медуза' },
-  'waiting.waitingTurn': { name: 'Тесла' },
+  'waiting.waitingTurn': { name: 'Анубис' },
   'place.cellTaken': { name: 'Амат' },
   'finished.finished': { name: 'Дороти' },
   'client.timerExpired': { limit: '30 с' },
@@ -202,7 +202,8 @@ describe('словарь подсказок', () => {
    * или закончите действие без карты» — игрок читал ключи вместо названия карты (m00799).
    */
   it('в текстах нет служебных ключей движка вместо слов', () => {
-    const keys = /(^|[^A-Za-zА-Яа-яёЁ])(attack|defense|hybrid|effect|movement|targeting)([^A-Za-zА-Яа-яёЁ]|$)/i;
+    const keys =
+      /(^|[^A-Za-zА-Яа-яёЁ])(attack|defense|hybrid|effect|movement|targeting)([^A-Za-zА-Яа-яёЁ]|$)/i;
     const leaked = renderedHints()
       .filter(([, value]) => typeof value === 'string')
       .filter(([, value]) => value.includes('|') || keys.test(value))

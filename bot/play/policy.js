@@ -225,7 +225,7 @@ export const policies = {
 
   /**
    * Жадный, который читает **свои же правила карты**: «Погребальный звон» — это 6, пока Анубис не
-   * двигался, «Печать Маат» дороже при руке врага 4+, «Ни шагу назад» — 5 рядом со своим бойцом
+   * двигался, «Печать Маат» дороже при руке врага 4+, «Вдвоём не страшно» — 5 рядом со своим бойцом
    * (`bot/play/cards.js: cardPromise`, ген `condition` платит за обещанную пользу). Эталон замера — сам
    * `greedy`, у которого ген нулевой: так видно вклад именно условий, а не признаков (§20).
    */
@@ -329,7 +329,7 @@ export const policies = {
       focusLow: 5,
       // Условия карт в **живом** предлагателе (`.docs/bot-strategies.md`, «Стратегии по героям»).
       // До §74 ген был нулевым у всех политик рантайма: «Погребальный звон» бил 3 вместо 6, пороги
-      // «Трещины»/«Оцепенения»/«Сосульки» не отличались, условия Дороти не работали. Обещание карты
+      // «Искажение истины»/«Оцепенения»/«Ледяное копьё» не отличались, условия Дороти не работали. Обещание карты
       // считается в предлагателе (один раз на решение), роллаут остаётся без него — там цена иная.
       condition: gene('condition', 3),
       // Отмены по остатку чужой колоды (п. 6): обещанная польза карты гасится вероятностью, что у
@@ -353,7 +353,12 @@ export const policies = {
       noreturn: gene('noreturn', 1),
       // Последнего духа не жгут: пока он жив, работают ступени пака (Ифрит).
       lastspirit: gene('lastspirit', 1),
-      // Обещание ветки `picked` (урон, толчок, добор в момент выбора) — «Ожог», «Смена караула».
+      // Окно **способности** оценивается по её правилам `picked`: плата бойцом против того, что окно даёт
+      // (Ифрит: дух за дополнительное действие). Без гена окно стоит как один клик.
+      skillpick: gene('skillpick', 1),
+      // Расстановка ставит тела на подходы к своему герою (`placementWeight`), а не «куда попало».
+      place: gene('place', 1),
+      // Обещание ветки `picked` (урон, толчок, добор в момент выбора) — «Ожог», «Распутье».
       picked: gene('picked', 1),
       // Сброс карты в колоду — это счётчик ресурса: у Снежной королевы он роняет порог осколков.
       resonance: gene('resonance', 1),
@@ -652,8 +657,7 @@ export const attackWeight = (
   // цена «объявил раньше окна»: обещание, которое карта получила бы на своём номере действия, теряется
   // вместе с картой (`deferred` считает `bot/play/cards.js: cardPromise`)
   const deferGene = gene('defer', Number(weights?.defer) || 0);
-  const deferredLoss =
-    deferGene > 0 ? deferGene * Math.max(0, Number(deferred) || 0) : 0;
+  const deferredLoss = deferGene > 0 ? deferGene * Math.max(0, Number(deferred) || 0) : 0;
   // последний щит: гибрид в атаку дешевеет, когда защит в руке и колоде почти не осталось (ген `stock`)
   const stockGain = stockFactor(weights, {
     stock,
@@ -832,7 +836,9 @@ export const defenseWeight = (
     (Number(weights?.condition) || 0) > 0 && strength != null
       ? Math.max(printed, Number(strength) || 0)
       : printed;
-  const keep = saveFactor(weights, save, threat) * cancelKeepFactor(weights, { cancels, save, threat, effective });
+  const keep =
+    saveFactor(weights, save, threat) *
+    cancelKeepFactor(weights, { cancels, save, threat, effective });
   if (worth <= 0) return defend * keep;
 
   if (threat <= 0) return (defend + worth * effective) * keep;
@@ -1260,7 +1266,10 @@ const cancelFactor = (weights, risk) => {
 /** Насколько своя отмена дешевеет, когда ею закрывают удар без свойств и без риска для бойца. */
 const CANCEL_DEFENSE = 0.45;
 
-const cancelKeepFactor = (weights, { cancels = false, save = null, threat = 0, effective = 0 } = {}) => {
+const cancelKeepFactor = (
+  weights,
+  { cancels = false, save = null, threat = 0, effective = 0 } = {},
+) => {
   const power = gene('cancel', Number(weights?.cancel) || 0);
   if (!(power > 0) || cancels !== true) return 1;
   const hp = Number(save?.hp) || 0;

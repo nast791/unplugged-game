@@ -42,7 +42,7 @@ import { findFighter } from '#shared/helpers/base.js';
  * params.type (проверка, необязательно): 'hero' | 'assistant' — тип бойца, выбранного `select`.
  * У живого бойца тип берётся из состояния, у погибшего — из записи боя (`lastCombat.targetType`
  * и `lastCombat.attackerType`): в `lost` бойца по id уже не найти, а свойствам «после битвы» тип нужен
- * («Наотмашь» Дороти добивает помощника и задевает его героя).
+ * («Слепая ярость» Дороти добивает помощника и задевает его героя).
  *
  * Без winner и select: ok, если lastCombat есть; value = null.
  */

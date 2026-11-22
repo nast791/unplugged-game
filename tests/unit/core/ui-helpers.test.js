@@ -79,35 +79,35 @@ describe('fighterClickIntent: что значит клик по бойцу', () 
       fighterClickIntent(
         { phase: 'attack', pickFighters: true, highlightedFighterIds: ['beta'] },
         'beta',
-        ['tesla'],
+        ['gamma'],
       ),
     ).toBe('pick');
     expect(
       fighterClickIntent(
         { phase: 'choose', pickFighters: true, highlightedFighterIds: ['beta'] },
         'beta',
-        ['tesla'],
+        ['gamma'],
       ),
     ).toBe('pick');
   });
 
   it('подсвеченный чужой боец без флага выбора — select (принудительное перемещение)', () => {
-    expect(fighterClickIntent(movement, 'beta', ['tesla'])).toBe('select');
+    expect(fighterClickIntent(movement, 'beta', ['gamma'])).toBe('select');
     expect(fighterClickIntent(movement, 'beta', [])).toBe('select');
   });
 
   it('подсвеченный свой боец — select', () => {
     expect(
-      fighterClickIntent({ phase: 'movement', highlightedFighterIds: ['tesla'] }, 'tesla', [
-        'tesla',
+      fighterClickIntent({ phase: 'movement', highlightedFighterIds: ['gamma'] }, 'gamma', [
+        'gamma',
       ]),
     ).toBe('select');
   });
 
   it('свой боец без подсветки — select, чужой без подсветки — refuse', () => {
     const ui = { phase: 'movement', highlightedFighterIds: [] };
-    expect(fighterClickIntent(ui, 'tesla', ['tesla'])).toBe('select');
-    expect(fighterClickIntent(ui, 'beta', ['tesla'])).toBe('refuse');
+    expect(fighterClickIntent(ui, 'gamma', ['gamma'])).toBe('select');
+    expect(fighterClickIntent(ui, 'beta', ['gamma'])).toBe('refuse');
   });
 
   it('на стадии защиты подсвеченная цель — select, а не pick', () => {
@@ -115,16 +115,16 @@ describe('fighterClickIntent: что значит клик по бойцу', () 
       fighterClickIntent(
         { phase: 'attack', pickFighters: false, highlightedFighterIds: ['beta'] },
         'beta',
-        ['tesla'],
+        ['gamma'],
       ),
     ).toBe('select');
   });
 
   it('идентификаторы сравниваются как строки, пустой клик — refuse', () => {
     expect(
-      fighterClickIntent({ phase: 'movement', highlightedFighterIds: [2] }, 2, ['tesla']),
+      fighterClickIntent({ phase: 'movement', highlightedFighterIds: [2] }, 2, ['gamma']),
     ).toBe('select');
-    expect(fighterClickIntent(movement, null, ['tesla'])).toBe('refuse');
-    expect(fighterClickIntent(null, 'beta', ['tesla'])).toBe('refuse');
+    expect(fighterClickIntent(movement, null, ['gamma'])).toBe('refuse');
+    expect(fighterClickIntent(null, 'beta', ['gamma'])).toBe('refuse');
   });
 });

@@ -17,7 +17,7 @@ globalThis.onMounted = onMounted;
 globalThis.onBeforeUnmount = onBeforeUnmount;
 
 const cards = vi.hoisted(() => [
-  { instanceId: 'card-1', id: 'anubis_01', title: 'Погребальный звон', text: 'Нанесите 2 урона.' },
+  { instanceId: 'card-1', id: 'anubis_01', title: 'Кара стража', text: 'Нанесите 2 урона.' },
   { instanceId: 'card-2', id: 'anubis_02', title: 'Суд молчит', text: 'Возьмите карту.' },
 ]);
 

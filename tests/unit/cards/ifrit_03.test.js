@@ -83,7 +83,7 @@ const nextBattle = state => {
 const heroHand = state => hand(player(state, '0'));
 const heroDiscard = state => discard(player(state, '0'));
 
-describe('карта ifrit_03 «Вечный огонь»', () => {
+describe('карта ifrit_03 «Уголь тлеет до золы»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['afterCombat']);
     expect(isMoment(card.rules[0].moment)).toBe(true);

@@ -36,7 +36,7 @@
 | ----------------------------------------------- | --------------------------------------------------------------------- |
 | `tests/unit/core/`                              | движок: `runAction`, ходы, `immutability`, телепорт, временные стихии |
 | `tests/unit/phases/`                            | фазы: атака, защита, лимит руки, расстановка, окна битвы              |
-| `tests/unit/cards/`                             | карты по одному правилу (`ifrit_14.test.js`) и разборы колод целиком  |
+| `tests/unit/cards/`                             | карты по одному правилу (`ifrit_13.test.js`) и разборы колод целиком  |
 | `tests/unit/skills/`                            | умения героев: по файлу на героя плюс `run.test.js`                   |
 | `tests/unit/content/`                           | схемы контента: имена, типы, колода, `generator.test.js`, подсказки   |
 | `tests/unit/client/`                            | композаблы и компоненты под happy-dom                                 |
@@ -64,7 +64,7 @@ node node_modules\vitest\vitest.mjs run tests/unit/client/card-text.test.js --po
 
 | Файл                   | Что меряет                                                                                                                   | Запуск                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `bot/tools/run.js`     | фаззинг дуэли: падения, тупики, пустые действия, покрытие колоды                                                             | `node bot/tools/run.js --seeds=200 --heroes=anubis,tesla`  |
+| `bot/tools/run.js`     | фаззинг дуэли: падения, тупики, пустые действия, покрытие колоды                                                             | `node bot/tools/run.js --seeds=200 --heroes=anubis,ifrit`  |
 | `bot/tools/hotseat.js` | фаззинг стола на 2–4 человек и утечки проекции                                                                               | `node bot/tools/hotseat.js --games=500`                    |
 | `bot/tools/matrix.js`  | матрица матчапов и сводка по героям (готовый markdown)                                                                       | `pnpm test:matrix -- --games=200`                          |
 | `bot/tools/stall.js`   | длина партии и её конец: убийством или истощением                                                                            | `node bot/tools/stall.js --games=40 --policy=search`       |

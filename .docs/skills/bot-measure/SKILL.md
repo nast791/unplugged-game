@@ -19,7 +19,7 @@ description: Замер бота: сила героев и политик, ра�
 
    | Вопрос                                           | Инструмент                                                                  |
    | ------------------------------------------------ | --------------------------------------------------------------------------- |
-   | фаззинг пары: падения, тупики                    | `node bot/tools/run.js --seeds=200 --heroes=anubis,tesla`                   |
+   | фаззинг пары: падения, тупики                    | `node bot/tools/run.js --seeds=200 --heroes=anubis,ifrit`                   |
    | осмысленная политика, метрики                    | `$env:SEARCH_TIME='400'; node bot/tools/run.js --seeds=200 --policy=search` |
    | стол на 2–4 людей: проекция, битые клики         | `node bot/tools/hotseat.js --games=500`                                     |
    | матрица «все против всех» и метрики по героям    | `pnpm test:matrix -- --games=200 --policy=search`                           |

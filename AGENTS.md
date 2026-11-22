@@ -77,7 +77,7 @@
 | `shared/constants/` | хуки, моменты, правила, стихии, места, видимость полей; `ui.js` — константы интерфейса (пункты меню, советы лобби), `hints.js` — словарь текстов подсказок партии (один ключ на подсказку фазы, `.docs/engine.md`); **`tuning.js` — меняемые числа и тона: таймауты, правила партии, лимиты, длительности анимаций, фоны гексов по владельцам мест (`HEX_PLATE_COLOR`…`_4`)** (правило владельца, m01732: всё в одном месте, чтобы не искать по файлам; `rules.js` собирает `rules` из `RULES`, а `app/constants/animation.js` ре-экспортирует `ANIMATION_DURATIONS`) |
 | `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
-| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen,tesla}` (у каждого `index.js`, `cards.js`, паспорт); общих карт нет — колоды собираются только своими |
+| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими |
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `index.vue` (лобби), `game.vue` (партия), `heroes/[id].vue`, `error.vue`; композаблы в четырёх папках `game/`, `ui/`, `animations/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
@@ -99,7 +99,7 @@
 pnpm dev                                     # Nuxt на localhost:3000 (/game — клиентская)
 node node_modules\vitest\vitest.mjs run tests/unit/client/board-geometry.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run --pool=threads      # весь набор, только когда нужно
-node bot/tools/run.js --seeds=200 --heroes=anubis,tesla  # фаззинг пары (то же: pnpm test:bot)
+node bot/tools/run.js --seeds=200 --heroes=anubis,ifrit  # фаззинг пары (то же: pnpm test:bot)
 node bot/tools/run.js --seeds=20 --policy=search         # живой бот на паре героев (метрики, не фаззинг)
 node bot/tools/hotseat.js --games=500                    # фаззинг стола на 4 людей (то же: pnpm test:hotseat)
 node bot/tools/hotseat.js --seed=18 --players=4          # разобрать одну находку по сиду (лог действий в отчёте)

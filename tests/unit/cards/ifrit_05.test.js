@@ -43,7 +43,7 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-/** Бета бьёт Ифрита на 5; у Ифрита в руке «Пепельный щит». */
+/** Бета бьёт Ифрита на 5; у Ифрита в руке «Тлеющая кожа». */
 const buildState = () =>
   createState({
     phase: PHASES.turn,
@@ -97,7 +97,7 @@ const decline = state => runAction(state, { type: 'UI_OK', playerId: '0' });
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_05 «Пепельный щит»', () => {
+describe('карта ifrit_05 «Тлеющая кожа»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['immediately', 'picked']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);

@@ -12,7 +12,7 @@
  *
  * Запуск:
  *   node bot/tools/trace.js --games=4 --workers=4
- *   node bot/tools/trace.js --games=6 --workers=8 --sample-every=6 --heroes=anubis,medusa,tesla
+ *   node bot/tools/trace.js --games=6 --workers=8 --sample-every=6 --heroes=anubis,medusa,ifrit
  *
  * `--games` — число сидов на пару героев; кто из пары ходит первым, решает чётность сида
  * (`bot/play/duel.js`), поэтому на наборе пар место сбалансировано само.
@@ -68,7 +68,8 @@ const roundOf = features => Math.round((features[indexOf.round] ?? 0) * 20);
 
 const won = rows.filter(row => row.label === 1);
 const lost = rows.filter(row => row.label === 0);
-const mean = (list, pick) => (list.length === 0 ? 0 : list.reduce((sum, row) => sum + pick(row), 0) / list.length);
+const mean = (list, pick) =>
+  list.length === 0 ? 0 : list.reduce((sum, row) => sum + pick(row), 0) / list.length;
 const round2 = value => Math.round(value * 100) / 100;
 
 const raw = rows.map(row => rawOf(row.features));
@@ -80,8 +81,10 @@ console.log(
 );
 const averageAbsolute = mean(rows, row => Math.abs(rawOf(row.features)));
 const scale = scaleOf(trainedWeights);
-const scaledShare = limit => absolute.filter(value => value / scale > limit).length / absolute.length;
-const percentile = share => absolute.slice().sort((left, right) => left - right)[Math.floor(absolute.length * share)] ?? 0;
+const scaledShare = limit =>
+  absolute.filter(value => value / scale > limit).length / absolute.length;
+const percentile = share =>
+  absolute.slice().sort((left, right) => left - right)[Math.floor(absolute.length * share)] ?? 0;
 console.log(
   `сырая сумма до tanh: средняя |сумма| ${round2(averageAbsolute)}, ` +
     `|сумма| > 1: ${Math.round(share(1) * 100)}%, > 3 (сжатие мёртвое): ${Math.round(share(3) * 100)}%, ` +
@@ -109,7 +112,9 @@ const watched = [
   'hand',
   'handEffects',
 ];
-console.log('\nпризнак: что говорят данные (средний у победителей минус у проигравших) против веса модели');
+console.log(
+  '\nпризнак: что говорят данные (средний у победителей минус у проигравших) против веса модели',
+);
 console.log('  (совпадает — знак веса такой же, как у данных; НЕТ — модель учит обратное выборке)');
 for (const name of watched) {
   const index = indexOf[name];

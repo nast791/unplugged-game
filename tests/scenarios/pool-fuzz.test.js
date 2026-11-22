@@ -18,7 +18,7 @@ const SEEDS = Array.from({ length: GAMES }, (_, index) => index + 1);
  * Известных находок контента сейчас нет — все три разобраны: `SET_CARDS` принимает объекты факта
  * (`snow-queen_12`), `anubis_08` снимает раскрытие один раз, а бот видит обязательную защиту картой.
  * Поэтому любая находка — новая и роняет набор. Повторы для разбора: `node bot/tools/run.js --seeds=2
- * --heroes=snow-queen,tesla`, `--seeds=1 --heroes=anubis,ifrit`, `--seeds=5 --heroes=anubis,ifrit`.
+ * --heroes=snow-queen,medusa`, `--seeds=1 --heroes=anubis,ifrit`, `--seeds=5 --heroes=anubis,ifrit`.
  */
 const expectNoNewFindings = reports => {
   expect(failuresOf(reports).map(showReport)).toEqual([]);
@@ -49,13 +49,13 @@ describe('фаззинг: пул героев против пула', () => {
     // жадной политикой: у неё своя раздача действий (шаги, защита картой), и она тоже должна быть чистой
     const reports = runSweep(SEEDS, {
       heroA: 'anubis',
-      heroB: 'tesla',
+      heroB: 'medusa',
       mapId: 'generated',
       policy: 'greedy',
     });
 
     for (const report of reports.filter(entry => entry.status === 'finished')) {
-      expect(['anubis', 'tesla']).toContain(String(report.state.winner));
+      expect(['anubis', 'medusa']).toContain(String(report.state.winner));
     }
     expectNoNewFindings(reports);
   }, 120000);

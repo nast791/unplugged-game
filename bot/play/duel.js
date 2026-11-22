@@ -108,7 +108,13 @@ export const invariantViolation = state => {
 export const createDuel = (
   seed,
   testId,
-  { heroBFirst = false, mapId = 'generated', heroA = 'medusa', heroB = 'tesla', vsAi = false } = {},
+  {
+    heroBFirst = false,
+    mapId = 'generated',
+    heroA = 'medusa',
+    heroB = 'anubis',
+    vsAi = false,
+  } = {},
 ) => {
   // порядок в массиве не важен: `createGame` сортирует слоты по `order`
   const slotA = {
@@ -153,7 +159,7 @@ export const playDuel = ({
   testId = `fuzz_${seed}`,
   mapId = 'generated',
   heroA = 'medusa',
-  heroB = 'tesla',
+  heroB = 'anubis',
   policy = 'random',
   policyB = null,
   onStep = null,

@@ -113,7 +113,7 @@ export const ladderAggregateLine = (first, mirror, policy, policyB) => {
 /** Пометка выхода за коридор: матчап 30–70%, средний винрейт героя 40–60%. */
 export const corridorMark = (rate, low, high) => (rate < low || rate > high ? ' !' : '');
 
-/** Строка «Герой (эталон)»: наши герои равняются на Медузу и Теслу. */
+/** Строка «Герой (эталон)»: наши герои равняются на Медузу. */
 export const displayName = heroId =>
   referenceHeroIds.includes(heroId) ? `${heroName(heroId)} (эталон)` : heroName(heroId);
 

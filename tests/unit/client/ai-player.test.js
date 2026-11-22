@@ -44,7 +44,7 @@ describe('цикл компьютера в клиенте', () => {
     );
 
     expect(applied.length).toBeGreaterThan(0);
-    expect(new Set(applied)).toEqual(new Set(['tesla']));
+    expect(new Set(applied)).toEqual(new Set(['anubis']));
     expect(result).toBe(state);
     // цикл встал там, где дальше решает человек: либо его ход, либо партия кончилась
     const actor = actorOf(state);
@@ -52,9 +52,20 @@ describe('цикл компьютера в клиенте', () => {
   }, 30000);
 
   it('на ходе человека не делает ничего и не трогает состояние', async () => {
-    const state = createDuel(5, 'client_ai_human', { vsAi: true });
-    // первым расставляется человек: компьютер тут не действует
-    expect(isAiSeat(state, actorOf(state))).toBe(false);
+    // сперва отдаём компьютеру его ходы: расстановка идёт одновременно, поэтому на старте партии
+    // слот компьютера действует, даже когда экран у человека
+    let state = advanceToAi();
+    state = await runAiCycle(
+      state,
+      move => runAction(state, { ...move.action, playerId: move.playerId }),
+      {
+        timeMs: 0,
+        pauseMs: 0,
+        overrides: FAST,
+      },
+    );
+    const actor = actorOf(state);
+    expect(actor == null || !isAiSeat(state, actor)).toBe(true);
 
     let applied = 0;
     const result = await runAiCycle(
@@ -73,7 +84,7 @@ describe('цикл компьютера в клиенте', () => {
   it('ход компьютера в клиенте — тот же код, что в прогонах', async () => {
     const state = advanceToAi();
     const move = aiStep(state, { timeMs: 0, overrides: FAST });
-    expect(move?.playerId).toBe('tesla');
+    expect(move?.playerId).toBe('anubis');
     expect(() => runAction(state, { ...move.action, playerId: move.playerId })).not.toThrow();
   }, 30000);
 });

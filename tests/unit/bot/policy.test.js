@@ -114,7 +114,7 @@ describe('политики: выбор действия', () => {
     expect(pressGap).toBeGreaterThan(patientGap);
   });
 
-  it('условия карты меняют выбор: «Погребальный звон» в покое сильнее карты на 5', () => {
+  it('условия карты меняют выбор: «Кара стража» в покое сильнее карты на 5', () => {
     const state = attackReady();
     const anubis = player(state, '0');
     anubis.heroId = 'anubis';
@@ -332,7 +332,7 @@ describe('политики: выбор действия', () => {
     const conditions = weightsFor('conditions', { hand: 3, canDraw: true });
     const deck = { average: 4 };
 
-    // «Погребальный звон» — та же карта (3), но при покое её число 5: весит больше
+    // «Кара стража» — та же карта (3), но при покое её число 5: весит больше
     expect(attackWeight({ value: 4 }, conditions, { ...deck, strength: 5 })).toBeGreaterThan(
       attackWeight({ value: 4 }, conditions, deck),
     );
@@ -961,7 +961,7 @@ describe('отмены по остатку чужой колоды (п. 6)', () 
 
 /**
  * Правило «последнего духа» (`.docs/bot-strategies.md`, Ифрит): умение платит жизнью духа за лишнее
- * действие, но пока жив хоть один дух, работают ступени пака («Пепельная стая», «Плата пеплом» на 6).
+ * действие, но пока жив хоть один дух, работают ступени пака («Пепельная стая», «Зов пепла» на 6).
  * Клик по последнему духу поэтому дешевле, чем по одному из трёх.
  */
 describe('жертва последнего духа', () => {
@@ -997,7 +997,11 @@ describe('жертва последнего духа', () => {
               {
                 moment: 'turnStart',
                 when: [
-                  { fact: 'FIGHTERS', params: { side: 'self', group: 'ash', min: 1 }, var: 'spirits' },
+                  {
+                    fact: 'FIGHTERS',
+                    params: { side: 'self', group: 'ash', min: 1 },
+                    var: 'spirits',
+                  },
                 ],
                 then: [
                   {

@@ -31,7 +31,7 @@ const bonusById = new Map(
   ),
 );
 
-/** Полный список колоды героя с копиями: `tesla_02` ×3 → три записи. */
+/** Полный список колоды героя с копиями: `ifrit_02` ×3 → три записи. */
 const deckList = heroId =>
   (heroes[heroId]?.cards ?? []).flatMap(card =>
     Array.from({ length: Math.max(1, Number(card.quantity) || 1) }, () => card.id),

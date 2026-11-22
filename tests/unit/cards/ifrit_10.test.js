@@ -5,7 +5,7 @@ import { movementDestinations, movementRejection } from '#shared/helpers/turn.js
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_11');
+const card = ifritCards.find(entry => entry.id === 'ifrit_10');
 
 /** Линия 1—2—3—4—5: Ифрит на 1, Бета встаёт на 2 и перекрывает путь. */
 const lineMap = {
@@ -70,7 +70,7 @@ const buildState = ({ spirits = [1, 2, 3], betaCell = 2 } = {}) =>
         'Ифрит',
         1,
         [unit('ifrit', 1, 14, { attackRange: 3 }), ...spirits.map(index => spirit(index))],
-        [{ ...card, instanceId: 'ifrit_11_1' }],
+        [{ ...card, instanceId: 'ifrit_10_1' }],
       ),
       slot('1', 'Бета', 2, [unit('beta', betaCell, 14)]),
     ],
@@ -79,7 +79,7 @@ const buildState = ({ spirits = [1, 2, 3], betaCell = 2 } = {}) =>
   });
 
 const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_11_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_10_1', playerId: '0' });
 
 const step = (state, cellId) =>
   runAction(state, { type: 'PICK', kind: 'cell', id: cellId, fighterId: 'ifrit', playerId: '0' });
@@ -87,7 +87,7 @@ const step = (state, cellId) =>
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_11 «Пепельный ветер»', () => {
+describe('карта ifrit_10 «Пепельный ветер»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'effect', 'effect', 'effect']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
@@ -185,7 +185,7 @@ describe('карта ifrit_11 «Пепельный ветер»', () => {
     expect(String(fighterOf(onto, '0', 'ifrit').currentPosition)).toBe('2');
     expect(movementDestinations(onto, '0', 'ifrit')).toEqual(['1', '3']);
     expect(played.turn.actionsLeft).toBe(1);
-    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_11']);
+    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_10']);
   });
 
   it('шаг идёт по клеткам: бюджет 2 — ровно два шага, потом окно не предлагает клеток', () => {

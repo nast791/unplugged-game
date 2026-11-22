@@ -64,7 +64,7 @@ describe('признаки оценки', () => {
       const report = playDuel({
         seed,
         heroA: 'anubis',
-        heroB: 'tesla',
+        heroB: 'dorothy',
         policy: 'greedy',
         onStep: ({ step, state, playerId }) => {
           if (step % 10 !== 0) return;

@@ -11,7 +11,7 @@ import {
 import dorothyCards from '../../../server/content/heroes/dorothy/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = dorothyCards.find(entry => entry.id === 'dorothy_11');
+const card = dorothyCards.find(entry => entry.id === 'dorothy_10');
 
 /** Линия 1—2—3—4—5—6: Дороти на 1, Тото на 3, Бета на 6 (враг нужен только для партии). */
 const lineMap = {
@@ -65,7 +65,7 @@ const buildState = ({ foeCell = 6 } = {}) =>
         'Дороти',
         1,
         [unit('dorothy', 1, 12), unit('toto', 3, 6, { type: 'assistant', group: 'toto' })],
-        [{ ...card, instanceId: 'dorothy_11_1' }],
+        [{ ...card, instanceId: 'dorothy_10_1' }],
       ),
       slot('1', 'Бета', 2, [unit('beta', foeCell, 13)]),
     ],
@@ -74,7 +74,7 @@ const buildState = ({ foeCell = 6 } = {}) =>
   });
 
 const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'dorothy_11_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'dorothy_10_1', playerId: '0' });
 
 const step = (state, fighterId, cellId) =>
   runAction(state, {
@@ -88,7 +88,7 @@ const step = (state, fighterId, cellId) =>
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта dorothy_11 «Золотая шапка»', () => {
+describe('карта dorothy_10 «Золотая шапка»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules).toHaveLength(1);
     expect(card.rules[0].moment).toBe('effect');
@@ -139,7 +139,7 @@ describe('карта dorothy_11 «Золотая шапка»', () => {
     expect(finished.effect).toBeNull();
     expect(fighterOf(finished, '0', 'dorothy').currentPosition).toBe(2);
     expect(fighterOf(finished, '0', 'toto').currentPosition).toBe(5);
-    expect(player(finished, '0').discard.cards.map(entry => entry.id)).toEqual(['dorothy_11']);
+    expect(player(finished, '0').discard.cards.map(entry => entry.id)).toEqual(['dorothy_10']);
   });
 
   it('клетки пары рамкой не метятся: бойца выбирают кликом по фишке, клетки — после выбора', () => {

@@ -97,34 +97,37 @@ const playableFor = (state, cardId) => runUi(state, '0').playableCardIds.include
 const isDisabled = (state, cardId) => runUi(state, '0').disabledCardIds.includes(`${cardId}_1`);
 
 describe('карта эффекта предлагается, только если розыгрыш что-то изменит', () => {
-  it('«Ожог»: без соседей карта задизейблена, с соседом — играется', () => {
+  it('«Вспышка гнева»: без соседей карта задизейблена, с соседом — играется', () => {
     const alone = buildState({
-      cardId: 'ifrit_10',
+      cardId: 'ifrit_09',
       map: lineMap('desert'),
       mineFighters: [unit('ifrit', 1, 14)],
       foeFighters: [unit('beta', 3, 13)],
     });
-    expect(playableFor(alone, 'ifrit_10')).toBe(false);
-    expect(isDisabled(alone, 'ifrit_10')).toBe(true);
+    expect(playableFor(alone, 'ifrit_09')).toBe(false);
+    expect(isDisabled(alone, 'ifrit_09')).toBe(true);
 
     const near = buildState({
-      cardId: 'ifrit_10',
+      cardId: 'ifrit_09',
       map: lineMap('lava'),
       mineFighters: [unit('ifrit', 1, 14)],
       foeFighters: [unit('beta', 2, 13)],
     });
-    expect(playableFor(near, 'ifrit_10')).toBe(true);
+    expect(playableFor(near, 'ifrit_09')).toBe(true);
   });
 
-  it('«Ожог»: соседний свой боец — тоже настоящая цель', () => {
+  it('«Вспышка гнева»: соседний свой боец — тоже настоящая цель', () => {
     const state = buildState({
-      cardId: 'ifrit_10',
+      cardId: 'ifrit_09',
       map: lineMap('lava'),
-      mineFighters: [unit('ifrit', 1, 14), unit('ash_1', 2, 1, { type: 'assistant', group: 'ash' })],
+      mineFighters: [
+        unit('ifrit', 1, 14),
+        unit('ash_1', 2, 1, { type: 'assistant', group: 'ash' }),
+      ],
       foeFighters: [unit('beta', 4, 13)],
     });
 
-    expect(playableFor(state, 'ifrit_10')).toBe(true);
+    expect(playableFor(state, 'ifrit_09')).toBe(true);
   });
 
   it('«Зелёные очки»: играется и при пустой колоде — добор отнимает здоровье', () => {
@@ -142,7 +145,11 @@ describe('карта эффекта предлагается, только ес�
     const fewShards = buildState({
       cardId: 'snow-queen_12',
       mineFighters: [unit('snow-queen', 1, 16)],
-      discard: [1, 2, 3, 4].map(index => ({ id: `shard_${index}`, title: 'Осколок', tags: ['shard'] })),
+      discard: [1, 2, 3, 4].map(index => ({
+        id: `shard_${index}`,
+        title: 'Осколок',
+        tags: ['shard'],
+      })),
     });
     expect(playableFor(fewShards, 'snow-queen_12')).toBe(false);
     expect(isDisabled(fewShards, 'snow-queen_12')).toBe(true);
@@ -204,7 +211,16 @@ describe('карта эффекта предлагается, только ес�
       // раненый Анубис и спящая Пелена: карте есть что изменить, кроме мёртвой Амат
       mineFighters: [{ ...unit('anubis', 1, 15), currentHp: 12 }],
       lost: [unit('amat', null, 0, { type: 'assistant', group: 'amat' })],
-      items: [{ id: 'shroud', group: 'shroud', name: 'Пелена', type: 'item', count: 1, state: 'inactive' }],
+      items: [
+        {
+          id: 'shroud',
+          group: 'shroud',
+          name: 'Пелена',
+          type: 'item',
+          count: 1,
+          state: 'inactive',
+        },
+      ],
       deck: [{ id: 'deck_a', title: 'A', bonus: 1 }],
     });
     expect(playableFor(lost, 'anubis_10')).toBe(true);

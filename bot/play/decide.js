@@ -13,13 +13,27 @@ import {
   handContext,
   handTerrains,
   optionWorth,
+  pickedCandidateWorth,
 } from './cards.js';
 import { expectedAttack, cancelRiskOf } from './counting.js';
 import { planBudget, turnPlan } from './plan.js';
 import { searchAction, searchBudget } from './search.js';
-import { exposureValue, foeRoomValue, guardValue, rearValue, routeBlockValue } from './actionFeatures.js';
+import {
+  exposureValue,
+  foeRoomValue,
+  guardValue,
+  placementGuardValue,
+  rearValue,
+  routeBlockValue,
+} from './actionFeatures.js';
 import { occupiedCellIds } from '#shared/helpers/turn.js';
-import { assistantImportance, cancelCardIds, cardById, resourceTags, terrainAffinity } from './pool.js';
+import {
+  assistantImportance,
+  cancelCardIds,
+  cardById,
+  resourceTags,
+  terrainAffinity,
+} from './pool.js';
 import {
   attackWeight,
   attackerWeight,
@@ -449,8 +463,38 @@ const defenseThreat = (state, playerId) => {
   return revealed ? Number(state.combat.attackValue) || 0 : expectedAttack(state, playerId);
 };
 
-/** Действия на расстановке: поставить бойца на подсвеченную клетку либо подтвердить. */ const placementActions =
-  (state, playerId) => {
+/**
+ * Вес клетки на расстановке: тела ставятся не наугад, а на **подходы к своему герою**. Прежняя расстановка
+ * давала всем клеткам один вес, поэтому духи Ифрита перекрывали пустой угол области, а единственный проход
+ * к герою оставался свободным (партия `game_mwrr752u_wu47pm`). Считаются две вещи: насколько дольше станет
+ * врагам идти до моего героя (`placementGuardValue`) и насколько клетка далеко от героя — тело, которое
+ * два хода идёт к бою, перекрытием не работает. Ген `place` (`0` возвращает прежний «всем по единице»).
+ */
+const PLACE_GUARD = 10;
+const PLACE_FAR = 0.5;
+const PLACE_NEAR_STEPS = 2;
+
+export const placementWeight = (state, playerId, fighter, cellId, weights) => {
+  const power = gene('place', weights?.place ?? 1);
+  if (!(power > 0)) return 1;
+  const hero = fightersOf(state, playerId).find(
+    entry => entry.type === 'hero' && entry.currentPosition != null,
+  );
+  const far =
+    hero == null
+      ? 0
+      : Math.max(0, distanceBetween(state, hero.currentPosition, cellId) - PLACE_NEAR_STEPS);
+  // герой ставится движком на номерную клетку: перекрытие считаем только для остальных тел
+  if (String(fighter.type) === 'hero') return 1;
+
+  return Math.max(
+    0.2,
+    1 + power * (PLACE_GUARD * placementGuardValue(state, playerId, cellId) - PLACE_FAR * far),
+  );
+};
+
+/** Действия на расстановке: поставить бойца на подсветку — и по весу клетки, — либо подтвердить. */ const placementActions =
+  (state, playerId, weights) => {
     const options = [];
 
     for (const fighter of fightersOf(state, playerId)) {
@@ -458,7 +502,7 @@ const defenseThreat = (state, playerId) => {
       const ui = runUi(state, playerId, { selectedFighterId: fighter.id });
       for (const cellId of ui.highlightedCellIds ?? []) {
         options.push({
-          weight: 1,
+          weight: placementWeight(state, playerId, fighter, cellId, weights),
           action: {
             type: 'PICK',
             kind: 'cell',
@@ -518,7 +562,7 @@ const affinityOf = (state, playerId) => {
 };
 
 /**
- * «Чужая земля»: стихии паспортов соперников — по ним бот видит клетку, которая кормит **их** карты
+ * «Упрямство странницы»: стихии паспортов соперников — по ним бот видит клетку, которая кормит **их** карты
  * (`.docs/bot-strategies.md` п. 2 «б»). Стихии из их рук неизвестны (чужой руки бот не видит), поэтому
  * берётся паспорт пака: `terrainAffinity`.
  */
@@ -654,7 +698,7 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
   noteTurn(state);
   const options = [];
   const affinity = affinityOf(state, playerId);
-  // Чужая земля: стихии паспортов соперников (и карт в их руке бот не знает). Шаг на них — контроль поля
+  // Упрямство странницы: стихии паспортов соперников (и карт в их руке бот не знает). Шаг на них — контроль поля
   // (`.docs/bot-strategies.md` п. 2 «б»): пока там стоит моё тело, карты соперника «от стихии» не работают
   // так свободно, а само тело перекрывает ему выгодную клетку.
   const foeAffinity = foeAffinityOf(state, playerId);
@@ -791,7 +835,10 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
             // перекрыть кратчайший путь чужого героя к моему дешёвому бойцу (п. 2 «б»)
             foeRoute: body ? routeBlockValue(state, playerId, cell) : 0,
             // закрыть выход из тупика чужому герою (п. 8) — шаг ценится приростом тесноты
-            foeRoom: Math.max(0, foeRoomNow - foeRoomValue(state, playerId, cell, { skip: fighter.id })),
+            foeRoom: Math.max(
+              0,
+              foeRoomNow - foeRoomValue(state, playerId, cell, { skip: fighter.id }),
+            ),
             // отход в тыл приговорённому важному помощнику
             flee: fleeing ? rearValue(state, playerId, fighter.currentPosition, cell) : 0,
           }) *
@@ -1007,7 +1054,10 @@ const enumerateActions = (
   playerId,
   { policy = 'random', style = 2, skipAllowed = false } = {},
 ) => {
-  if (state.hook === 'gameStart') return placementActions(state, playerId);
+  if (state.hook === 'gameStart') {
+    // на расстановке от ситуации нужен только стиль: веса клеток живут в `placementWeight`
+    return placementActions(state, playerId, weightsFor(policy, { style }));
+  }
 
   // Итог битвы ждёт кнопки «Закрыть»: без неё действие не закончено и ход не передаётся — закрываем
   if (state.awaitingBattleClose != null) {
@@ -1065,6 +1115,27 @@ const enumerateActions = (
       });
     }
     return targetWeight(found.fighter, weights);
+  };
+  /**
+   * Вес клика по **своему** бойцу в окне способности: окно платит выбранным бойцом и что-то за это даёт
+   * («Пламя преисподней» Ифрита — дух за дополнительное действие), поэтому вес = обычный клик плюс польза
+   * минус цена по правилам `picked` этой способности. Ген `skillpick`; окна карт не трогаются — у них своя
+   * цена (`cardPromise`/`optionWorth`), а чужой боец в окне оценивается как цель.
+   */
+  const skillPickWeight = (weights, targeting, fighterId) => {
+    const base = fighterPickWeight(weights, fighterId);
+    const power = gene('skillpick', weights?.skillpick ?? 1);
+    if (!(power > 0)) return base;
+    const found = fighterWithOwner(state, fighterId);
+    if (found == null || String(found.player.id) !== String(playerId)) return base;
+    const source = sourceDefinition(state, playerId, targeting?.source);
+    if (source == null || String(playerOf(state, playerId)?.skill?.id) !== String(source.id)) {
+      return base;
+    }
+    const worth = pickedCandidateWorth(source, { side: 'self', context: economy });
+    if (!worth.known) return base;
+
+    return Math.max(0.01, base + power * (worth.value - worth.cost));
   };
   /**
    * Вес варианта свойства: считаем, что вариант даёт и чем платит, по **своей** карте, открывшей окно.
@@ -1167,7 +1238,7 @@ const enumerateActions = (
           targeting.kind === 'fighters'
             ? swap
               ? swapWeight(weights, { delta: swapDelta(state, playerId, weights, swap) })
-              : fighterPickWeight(weights, candidate.fighterId) *
+              : skillPickWeight(weights, targeting, candidate.fighterId) *
                 sacrificeFactor(state, playerId, targeting, candidate.fighterId, weights)
             : targeting.kind === 'options'
               ? optionPickWeight(weights, candidate)
@@ -1495,8 +1566,7 @@ const rivalDeckSize = (state, playerId) =>
 const canDrawCards = (state, playerId) => deckSize(state, playerId) > 0;
 
 /** Карта, которая в сбросе остаётся навсегда (`noReturn`): «Зал суда» Анубиса и подобные. */
-const permanentCard = card =>
-  card?.noReturn === true || cardById(card?.id)?.noReturn === true;
+const permanentCard = card => card?.noReturn === true || cardById(card?.id)?.noReturn === true;
 
 /**
  * **Последнего духа не жгут** (`.docs/bot-strategies.md`, Ифрит). Окно умения «Пламя преисподней» платит

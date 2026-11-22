@@ -95,7 +95,7 @@ const lostIds = state => (player(state, '0').lost ?? []).map(entry => entry.id);
 const handIds = (state, playerId = '0') =>
   player(state, playerId).hand.cards.map(entry => entry.id);
 
-describe('карта ifrit_04 «Плата пеплом»', () => {
+describe('карта ifrit_04 «Зов пепла»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['immediately', 'afterCombat']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);

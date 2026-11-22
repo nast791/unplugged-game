@@ -328,14 +328,14 @@ describe('окно информации о герое', () => {
       name: 'Осколки',
       state: 'collected',
     };
-    const coil = { id: 'coil_1', name: 'Катушка Теслы', state: 'inactive' };
+    const item = { id: 'shroud_1', name: 'Пелена', state: 'inactive' };
     const wrapper = mountInfo('items', {
-      player: { ...player, items: [shard, coil] },
+      player: { ...player, items: [shard, item] },
     });
 
     expect(wrapper.findAll('[data-item-counter]')).toHaveLength(1);
     expect(wrapper.findAll('[data-item-state]').map(span => span.text())).toEqual(['не активна']);
-    expect(wrapper.text()).toContain('Катушка Теслы');
+    expect(wrapper.text()).toContain('Пелена');
   });
 
   it('пишет шаг и удар с бонусом через дробь, когда бонус есть', () => {

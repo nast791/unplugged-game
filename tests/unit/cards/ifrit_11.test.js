@@ -4,7 +4,7 @@ import { runAction, runLifecycle, runUi } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, fighter, hand, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_12');
+const card = ifritCards.find(entry => entry.id === 'ifrit_11');
 
 /** Линия 1—2—3—4: Ифрит на 2, есть куда шагнуть. */
 const lineMap = {
@@ -63,7 +63,7 @@ const buildState = ({ deckCards = [deckCard(1), deckCard(2)], map = lineMap } = 
         'Ифрит',
         1,
         [unit('ifrit', 2, 10, { attackRange: 3, startHp: 14 })],
-        [{ ...card, instanceId: 'ifrit_12_1' }],
+        [{ ...card, instanceId: 'ifrit_11_1' }],
         deckCards,
       ),
       slot('1', 'Бета', 2, [unit('beta', 1, 14)]),
@@ -73,7 +73,7 @@ const buildState = ({ deckCards = [deckCard(1), deckCard(2)], map = lineMap } = 
   });
 
 const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_12_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_11_1', playerId: '0' });
 
 /** Клик по варианту только отмечает его: эффект применяет общая кнопка подтверждения (`UI_OK`). */
 const pick = (state, optionId) =>
@@ -92,7 +92,7 @@ const endTurn = state => {
   return runLifecycle(state);
 };
 
-describe('карта ifrit_12 «Три обещания»', () => {
+describe('карта ifrit_11 «Три обещания»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'picked', 'picked', 'picked']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);

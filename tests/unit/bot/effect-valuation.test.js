@@ -43,9 +43,9 @@ describe('оценка эффекта: карта без свойств и ка�
   });
 
   it('карта с правилом и невыполненным условием: `known: true`, `fires: 0`, вес ноль', () => {
-    // «Ожог» требует бойца в шаге от Ифрита: в фикстуре он один на поле —
+    // «Вспышка гнева» требует бойца в шаге от Ифрита: в фикстуре он один на поле —
     // условие не выполняется, и карта не играется
-    const jump = ifritCards.find(card => card.id === 'ifrit_10');
+    const jump = ifritCards.find(card => card.id === 'ifrit_09');
     const state = stateWith([{ ...jump, instanceId: 'jump_0' }]);
 
     const worth = effectWorth(jump, state, '0');
@@ -60,7 +60,7 @@ describe('оценка эффекта: карта без свойств и ка�
 
   it('карта с выполненным условием получает вес выше базового', () => {
     // «Пепельный ветер»: шаг открывается, и карта получает ценность шага
-    const storm = ifritCards.find(card => card.id === 'ifrit_11');
+    const storm = ifritCards.find(card => card.id === 'ifrit_10');
     const state = stateWith([{ ...storm, instanceId: 'storm_0' }]);
     const owner = player(state, '0');
     // три духа «пепла» по одному hp — рой, ради которого карта и лежит в колоде

@@ -202,7 +202,7 @@ const combatFixture = () => ({
   targetFighterId: 'f2',
   attackCard: {
     id: 'a1',
-    title: 'Наотмашь',
+    title: 'Слепая ярость',
     type: 'attack',
     value: 4,
     bonus: 1,
@@ -290,7 +290,7 @@ const finishBattle = async () => {
     {
       id: 'a1',
       instanceId: 'a1',
-      title: 'Наотмашь',
+      title: 'Слепая ярость',
       type: 'attack',
       value: 4,
       text: 'ВО ВРЕМЯ БИТВЫ: +1',
@@ -458,7 +458,7 @@ describe('окно битвы: стороны и карты', () => {
     expect(sides.map(side => side.attributes('data-side'))).toEqual(['attacker', 'defender']);
     // карта атакующего на месте, число живое
     const attacker = wrapper.find('[data-side="attacker"]');
-    expect(attacker.find('[data-card]').attributes('data-card')).toBe('Наотмашь');
+    expect(attacker.find('[data-card]').attributes('data-card')).toBe('Слепая ярость');
     expect(attacker.find('[data-card]').attributes('data-value')).toBe('4');
     // защитник ещё не выложил карту — видит пустой слот, а не карту
     const defender = wrapper.find('[data-side="defender"]');
@@ -595,7 +595,7 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(wrapper.find('[data-battle-body]').exists()).toBe(true);
     expect(wrapper.findAll('[data-battle-step-status]')).toHaveLength(1);
     // карты закрытого боя окно нашло в сбросах — обе стороны видны
-    expect(wrapper.text()).toContain('Наотмашь');
+    expect(wrapper.text()).toContain('Слепая ярость');
     expect(wrapper.text()).toContain('Клёпка');
 
     // лента доигрывает оставшийся шаг и переходит к урону
@@ -692,7 +692,7 @@ describe('окно битвы: лента шагов с паузами', () => {
               cards: [
                 {
                   cardId: 'sand_1',
-                  name: 'Песчаная буря',
+                  name: 'Зыбучая западня',
                   type: 'attack',
                   value: 5,
                   bonus: 3,
@@ -712,12 +712,12 @@ describe('окно битвы: лента шагов с паузами', () => {
     // раскрытие — результат свойства, а не отдельная плашка сбоку
     const result = wrapper.find('[data-battle-step-result]');
     expect(result.exists()).toBe(true);
-    expect(result.text()).toContain('Раскрыта карта «Песчаная буря»');
+    expect(result.text()).toContain('Раскрыта карта «Зыбучая западня»');
     expect(result.text()).toContain('· атака · значение 5 · бонус 3');
 
     // по названию карты — подсказка с её текстом
     const cardName = wrapper.find('[data-battle-step-card]');
-    expect(cardName.text()).toBe('Песчаная буря');
+    expect(cardName.text()).toBe('Зыбучая западня');
     const { default: ATooltip } = await import('~/components/atoms/ATooltip.vue');
     const tips = wrapper.findAllComponents(ATooltip).map(entry => entry.props('text'));
     expect(tips).toContain('ПОСЛЕ БИТВЫ: нанесите 2 урона.');
@@ -744,7 +744,7 @@ describe('окно битвы: лента шагов с паузами', () => {
             {
               playerId: 'p2',
               key: 'mirror_1',
-              title: 'Ни шагу назад',
+              title: 'Вдвоём не страшно',
               type: 'defense',
               value: 3,
               bonus: 2,
@@ -760,13 +760,13 @@ describe('окно битвы: лента шагов с паузами', () => {
 
     const result = wrapper.find('[data-battle-step-result]');
     expect(result.exists()).toBe(true);
-    expect(result.text()).toContain('выбрана карта «Ни шагу назад»');
+    expect(result.text()).toContain('выбрана карта «Вдвоём не страшно»');
     expect(result.text()).toContain('· защита · значение 3 · бонус 2');
     // пустых кавычек больше нет: имя карты и её числа на месте
     expect(result.text()).not.toContain('«»');
 
     const cardName = wrapper.find('[data-battle-step-card]');
-    expect(cardName.text()).toBe('Ни шагу назад');
+    expect(cardName.text()).toBe('Вдвоём не страшно');
     const { default: ATooltip } = await import('~/components/atoms/ATooltip.vue');
     const tips = wrapper.findAllComponents(ATooltip).map(entry => entry.props('text'));
     expect(tips).toContain('ВО ВРЕМЯ БИТВЫ: значение карты +2.');
@@ -837,7 +837,7 @@ describe('окно битвы: лента шагов с паузами', () => {
       attackCard: {
         id: 'a1',
         instanceId: 'a1',
-        title: 'Наотмашь',
+        title: 'Слепая ярость',
         type: 'attack',
         value: 4,
         text: '',
@@ -857,7 +857,7 @@ describe('окно битвы: лента шагов с паузами', () => {
       'Клёпка',
     );
     expect(wrapper.find('[data-side="attacker"] [data-card]').attributes('data-card')).toBe(
-      'Наотмашь',
+      'Слепая ярость',
     );
     expect(wrapper.text()).not.toContain('Без защиты');
     expect(wrapper.text()).not.toContain('Карта закрыта');
@@ -1055,7 +1055,7 @@ describe('окно битвы: пауза решения не меняет ег�
     // пауза не разворачивает окно само: каким игрок его оставил, таким оно и остаётся
     expect(wrapper.find('[data-battle-body]').exists()).toBe(false);
     expect(wrapper.find('[data-battle-asking]').exists()).toBe(true);
-    expect(wrapper.find('[data-battle-asking]').text()).toContain('Наотмашь');
+    expect(wrapper.find('[data-battle-asking]').text()).toContain('Слепая ярость');
 
     await wrapper.find('[data-battle-mini]').trigger('click');
     expect(wrapper.find('[data-battle-body]').exists()).toBe(true);

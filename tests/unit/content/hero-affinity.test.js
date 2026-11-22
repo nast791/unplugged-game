@@ -39,7 +39,7 @@ describe('земля героя доезжает до поля партии', ()
         mode: 'hotseat',
         heroes: [
           { heroId: 'ifrit', team: 'A', order: 1, control: 'human' },
-          { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+          { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
         ],
       },
       { testId: 'test_hero_affinity_map', testSeed: 11 },

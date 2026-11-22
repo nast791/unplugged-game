@@ -175,7 +175,7 @@ describe('party.view: приватность хода', () => {
     state.reveal = [
       {
         playerId: '1',
-        source: 'tesla_09',
+        source: 'alpha_09',
         cards: [{ cardId: 'beta_1', name: 'Точный выстрел', value: 4, bonus: 1 }],
       },
     ];
@@ -185,7 +185,7 @@ describe('party.view: приватность хода', () => {
       expect(projected).toEqual([
         {
           playerId: '1',
-          source: 'tesla_09',
+          source: 'alpha_09',
           cards: [{ cardId: 'beta_1', name: 'Точный выстрел', value: 4, bonus: 1 }],
         },
       ]);

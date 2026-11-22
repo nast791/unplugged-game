@@ -23,7 +23,7 @@ const firstSearchState = seed => {
   let found = null;
   playDuel({
     seed,
-    heroA: 'tesla',
+    heroA: 'dorothy',
     heroB: 'anubis',
     policy: 'search',
     maxSteps: 6,
@@ -174,7 +174,7 @@ describe('выбор действия поиском', { timeout: 30000 }, () =>
     const report = playDuel({
       seed: 1,
       heroA: 'medusa',
-      heroB: 'tesla',
+      heroB: 'anubis',
       policy: 'search',
       policyB: 'greedy',
     });
@@ -236,7 +236,7 @@ describe('лист на границе хода', () => {
     let found = null;
     playDuel({
       seed,
-      heroA: 'tesla',
+      heroA: 'dorothy',
       heroB: 'anubis',
       policy: 'greedy',
       maxSteps: 40,
@@ -274,7 +274,7 @@ describe('лист на границе хода', () => {
     const report = playDuel({
       seed: 13,
       heroA: 'medusa',
-      heroB: 'tesla',
+      heroB: 'anubis',
       policy: 'turn',
       policyB: 'greedy',
     });
@@ -354,8 +354,8 @@ describe('бюджет времени на решение', () => {
     // а на первом шаге партии действующий игрок может быть защищающимся
     let found = null;
     playDuel({
-      seed: 23,
-      heroA: 'tesla',
+      seed: 11,
+      heroA: 'dorothy',
       heroB: 'anubis',
       policy: 'greedy',
       maxSteps: 40,
@@ -461,26 +461,17 @@ describe('лист поиска: ресурс, помощники и покой'
     return state;
   };
 
-  const setCoils = (state, active, inactive) => {
-    player(state, '0').items = [
-      ...Array.from({ length: active }, (_, index) => ({
-        id: `coil_a${index}`,
-        group: 'coil',
-        state: 'active',
-      })),
-      ...Array.from({ length: inactive }, (_, index) => ({
-        id: `coil_i${index}`,
-        group: 'coil',
-        state: 'inactive',
-      })),
-    ];
+  const shards = (state, count) => {
+    player(state, '0').discard.cards = Array.from({ length: count }, (_, index) => ({
+      id: `s${index}`,
+      tags: ['shard'],
+    }));
   };
 
-  it('заряженные катушки повышают оценку, разряженные — нет', () => {
-    const idle = stateOf('tesla');
-    const charged = stateOf('tesla');
-    setCoils(charged, 2, 0);
-    setCoils(idle, 0, 2);
+  it('накопленные осколки повышают оценку, пустой сброс — нет', () => {
+    const idle = stateOf('snow-queen');
+    const charged = stateOf('snow-queen');
+    shards(charged, 5);
 
     expect(leafScore(charged, '0')).toBeGreaterThan(leafScore(idle, '0'));
     // прежняя формула ресурса не знает вовсе — это и есть вклад §21
@@ -500,10 +491,10 @@ describe('лист поиска: ресурс, помощники и покой'
     player(anubis, '0').fighters[0].movedThisTurn = true;
     expect(leafScore(anubis, '0')).toBeLessThan(anubisIdle);
 
-    // Тесла к покою равнодушна: её правила `movedThisTurn` не читают
-    const tesla = stateOf('tesla');
-    const teslaIdle = leafScore(tesla, '0');
-    player(tesla, '0').fighters[0].movedThisTurn = true;
-    expect(leafScore(tesla, '0')).toBe(teslaIdle);
+    // Дороти к покою равнодушна: её правила `movedThisTurn` не читают
+    const dorothy = stateOf('dorothy');
+    const dorothyIdle = leafScore(dorothy, '0');
+    player(dorothy, '0').fighters[0].movedThisTurn = true;
+    expect(leafScore(dorothy, '0')).toBe(dorothyIdle);
   });
 });

@@ -89,7 +89,7 @@ description: Новая карта или правка её текста, чис
 node node_modules\vitest\vitest.mjs run tests/unit/cards/<герой>_<NN>.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/cards/effect-offer.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/content/ --pool=threads
-node bot/tools/run.js --seeds=200 --heroes=<id>,tesla
+node bot/tools/run.js --seeds=200 --heroes=<id>,medusa
 node tests/support/deck-stats.mjs
 ```
 

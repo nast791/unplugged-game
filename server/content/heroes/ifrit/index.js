@@ -7,7 +7,7 @@ export default {
       id: 'ifrit',
       name: 'Ифрит',
       type: 'hero',
-      hp: 14,
+      hp: 15,
       move: 2,
       attackRange: 3,
       size: 1,

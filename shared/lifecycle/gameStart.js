@@ -17,7 +17,7 @@ export default {
       ...partyState,
       _enteredHooks: { ...(partyState._enteredHooks ?? {}), gameStart: true },
     };
-    // стартовые состояния способностей: у Теслы здесь активируется первая катушка
+    // стартовые состояния способностей: хук `gameStart` в умении героя (сейчас контент его не заявляет)
     for (const player of state.players ?? []) {
       state = runSkillMoment(state, player.id, 'gameStart');
     }

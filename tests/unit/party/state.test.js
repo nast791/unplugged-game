@@ -8,7 +8,7 @@ const vsAiBody = {
   mode: 'vs_ai',
   heroes: [
     { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-    { heroId: 'tesla', team: 'B', order: 2, control: 'ai' },
+    { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
   ],
 };
 

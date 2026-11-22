@@ -11,7 +11,7 @@ const duel = () =>
       mode: 'hotseat',
       heroes: [
         { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-        { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+        { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
       ],
     },
     { testId: 'adapt_view', testSeed: 7 },

@@ -56,9 +56,13 @@ const buildState = ({ terrain = 'ice' } = {}) =>
         [unit('ifrit', 2, 14, { attackRange: 3 })],
         [{ ...card, instanceId: 'ifrit_02_1' }],
       ),
-      slot('1', 'Бета', 2, [unit('beta', 3, 13)], [
-        { id: 'ifbat', title: 'Карта Беты', type: 'attack', value: 2, bonus: 1 },
-      ]),
+      slot(
+        '1',
+        'Бета',
+        2,
+        [unit('beta', 3, 13)],
+        [{ id: 'ifbat', title: 'Карта Беты', type: 'attack', value: 2, bonus: 1 }],
+      ),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
@@ -77,7 +81,7 @@ const battle = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_02 «Жар из-под земли»', () => {
+describe('карта ifrit_02 «Клеймо магмы»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['afterCombat']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);

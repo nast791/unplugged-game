@@ -10,7 +10,7 @@ import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
  * до такого варианта уже не доходит — карту не предлагает движок. Стережём именно это: у бота в
  * перечислении пустого эффекта нет, а сама карта остаётся доступной сбросом (в `disabledCardIds`).
  */
-const card = ifritCards.find(entry => entry.id === 'ifrit_10');
+const card = ifritCards.find(entry => entry.id === 'ifrit_09');
 
 const zone = cards => ({ visibility: [], cards });
 const unit = (id, cell, hp, extra = {}) => ({
@@ -27,7 +27,7 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-/** Поле без соседей: у «Ожога» нет цели в шаге, свойство не сработает. */
+/** Поле без соседей: у «Вспышка гневаа» нет цели в шаге, свойство не сработает. */
 const desertMap = {
   id: 'line',
   nodes: [
@@ -49,7 +49,7 @@ const buildState = () => {
         order: 1,
         placementReady: true,
         deck: zone(Array.from({ length: 10 }, (_, index) => ({ id: `d${index}`, bonus: 1 }))),
-        hand: zone([{ ...card, instanceId: 'ifrit_10_1' }]),
+        hand: zone([{ ...card, instanceId: 'ifrit_09_1' }]),
         discard: zone([]),
         fighters: [unit('ifrit', 1, 14, { attackRange: 2 })],
         items: [],
@@ -80,8 +80,8 @@ describe('вето на пустой эффект', () => {
     const ui = runUi(state, '0');
 
     // свойства не будет: в шаге от Ифрита никого, — движок карту не предлагает
-    expect(ui.playableCardIds).not.toContain('ifrit_10_1');
-    expect(ui.disabledCardIds).toContain('ifrit_10_1');
+    expect(ui.playableCardIds).not.toContain('ifrit_09_1');
+    expect(ui.disabledCardIds).toContain('ifrit_09_1');
     // карта с бонусом 3: сбросить её ради усиления по-прежнему можно
     expect(card.bonus).toBe(3);
   });

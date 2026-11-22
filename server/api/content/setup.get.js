@@ -1,9 +1,10 @@
 import { defineEventHandler } from 'h3';
-import { maps, heroes } from '../../content/index.js';
+import { maps, selectableHeroes } from '../../content/index.js';
 
 /**
  * Что можно выбрать в лобби: карты и герои берутся из контента (`server/content`), поэтому клиенту
- * не нужно знать их список — раньше он был захардкожен и пережил удаление героя.
+ * не нужно знать их список — раньше он был захардкожен и пережил удаление героя. Герои-эталоны
+ * (`selectableHeroes`) в лобби не попадают: играбельны четыре наших.
  */
 export default defineEventHandler(() => ({
   maps: [
@@ -14,7 +15,7 @@ export default defineEventHandler(() => ({
     // поле, которое генератор собирает по сиду партии: клетки, зоны стихий и стартовые области
     { id: 'generated', name: 'Случайное поле (по сиду партии)' },
   ],
-  heroes: Object.values(heroes).map(hero => ({
+  heroes: Object.values(selectableHeroes).map(hero => ({
     id: hero.id,
     name: hero.name ?? hero.id,
     // главный герой пака: его здоровье показываем в списке выбора

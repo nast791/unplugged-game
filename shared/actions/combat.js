@@ -624,7 +624,7 @@ const resolveCombat = partyState => {
 
   // Типы участников пишем в итог: бойца, погибшего в бою, из состояния уже не достать
   // (он уходит в `lost` вместе с клеткой), а свойствам «после битвы» тип нужен —
-  // «Наотмашь» Дороти добивает помощника и задевает его героя.
+  // «Слепая ярость» Дороти добивает помощника и задевает его героя.
   const attackerFighter = findFighter(partyState, combat.attackerFighterId).fighter;
   const attackerType = attackerFighter?.type ?? null;
   const targetType = findFighter(partyState, combat.targetFighterId).fighter?.type ?? null;

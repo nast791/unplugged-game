@@ -17,7 +17,7 @@ globalThis.ref = ref;
 
 const hand = [
   { id: 'd', instanceId: 'c4', title: 'Щит', type: 'defense', value: 3, bonus: 1 },
-  { id: 'b', instanceId: 'c2', title: 'Наотмашь', type: 'attack', value: 4, bonus: 1 },
+  { id: 'b', instanceId: 'c2', title: 'Слепая ярость', type: 'attack', value: 4, bonus: 1 },
   { id: 'e', instanceId: 'c5', title: 'Обманный манёвр', type: 'effect', value: 2, bonus: 1 },
   { id: 'a', instanceId: 'c1', title: 'Залп', type: 'attack', value: 6, bonus: 2 },
   { id: 'c', instanceId: 'c3', title: 'Взять след', type: 'hybrid', value: 2, bonus: 2 },
@@ -306,7 +306,7 @@ describe('окно руки выбирает карту из руки', () => {
         optionId: 'top_1',
         cardId: 'top_1',
         id: 'top_1',
-        title: 'Погребальный звон',
+        title: 'Кара стража',
         type: 'effect',
         value: 0,
         bonus: 2,
@@ -335,7 +335,7 @@ describe('окно руки выбирает карту из руки', () => {
     expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe(
       'Колода: Дороти',
     );
-    expect(titlesOf(wrapper)).toEqual(['Погребальный звон', 'Путь на закат']);
+    expect(titlesOf(wrapper)).toEqual(['Кара стража', 'Путь на закат']);
     expect(wrapper.text()).toContain('Дороти выбирает карту из колоды');
     // место карты названо в начале строки: дальше только её судьба и адресат, без повтора «это карта колоды»
     expect(wrapper.text()).toContain('— она уйдёт в свою руку');
@@ -365,7 +365,7 @@ describe('окно руки выбирает карту из руки', () => {
         optionId: 'top_1',
         cardId: 'top_1',
         id: 'top_1',
-        title: 'Погребальный звон',
+        title: 'Кара стража',
         type: 'effect',
         value: 0,
         bonus: 2,

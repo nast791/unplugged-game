@@ -202,7 +202,7 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
       return { value: 0.5 * amount };
     }
 
-    // ресурс героя: заряд — польза, трата — цена (катушки Теслы, пелена Анубиса)
+    // ресурс героя: заряд — польза, трата — цена (предметы героя, пелена Анубиса)
     case 'SET_ITEM':
       if (action.to === 'active') return { value: 2 * amount };
       if (action.to === 'inactive' || action.from === 'active') return { cost: 1 * amount };
@@ -329,6 +329,34 @@ export const optionWorth = (card, optionId, context = null) => {
 };
 
 /**
+ * Цена и польза выбора бойца в окне **способности**: правило момента `picked` платит выбранным бойцом
+ * (`SET_HEALTH { fighterIds: '$picked', delta: -1 }`) и что-то за это даёт (`SET_ACTIONS { delta: 1 }`).
+ * Так «Пламя преисподней» Ифрита оценивается по своим же правилам, а не как один клик по бойцу
+ * (`.docs/tasks.md`, «значимость дополнительного действия»).
+ *
+ * Правила с явным `PICKED { is }` — это окно вариантов свойства, его считает `optionWorth`; правила без
+ * ссылки на `$picked` (окно выбирает цель для чего-то другого) сюда не входят: у них своя цена, которую
+ * окно уже учитывает через выбор цели. `side` — чья сторона у выбранного бойца (`self` — свой).
+ */
+export const pickedCandidateWorth = (source, { side = 'self', context = null } = {}) => {
+  let value = 0;
+  let cost = 0;
+  let known = false;
+
+  for (const rule of source?.rules ?? []) {
+    if (rule?.moment !== 'picked') continue;
+    if (pickedOptions(rule).length > 0) continue;
+    if (!JSON.stringify(rule.then ?? []).includes('$picked')) continue;
+    const worth = listWorth(rule.then, { ...varSides(rule), picked: side }, context);
+    value += worth.value;
+    cost += worth.cost;
+    if (worth.value || worth.cost) known = true;
+  }
+
+  return { value, cost, known };
+};
+
+/**
  * Сила карты в бою: число карты (`value`), а не усиление (`bonus`). Усиление — это топливо, оно
  * считается отдельно (`cardCostWeight`), поэтому в бою карты сравниваются по числу.
  */
@@ -367,7 +395,7 @@ const selfDamageToGroup = (card, group) => {
 /**
  * Сбудется ли гибель от этой карты (`DEATH { group, source }`, момент `lost`). Условие проверяется не
  * фактом (гибели ещё нет), а арифметикой: у моей группы должен быть боец, которому урона этой карты
- * хватает, чтобы умереть. Так «Жертва» (4, бонус 3) обещает +1 действие только при вороне с 1 hp.
+ * хватает, чтобы умереть. Так «Холодный расчёт» (4, бонус 3) обещает +1 действие только при вороне с 1 hp.
  */
 const deathPromised = (state, playerId, card, params) => {
   const group = String(params?.group ?? '');
@@ -475,7 +503,7 @@ const conditionsFor = (
         }
         continue;
       }
-      // гибель бойца от **этой же** карты («Жертва»: «если она погибает от этого эффекта — получите
+      // гибель бойца от **этой же** карты («Холодный расчёт»: «если она погибает от этого эффекта — получите
       // действие»): проверяется по остатку здоровья группы и урону, который карта ей наносит
       if (String(fact?.fact) === 'DEATH') {
         const params = fact.params ?? {};
@@ -507,7 +535,8 @@ const conditionsFor = (
         else if (isOpponent(side)) {
           // `bonusValue` — исход распределения (`counting.js: bonusOutcomes`): весы Анубиса считают обе
           // половины по своим исходам, а не по одному среднему числу
-          value = bonusValue == null ? expectedBonus(state, playerId) : Math.max(0, num(bonusValue));
+          value =
+            bonusValue == null ? expectedBonus(state, playerId) : Math.max(0, num(bonusValue));
         }
         if (value == null || !withinBounds(params, value, bound)) {
           usable = false;
@@ -653,8 +682,8 @@ const movementPassWorth = (action, state, playerId, card) => {
   const damage = num(action.damageOnPass);
   if (!(damage > 0)) return 0;
   const budget = Math.max(1, num(action.budget) || 1);
-  const mine = ((state?.players ?? []).find(player => String(player.id) === String(playerId))
-    ?.fighters ?? []
+  const mine = (
+    (state?.players ?? []).find(player => String(player.id) === String(playerId))?.fighters ?? []
   ).filter(
     fighter =>
       (Number(fighter.currentHp) || 0) > 0 &&
@@ -722,7 +751,7 @@ const pickedSteps = (rule, engine) => {
 /**
  * **Ветка `picked`** (`.docs/bot-strategies.md`, «Ветка picked: урон, толчок, выбор варианта»). У эффектной
  * карты польза часто живёт не в правиле `effect` (оно только открывает окно), а в правилах `picked`:
- * «Ожог» (2 урона и толчок), «Три обещания» (лечение, добор или шаг с лавой), «Смена караула». Обещание
+ * «Ожог» (2 урона и толчок), «Три обещания» (лечение, добор или шаг с лавой), «Распутье». Обещание
  * видело у них ноль, хотя карта без этих правил не играется. Берётся **лучший** вариант: карту играют
  * ради него, а какой из вариантов выбрать, решает то же окно.
  */
@@ -862,8 +891,7 @@ export const cardPromise = (
   const outcomesOf = rule => {
     if (!(gene('scales', 1) > 0)) return [{ chance: 1, bonus: null }];
     const estimated = (rule?.when ?? []).some(
-      fact =>
-        String(fact?.fact) === 'COMBAT' && estimatedBonusSide(fact?.params) === 'opponent',
+      fact => String(fact?.fact) === 'COMBAT' && estimatedBonusSide(fact?.params) === 'opponent',
     );
 
     return estimated ? bonusOutcomes(state, playerId) : [{ chance: 1, bonus: null }];

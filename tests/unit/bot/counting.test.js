@@ -19,7 +19,7 @@ import { card as fixtureCard, createState, player } from '../../fixtures/state.j
  * (проекция отдаёт его только владельцу карты, значит и бот его читать не вправе).
  */
 const PAIRS = [
-  { heroA: 'tesla', heroB: 'anubis' },
+  { heroA: 'dorothy', heroB: 'anubis' },
   { heroA: 'snow-queen', heroB: 'medusa' },
   { heroA: 'ifrit', heroB: 'dorothy' },
 ];
@@ -142,7 +142,6 @@ describe('подсчёт карт', () => {
 
 describe('честность защиты', () => {
   it('подмена скрытого числа атаки не меняет выбор защитника', () => {
-
     const windows = [];
 
     sweep(({ state, playerId }) => {
@@ -176,7 +175,7 @@ describe('честность защиты', () => {
  * «у него есть отмена» и среднее усиление его карты.
  */
 describe('отмены и скрытые числа по остатку колоды', () => {
-  /** Соперник-Анубис: карты-отмены у него — «Врата» (две копии). */
+  /** Соперник-Анубис: карты-отмены у него — «Врата Дуата» (две копии). */
   const stateOf = ({ hand = 4, discarded = [], heroId = 'anubis' } = {}) => {
     const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
     const rival = player(state, '1');
@@ -191,9 +190,9 @@ describe('отмены и скрытые числа по остатку коло
   };
 
   it('карты-отмены берутся из контента: у каждого героя свой список', () => {
-    // «Врата» Анубиса, «Ловкость рук» Дороти (бывший общий «Обманный маневр»), «Трещина» Снежной
+    // «Врата Дуата» Анубиса, «Ловкость рук» Дороти (бывший общий «Обманный маневр»), «Искажение истины» Снежной
     expect([...cancelCardIds('anubis')]).toEqual(['anubis_05']);
-    expect([...cancelCardIds('dorothy')]).toEqual(['dorothy_14']);
+    expect([...cancelCardIds('dorothy')]).toEqual(['dorothy_12']);
     expect([...cancelCardIds('snow-queen')]).toEqual(['snow-queen_10']);
   });
 

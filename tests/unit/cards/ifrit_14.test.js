@@ -4,7 +4,7 @@ import { runAction } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_15');
+const card = ifritCards.find(entry => entry.id === 'ifrit_14');
 
 /** Линия 1—2—3: Бета бьёт Ифрита с 3, Ифрит стоит на 2 (стихию задаёт тест). */
 const lineMap = terrain => ({
@@ -63,7 +63,7 @@ const buildState = ({ terrain = 'lava', betaRange = 1, attackValue = 4 } = {}) =
         'Ифрит',
         1,
         [unit('ifrit', 2, 14, { attackRange: 3 })],
-        [{ ...card, instanceId: 'ifrit_15_1' }],
+        [{ ...card, instanceId: 'ifrit_14_1' }],
       ),
       slot(
         '1',
@@ -80,13 +80,13 @@ const buildState = ({ terrain = 'lava', betaRange = 1, attackValue = 4 } = {}) =
 const openBattle = state =>
   runAction(state, { type: 'PICK', kind: 'card', id: 'beta_atk_1', playerId: '1' });
 
-const defend = (state, cardId = 'ifrit_15_1') =>
+const defend = (state, cardId = 'ifrit_14_1') =>
   runAction(state, { type: 'PICK', kind: 'card', id: cardId, playerId: '0' });
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_15 «Искры»', () => {
+describe('карта ifrit_14 «Мстительный джинн»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['duringCombat', 'afterCombat']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
@@ -168,7 +168,7 @@ describe('карта ifrit_15 «Искры»', () => {
           'Ифрит',
           1,
           [unit('ifrit', 2, 14, { attackRange: 3 })],
-          [{ ...card, instanceId: 'ifrit_15_1' }],
+          [{ ...card, instanceId: 'ifrit_14_1' }],
         ),
         slot('1', 'Бета', 2, [unit('beta', 3, 14, { attackRange: 1 })]),
       ],
@@ -178,7 +178,7 @@ describe('карта ifrit_15 «Искры»', () => {
     const opened = runAction(state, {
       type: 'PICK',
       kind: 'card',
-      id: 'ifrit_15_1',
+      id: 'ifrit_14_1',
       playerId: '0',
     });
     // карт у Беты нет — защита закрывается общей кнопкой

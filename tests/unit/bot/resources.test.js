@@ -24,13 +24,16 @@ const stateOf = (mineHero, otherHero) => {
   return state;
 };
 
-const setCoils = (state, count, stateName = 'active', playerId = '0') => {
+const setItems = (state, count, { id, group, stateName = 'active', playerId = '0' }) => {
   player(state, playerId).items = Array.from({ length: count }, (_, index) => ({
-    id: `coil_${index + 1}`,
-    group: 'coil',
+    id: `${id}_${index + 1}`,
+    group,
     state: stateName,
   }));
 };
+
+const shroud = (state, count, stateName, playerId) =>
+  setItems(state, count, { id: 'shroud', group: 'shroud', stateName, playerId });
 
 const shardCards = (count, tag) =>
   Array.from({ length: count }, (_, index) =>
@@ -39,13 +42,6 @@ const shardCards = (count, tag) =>
 
 describe('ресурс героя из пака', () => {
   it('порог и готовое состояние берутся из правил героя', () => {
-    // «обе катушки активны» — порог 2, готовое состояние active
-    expect(resourceSpec('tesla')).toMatchObject({
-      kind: 'item',
-      group: 'coil',
-      state: 'active',
-      need: 2,
-    });
     // пелена: порог 1, а готовым считается active, а не стартовое inactive
     expect(resourceSpec('anubis')).toMatchObject({
       kind: 'item',
@@ -71,21 +67,15 @@ describe('ресурс героя из пака', () => {
 });
 
 describe('готовность ресурса', () => {
-  it('катушки: одна активна — половина, обе — механика включена', () => {
-    const state = stateOf('tesla', 'dorothy');
-    const tesla = player(state, '0');
+  it('пелена: копия без `active` — пусто, одна активная — механика включена', () => {
+    const state = stateOf('anubis', 'dorothy');
+    const anubis = player(state, '0');
 
-    setCoils(state, 2, 'inactive');
-    expect(resourceProgress(resourceOf(tesla))).toBe(0);
+    shroud(state, 1, 'inactive');
+    expect(resourceProgress(resourceOf(anubis))).toBe(0);
 
-    setCoils(state, 1, 'active');
-    const half = resourceOf(tesla);
-    expect(half.ready).toBe(1);
-    expect(resourceProgress(half)).toBe(0.5);
-    expect(resourceReady(half)).toBe(0);
-
-    setCoils(state, 2, 'active');
-    const full = resourceOf(tesla);
+    shroud(state, 1, 'active');
+    const full = resourceOf(anubis);
     expect(resourceProgress(full)).toBe(1);
     expect(resourceReady(full)).toBe(1);
   });
@@ -127,13 +117,13 @@ describe('готовность ресурса', () => {
 
 describe('топливо в руке', () => {
   it('считаются карты пака, которые ресурс двигают, а не вся рука', () => {
-    const state = stateOf('tesla', 'dorothy');
-    const tesla = player(state, '0');
-    const fuels = [...resourceSpec('tesla').fuel];
+    const state = stateOf('anubis', 'dorothy');
+    const anubis = player(state, '0');
+    const fuels = [...resourceSpec('anubis').fuel];
     expect(fuels.length).toBeGreaterThan(0);
 
-    tesla.hand.cards = [card({ id: fuels[0] }), card({ id: 'not_a_tesla_card' })];
-    expect(resourceOf(tesla).fuel).toBe(1);
+    anubis.hand.cards = [card({ id: fuels[0] }), card({ id: 'not_anubis_card' })];
+    expect(resourceOf(anubis).fuel).toBe(1);
   });
 
   it('у Снежной королевы топливо — карты с меткой осколка', () => {
@@ -151,19 +141,20 @@ describe('признаки ресурса в оценке', () => {
   const indexOf = name => featureNames.indexOf(name);
 
   it('признаки считаются в разнице «наше минус их»', () => {
-    const state = stateOf('tesla', 'snow-queen');
-    setCoils(state, 2, 'active'); // моя механика включена, у неё осколков нет
+    // осколки — ресурс не хрупкий (`fragileMechanic`), поэтому признаки считаются по прогрессу
+    const state = stateOf('snow-queen', 'snow-queen');
+    player(state, '0').discard.cards = shardCards(5, true); // моя механика включена, у неё осколков нет
 
     const mine = featuresOf(state, '0');
     expect(mine[indexOf('resource')]).toBe(1);
     expect(mine[indexOf('resourceOn')]).toBe(1);
 
     // обе механики включены — по ресурсу паритет, а не перевес
-    player(state, '1').discard.cards = shardCards(6, true);
+    player(state, '1').discard.cards = shardCards(5, true);
     expect(featuresOf(state, '0')[indexOf('resource')]).toBe(0);
 
     // её режим работает, мой нет: с моей стороны признак идёт в минус, с её — в плюс
-    player(state, '0').items = [];
+    player(state, '0').discard.cards = [];
     expect(featuresOf(state, '0')[indexOf('resourceOn')]).toBe(-1);
     expect(featuresOf(state, '1')[indexOf('resourceOn')]).toBe(1);
     expect(featuresOf(state, '0')[indexOf('resource')]).toBe(-1);
@@ -180,27 +171,29 @@ describe('признаки ресурса в оценке', () => {
   it('в настоящих партиях ресурс героя двигается и порог включается', () => {
     const seen = new Map();
 
-    for (const heroId of ['tesla', 'snow-queen']) {
+    for (const heroId of ['snow-queen']) {
       const values = new Set();
-      playDuel({
-        seed: 7,
-        heroA: heroId,
-        heroB: 'dorothy',
-        policy: 'greedy',
-        onStep: ({ state, playerId }) => {
-          if (String(playerId) !== heroId) return;
-          const resource = resourceOf(player(state, heroId));
-          values.add(`${resource.ready}/${resource.need}/${resourceReady(resource)}`);
-        },
-      });
+      for (const seed of [1, 3, 7, 11, 21]) {
+        playDuel({
+          seed,
+          heroA: heroId,
+          heroB: 'dorothy',
+          policy: 'greedy',
+          onStep: ({ state, playerId }) => {
+            if (String(playerId) !== heroId) return;
+            const resource = resourceOf(player(state, heroId));
+            values.add(`${resource.ready}/${resource.need}/${resourceReady(resource)}`);
+          },
+        });
+      }
       seen.set(heroId, values);
     }
 
-    // ресурс не константа: у Теслы катушки заряжаются и тратятся, у Снежной королевы копятся осколки
+    // ресурс не константа: осколки копятся шаг за шагом
     for (const [heroId, values] of seen) {
       expect(values.size, heroId).toBeGreaterThan(1);
     }
-    // порог механики в партии действительно достигается (у Теслы — обе катушки активны)
-    expect([...seen.get('tesla')].some(value => value.endsWith('/1'))).toBe(true);
-  });
+    // порог механики в партии действительно достигается
+    expect([...seen.get('snow-queen')].some(value => value.endsWith('/1'))).toBe(true);
+  }, 30000);
 });

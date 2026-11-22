@@ -16,7 +16,7 @@ vi.mock('~/composables/game/useGameView.js', async () => {
   const { runAction } = await import('#shared/publicApi.js');
 
   const hostState = ref(null);
-  const view = ref({ settings: { heroes: [{ heroId: 'tesla', control: 'ai' }] } });
+  const view = ref({ settings: { heroes: [{ heroId: 'anubis', control: 'ai' }] } });
   const sendAction = vi.fn(async action => {
     hostState.value = runAction(hostState.value, action);
     return hostState.value;

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import medusa from '../../../server/content/heroes/medusa/index.js';
 import medusaCards from '../../../server/content/heroes/medusa/cards.js';
-import tesla from '../../../server/content/heroes/tesla/index.js';
-import teslaCards from '../../../server/content/heroes/tesla/cards.js';
 
 /**
  * Формулировки из оригинальной локализации Unmatched: свои карты мы пишем так, чтобы смысл
@@ -56,12 +54,10 @@ const optionTexts = card => (card.options ?? []).map(option => option.text);
 /** Все тексты, которые видит игрок: тексты карт, варианты свойств и способности героев. */
 const playerTexts = [
   ...medusaCards.flatMap(card => [card.text, ...optionTexts(card)]),
-  ...teslaCards.flatMap(card => [card.text, ...optionTexts(card)]),
   medusa.skill.text,
-  tesla.skill.text,
 ];
 
-const allCards = [...medusaCards, ...teslaCards];
+const allCards = [...medusaCards];
 
 describe('тексты карт: свои формулировки', () => {
   it('нет дословных фраз оригинала — ни в текстах, ни в вариантах свойств', () => {

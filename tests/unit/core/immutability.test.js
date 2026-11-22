@@ -36,10 +36,10 @@ const firstDiff = (before, after, path = 'state') => {
 };
 
 const MATCHUPS = [
-  ['medusa', 'tesla'],
+  ['medusa', 'anubis'],
   ['anubis', 'ifrit'],
   ['dorothy', 'snow-queen'],
-  ['ifrit', 'tesla'],
+  ['ifrit', 'medusa'],
 ];
 const SEED_COUNT = Number(process.env.IMMUTABLE_SEEDS) || 5;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);

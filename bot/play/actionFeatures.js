@@ -1,16 +1,17 @@
 /**
  * Геометрия поля для решений бота: расстояния по клеткам, расстояния **с занятостью** (сквозь врага не
- * пройти), ценность клетки как перекрытия пути к своему герою (`guardValue`) и подставы под удар
- * (`exposureValue`). Считается это на перечислении вариантов (`bot/play/decide.js`) и в оценке листа
- * (`bot/play/search.js`), поэтому BFS и кэши живут здесь: обход 112 клеток на каждый вариант и каждое
- * доигрывание стоил бы дороже самой игры.
+ * пройти), ценность клетки как перекрытия пути к своему герою (`guardValue`), перекрытие подходов на
+ * расстановке (`placementGuardValue`) и подстава под удар (`exposureValue`). Считается это на перечислении
+ * вариантов (`bot/play/decide.js`) и в оценке листа (`bot/play/search.js`), поэтому BFS и кэши живут здесь:
+ * обход 112 клеток на каждый вариант и каждое доигрывание стоил бы дороже самой игры.
  *
  * Вектор признаков варианта хода (`ACTION_FEATURES` = 23 числа) удалён вместе с учеником
  * (`qvalue`/`qprior`, §64) — ни политика, ни поиск его не читали, он оставался входом снятой модели.
  */
+import { numberedCellId } from '#shared/helpers/placement.js';
+
 export const playerOf = (state, playerId) =>
   (state.players ?? []).find(player => String(player.id) === String(playerId)) ?? null;
-
 /**
  * Индекс «id клетки → клетка» по массиву карты: один раз на партию, а не на каждый обход (§48).
  * Ключ — сам массив `state.map.nodes`, который форк состояния переиспользует, поэтому `WeakMap` не копит
@@ -252,6 +253,65 @@ const guardValueOf = (state, playerId, cellId, skip) => {
 };
 
 /**
+ * Перекрытие пути **на расстановке**: чужих бойцов на поле ещё нет, поэтому подходы считаются от
+ * **номерных клеток** мест (там враг и появится), а цель — моя номерная клетка. Раньше расстановка всем
+ * клеткам давала один вес, и тела вставали где попало: духи Ифрита перекрывали пустой угол области, а
+ * единственный проход к герою оставался свободным (наблюдение владельца, партия `game_mwrr752u_wu47pm`).
+ * Возвращает 0…1 — средний прирост пути по врагам.
+ */
+const placementCache = new WeakMap();
+
+export const placementGuardValue = (state, playerId, cellId) => {
+  if (cellId == null) return 0;
+  let perState = placementCache.get(state);
+  if (perState == null) {
+    perState = new Map();
+    placementCache.set(state, perState);
+  }
+  const cacheKey = `${playerId}|${cellId}`;
+  const cached = perState.get(cacheKey);
+  if (cached != null) return cached;
+
+  const value = placementGuardOf(state, playerId, cellId);
+  perState.set(cacheKey, value);
+
+  return value;
+};
+
+const placementGuardOf = (state, playerId, cellId) => {
+  const goal = numberedCellId(state, playerId);
+  const mine = playerOf(state, playerId);
+  const myHero = (mine?.fighters ?? []).find(fighter => fighter.type === 'hero');
+  const target = goal ?? myHero?.currentPosition ?? null;
+  if (target == null) return 0;
+  const goalCell = String(target);
+  if (String(cellId) === goalCell) return 0;
+
+  let gain = 0;
+  let foes = 0;
+  for (const player of state.players ?? []) {
+    if (String(player.id) === String(playerId)) continue;
+    if (mine?.team != null && player.team != null && String(player.team) === String(mine.team)) {
+      continue;
+    }
+    const start = numberedCellId(state, player.id);
+    if (start == null) continue;
+    foes += 1;
+    const before =
+      blockedDistances(state, start, { viewerId: player.id, goal: goalCell }).get(goalCell) ?? 8;
+    const after =
+      blockedDistances(state, start, {
+        viewerId: player.id,
+        goal: goalCell,
+        extra: { cellId, playerId },
+      }).get(goalCell) ?? 8;
+    gain += Math.max(0, Math.min(3, after - before)) / 3;
+  }
+
+  return foes === 0 ? 0 : gain / foes;
+};
+
+/**
  * Насколько клетка подставляется под чужой удар: сколько чужих бойцов достают её своей дальностью.
  * Бойцу с малым здоровьем стоять под тремя стволами незачем — это подарок, а не блокер.
  */
@@ -317,7 +377,8 @@ export const foeRoomValue = (state, playerId, cellId = null, { skip = null } = {
   const nodes = nodeIndex(state.map?.nodes);
   const node = nodes.get(String(foe.fighter.currentPosition));
   const occupied = fighterCells(state, { skip });
-  if (cellId != null) occupied.set(String(cellId), { playerId: String(playerId), type: 'assistant' });
+  if (cellId != null)
+    occupied.set(String(cellId), { playerId: String(playerId), type: 'assistant' });
 
   return (node?.neighbors ?? []).filter(cell => !occupied.has(String(cell))).length;
 };

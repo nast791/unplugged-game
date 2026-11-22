@@ -35,7 +35,7 @@ import { cellDistances } from './actionFeatures.js';
  *
  * **Покой, чужая рука, помощники и заморозка (§20).** Четыре признака по инвентарю условий всех шести
  * паков: не двигался ли мой герой (`movedThisTurn` — условие «Погребального звона», «Суда молчит»,
- * «Наотмашь»), запас чужой руки (её размер, а не разница), здоровье помощников отдельно от героя
+ * «Слепая ярость»), запас чужой руки (её размер, а не разница), здоровье помощников отдельно от героя
  * (у Ифрита духи — двигатель, у Анубиса Амат — расход) и заморозка (`SET_STATUS` Снежной королевы).
  * **Механики карт, которых не было в признаках (m02640).** Аудит всех паков показал, из чего вообще
  * состоят свойства: битва (`COMBAT`), окна выбора (`PICKED`), предметы-состояния (`ITEMS`), группы бойцов,
@@ -43,8 +43,8 @@ import { cellDistances } from './actionFeatures.js';
  * `reach`/`adjacentFoes`/`room`, `freeTerrain`, `assistants`/`lostAssistants`/`reviveReady`,
  * `handBonus`/`handTagged`, `rivalLimit`, `actionsLeft`.
  *
- * **Ступени ресурса (m03187).** У Снежной королевы осколки включаются ступенями 4/5/6, у Теслы варианты
- * 5/7: лист читал только верхний порог умения и не видел, что до следующей ступени один осколок. Признаки
+ * **Ступени ресурса (m03187).** У Снежной королевы осколки включаются ступенями 4/5/6: лист читал только
+ * верхний порог умения и не видел, что до следующей ступени один осколок. Признаки
  * `resourceStep` (расстояние до ближайшей непройденной ступени) и `resourceShare` (доля верхней) считаются
  * по порогам **карт** пака (`bot/play/resources.js: resourceSteps`).
  *
@@ -108,7 +108,7 @@ const assistantsHp = player =>
 
 /**
  * Мой герой ещё не двигался в этом ходу (`movedThisTurn` снимает начало хода). Флаг читают карты
- * («Погребальный звон» — 6, «Наотмашь» — 5), поэтому оценка обязана его видеть. Считается только своя
+ * («Погребальный звон» — 6, «Слепая ярость» — 5), поэтому оценка обязана его видеть. Считается только своя
  * сторона: в чужой ход флаг у обоих снят, и разница ничего не значила бы.
  */
 export const stillHero = player => {
@@ -176,11 +176,15 @@ const onOwnTerrain = (state, player) => {
 /** Чужие бойцы на МОЕЙ стихии: чужая фигура в моей зоне — потеря контроля над полем. */
 const onMyTerrain = (state, me, others) => {
   const affinity = affinityOf(me);
-  return sum(others, player =>
-    (player?.fighters ?? []).filter(fighter => {
-      if ((Number(fighter.currentHp) || 0) <= 0 || fighter.currentPosition == null) return false;
-      return cellTerrainList(state, fighter.currentPosition).some(terrain => affinity.has(terrain));
-    }).length,
+  return sum(
+    others,
+    player =>
+      (player?.fighters ?? []).filter(fighter => {
+        if ((Number(fighter.currentHp) || 0) <= 0 || fighter.currentPosition == null) return false;
+        return cellTerrainList(state, fighter.currentPosition).some(terrain =>
+          affinity.has(terrain),
+        );
+      }).length,
   );
 };
 
@@ -228,9 +232,8 @@ const foesAdjacent = (state, me, others) => {
   const hero = heroFighter(me);
   if (hero == null) return 0;
   const distances = cellDistances(state, hero.currentPosition);
-  return foeFighters(others).filter(
-    foe => (distances.get(String(foe.currentPosition)) ?? 6) === 1,
-  ).length;
+  return foeFighters(others).filter(foe => (distances.get(String(foe.currentPosition)) ?? 6) === 1)
+    .length;
 };
 
 /** Свободные клетки рядом с моим героем: теснота запирает шаг и окна перемещения. */
@@ -535,7 +538,7 @@ export const featuresOf = (state, viewerId) => {
     diff(handBonus) / 10,
     diff(handTagged) / 5,
     diff(player => Number(player.handLimit ?? limit)) / limit,
-    (Number(state.turn?.actionsLeft ?? 0) / Math.max(1, Number(state.turn?.actionsTotal ?? 1))),
+    Number(state.turn?.actionsLeft ?? 0) / Math.max(1, Number(state.turn?.actionsTotal ?? 1)),
     // сроки: временная стихия и статусы считаются отдельно от постоянных — они «на ход», а не позиция
     diff(player => onTemporaryTerrain(state, player)) / 2,
     -sum(others, player => onTemporaryTerrain(state, player)) / 2,
@@ -604,4 +607,3 @@ export const scoreOf = (state, viewerId, weights = defaultWeights) => {
 
   return clamp(Math.tanh(total / scaleOf(weights)));
 };
-

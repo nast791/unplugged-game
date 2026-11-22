@@ -139,7 +139,6 @@ const FACES = {
   'ash': 'lucide:cloud',
   'medusa': 'lucide:eye',
   'harpies': 'lucide:feather',
-  'tesla': 'lucide:zap',
   'snow-queen': 'lucide:snowflake',
   'crow': 'lucide:bird',
 };

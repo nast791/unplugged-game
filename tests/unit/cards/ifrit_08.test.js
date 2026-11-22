@@ -124,7 +124,7 @@ const nodeOf = (state, cellId) => state.map.nodes.find(node => String(node.id) =
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_08 «Стена огня»', () => {
+describe('карта ifrit_08 «Выжженная земля»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules).toHaveLength(2);
     for (const rule of card.rules) {

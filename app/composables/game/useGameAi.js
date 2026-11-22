@@ -10,6 +10,15 @@ export const AI_TIME_MS = TIMEOUTS.aiThink;
 export const AI_PAUSE_MS = ANIMATION_DURATIONS.aiPause;
 export const AI_MAX_STEPS = LIMITS.aiMaxSteps;
 
+/**
+ * Сколько ещё окно битвы должно висеть, чтобы его успели прочитать (мс): компьютер закрывает бой своим
+ * `UI_CLOSE_BATTLE` и раньше, чем через `TIMEOUTS.botBattleRead` с момента показа, не жмёт. Иначе бой
+ * ботов мелькал, и раскрытые карты прочитать было нельзя (замечание владельца, партия
+ * `game_mwrtj2an_lexnri`).
+ */
+export const battleReadLeft = (shownAt, now = Date.now(), readMs = TIMEOUTS.botBattleRead) =>
+  shownAt == null ? 0 : Math.max(0, readMs - (now - shownAt));
+
 let botPromise = null;
 
 export const loadBot = () => {
@@ -93,6 +102,17 @@ export const useGameAi = () => {
   const aiIterations = ref(0);
   const aiError = ref('');
   let running = false;
+  // Когда итог битвы появился на экране: компьютер не закрывает бой раньше `botBattleRead`, иначе окно
+  // мелькало и прочитать раскрытые карты было нельзя (замечание владельца, партия `game_mwrtj2an_lexnri`)
+  let battleShownAt = null;
+
+  watch(
+    () => hostState.value?.awaitingBattleClose ?? null,
+    pending => {
+      battleShownAt = pending == null ? null : Date.now();
+    },
+    { immediate: true },
+  );
 
   const aiSeats = computed(() =>
     (view.value?.settings?.heroes ?? [])
@@ -111,6 +131,11 @@ export const useGameAi = () => {
         hostState.value,
         async move => {
           await waitForBattleResult();
+          // бой закрывает компьютер: сначала даём дочитать окно, потом жмём «Закрыть»
+          if (String(move.action?.type) === 'UI_CLOSE_BATTLE') {
+            const left = battleReadLeft(battleShownAt);
+            if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
+          }
           await sendAction({ ...move.action, playerId: move.playerId });
           await nextTick();
           return hostState.value;

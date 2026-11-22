@@ -19,7 +19,7 @@ const create = () => {
       mode: 'hotseat',
       heroes: [
         { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-        { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+        { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
       ],
     },
     { testId: 'action_counter', testSeed: 5 },
@@ -50,9 +50,12 @@ const placeAll = (state, playerId) => {
   return run;
 };
 
-/** Начало хода Медузы: расстановка пройдена, открыт выбор действия на 2/2. */
+/** Начало хода Медузы: расстановка пройдена обеими сторонами, открыт выбор действия на 2/2. */
 const turnOfMedusa = () => {
-  let run = runAction(placeAll(create(), 'medusa'), { type: 'UI_OK', playerId: 'medusa' });
+  let run = placeAll(placeAll(create(), 'medusa'), 'dorothy');
+  for (const playerId of ['medusa', 'dorothy']) {
+    run = runAction(run, { type: 'UI_OK', playerId });
+  }
   for (let i = 0; i < 4 && runUi(run, 'medusa').phase !== 'choose'; i += 1) {
     run = runAction(run, { type: 'UI_OK', playerId: 'medusa' });
   }
@@ -83,9 +86,9 @@ describe('счётчик действий: списание видно посл�
   it('чужой смотрит тот же счётчик: перемещение скрыто, компенсация нет', () => {
     const moving = runAction(turnOfMedusa(), { type: 'PICK', kind: 'deck', playerId: 'medusa' });
 
-    expect(view(moving, 'tesla').movement).toBeNull();
-    expect(view(moving, 'tesla').actionsPending).toBe(1);
-    expect(shownActions(moving, 'tesla')).toBe(2);
+    expect(view(moving, 'dorothy').movement).toBeNull();
+    expect(view(moving, 'dorothy').actionsPending).toBe(1);
+    expect(shownActions(moving, 'dorothy')).toBe(2);
   });
 
   it('признак незаконченного действия: обычное перемещение да, от эффекта — нет', () => {

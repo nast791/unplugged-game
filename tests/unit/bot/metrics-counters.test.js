@@ -202,9 +202,9 @@ describe('метрики: сводка и профиль', () => {
   });
 
   it('состав колоды берётся из пака', () => {
-    const deck = deckProfile('tesla');
+    const deck = deckProfile('ifrit');
 
-    expect(deck.cards).toBe(deckSize('tesla'));
+    expect(deck.cards).toBe(deckSize('ifrit'));
     expect(deck.types.attack).toBeGreaterThan(0);
     expect(deck.assistants.hp).toBeGreaterThanOrEqual(0);
   });

@@ -28,7 +28,7 @@ description: Новый герой целиком: роль и числа, ум�
 
 ## Что смотреть в проекте
 
-- Живые паки: `server/content/heroes/{anubis,dorothy,ifrit,medusa,snow-queen,tesla}/` — `index.js` с предметами, метками (`tags`), стихиями и `skill`, `cards.js`, `passport.md`.
+- Живые паки: `server/content/heroes/{anubis,dorothy,ifrit,medusa,snow-queen}/` — `index.js` с предметами, метками (`tags`), стихиями и `skill`, `cards.js`, `passport.md`.
 - Реестр контента — `server/content/index.js`; сводка героя (`buildHeroSummary`) — `server/builders.js`.
 - Стражи контента в `tests/unit/content/`: `deck-size` (30 копий), `card-names`, `card-types`, `deck-bonus`, `hero-affinity`, `hero-tags`, `hero-images`, `hero-summary`.
 - Что движок умеет выразить в картах — `.docs/card-capabilities.md`. Колода собирается **только своими
@@ -41,7 +41,7 @@ node node_modules\vitest\vitest.mjs run tests/unit/cards/<герой>_01.test.js
 node node_modules\vitest\vitest.mjs run tests/unit/skills/<герой>.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/content/ --pool=threads
 node tests/support/deck-stats.mjs
-node bot/tools/run.js --seeds=200 --heroes=<id>,tesla
+node bot/tools/run.js --seeds=200 --heroes=<id>,medusa
 node bot/tools/hotseat.js --games=200
 ```
 

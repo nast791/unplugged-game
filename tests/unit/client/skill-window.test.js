@@ -94,10 +94,10 @@ const players = () => [
     lost: [],
   },
   {
-    id: 'tesla',
-    name: 'Тесла',
+    id: 'dorothy',
+    name: 'Дороти',
     color: '#EF4444',
-    skill: { id: 'tesla_skill', title: 'Мастерство катушек' },
+    skill: { id: 'dorothy_skill', title: 'Серебряные башмачки' },
     fighters: [],
     hand: { cards: [] },
     discard: { cards: [] },
@@ -141,7 +141,7 @@ describe('признак окна умения: источник окна све
     const session = seed({
       targeting: {
         playerId: 'ifrit',
-        source: 'ifrit_14',
+        source: 'ifrit_13',
         kind: 'fighters',
         required: true,
         count: 1,
@@ -150,15 +150,15 @@ describe('признак окна умения: источник окна све
       },
     });
 
-    expect(session.windowSource.value).toBe('ifrit_14');
+    expect(session.windowSource.value).toBe('ifrit_13');
     expect(session.skillWindow.value).toBe(false);
   });
 
-  it('черновик перемещения от умения Теслы — тоже окно умения', () => {
+  it('черновик перемещения от умения Дороти — тоже окно умения', () => {
     const session = seed({
       movement: {
         playerId: 'ifrit',
-        source: 'tesla_skill',
+        source: 'dorothy_skill',
         origins: {},
         moves: [],
         fighters: [],

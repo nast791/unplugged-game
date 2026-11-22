@@ -4,8 +4,8 @@
  * Запуск: `pnpm test:bot`, длинная серия — `pnpm test:bot -- --seeds=2000`.
  *
  * Флаги: `--seeds=2000` сколько партий, `--from=100` с какого сида начать,
- * `--seed=50` разобрать одну партию по сиду, `--heroes=anubis,tesla` — пара героев из контента
- * (по умолчанию эталонная Медуза против Теслы), `--map=generated` — поле (сейчас это единственный
+ * `--seed=50` разобрать одну партию по сиду, `--heroes=anubis,ifrit` — пара героев из контента
+ * (по умолчанию эталонная Медуза против Анубиса), `--map=generated` — поле (сейчас это единственный
  * вариант: фиксированных карт в контенте нет), `--policy=greedy` — политика первого игрока,
  * `--policy-b=random` — второго (по умолчанию та же). Сид воспроизводим: партия повторяется один
  * в один, а в отчёте есть лог последних действий — по нему баг ловится заново.
@@ -47,9 +47,9 @@ const from = numberArg('from', 1);
 const mapId = stringArg('map', 'generated');
 const policy = policyArg('policy', 'random');
 const policyB = stringArg('policy-b') == null ? null : policyArg('policy-b', policy);
-const [heroA, heroB] = (stringArg('heroes', 'medusa,tesla') ?? '').split(',');
+const [heroA, heroB] = (stringArg('heroes', 'medusa,anubis') ?? '').split(',');
 if (!heroA || !heroB) {
-  console.error('--heroes: нужна пара героев, например --heroes=anubis,tesla');
+  console.error('--heroes: нужна пара героев, например --heroes=anubis,ifrit');
   process.exit(1);
 }
 const seeds =

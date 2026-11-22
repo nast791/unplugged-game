@@ -12,8 +12,8 @@ import { card as fixtureCard, createState, fighter, player } from '../../fixture
 
 /**
  * Оценка своих карт и умений: сколько свойство стоит и что даёт. Проверяем на **реальном контенте** —
- * ступени катушек Теслы, пороги и метки Снежной королевы: если числа карты поменяют, тест это увидит.
- * Плюс синтетические правила: так проверены ветки таблицы, которых у героев пула пока нет.
+ * варианты «Трёх обещаний» Ифрита, пороги и метки Снежной королевы: если числа карты поменяют, тест это
+ * увидит. Плюс синтетические правила: так проверены ветки таблицы, которых у героев пула пока нет.
  */
 const worth = (cardId, optionId) => optionWorth(cardById(cardId), optionId);
 
@@ -25,34 +25,20 @@ const card = (then, when = [{ fact: 'PICKED', params: { is: 'pick' } }]) => ({
 });
 
 describe('оценка свойства: контент', () => {
-  it('Тесла: ступень за две катушки дороже, но даёт больше', () => {
-    const one = worth('tesla_02', 'spend1');
-    const two = worth('tesla_02', 'spend2');
-
-    // «деактивируйте 1 катушку и получите 1 действие» против «2 катушки: действие и карта»
-    expect(one).toMatchObject({ value: 3, cost: 1, known: true });
-    expect(two.value).toBeGreaterThan(one.value);
-    expect(two.cost).toBeGreaterThan(one.cost);
+  it('Ифрит: «Три обещания» — добор двух карт дороже лечения и шага', () => {
+    expect(worth('ifrit_11', 'draw')).toMatchObject({ value: 3, cost: 0, known: true });
+    expect(worth('ifrit_11', 'heal')).toMatchObject({ value: 2, cost: 0, known: true });
+    expect(worth('ifrit_11', 'step').value).toBeLessThan(worth('ifrit_11', 'draw').value);
   });
 
-  it('Тесла: отмена свойств карты противника ценнее у ступени за две катушки', () => {
-    // «свойства не действуют» (1 катушка) против того же плюс «значение его карты становится 0»
-    expect(worth('tesla_07', 'resonance2').value).toBeGreaterThan(
-      worth('tesla_07', 'resonance1').value,
-    );
-    expect(worth('tesla_07', 'resonance2').cost).toBeGreaterThan(
-      worth('tesla_07', 'resonance1').cost,
-    );
-  });
-
-  it('Тесла: заряд катушек — польза, разряд с лечением — польза за плату', () => {
-    expect(worth('tesla_01', 'charge')).toMatchObject({ value: 2, cost: 0, known: true });
-    expect(worth('tesla_01', 'discharge')).toMatchObject({ value: 2, cost: 1, known: true });
+  it('Дороти: «Распутье» после битвы — варианты стоят по-разному', () => {
+    expect(worth('dorothy_04', 'heal')).toMatchObject({ value: 2, cost: 0, known: true });
+    expect(worth('dorothy_04', 'push').value).toBeGreaterThan(worth('dorothy_04', 'draw').value);
   });
 
   it('незнакомый вариант не оценивается: политика сыграет его как раньше', () => {
-    expect(worth('tesla_02', 'нет-такого')).toEqual({ value: 0, cost: 0, known: false });
-    expect(optionWorth(null, 'spend1')).toEqual({ value: 0, cost: 0, known: false });
+    expect(worth('ifrit_11', 'нет-такого')).toEqual({ value: 0, cost: 0, known: false });
+    expect(optionWorth(null, 'draw')).toEqual({ value: 0, cost: 0, known: false });
   });
 });
 
@@ -148,9 +134,9 @@ describe('ресурсы героя', () => {
   it('метки карты совпадают с ресурсом героя: у Снежной королевы это осколок', () => {
     expect([...resourceTags('snow-queen')]).toEqual(['shard']);
     expect([...cardTags(cardById('snow-queen_06'))]).toEqual(['shard']);
-    // у Теслы ресурс — катушки-предметы, меток на картах нет
-    expect([...resourceTags('tesla')]).toContain('coil');
-    expect(cardTags(cardById('tesla_02')).size).toBe(0);
+    // у Анубиса ресурс — предмет «пелена», меток на картах нет
+    expect([...resourceTags('anubis')]).toContain('shroud');
+    expect(cardTags(cardById('anubis_01')).size).toBe(0);
   });
 });
 
@@ -169,7 +155,7 @@ describe('обещание карты: условия её же правил', (
   };
   const target = { fighterId: 'beta', playerId: '1' };
 
-  it('Анубис: «Погребальный звон» — 6 в покое и 4 после шага', () => {
+  it('Анубис: «Кара стража» — 6 в покое и 4 после шага', () => {
     const state = stateOf();
     const card = cardById('anubis_01');
     expect(card.value).toBe(4);
@@ -197,7 +183,7 @@ describe('обещание карты: условия её же правил', (
     expect(cardPromise(spell, state, '0').worth).toBe(0);
   });
 
-  it('Анубис: «Песчаная буря» бьёт на 7, если цель стоит на песке', () => {
+  it('Анубис: «Зыбучая западня» бьёт на 7, если цель стоит на песке', () => {
     const state = stateOf();
     state.map.nodes.find(node => node.id === 10).terrain = 'desert';
     const storm = cardById('anubis_02');
@@ -209,10 +195,10 @@ describe('обещание карты: условия её же правил', (
     expect(cardPromise(storm, state, '0', { target }).strength).toBe(5);
   });
 
-  it('Анубис: «Тайна бальзамирования» обещает возврат карты эффекта из сброса', () => {
+  it('Анубис: «Обряд бальзамирования» обещает возврат карты эффекта из сброса', () => {
     const state = stateOf();
     const card = cardById('anubis_07'); // карта без привязки: играется и за Анубиса, и за Амат
-    expect(card.title).toBe('Тайна бальзамирования');
+    expect(card.title).toBe('Обряд бальзамирования');
     expect(card.value).toBe(3);
     // возврат карты из сброса числа боя не меняет: обещание равно напечатанному значению
     expect(cardPromise(card, state, '0').strength).toBe(3);
@@ -225,7 +211,7 @@ describe('обещание карты: условия её же правил', (
     expect(ready.fires).toBeGreaterThan(dry.fires);
   });
 
-  it('чужую карту боя обещание не подглядывает: «Саван» без вскрытия обещает только свой +1', () => {
+  it('чужую карту боя обещание не подглядывает: «Чёрное зеркало» без вскрытия обещает только свой +1', () => {
     const state = stateOf();
     state.combat = {
       stage: 'defense',
@@ -268,7 +254,7 @@ describe('польза эффекта: карта впустую не играе
 
   it('Ифрит: «Пепельный ветер» горит на пепле — без духов шаг длиннее, чем с роем', () => {
     const state = stateOf();
-    const card = cardById('ifrit_11');
+    const card = cardById('ifrit_10');
 
     // духов нет: мёртвых трое, значит «мёртвых + 2» = пять клеток — карта не впустую
     const empty = effectWorth(card, state, '0');
@@ -309,7 +295,7 @@ describe('польза эффекта: карта впустую не играе
 
   it('Ифрит: «Сжечь всех дотла» считает урон по владельцу каждого бойца в радиусе', () => {
     const state = stateOf();
-    const card = cardById('ifrit_14');
+    const card = cardById('ifrit_13');
     // фикстура: свой боец на 9, чужой на 10, герой-Ифрит на 8 — оба в двух шагах
     const worth = effectWorth(card, state, '0');
 
@@ -492,7 +478,7 @@ describe('обещание карты: скрытые числа и отложе
   const target = { fighterId: 'beta', playerId: '1' };
 
   it('Анубис: весы обещают обе половины, взвешивая их вероятностями', () => {
-    // «Врата»: Помилование обнуляет чужую карту (2), Наказание отменяет её свойства (3). Какая половина
+    // «Врата Дуата»: Помилование обнуляет чужую карту (2), Наказание отменяет её свойства (3). Какая половина
     // сработает, зависит от усиления чужой карты, поэтому ценность — между двумя половинами
     const light = cardPromise(cardById('anubis_05'), anubisState('dorothy'), '0', { target });
     const heavy = cardPromise(cardById('anubis_05'), anubisState('anubis'), '0', { target });
@@ -504,7 +490,7 @@ describe('обещание карты: скрытые числа и отложе
     expect(heavy.worth).toBeLessThanOrEqual(3);
   });
 
-  it('Анубис: «Саван» берёт усиление чужой карты из распределения по остатку колоды', () => {
+  it('Анубис: «Чёрное зеркало» берёт усиление чужой карты из распределения по остатку колоды', () => {
     const state = anubisState('anubis');
     const shroud = cardById('anubis_04');
     expect(shroud.value).toBe(0);
@@ -523,7 +509,7 @@ describe('обещание карты: скрытые числа и отложе
     );
   });
 
-  it('Ифрит: ветка `picked` даёт урон и толчок — «Ожог» больше не ноль', () => {
+  it('Ифрит: ветка `picked` даёт урон и толчок — «Вспышка гнева» больше не ноль', () => {
     const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
     const ifrit = player(state, '0');
     ifrit.heroId = 'ifrit';
@@ -532,7 +518,7 @@ describe('обещание карты: скрытые числа и отложе
     const beta = player(state, '1').fighters[0];
     beta.currentPosition = 9;
 
-    const worth = effectWorth(cardById('ifrit_10'), state, '0', { target });
+    const worth = effectWorth(cardById('ifrit_09'), state, '0', { target });
 
     // 2 урона чужому бойцу (2 за hp) плюс сдвиг его до двух клеток
     expect(worth.value).toBeGreaterThanOrEqual(4);
@@ -544,7 +530,7 @@ describe('обещание карты: скрытые числа и отложе
     ifrit.heroId = 'ifrit';
     ifrit.fighters[0].id = 'ifrit';
 
-    expect(effectWorth(cardById('ifrit_12'), state, '0').value).toBeGreaterThanOrEqual(3);
+    expect(effectWorth(cardById('ifrit_11'), state, '0').value).toBeGreaterThanOrEqual(3);
   });
 
   it('номер действия: «Счёт ударов» обещает своё окно, а не чужое', () => {
@@ -560,22 +546,22 @@ describe('обещание карты: скрытые числа и отложе
     // карта объявляется первым действием: окно «второго действия» (spentMin 2) ещё впереди,
     // значит отмена обещается не этой карте — она уходит в `deferred`
     state.turn.actionsLeft = 3;
-    const first = cardPromise(cardById('ifrit_13'), state, '0', { target });
+    const first = cardPromise(cardById('ifrit_12'), state, '0', { target });
     expect(first.deferred).toBeGreaterThan(0);
 
     // объявляется вторым — окно наступило (карта сама тратит действие), обещание принадлежит ей
     state.turn.actionsLeft = 2;
-    const second = cardPromise(cardById('ifrit_13'), state, '0', { target });
+    const second = cardPromise(cardById('ifrit_12'), state, '0', { target });
     expect(second.worth).toBeGreaterThan(first.worth);
     expect(second.deferred).toBe(0);
 
     // третьим действием после шага карта бьёт на 7 (+2 к пятёрке)
     state.turn.actionsLeft = 1;
     ifrit.fighters[0].movedThisTurn = true;
-    expect(cardPromise(cardById('ifrit_13'), state, '0', { target }).strength).toBe(7);
+    expect(cardPromise(cardById('ifrit_12'), state, '0', { target }).strength).toBe(7);
   });
 
-  it('Анубис: «Зал суда» бьёт на число карт эффектов в сбросе — урон переменной', () => {
+  it('Анубис: «Книга мёртвых» бьёт на число карт эффектов в сбросе — урон переменной', () => {
     const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
     const anubis = player(state, '0');
     anubis.heroId = 'anubis';
@@ -600,7 +586,7 @@ describe('обещание карты: скрытые числа и отложе
     expect(effectWorth(hall, state, '0').value).toBe(2);
   });
 
-  it('Снежная королева: «Жертва» обещает действие, только если ворона погибнет', () => {
+  it('Снежная королева: «Холодный расчёт» обещает действие, только если ворона погибнет', () => {
     const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
     const queen = player(state, '0');
     queen.heroId = 'snow-queen';

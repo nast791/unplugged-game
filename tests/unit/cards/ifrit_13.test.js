@@ -4,7 +4,7 @@ import { runAction, runUi } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_14');
+const card = ifritCards.find(entry => entry.id === 'ifrit_13');
 
 /** Линия 1—2—…—8: Ифрит на 4, радиус 2 накрывает 2, 3, 5 и 6. */
 const lineMap = {
@@ -65,7 +65,7 @@ const buildState = ({ ashHp = 3, foeCell = 2, farCell = 7, spiritNear = true } =
         'Ифрит',
         1,
         [unit('ifrit', 4, 14, { attackRange: 2 }), ...(spiritNear ? [spirit(5, ashHp)] : [])],
-        [{ ...card, instanceId: 'ifrit_14_1' }],
+        [{ ...card, instanceId: 'ifrit_13_1' }],
       ),
       slot('1', 'Бета', 2, [unit('beta', foeCell, 13), unit('gamma', farCell, 13)]),
     ],
@@ -74,12 +74,12 @@ const buildState = ({ ashHp = 3, foeCell = 2, farCell = 7, spiritNear = true } =
   });
 
 const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_14_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_13_1', playerId: '0' });
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_14 «Сжечь всех дотла»', () => {
+describe('карта ifrit_13 «Сжечь всех дотла»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect']);
     expect(isMoment(card.rules[0].moment)).toBe(true);
@@ -116,7 +116,7 @@ describe('карта ifrit_14 «Сжечь всех дотла»', () => {
     expect(fighterOf(played, '0', 'ifrit').currentHp).toBe(14);
     // карта эффекта ушла в сброс, действие потрачено
     expect(played.turn.actionsLeft).toBe(1);
-    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_14']);
+    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_13']);
   });
 
   it('свой дух с 2 здоровья погибает и уходит в lost', () => {
@@ -132,14 +132,14 @@ describe('карта ifrit_14 «Сжечь всех дотла»', () => {
     // своих рядом нет, противники на 7 и 8 — это три и четыре шага от Ифрита
     const ui = runUi(state, '0');
 
-    expect(ui.playableCardIds ?? []).not.toContain('ifrit_14_1');
-    expect(ui.disabledCardIds ?? []).toContain('ifrit_14_1');
+    expect(ui.playableCardIds ?? []).not.toContain('ifrit_13_1');
+    expect(ui.disabledCardIds ?? []).toContain('ifrit_13_1');
   });
 
   it('пустой радиус не бьёт ни своих, ни чужих', () => {
     const state = buildState({ foeCell: 7, farCell: 8, spiritNear: false });
 
-    expect(runUi(state, '0').playableCardIds ?? []).not.toContain('ifrit_14_1');
+    expect(runUi(state, '0').playableCardIds ?? []).not.toContain('ifrit_13_1');
     expect(fighterOf(state, '1', 'beta').currentHp).toBe(13);
     expect(fighterOf(state, '1', 'gamma').currentHp).toBe(13);
     expect(fighterOf(state, '0', 'ifrit').currentHp).toBe(14);

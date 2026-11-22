@@ -4,7 +4,7 @@ import { runAction, runUi } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_13');
+const card = ifritCards.find(entry => entry.id === 'ifrit_12');
 
 /** Линия 1—2—3—4: Ифрит на 2, Бета на 3. */
 const lineMap = {
@@ -104,7 +104,7 @@ const buildState = ({
         'Ифрит',
         1,
         [unit('ifrit', 2, 14, { attackRange: 3, startHp: 14, movedThisTurn })],
-        [{ ...card, instanceId: 'ifrit_13_1' }],
+        [{ ...card, instanceId: 'ifrit_12_1' }],
       ),
       slot('1', 'Бета', 2, enemies ?? [unit('beta', 3, 14)], betaHand),
     ],
@@ -114,7 +114,7 @@ const buildState = ({
 
 /** Ифрит объявляет атаку «Счётом ударов» (кандидат один). */
 const attack = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_13_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_12_1', playerId: '0' });
 
 /** Клик по подсветке окна «после битвы»: выбранный боец противника получает 1 урон. */
 const extraHit = (state, fighterId) =>
@@ -164,7 +164,7 @@ const defend = ({ value = 5 } = {}) => {
   return runAction(opened, {
     type: 'PICK',
     kind: 'card',
-    id: 'ifrit_13_1',
+    id: 'ifrit_12_1',
     playerId: '0',
   });
 };
@@ -172,7 +172,7 @@ const defend = ({ value = 5 } = {}) => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_13 «Счёт ударов»', () => {
+describe('карта ifrit_12 «Счёт ударов»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual([
       'duringCombat',
@@ -415,7 +415,7 @@ describe('карта ifrit_13 «Счёт ударов»', () => {
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
     // бой не завис: очередь дошла до закрытия
     expect(after.combat ?? null).toBeNull();
-    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['ifrit_13']);
+    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['ifrit_12']);
   });
 
   it('без второго действия та же условная защита срабатывает: урона меньше', () => {

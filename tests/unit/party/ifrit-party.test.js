@@ -24,20 +24,20 @@ describe('партия с Ифритом', () => {
   it('колода героя сходится в 30 карт и 14 уникальных', () => {
     expect(ifritCards).toHaveLength(14);
     expect(total(ifritCards)).toBe(30);
-    // карта без свойств ровно одна — «Столб огня»
+    // карта без свойств ровно одна — «Чистое пламя»
     expect(ifritCards.filter(card => (card.rules ?? []).length === 0).map(card => card.id)).toEqual(
       ['ifrit_01'],
     );
   });
 
-  it('пак героя: 14 hp, дальность 3, три духа с группой ash', () => {
-    expect(ifrit.heroes[0]).toMatchObject({ id: 'ifrit', hp: 14, move: 2, attackRange: 3 });
+  it('пак героя: 15 hp, дальность 3, три духа с группой ash', () => {
+    expect(ifrit.heroes[0]).toMatchObject({ id: 'ifrit', hp: 15, move: 2, attackRange: 3 });
     expect(ifrit.assistants[0]).toMatchObject({ id: 'ash', count: 3, hp: 1, move: 3 });
   });
 
   it('createGame собирает партию: 30 карт в колоде, четыре бойца, умение на месте', () => {
     const state = createGame(body, { testId: 'ifrit_game', testSeed: 7 });
-    // id игрока в партии — id героя (так же устроены партии Медузы и Теслы)
+    // id игрока в партии — id героя (так же устроены партии Медузы и Анубиса)
     const me = state.players.find(player => String(player.id) === 'ifrit');
 
     expect(zoneCards(me.deck).length + zoneCards(me.hand).length).toBe(30);
@@ -46,8 +46,8 @@ describe('партия с Ифритом', () => {
     expect(me.fighters.map(fighter => fighter.id)).toEqual(['ifrit', 'ash_1', 'ash_2', 'ash_3']);
     expect(me.fighters.filter(fighter => fighter.group === 'ash')).toHaveLength(3);
     expect(me.fighters.find(fighter => fighter.id === 'ifrit')).toMatchObject({
-      currentHp: 14,
-      startHp: 14,
+      currentHp: 15,
+      startHp: 15,
       attackRange: 3,
     });
   });

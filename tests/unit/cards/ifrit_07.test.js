@@ -92,7 +92,7 @@ const fight = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_07 «Пепел в глаза»', () => {
+describe('карта ifrit_07 «Дымная завеса»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules).toHaveLength(1);
     expect(card.rules[0].moment).toBe('immediately');

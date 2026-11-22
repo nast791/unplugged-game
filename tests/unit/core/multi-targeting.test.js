@@ -84,7 +84,7 @@ const state = (card1, enemies = 3) => {
   return createState({
     phase: PHASES.turn,
     map,
-    players: [slot('0', 'Тесла', 1, [unit('tesla', 1, 14)], [card1]), slot('1', 'Враги', 2, units)],
+    players: [slot('0', 'Омега', 1, [unit('omega', 1, 14)], [card1]), slot('1', 'Враги', 2, units)],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
   });
@@ -146,7 +146,7 @@ describe('окно на несколько целей: набор по отме�
   it('дубль, чужой кандидат и перебор отклоняются', () => {
     const opened = play(state(twinCard(2, true)));
 
-    expect(() => pickFighter(opened, 'tesla')).toThrow(/не среди кандидатов/);
+    expect(() => pickFighter(opened, 'omega')).toThrow(/не среди кандидатов/);
     expect(() => pickFighter(opened, 'beta')).not.toThrow();
 
     const marked = pickFighter(opened, 'beta');
@@ -331,7 +331,7 @@ describe('окно на несколько целей, открытое карт
     type: 'attack',
     value: 1,
     bonus: 1,
-    fighter: 'tesla',
+    fighter: 'omega',
     rules: [
       {
         moment: 'duringCombat',
@@ -358,12 +358,12 @@ describe('окно на несколько целей, открытое карт
   const buildCombat = () => {
     const built = state({ ...combatCard }, 2);
     player(built, '0').hand = { visibility: [], cards: [] };
-    player(built, '0').fighters[0].id = 'tesla';
+    player(built, '0').fighters[0].id = 'omega';
     built.combat = {
       stage: 'reveal',
       attackerPlayerId: '0',
       defenderPlayerId: '1',
-      attackerFighterId: 'tesla',
+      attackerFighterId: 'omega',
       targetFighterId: 'beta',
       attackCard: combatCard,
       defenseCard: null,

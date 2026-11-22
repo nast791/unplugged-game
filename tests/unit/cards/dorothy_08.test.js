@@ -68,7 +68,7 @@ const buildState = ({ assistant = false, assistantHp = 2 } = {}) =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Дороти бьёт «Наотмашь»; цель одна, поэтому окна выбора бойца нет, защитник пасует. */
+/** Дороти бьёт «Слепая ярость»; цель одна, поэтому окна выбора бойца нет, защитник пасует. */
 const battle = state => {
   const opened = runAction(state, {
     type: 'PICK',
@@ -82,7 +82,7 @@ const battle = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта dorothy_08 «Наотмашь»', () => {
+describe('карта dorothy_08 «Слепая ярость»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules).toHaveLength(2);
     for (const rule of card.rules) {

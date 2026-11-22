@@ -6,8 +6,8 @@ import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 // «Ловкость рук» и «Дружный отпор» — свои карты Дороти: раньше это были общие «Обманный маневр» и
 // «Залп» из пула (m04728); пул удалён (m04731), колоды собираются только своими картами
-const volley = dorothyCards.find(entry => entry.id === 'dorothy_15');
-const hand = dorothyCards.find(entry => entry.id === 'dorothy_14');
+const volley = dorothyCards.find(entry => entry.id === 'dorothy_13');
+const hand = dorothyCards.find(entry => entry.id === 'dorothy_12');
 
 /** Линия 1—2—3—4—5: 1—3 лёд (область Дороти), 4—5 лава. */
 const lineMap = {
@@ -67,13 +67,7 @@ const volleyState = () =>
     phase: PHASES.turn,
     map: lineMap,
     players: [
-      slot(
-        '0',
-        'Дороти',
-        1,
-        [unit('dorothy', 2, 12)],
-        [{ ...volley, instanceId: 'dorothy_15_1' }],
-      ),
+      slot('0', 'Дороти', 1, [unit('dorothy', 2, 12)], [{ ...volley, instanceId: 'dorothy_13_1' }]),
       slot('1', 'Бета', 2, [
         unit('beta', 3, 13),
         unit('beta_pawn', 1, 5, { type: 'assistant', group: 'beta_pawn' }),
@@ -105,7 +99,7 @@ describe('свои карты Дороти вместо общих (m04728)', ()
     const opened = runAction(volleyState(), {
       type: 'PICK',
       kind: 'card',
-      id: 'dorothy_15_1',
+      id: 'dorothy_13_1',
       playerId: '0',
     });
     // Бета и помощник рядом с Дороти, третий враг — на лаве: цель выбирает игрок
@@ -125,12 +119,10 @@ describe('свои карты Дороти вместо общих (m04728)', ()
   it('«Дружный отпор»: напарник в той же области — 2 урона вместо 1', () => {
     const state = volleyState();
     // Тото встал в ту же ледяную область, что и Дороти (клетка 1)
-    player(state, '0').fighters.push(
-      unit('toto', 1, 6, { type: 'assistant', group: 'toto' }),
-    );
+    player(state, '0').fighters.push(unit('toto', 1, 6, { type: 'assistant', group: 'toto' }));
 
     // бьёт Дороти (карта `fighter: 'any'` — движок спрашивает, кто из двоих), цель — Бета
-    let run = runAction(state, { type: 'PICK', kind: 'card', id: 'dorothy_15_1', playerId: '0' });
+    let run = runAction(state, { type: 'PICK', kind: 'card', id: 'dorothy_13_1', playerId: '0' });
     run = runAction(run, { type: 'PICK', kind: 'fighter', id: 'dorothy', playerId: '0' });
     run = runAction(run, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
     run = runAction(run, { type: 'UI_OK', playerId: '1' });
@@ -150,7 +142,7 @@ describe('свои карты Дороти вместо общих (m04728)', ()
     let run = runAction(state, {
       type: 'PICK',
       kind: 'card',
-      id: 'dorothy_15_1',
+      id: 'dorothy_13_1',
       playerId: '0',
     });
     run = runAction(run, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });

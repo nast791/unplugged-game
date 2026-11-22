@@ -80,7 +80,7 @@ const buildState = ({ neighbor = true, attackValue = 5 } = {}) =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Бета объявляет атаку, Дороти защищается «Ни шагу назад». */
+/** Бета объявляет атаку, Дороти защищается «Вдвоём не страшно». */
 const battle = state => {
   const opened = runAction(state, {
     type: 'PICK',
@@ -99,7 +99,7 @@ const battle = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта dorothy_03 «Ни шагу назад»', () => {
+describe('карта dorothy_03 «Вдвоём не страшно»', () => {
   it('описана правилами, момент — из списка', () => {
     expect(card.rules).toHaveLength(1);
     expect(card.rules[0].moment).toBe('duringCombat');

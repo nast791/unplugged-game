@@ -14,7 +14,7 @@ const captureState = (seed, predicate) => {
   let found = null;
   playDuel({
     seed,
-    heroA: 'tesla',
+    heroA: 'dorothy',
     heroB: 'anubis',
     policy: 'greedy',
     maxSteps: 120,
@@ -55,7 +55,7 @@ const opponentTurnState = seed => {
   let found = null;
   playDuel({
     seed,
-    heroA: 'tesla',
+    heroA: 'dorothy',
     heroB: 'anubis',
     policy: 'greedy',
     maxSteps: 120,
@@ -170,7 +170,7 @@ describe('план на ход', { timeout: 30000 }, () => {
     const report = playDuel({
       seed: 5,
       heroA: 'medusa',
-      heroB: 'tesla',
+      heroB: 'anubis',
       policy: 'chain',
       policyB: 'greedy',
     });

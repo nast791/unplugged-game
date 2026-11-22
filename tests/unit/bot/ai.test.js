@@ -65,27 +65,27 @@ const playVsAi = (seed, maxSteps = 400) => {
 describe('компьютерный игрок', () => {
   it('места компьютера — это слоты control=ai, в hotseat их нет', () => {
     const vsAi = createDuel(5, 'ai_seats', { vsAi: true });
-    expect(aiSeatIds(vsAi)).toEqual(['tesla']);
-    expect(isAiSeat(vsAi, 'tesla')).toBe(true);
+    expect(aiSeatIds(vsAi)).toEqual(['anubis']);
+    expect(isAiSeat(vsAi, 'anubis')).toBe(true);
     expect(isAiSeat(vsAi, 'medusa')).toBe(false);
 
     const hotseat = createDuel(5, 'ai_seats_hotseat');
     expect(aiSeatIds(hotseat)).toEqual([]);
-    expect(isAiSeat(hotseat, 'tesla')).toBe(false);
+    expect(isAiSeat(hotseat, 'anubis')).toBe(false);
   });
 
   it('ход компьютера принимает движок, и он всегда за свой слот', () => {
     const rng = { value: 5 };
     const { state, actor } = advanceToAi(createDuel(5, 'ai_step', { vsAi: true }), rng);
-    expect(actor).toBe('tesla');
+    expect(actor).toBe('anubis');
 
     const move = aiStep(state, { timeMs: 0, overrides: FAST });
-    expect(move?.playerId).toBe('tesla');
+    expect(move?.playerId).toBe('anubis');
     expect(move.action).not.toBeNull();
     /**
-     * Доигрываний может быть **ноль**: у Теслы один герой без помощников, и первым его решением на
-     * расстановке остаётся безальтернативное «подтвердить» (поиск не тратит бюджет на выбор из одного
-     * варианта). Поэтому проверяем не число доигрываний, а то, что ход есть и движок его принимает.
+     * Доигрываний может быть **ноль**: у компьютера бывает безальтернативное «подтвердить» (поиск не
+     * тратит бюджет на выбор из одного варианта). Поэтому проверяем не число доигрываний, а то, что
+     * ход есть и движок его принимает.
      */
     expect(move.iterations).toBeGreaterThanOrEqual(0);
     expect(() => runAction(state, { ...move.action, playerId: move.playerId })).not.toThrow();
@@ -96,7 +96,7 @@ describe('компьютерный игрок', () => {
       const { state, moves } = playVsAi(seed);
       expect(state.hook, `сид ${seed}: партия не закончилась`).toBe('gameEnd');
       expect(moves.ai.length, `сид ${seed}`).toBeGreaterThan(0);
-      expect(new Set(moves.ai)).toEqual(new Set(['tesla']));
+      expect(new Set(moves.ai)).toEqual(new Set(['anubis']));
       expect(new Set(moves.human)).toEqual(new Set(['medusa']));
     }
   }, 60000);
@@ -108,10 +108,10 @@ describe('компьютерный игрок', () => {
   it('ход по бюджету времени возвращает действие, которое движок принимает', () => {
     const rng = { value: 6 };
     const { state, actor } = advanceToAi(createDuel(6, 'ai_time', { vsAi: true }), rng);
-    expect(actor).toBe('tesla');
+    expect(actor).toBe('anubis');
 
     const move = aiStep(state, { timeMs: 20 });
-    expect(move?.playerId).toBe('tesla');
+    expect(move?.playerId).toBe('anubis');
     expect(move.iterations).toBeGreaterThan(0);
     expect(move.phase).not.toBeNull();
     expect(() => runAction(state, { ...move.action, playerId: move.playerId })).not.toThrow();

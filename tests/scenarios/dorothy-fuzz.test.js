@@ -4,7 +4,7 @@ import { failuresOf, plural, runSweep, showReport } from '../../bot/tools/sweep.
 
 /**
  * Фаззинг дуэлей с Дороти: бот играет партии сам и ищет поломки в её колоде и умении
- * (обмен в конце хода, «Наотмашь», «Залп», «Подмога», возврат Тото). Прогон воспроизводим:
+ * (обмен в конце хода, «Слепая ярость», «Залп», «Подмога», возврат Тото). Прогон воспроизводим:
  * у каждого сида своя партия, а находка печатается с логом последних действий.
  *
  * Отчёт про победы здесь — не баланс: бот играет почти случайно и не умеет играть парой
@@ -14,7 +14,7 @@ const SEED_COUNT = Number(process.env.FUZZ_SEEDS) || 40;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const MATCHUPS = [
   { heroA: 'dorothy', heroB: 'medusa' },
-  { heroA: 'dorothy', heroB: 'tesla' },
+  { heroA: 'dorothy', heroB: 'anubis' },
 ];
 
 describe('фаззинг: дуэли с Дороти', () => {

@@ -49,7 +49,7 @@ node node_modules\vitest\vitest.mjs run tests/unit/core/ --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/phases/ --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/core/immutability.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run --pool=threads
-node bot/tools/run.js --seeds=200 --heroes=anubis,tesla
+node bot/tools/run.js --seeds=200 --heroes=anubis,ifrit
 node bot/tools/hotseat.js --games=200
 $env:UI_SEEDS='10'; node node_modules\vitest\vitest.mjs run tests/scenarios/hotseat-ui.test.js --pool=threads
 node node_modules\nuxt\bin\nuxt.mjs build

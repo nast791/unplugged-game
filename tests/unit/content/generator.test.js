@@ -668,7 +668,7 @@ describe('генератор: партия на сгенерированном �
         mode: 'hotseat',
         heroes: [
           { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
-          { heroId: 'tesla', team: 'B', order: 2, control: 'human' },
+          { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
         ],
       },
       { testId, testSeed },
@@ -689,8 +689,9 @@ describe('генератор: партия на сгенерированном �
     expect(numberedCellId(state, 'medusa')).not.toBeNull();
     expect(player(state, 'medusa').placementReady).toBe(false);
 
-    // Тесла без помощников: расставлять нечего, подтверждается сама
-    expect(player(state, 'tesla').placementReady).toBe(true);
+    // второй игрок со своими бойцами: ждёт расстановки, как и первый
+    expect(startAreaCellIds(state, 'dorothy').length).toBeGreaterThanOrEqual(3);
+    expect(player(state, 'dorothy').placementReady).toBe(false);
     expect(state.hook).toBe('gameStart');
   });
 

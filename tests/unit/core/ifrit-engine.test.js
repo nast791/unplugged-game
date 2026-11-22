@@ -9,7 +9,8 @@ import { runRules } from '#shared/rules/run.js';
 import { ap, card, createState, discard, fighter, hand, player } from '../../fixtures/state.js';
 
 /** Карта в сбросе: сыгранная копия, у которой своё значение (у копий колоды оно общее). */
-const played = value => card({ id: 'ifrit_03', title: 'Вечный огонь', type: 'attack', value });
+const played = value =>
+  card({ id: 'ifrit_03', title: 'Уголь тлеет до золы', type: 'attack', value });
 
 const recallState = (value = 3) => {
   const state = createState();

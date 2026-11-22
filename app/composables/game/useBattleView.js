@@ -351,6 +351,8 @@ export const useBattleView = () => {
   // «Смотреть партию»; карты сторон проекция раскрывает только после вскрытия (`.docs/game-screen.md`).
   const spectating = () => !isBattleParticipant(you.value) && spectatingNow();
 
+  const defenderChosen = computed(() => combat.value?.defenderPlayerId != null);
+
   const live = computed(() =>
     isBattleParticipant(you.value) || spectating() ? combat.value : null,
   );
@@ -453,9 +455,10 @@ export const useBattleView = () => {
     setBattleResultShown(true);
     settled.value = { battle: record.battle, players: record.players, damage: record.damage };
     setBattleResultSummary(battleSummaryOf(result.value));
-    // Обе стороны — компьютеры: закрывать окно руками некому, и оно снимается само по таймауту
-    // (`TIMEOUTS.battleResult`). Так же ведёт себя окно у зрителя, который смотрит бой ботов.
-    if (botsOnly(record)) later(TIMEOUTS.battleResult, dismiss);
+    // Закрывать окно руками некому — снимает таймер: у боя ботов и у зрителя чужой битвы это
+    // `TIMEOUTS.botBattleRead` (успевает прочитать карты), у остальных — `TIMEOUTS.battleResult`.
+    if (botsOnly(record) || !canCloseBattle()) later(TIMEOUTS.botBattleRead, dismiss);
+    else later(TIMEOUTS.battleResult, dismiss);
   };
 
   const advance = () => {
@@ -697,8 +700,6 @@ export const useBattleView = () => {
     if (movement.value) return { kind: 'movement', card: askingCard.value };
     return null;
   });
-
-  const defenderChosen = computed(() => combat.value?.defenderPlayerId != null);
 
   const visible = computed(
     () =>

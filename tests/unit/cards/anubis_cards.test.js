@@ -168,7 +168,7 @@ describe('карты Анубиса: атаки', () => {
     });
   });
 
-  it('«Погребальный звон»: стоящий бьёт на 6, двигавшийся — на 4', () => {
+  it('«Кара стража»: стоящий бьёт на 6, двигавшийся — на 4', () => {
     const standing = passDefense(attackWith(buildState(), 'anubis_01_1'));
     expect(standing.lastCombat.attackValue).toBe(6);
     expect(hpOf(standing, '1', 'beta')).toBe(7);
@@ -178,7 +178,7 @@ describe('карты Анубиса: атаки', () => {
     expect(hpOf(moved, '1', 'beta')).toBe(9);
   });
 
-  it('«Песчаная буря»: враг на песке получает 2 урона до чисел боя', () => {
+  it('«Зыбучая западня»: враг на песке получает 2 урона до чисел боя', () => {
     // Бета стоит на 3 (лёд) — свойства нет: 5 картой
     const dry = passDefense(attackWith(buildState({ cardInHand: 'anubis_02' }), 'anubis_02_1'));
     expect(dry.lastCombat.combatDamage).toBe(5);
@@ -279,7 +279,7 @@ describe('карты Анубиса: Амат', () => {
   });
 });
 
-describe('карты Анубиса: Саван', () => {
+describe('карты Анубиса: Чёрное зеркало', () => {
   const defendState = ({ attackBonus = 2, attackValue = 6 } = {}) => {
     const state = buildState({
       map: iceMap,
@@ -306,7 +306,7 @@ describe('карты Анубиса: Саван', () => {
     return runAction(opened, { type: 'PICK', kind: 'card', id: 'anubis_04_1', playerId: '0' });
   };
 
-  it('значение Савана — усиление атаки противника плюс 1', () => {
+  it('значение Чёрное зеркало — усиление атаки противника плюс 1', () => {
     const after = battle(defendState({ attackBonus: 2, attackValue: 6 }));
 
     // «становится равным бонусу карты, которой напали на вас, +1»: 2 + 1 = 3
@@ -315,7 +315,7 @@ describe('карты Анубиса: Саван', () => {
     expect(hpOf(after, '0', 'anubis')).toBe(13);
   });
 
-  it('карта без усиления не защищает: Саван даёт ровно +1', () => {
+  it('карта без усиления не защищает: Чёрное зеркало даёт ровно +1', () => {
     const after = battle(defendState({ attackBonus: 0, attackValue: 6 }));
 
     expect(after.lastCombat.defenseValue).toBe(1);
@@ -331,7 +331,7 @@ describe('карты Анубиса: Саван', () => {
 });
 
 describe('карты Анубиса: позиция и контроль', () => {
-  it('«Врата»: победа переносит врага на свободный песок без прохода', () => {
+  it('«Врата Дуата»: победа переносит врага на свободный песок без прохода', () => {
     const after = passDefense(attackWith(buildState({ cardInHand: 'anubis_05' }), 'anubis_05_1'));
 
     expect(after.lastCombat.winner).toBe('attacker');
@@ -343,7 +343,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(ids(discard(player(after, '0')))).toEqual(['anubis_05']);
   });
 
-  it('«Врата»: свободного песка несколько — окно необязательное, от переноса можно отказаться', () => {
+  it('«Врата Дуата»: свободного песка несколько — окно необязательное, от переноса можно отказаться', () => {
     // песок 1 и 4 свободны (Анубис и Амат стоят на 2, Бета — на льду 3)
     const map = {
       nodes: [
@@ -370,7 +370,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(String(fighterOf(declined, '1', 'beta').currentPosition)).toBe('3');
   });
 
-  it('«Врата»: песка на карте нет — свойства нет', () => {
+  it('«Врата Дуата»: песка на карте нет — свойства нет', () => {
     const after = passDefense(
       attackWith(
         buildState({ cardInHand: 'anubis_05', map: iceMap, foeCell: 3, withAmat: false }),
@@ -415,7 +415,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(hpOf(after, '1', 'beta')).toBe(10);
   });
 
-  it('«Тайна бальзамирования»: карта эффекта из сброса возвращается в руку', () => {
+  it('«Обряд бальзамирования»: карта эффекта из сброса возвращается в руку', () => {
     const state = buildState({
       cardInHand: 'anubis_07',
       withAmat: false,
@@ -450,7 +450,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(ids(discard(player(after, '0')), 'instanceId').sort()).toEqual(['anubis_07_1', 'bd1_1']);
   });
 
-  it('«Тайна бальзамирования»: карт эффекта в сбросе нет — свойства нет', () => {
+  it('«Обряд бальзамирования»: карт эффекта в сбросе нет — свойства нет', () => {
     const state = buildState({
       cardInHand: 'anubis_07',
       withAmat: false,
@@ -463,7 +463,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(ids(hand(player(after, '0')))).toEqual([]);
   });
 
-  it('«Канопа»: пустая колода не раскрывается и окна не открывает', () => {
+  it('«Тайна канопы»: пустая колода не раскрывается и окна не открывает', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -479,7 +479,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(after.targeting ?? null).toBeNull();
   });
 
-  it('«Канопа»: единственная цель в области — движок бьёт по бонусу раскрытой карты сам', () => {
+  it('«Тайна канопы»: единственная цель в области — движок бьёт по бонусу раскрытой карты сам', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -503,7 +503,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(ids(player(after, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
   });
 
-  it('«Канопа»: несколько целей — окно выбора, урон по выбранному', () => {
+  it('«Тайна канопы»: несколько целей — окно выбора, урон по выбранному', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -626,7 +626,7 @@ describe('карты Анубиса: эффекты', () => {
     expect(card('anubis_10').bonus).toBe(1);
   });
 
-  it('«Зал суда»: сожжение улик без весов, карта остаётся в сбросе навсегда', () => {
+  it('«Книга мёртвых»: сожжение улик без весов, карта остаётся в сбросе навсегда', () => {
     expect(card('anubis_11')).toMatchObject({
       type: 'effect',
       value: null,
@@ -667,7 +667,7 @@ describe('карты Анубиса: эффекты', () => {
     ).toBe(true);
   });
 
-  it('«Зал суда»: урон в лицо равен числу карт эффектов в сбросе', () => {
+  it('«Книга мёртвых»: урон в лицо равен числу карт эффектов в сбросе', () => {
     const state = buildState({
       cardInHand: 'anubis_11',
       withAmat: true,
@@ -692,7 +692,7 @@ describe('карты Анубиса: эффекты', () => {
     expect(after.targeting ?? null).toBeNull();
   });
 
-  it('«Зал суда»: врагов несколько — бить выбирает игрок, а не порядок партии', () => {
+  it('«Книга мёртвых»: врагов несколько — бить выбирает игрок, а не порядок партии', () => {
     const state = buildState({
       cardInHand: 'anubis_11',
       withAmat: true,
@@ -735,7 +735,7 @@ describe('карты Анубиса: эффекты', () => {
     expect(after.targeting ?? null).toBeNull();
   });
 
-  it('«Зал суда»: двигавшийся Анубис улики не сжигает', () => {
+  it('«Книга мёртвых»: двигавшийся Анубис улики не сжигает', () => {
     const state = buildState({
       cardInHand: 'anubis_11',
       withAmat: true,
@@ -757,7 +757,7 @@ describe('карты Анубиса: эффекты', () => {
     expect(hpOf(after, '1', 'beta')).toBe(13);
   });
 
-  it('«Зал суда»: сожжённую карту не вернуть «Тайной бальзамирования»', () => {
+  it('«Книга мёртвых»: сожжённую карту не вернуть «Обряд бальзамирования»', () => {
     const state = buildState({
       cardInHand: 'anubis_07',
       withAmat: false,
@@ -765,7 +765,7 @@ describe('карты Анубиса: эффекты', () => {
         {
           id: 'anubis_11',
           instanceId: 'anubis_11_1',
-          title: 'Зал суда',
+          title: 'Книга мёртвых',
           type: 'effect',
           bonus: 3,
           noReturn: true,
@@ -840,7 +840,7 @@ describe('карты Анубиса: эффекты', () => {
     const anubis = fighterOf(moved, '0', 'anubis');
 
     expect(String(anubis.currentPosition)).toBe('4');
-    // перенос — не шаг: покой хода цел, «Суд молчит» и «Погребальный звон» ещё работают
+    // перенос — не шаг: покой хода цел, «Суд молчит» и «Кара стража» ещё работают
     expect(anubis.movedThisTurn).toBeFalsy();
     expect(moved.movement ?? null).toBeNull();
     expect(moved.targeting ?? null).toBeNull();
@@ -971,7 +971,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(ids(hand(player(after, '1')))).toEqual(['spare']);
   });
 
-  it('«Саван»: яростная атака — наказание укрепляет копию на +2', () => {
+  it('«Чёрное зеркало»: яростная атака — наказание укрепляет копию на +2', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -989,7 +989,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(after.lastCombat.combatDamage).toBe(0);
   });
 
-  it('«Саван»: лёгкая атака — помилование приносит две карты после битвы', () => {
+  it('«Чёрное зеркало»: лёгкая атака — помилование приносит две карты после битвы', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -1013,7 +1013,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(ids(hand(player(after, '0'))).sort()).toEqual(['deck_mid', 'deck_top']);
   });
 
-  it('«Врата»: тяжёлая атака — свойства чужой карты не действуют, числа остаются', () => {
+  it('«Врата Дуата»: тяжёлая атака — свойства чужой карты не действуют, числа остаются', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -1033,7 +1033,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(hpOf(after, '0', 'anubis')).toBe(13);
   });
 
-  it('«Врата»: лёгкая атака — помилование обнуляет карту оппонента', () => {
+  it('«Врата Дуата»: лёгкая атака — помилование обнуляет карту оппонента', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,

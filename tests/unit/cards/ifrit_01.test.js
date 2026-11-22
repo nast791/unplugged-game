@@ -44,7 +44,7 @@ const slot = (id, name, order, fighters, hand = [], deck = []) => ({
   fighters,
 });
 
-/** Ифрит на 2 держит «Столб огня», Бета ждёт на 3. */
+/** Ифрит на 2 держит «Чистое пламя», Бета ждёт на 3. */
 const buildState = ({ heroCell = 2, heroHp = 14 } = {}) =>
   createState({
     phase: PHASES.turn,
@@ -77,7 +77,7 @@ const battle = state => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_01 «Столб огня»', () => {
+describe('карта ifrit_01 «Чистое пламя»', () => {
   it('карта без свойств: правила пусты, момент проверять нечего', () => {
     expect(card.rules).toEqual([]);
     expect(card.hook).toBeUndefined();

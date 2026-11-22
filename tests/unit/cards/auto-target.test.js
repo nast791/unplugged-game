@@ -80,7 +80,7 @@ const state = (count = 1) => {
     phase: PHASES.turn,
     map,
     players: [
-      slot('0', 'Тесла', 1, [unit('tesla', 1, 14)], [{ ...autoCard }]),
+      slot('0', 'Омега', 1, [unit('omega', 1, 14)], [{ ...autoCard }]),
       slot('1', 'Враги', 2, enemies),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },

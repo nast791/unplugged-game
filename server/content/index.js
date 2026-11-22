@@ -8,8 +8,6 @@ import medusa from './heroes/medusa/index.js';
 import medusaCards from './heroes/medusa/cards.js';
 import snowQueen from './heroes/snow-queen/index.js';
 import snowQueenCards from './heroes/snow-queen/cards.js';
-import tesla from './heroes/tesla/index.js';
-import teslaCards from './heroes/tesla/cards.js';
 
 /**
  * Реестр контента: герои и карты собираются здесь явно.
@@ -25,8 +23,18 @@ export const heroes = {
   [ifrit.id]: withCards(ifrit, ifritCards),
   [medusa.id]: withCards(medusa, medusaCards),
   [snowQueen.id]: withCards(snowQueen, snowQueenCards),
-  [tesla.id]: withCards(tesla, teslaCards),
 };
+
+/**
+ * Герой вне выбора в лобби: Медуза — эталон оригинала (`.docs/hero-balance.md` §7), в сезон она не идёт.
+ * Пак, карты и замеры у неё остаются: по эталону видно, равны ли наши герои.
+ */
+const UNPLAYABLE_HERO_IDS = ['medusa'];
+
+/** Что лобби предлагает выбрать (`/api/content/setup`): весь пул, кроме эталонов. */
+export const selectableHeroes = Object.fromEntries(
+  Object.entries(heroes).filter(([id]) => !UNPLAYABLE_HERO_IDS.includes(id)),
+);
 
 /**
  * Фиксированных карт сейчас нет: поле собирает генератор по сиду партии (`mapId: 'generated'`).

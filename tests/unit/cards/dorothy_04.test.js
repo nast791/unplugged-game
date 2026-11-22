@@ -53,7 +53,7 @@ const deckCard = index => ({
   bonus: 1,
 });
 
-/** Бета бьёт Дороти, Дороти защищается «Сменой караула»; здоровье героини просело до 6. */
+/** Бета бьёт Дороти, Дороти защищается «Распутье»; здоровье героини просело до 6. */
 const buildState = () =>
   createState({
     phase: PHASES.turn,
@@ -129,7 +129,7 @@ const step = (state, fighterId, cellId) =>
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта dorothy_04 «Смена караула»', () => {
+describe('карта dorothy_04 «Распутье»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual([
       'afterCombat',
