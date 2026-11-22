@@ -1,30 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
-import { runAction, runUi } from '#shared/publicApi.js';
+import { runAction } from '#shared/publicApi.js';
+import { movementDestinations, movementRejection } from '#shared/helpers/turn.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
-import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
+import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_10');
+const card = ifritCards.find(entry => entry.id === 'ifrit_11');
 
-/** Линия 1—2—3—4: Ифрит на 2, Бета на 3 вплотную, 4 — свободная клетка для отталкивания. */
+/** Линия 1—2—3—4—5: Ифрит на 1, Бета встаёт на 2 и перекрывает путь. */
 const lineMap = {
   id: 'line',
   nodes: [
     { id: 1, neighbors: [2], terrain: 'ice' },
     { id: 2, neighbors: [1, 3], terrain: 'ice' },
     { id: 3, neighbors: [2, 4], terrain: 'ice' },
-    { id: 4, neighbors: [3], terrain: 'ice' },
-  ],
-};
-
-/** Дальняя карта: Бета на 6, соседей у Ифрита нет. */
-const farMap = {
-  id: 'far',
-  nodes: [
-    { id: 1, neighbors: [2], terrain: 'ice' },
-    { id: 2, neighbors: [1], terrain: 'ice' },
-    { id: 6, neighbors: [7], terrain: 'ice' },
-    { id: 7, neighbors: [6], terrain: 'ice' },
+    { id: 4, neighbors: [3, 5], terrain: 'ice' },
+    { id: 5, neighbors: [4], terrain: 'ice' },
   ],
 };
 
@@ -44,6 +35,16 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
+/** Духи встают в хвост линии (клетки 4 и 5): путь Ифрита они не занимают. */
+const spirit = index =>
+  unit(`ash_${index}`, 3 + index, 1, {
+    name: `Пепельный дух ${index}`,
+    type: 'assistant',
+    group: 'ash',
+  });
+
+const deadSpirit = index => ({ ...spirit(index), currentPosition: null, currentHp: 0 });
+
 const slot = (id, name, order, fighters, hand = []) => ({
   id,
   name,
@@ -55,129 +56,173 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-const buildState = ({ map = lineMap, betaCell = 3, betaHp = 13 } = {}) =>
+/**
+ * Ифрит на 1 держит «Пепельный ветер», живых духов — по списку `spirits` (их места в хвосте),
+ * убитые лежат в `lost`. Бета на `betaCell` перекрывает линию.
+ */
+const buildState = ({ spirits = [1, 2, 3], betaCell = 2 } = {}) =>
   createState({
     phase: PHASES.turn,
-    map,
+    map: lineMap,
     players: [
       slot(
         '0',
         'Ифрит',
         1,
-        [unit('ifrit', 2, 14, { attackRange: 3 })],
-        [{ ...card, instanceId: 'ifrit_10_1' }],
+        [unit('ifrit', 1, 14, { attackRange: 3 }), ...spirits.map(index => spirit(index))],
+        [{ ...card, instanceId: 'ifrit_11_1' }],
       ),
-      slot('1', 'Бета', 2, [unit('beta', betaCell, betaHp)]),
+      slot('1', 'Бета', 2, [unit('beta', betaCell, 14)]),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
   });
 
 const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_10_1', playerId: '0' });
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_11_1', playerId: '0' });
 
-const push = (state, cellId) =>
-  runAction(state, { type: 'PICK', kind: 'cell', id: cellId, fighterId: 'beta', playerId: '0' });
-
-const finish = state => runAction(state, { type: 'UI_OK', playerId: '0' });
+const step = (state, cellId) =>
+  runAction(state, { type: 'PICK', kind: 'cell', id: cellId, fighterId: 'ifrit', playerId: '0' });
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_10 «Ожог»', () => {
+describe('карта ifrit_11 «Пепельный ветер»', () => {
   it('описана правилами, моменты — из списка', () => {
-    expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'picked']);
+    expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'effect', 'effect', 'effect']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({
       type: 'effect',
       value: null,
+      // четвёрка колоды отдана «Плате пеплом»: у «Ветра» бонус 3
       bonus: 3,
       quantity: 2,
       fighter: 'ifrit',
     });
-    // цель — любой боец в шаге от Ифрита, своя клетка в радиус не входит
-    expect(card.rules[0].when[0]).toMatchObject({
-      fact: 'FIGHTERS',
-      params: { withinOf: 'ifrit', within: 1 },
-      var: 'targets',
-    });
-    expect(card.rules[0].then[0]).toMatchObject({
-      action: 'SET_TARGETING',
-      op: 'open',
-      kind: 'fighters',
-      candidates: '$targets',
-      count: 1,
-      required: true,
-      auto: true,
-    });
-    expect(card.rules[1].then[0]).toMatchObject({
-      action: 'SET_HEALTH',
-      fighterIds: '$picked',
-      delta: -2,
-    });
-    expect(card.rules[1].then[1]).toMatchObject({
-      action: 'SET_MOVEMENT',
-      op: 'open',
-      fighters: '$picked',
-      budget: 2,
-      optional: true,
-      source: 'ifrit_10',
-    });
+    // четыре тира по числу **мёртвых** духов: бюджет 5 / 4 / 3 / 2 — «мёртвых + 2»
+    expect(card.rules.map(rule => rule.when[0].params)).toEqual([
+      { side: 'self', group: 'ash', min: 0, max: 0 },
+      { side: 'self', group: 'ash', min: 1, max: 1 },
+      { side: 'self', group: 'ash', min: 2, max: 2 },
+      { side: 'self', group: 'ash', min: 3, max: 3 },
+    ]);
+    expect(card.rules.map(rule => rule.then[0].budget)).toEqual([5, 4, 3, 2]);
+    for (const rule of card.rules) {
+      expect(rule.then[0]).toMatchObject({
+        action: 'SET_MOVEMENT',
+        op: 'open',
+        fighters: ['ifrit'],
+        throughEnemies: true,
+        // «крадёт здоровье»: урон на проходе и столько же себе
+        damageOnPass: 1,
+        healOnPass: 1,
+        optional: true,
+      });
+    }
   });
 
-  it('единственный сосед отмечен сам: 2 урона и окно отталкивания', () => {
-    const state = play(buildState());
+  it('три живых духа — мёртвых нет, бюджет перемещения 2', () => {
+    const played = play(buildState({ spirits: [1, 2, 3] }));
 
-    // окна выбора нет — сосед один
-    expect(state.targeting ?? null).toBeNull();
-    expect(fighterOf(state, '1', 'beta').currentHp).toBe(11);
-    // у окна перемещения источник — ключ сыгранной копии карты
-    expect(state.movement).toMatchObject({
+    expect(played.turn.actionsLeft).toBe(1);
+    expect(played.movement).toMatchObject({
       playerId: '0',
-      fighters: ['beta'],
       budget: 2,
+      throughEnemies: true,
+      stepwise: true,
+      damageOnPass: 1,
+      healOnPass: 1,
       optional: true,
-      source: 'ifrit_10_1',
+      fighters: ['ifrit'],
     });
-    // толкают чужого бойца: он подсвечен, клик по клетке двигает именно его
-    expect(runUi(state, '0').highlightedFighterIds).toEqual(['beta']);
+    // шаг — одна клетка: Ифрит на 1 видит только соседнюю 2, где стоит Бета (пройти можно)
+    expect(movementDestinations(played, '0', 'ifrit')).toEqual(['2']);
   });
 
-  it('бойца отталкивают на выбранную клетку, эффект закрывается', () => {
-    const pushed = push(play(buildState()), 4);
+  it('проход сквозь врага — именно свойство карты: без него с 1 не уйти', () => {
+    const played = play(buildState({ spirits: [1, 2, 3] }));
 
-    expect(String(fighterOf(pushed, '1', 'beta').currentPosition)).toBe('4');
-    // шаг сделан, но окно перемещения ещё открыто: его закрывает общая кнопка
-    const after = finish(pushed);
+    // на копии состояния выключаем флаг: путь перекрыт врагом на 2, соседних свободных клеток нет
+    const noPass = structuredClone(played);
+    noPass.movement.throughEnemies = false;
+    noPass.movement.stepwise = false;
 
-    expect(after.movement ?? null).toBeNull();
-    expect(after.effect ?? null).toBeNull();
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
+    expect(movementDestinations(played, '0', 'ifrit')).toEqual(['2']);
+    expect(movementDestinations(noPass, '0', 'ifrit')).toEqual([]);
+    expect(movementRejection(noPass, '0', 'ifrit', '3')).toMatch(/нет доступных клеток/);
   });
 
-  it('можно закончить без переноса: урон остаётся, боец стоит', () => {
-    const after = finish(play(buildState()));
+  it('два живых духа — мёртвый один, бюджет 3', () => {
+    const state = buildState({ spirits: [1, 2] });
+    player(state, '0').lost = [deadSpirit(3)];
 
-    expect(String(fighterOf(after, '1', 'beta').currentPosition)).toBe('3');
-    expect(after.movement ?? null).toBeNull();
-    expect(after.effect ?? null).toBeNull();
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
+    const played = play(state);
+
+    expect(played.movement.budget).toBe(3);
+    expect(movementDestinations(played, '0', 'ifrit')).toEqual(['2']);
   });
 
-  it('соседей нет — карта не предлагается к розыгрышу', () => {
-    const state = buildState({ map: farMap, betaCell: 6 });
+  it('один живой дух — мёртвых двое, бюджет 4', () => {
+    const state = buildState({ spirits: [1] });
+    player(state, '0').lost = [deadSpirit(2), deadSpirit(3)];
 
-    expect(runUi(state, '0').playableCardIds).not.toContain('ifrit_10_1');
-    expect(runUi(state, '0').disabledCardIds).toContain('ifrit_10_1');
+    const played = play(state);
+
+    expect(played.movement.budget).toBe(4);
+    expect(movementDestinations(played, '0', 'ifrit')).toEqual(['2']);
   });
 
-  it('сосед погиб от урона — окна переноса нет, эффект закрыт', () => {
-    const state = play(buildState({ betaHp: 2 }));
+  it('духов нет — мёртвых трое, бюджет 5: за спину врага встать всё равно можно', () => {
+    const state = buildState({ spirits: [] });
+    player(state, '0').lost = [1, 2, 3].map(deadSpirit);
 
-    expect(player(state, '1').fighters).toEqual([]);
-    expect(player(state, '1').lost.map(entry => entry.id)).toEqual(['beta']);
-    expect(state.movement ?? null).toBeNull();
-    expect(state.effect ?? null).toBeNull();
+    const played = play(state);
+
+    expect(played.movement.movementBudget ?? played.movement.budget).toBe(5);
+    // первый шаг — на клетку врага, второй — дальше за ним
+    const onto = step(played, '2');
+    expect(String(fighterOf(onto, '0', 'ifrit').currentPosition)).toBe('2');
+    expect(movementDestinations(onto, '0', 'ifrit')).toEqual(['1', '3']);
+    expect(played.turn.actionsLeft).toBe(1);
+    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_11']);
+  });
+
+  it('шаг идёт по клеткам: бюджет 2 — ровно два шага, потом окно не предлагает клеток', () => {
+    const played = play(buildState({ spirits: [1, 2, 3] }));
+    const first = step(played, '2');
+    const second = step(first, '3');
+
+    expect(String(fighterOf(second, '0', 'ifrit').currentPosition)).toBe('3');
+    expect(fighterOf(second, '0', 'ifrit').movedThisTurn).toBe(true);
+    expect(movementDestinations(second, '0', 'ifrit')).toEqual([]);
+  });
+
+  it('проход сквозь врага крадёт здоровье: враг теряет 1, Ифрит получает 1', () => {
+    const state = buildState({ spirits: [1, 2, 3] });
+    // Ифрит ранен: лечение видно, и предел здоровья не мешает
+    player(state, '0').fighters[0] = unit('ifrit', 1, 10, { attackRange: 3, startHp: 14 });
+
+    const played = play(state);
+    const moved = step(played, '2');
+
+    // шаг на клетку Беты и есть проход: ей 1 урона, Ифриту 1 лечения
+    expect(fighterOf(moved, '1', 'beta').currentHp).toBe(13);
+    expect(fighterOf(moved, '0', 'ifrit').currentHp).toBe(11);
+
+    // у бюджета 2 два шага: заходим на клетку Беты и возвращаемся, урона больше не будет
+    const back = step(moved, '1');
+
+    expect(fighterOf(back, '1', 'beta').currentHp).toBe(13);
+    expect(fighterOf(back, '0', 'ifrit').currentHp).toBe(11);
+  });
+
+  it('от перемещения можно отказаться: Ифрит остаётся на месте', () => {
+    const played = play(buildState({ spirits: [1, 2, 3] }));
+    const declined = runAction(played, { type: 'UI_OK', playerId: '0' });
+
+    expect(declined.movement ?? null).toBeNull();
+    expect(String(fighterOf(declined, '0', 'ifrit').currentPosition)).toBe('1');
+    expect(declined.effect ?? null).toBeNull();
   });
 });

@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
-import { runAction, runUi } from '#shared/publicApi.js';
+import { runAction } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
-import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
+import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_14');
+const card = ifritCards.find(entry => entry.id === 'ifrit_15');
 
-/** Линия 1—2—…—8: Ифрит на 4, радиус 2 накрывает 2, 3, 5 и 6. */
-const lineMap = {
+/** Линия 1—2—3: Бета бьёт Ифрита с 3, Ифрит стоит на 2 (стихию задаёт тест). */
+const lineMap = terrain => ({
   id: 'line',
   nodes: [
-    { id: 1, neighbors: [2], terrain: 'lava' },
-    { id: 2, neighbors: [1, 3], terrain: 'lava' },
-    { id: 3, neighbors: [2, 4], terrain: 'lava' },
-    { id: 4, neighbors: [3, 5], terrain: 'lava' },
-    { id: 5, neighbors: [4, 6], terrain: 'lava' },
-    { id: 6, neighbors: [5, 7], terrain: 'lava' },
-    { id: 7, neighbors: [6, 8], terrain: 'lava' },
-    { id: 8, neighbors: [7], terrain: 'lava' },
+    { id: 1, neighbors: [2], terrain: 'ice' },
+    { id: 2, neighbors: [1, 3], terrain },
+    { id: 3, neighbors: [2], terrain: 'ice' },
   ],
-};
+});
 
 const zone = cards => ({ visibility: [], cards });
 
@@ -37,9 +32,6 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-const spirit = (cell = 5, hp = 3) =>
-  unit('ash_1', cell, hp, { name: 'Пепельный дух', type: 'assistant', group: 'ash' });
-
 const slot = (id, name, order, fighters, hand = []) => ({
   id,
   name,
@@ -51,97 +43,151 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-/**
- * Ифрит на 4. Свои: дух на 5 (один шаг). Чужие: Бета на 2 (два шага), Гамма на 7 (три шага).
- * Разное здоровье — чтобы видеть, кому досталось.
- */
-const buildState = ({ ashHp = 3, foeCell = 2, farCell = 7, spiritNear = true } = {}) =>
+const attackCard = (value = 4) => ({
+  id: 'beta_atk',
+  instanceId: 'beta_atk_1',
+  type: 'attack',
+  value,
+  bonus: 1,
+  fighter: 'beta',
+});
+
+/** Ход Беты: она бьёт Ифрита картой `value`, Ифрит отвечает «Искрами». */
+const buildState = ({ terrain = 'lava', betaRange = 1, attackValue = 4 } = {}) =>
   createState({
     phase: PHASES.turn,
-    map: lineMap,
+    map: lineMap(terrain),
     players: [
       slot(
         '0',
         'Ифрит',
         1,
-        [unit('ifrit', 4, 14, { attackRange: 2 }), ...(spiritNear ? [spirit(5, ashHp)] : [])],
-        [{ ...card, instanceId: 'ifrit_14_1' }],
+        [unit('ifrit', 2, 14, { attackRange: 3 })],
+        [{ ...card, instanceId: 'ifrit_15_1' }],
       ),
-      slot('1', 'Бета', 2, [unit('beta', foeCell, 13), unit('gamma', farCell, 13)]),
+      slot(
+        '1',
+        'Бета',
+        2,
+        [unit('beta', 3, 14, { attackRange: betaRange })],
+        [attackCard(attackValue)],
+      ),
     ],
-    turn: { index: 1, playerId: '0', actedRound: ['0'] },
+    turn: { index: 1, playerId: '1', actedRound: ['1'] },
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_14_1', playerId: '0' });
+const openBattle = state =>
+  runAction(state, { type: 'PICK', kind: 'card', id: 'beta_atk_1', playerId: '1' });
+
+const defend = (state, cardId = 'ifrit_15_1') =>
+  runAction(state, { type: 'PICK', kind: 'card', id: cardId, playerId: '0' });
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-describe('карта ifrit_14 «Сжечь всех дотла»', () => {
-  it('описана правилами, момент — из списка', () => {
-    expect(card.rules.map(rule => rule.moment)).toEqual(['effect']);
-    expect(isMoment(card.rules[0].moment)).toBe(true);
+describe('карта ifrit_15 «Искры»', () => {
+  it('описана правилами, моменты — из списка', () => {
+    expect(card.rules.map(rule => rule.moment)).toEqual(['duringCombat', 'afterCombat']);
+    for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({
-      type: 'effect',
-      value: null,
+      type: 'hybrid',
+      value: 2,
       bonus: 2,
       quantity: 2,
       fighter: 'ifrit',
     });
-    expect(card.rules[0].when[1]).toMatchObject({
+    // сила искр зависит от стихии под Ифритом, а не от дальности атаки
+    expect(card.rules[0].when[0]).toMatchObject({
       fact: 'FIGHTERS',
-      params: { withinOf: 'ifrit', within: 2 },
-      min: 1,
-      var: 'victims',
+      params: { fighterIds: ['ifrit'], terrain: 'lava' },
     });
     expect(card.rules[0].then[0]).toMatchObject({
+      action: 'SET_COMBAT',
+      op: 'value',
+      side: 'self',
+      to: 4,
+    });
+    expect(card.rules[1].when[0]).toMatchObject({
+      fact: 'COMBAT',
+      params: { select: 'opponent' },
+    });
+    expect(card.rules[1].then[0]).toMatchObject({
       action: 'SET_HEALTH',
-      fighterIds: '$victims',
-      delta: -2,
+      fighterIds: '$foe',
+      delta: -1,
     });
   });
 
-  it('бьёт всех в радиусе 2 — и своих тоже; боец в трёх шагах цел', () => {
-    const played = play(buildState());
+  it('на лаве значение становится 4: атака гасится, атакующий получает 1 урон', () => {
+    const after = defend(openBattle(buildState({ terrain: 'lava' })));
 
-    // радиус от клетки 4: 2 и 3 в одну сторону, 5 и 6 в другую
-    expect(fighterOf(played, '1', 'beta').currentHp).toBe(11);
-    expect(fighterOf(played, '0', 'ash_1').currentHp).toBe(1);
-    // Гамма на 7 — три шага: вне радиуса
-    expect(fighterOf(played, '1', 'gamma').currentHp).toBe(13);
-    // сам Ифрит своей же картой не бьётся
-    expect(fighterOf(played, '0', 'ifrit').currentHp).toBe(14);
-    // карта эффекта ушла в сброс, действие потрачено
-    expect(played.turn.actionsLeft).toBe(1);
-    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_14']);
+    expect(after.lastCombat.attackValue).toBe(4);
+    expect(after.lastCombat.defenseValue).toBe(4);
+    expect(after.lastCombat.winner).toBe('defender');
+    // защита победила — урона боем нет, но искры всё равно жалят атакующего
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(14);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(13);
   });
 
-  it('свой дух с 2 здоровья погибает и уходит в lost', () => {
-    const played = play(buildState({ ashHp: 2 }));
+  it('вне лавы остаётся 2: Ифрит получает разницу, атакующий — 1 урон', () => {
+    const after = defend(openBattle(buildState({ terrain: 'ice' })));
 
-    expect(fighterOf(played, '0', 'ash_1')).toBeUndefined();
-    expect(player(played, '0').lost.map(entry => entry.id)).toContain('ash_1');
-    expect(fighterOf(played, '1', 'beta').currentHp).toBe(11);
+    expect(after.lastCombat.defenseValue).toBe(2);
+    expect(after.lastCombat.winner).toBe('attacker');
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(12);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(13);
   });
 
-  it('никого в радиусе — карта не предлагается и остаётся топливом', () => {
-    const state = buildState({ foeCell: 7, farCell: 8, spiritNear: false });
-    // своих рядом нет, противники на 7 и 8 — это три и четыре шага от Ифрита
-    const ui = runUi(state, '0');
+  it('при дальней атаке сила та же: дальность больше не условие', () => {
+    const after = defend(openBattle(buildState({ terrain: 'lava', betaRange: 3 })));
 
-    expect(ui.playableCardIds ?? []).not.toContain('ifrit_14_1');
-    expect(ui.disabledCardIds ?? []).toContain('ifrit_14_1');
+    expect(after.lastCombat.defenseValue).toBe(4);
+    expect(after.lastCombat.winner).toBe('defender');
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(13);
   });
 
-  it('пустой радиус не бьёт ни своих, ни чужих', () => {
-    const state = buildState({ foeCell: 7, farCell: 8, spiritNear: false });
+  it('ответный урон приходит и при проигранной битве', () => {
+    const after = defend(openBattle(buildState({ terrain: 'lava', attackValue: 8 })));
 
-    expect(runUi(state, '0').playableCardIds ?? []).not.toContain('ifrit_14_1');
-    expect(fighterOf(state, '1', 'beta').currentHp).toBe(13);
-    expect(fighterOf(state, '1', 'gamma').currentHp).toBe(13);
-    expect(fighterOf(state, '0', 'ifrit').currentHp).toBe(14);
+    expect(after.lastCombat.defenseValue).toBe(4);
+    expect(after.lastCombat.winner).toBe('attacker');
+    // Ифрит потерял 4 здоровья, но Бета всё равно получила 1 от «Искр»
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(10);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(13);
+  });
+
+  it('карта гибридная: сыгранная в атаку, она бьёт защитника, а не атакующего', () => {
+    const state = createState({
+      phase: PHASES.turn,
+      map: lineMap('lava'),
+      players: [
+        slot(
+          '0',
+          'Ифрит',
+          1,
+          [unit('ifrit', 2, 14, { attackRange: 3 })],
+          [{ ...card, instanceId: 'ifrit_15_1' }],
+        ),
+        slot('1', 'Бета', 2, [unit('beta', 3, 14, { attackRange: 1 })]),
+      ],
+      turn: { index: 1, playerId: '0', actedRound: ['0'] },
+      _enteredHooks: { gameStart: true, turn: true },
+    });
+    const opened = runAction(state, {
+      type: 'PICK',
+      kind: 'card',
+      id: 'ifrit_15_1',
+      playerId: '0',
+    });
+    // карт у Беты нет — защита закрывается общей кнопкой
+    const after = runAction(opened, { type: 'UI_OK', playerId: '1' });
+
+    // на лаве карта стоит 4: защитник потерял 4 от боя и 1 от искр
+    expect(after.lastCombat.attackValue).toBe(4);
+    expect(after.lastCombat.winner).toBe('attacker');
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(14);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
   });
 });

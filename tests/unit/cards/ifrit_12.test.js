@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
-import { runAction, runLifecycle, runUi } from '#shared/publicApi.js';
+import { runAction, runUi } from '#shared/publicApi.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
-import { createState, fighter, hand, PHASES, player } from '../../fixtures/state.js';
+import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
-const card = ifritCards.find(entry => entry.id === 'ifrit_12');
+const card = ifritCards.find(entry => entry.id === 'ifrit_13');
 
-/** Линия 1—2—3—4: Ифрит на 2, есть куда шагнуть. */
+/** Линия 1—2—3—4: Ифрит на 2, Бета на 3. */
 const lineMap = {
   id: 'line',
   nodes: [
@@ -14,6 +14,17 @@ const lineMap = {
     { id: 2, neighbors: [1, 3], terrain: 'ice' },
     { id: 3, neighbors: [2, 4], terrain: 'ice' },
     { id: 4, neighbors: [3], terrain: 'ice' },
+  ],
+};
+
+/** Та же линия, но области разрезаны: 1—2 лёд, 3—4 лава. Проверяет, что область ни при чём. */
+const splitMap = {
+  id: 'split',
+  nodes: [
+    { id: 1, neighbors: [2], terrain: 'ice' },
+    { id: 2, neighbors: [1, 3], terrain: 'ice' },
+    { id: 3, neighbors: [2, 4], terrain: 'lava' },
+    { id: 4, neighbors: [3], terrain: 'lava' },
   ],
 };
 
@@ -33,27 +44,57 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-const deckCard = index => ({
-  id: `deck_${index}`,
-  instanceId: `deck_${index}`,
-  type: 'effect',
+/**
+ * Защита противника с условным свойством: «во время битвы: если цель стоит на клетке 3 или дальше,
+ * значение карты +1». Нужна для проверки режима отмены чужих свойств.
+ * Текст намеренно без кириллицы: это тестовая карта, её же кладут в тесты на парсинг текстов.
+ */
+const conditionalDefense = {
+  id: 'beta_tricky',
+  instanceId: 'beta_tricky_1',
+  type: 'defense',
   value: 0,
   bonus: 1,
-});
+  fighter: 'beta',
+  rules: [
+    {
+      moment: 'duringCombat',
+      when: [{ fact: 'FIGHTERS', params: { fighterIds: ['beta'], terrain: 'ice' }, min: 1 }],
+      then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 1 }],
+    },
+  ],
+};
 
-const slot = (id, name, order, fighters, hand = [], deckCards = []) => ({
+const slot = (id, name, order, fighters, hand = []) => ({
   id,
   name,
   order,
   placementReady: true,
-  deck: zone(deckCards),
+  deck: zone([]),
   hand: zone(hand),
   discard: zone([]),
   fighters,
 });
 
-/** Ифрит на 2 со 10 из 14 здоровья держит «Три обещания»; в колоде две карты. */
-const buildState = ({ deckCards = [deckCard(1), deckCard(2)], map = lineMap } = {}) =>
+/**
+ * Ифрит на 2 держит «Счёт ударов»; ход Ифрита. `actionsTotal`/`actionsLeft` — состояние ДО объявления
+ * действия: карта спишет одно действие сама (`SET_ACTIONS −1`), а `spent` считается как
+ * `actionsTotal − actionsLeft` ПОСЛЕ списания, то есть `actionsTotal − actionsLeft + 1`. Отсюда рабочие
+ * наборы:
+ *   первое действие — `2/2` или `4/4` (spent 1) — 1 урон выбранному врагу после битвы;
+ *   второе — `4/3` (spent 2) — свойства карты оппонента не действуют;
+ *   третье — `4/2` (spent 3) — +2, если боец двигался в этом ходу.
+ * `movedThisTurn` — флаг «боец двигался в этом ходу»; `betaHand` — карты защиты Беты;
+ * `enemies` — бойцы игрока 1 (по умолчанию только Бета).
+ */
+const buildState = ({
+  actionsTotal = 2,
+  actionsLeft = 2,
+  movedThisTurn = false,
+  betaHand = [],
+  enemies = null,
+  map = lineMap,
+} = {}) =>
   createState({
     phase: PHASES.turn,
     map,
@@ -62,266 +103,340 @@ const buildState = ({ deckCards = [deckCard(1), deckCard(2)], map = lineMap } = 
         '0',
         'Ифрит',
         1,
-        [unit('ifrit', 2, 10, { attackRange: 3, startHp: 14 })],
-        [{ ...card, instanceId: 'ifrit_12_1' }],
-        deckCards,
+        [unit('ifrit', 2, 14, { attackRange: 3, startHp: 14, movedThisTurn })],
+        [{ ...card, instanceId: 'ifrit_13_1' }],
       ),
-      slot('1', 'Бета', 2, [unit('beta', 1, 14)]),
+      slot('1', 'Бета', 2, enemies ?? [unit('beta', 3, 14)], betaHand),
     ],
-    turn: { index: 1, playerId: '0', actedRound: ['0'] },
+    turn: { index: 1, playerId: '0', actionsTotal, actionsLeft, actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-const play = state =>
-  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_12_1', playerId: '0' });
+/** Ифрит объявляет атаку «Счётом ударов» (кандидат один). */
+const attack = state =>
+  runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_13_1', playerId: '0' });
 
-/** Клик по варианту только отмечает его: эффект применяет общая кнопка подтверждения (`UI_OK`). */
-const pick = (state, optionId) =>
-  runAction(runAction(state, { type: 'PICK', kind: 'option', id: optionId, playerId: '0' }), {
-    type: 'UI_OK',
+/** Клик по подсветке окна «после битвы»: выбранный боец противника получает 1 урон. */
+const extraHit = (state, fighterId) =>
+  runAction(state, { type: 'PICK', kind: 'fighter', id: fighterId, playerId: '0' });
+
+/** Ифрит бьёт, Бета пасует; дальше может открыться окно «после битвы» (первое действие). */
+const battle = state => runAction(attack(state), { type: 'UI_OK', playerId: '1' });
+
+/**
+ * То же, но с явным выбором цели боя: когда в радиусе Ифрита несколько врагов, движок
+ * останавливается на стадии `target` и ждёт клика (иначе `UI_OK` падает — фаза защиты не наступила).
+ */
+const battleAndPass = (state, targetFighterId) => {
+  let run = attack(state);
+  if (run.combat?.stage === 'target') {
+    run = runAction(run, { type: 'PICK', kind: 'fighter', id: targetFighterId, playerId: '0' });
+  }
+  return runAction(run, { type: 'UI_OK', playerId: '1' });
+};
+
+/** Полный бой первым действием: цель боя, потом выбор в окне «после битвы». */
+const battleAndHit = (state, targetFighterId, hitFighterId) =>
+  extraHit(battleAndPass(state, targetFighterId), hitFighterId);
+
+/** Бета бьёт Ифрита на `value`; Ифрит защищается «Счётом ударов». */
+const defend = ({ value = 5 } = {}) => {
+  const state = buildState({ actionsTotal: 2, actionsLeft: 2 });
+  state.turn = { ...state.turn, playerId: '1', actedRound: ['1'] };
+  player(state, '1').hand = zone([
+    {
+      id: 'beta_atk',
+      instanceId: 'beta_atk_1',
+      type: 'attack',
+      value,
+      bonus: 1,
+      fighter: 'beta',
+    },
+  ]);
+
+  const opened = runAction(state, {
+    type: 'PICK',
+    kind: 'card',
+    id: 'beta_atk_1',
+    playerId: '1',
+  });
+  // единственная цель — Ифрит, дальше защита картой
+  return runAction(opened, {
+    type: 'PICK',
+    kind: 'card',
+    id: 'ifrit_13_1',
     playerId: '0',
   });
+};
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-const nodeOf = (state, cellId) => state.map.nodes.find(node => String(node.id) === String(cellId));
-
-const endTurn = state => {
-  state.hook = PHASES.turnEnd;
-  return runLifecycle(state);
-};
-
-describe('карта ifrit_12 «Три обещания»', () => {
+describe('карта ifrit_13 «Счёт ударов»', () => {
   it('описана правилами, моменты — из списка', () => {
-    expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'picked', 'picked', 'picked']);
+    expect(card.rules.map(rule => rule.moment)).toEqual([
+      'duringCombat',
+      'afterCombat',
+      'picked',
+      'immediately',
+      'duringCombat',
+    ]);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({
-      type: 'effect',
-      value: null,
+      type: 'hybrid',
+      value: 5,
       bonus: 1,
-      quantity: 3,
+      quantity: 2,
       fighter: 'ifrit',
     });
-    expect(card.options.map(option => option.id)).toEqual(['heal', 'draw', 'step']);
+    expect(card.rules[0].when[0]).toMatchObject({ fact: 'COMBAT', params: { role: 'defender' } });
     expect(card.rules[0].then[0]).toMatchObject({
+      action: 'SET_COMBAT',
+      delta: -1,
+      side: 'opponent',
+    });
+    // в атаку номер действия читается фактом AP (spentMin/spentMax)
+    expect(card.rules[1].when[0]).toMatchObject({
+      fact: 'AP',
+      params: { min: 0, spentMin: 1, spentMax: 1 },
+    });
+    // первое действие — окно по врагам: не «в области Ифрита», а по любому бойцу противника
+    expect(card.rules[1].when[2]).toMatchObject({
+      fact: 'FIGHTERS',
+      params: { side: 'opponent', min: 1 },
+      var: 'foes',
+    });
+    expect(card.rules[1].then[0]).toMatchObject({
       action: 'SET_TARGETING',
-      kind: 'options',
-      candidates: ['heal', 'draw', 'step'],
+      op: 'open',
+      candidates: '$foes',
       count: 1,
       required: true,
+      // единственный враг на столе — движок отметит его сам
+      auto: true,
     });
-    // у каждого варианта своя ветка picked
-    expect(card.rules.slice(1).map(rule => rule.when[0].params)).toEqual([
-      { is: 'heal' },
-      { is: 'draw' },
-      { is: 'step' },
-    ]);
+    // отметку бойца обрабатывает отдельное правило `picked`
+    expect(card.rules[2].when[0]).toMatchObject({ fact: 'PICKED', var: 'picked' });
+    expect(card.rules[2].then[0]).toMatchObject({
+      action: 'SET_HEALTH',
+      fighterIds: '$picked',
+      delta: -1,
+    });
+    // второе действие — отмена чужих свойств, третье — +2 за движение
+    expect(card.rules[3].when[0]).toMatchObject({
+      fact: 'AP',
+      params: { min: 0, spentMin: 2, spentMax: 2 },
+    });
+    expect(card.rules[3].then[0]).toMatchObject({
+      action: 'SET_COMBAT',
+      op: 'cancelEffects',
+      side: 'opponent',
+    });
+    expect(card.rules[4].when[0]).toMatchObject({
+      fact: 'AP',
+      params: { min: 0, spentMin: 3, spentMax: 3 },
+    });
+    expect(card.rules[4].then[0]).toMatchObject({
+      action: 'SET_COMBAT',
+      op: 'value',
+      side: 'self',
+      delta: 2,
+    });
+    // текст карты описывает выбор любого бойца противника, а не только в области
+    expect(card.text).toContain('выбранному бойцу противника');
+    expect(card.text).not.toContain('в области Ифрита');
   });
 
-  it('окно обязательное: три варианта, отказ невозможен', () => {
-    const played = play(buildState());
+  it('в защиту значение карты противника снижается на 1: 7 → 6', () => {
+    const after = defend({ value: 7 });
 
-    expect(played.turn.actionsLeft).toBe(1);
-    expect(played.targeting).toMatchObject({ playerId: '0', kind: 'options', required: true });
-    expect(played.targeting.candidates.map(entry => entry.optionId)).toEqual([
-      'heal',
-      'draw',
-      'step',
-    ]);
-    // вариант приходит с текстом с карты: окно эффекта вне боя ui.choices не собирает
-    expect(played.targeting.candidates.map(entry => entry.title)).toEqual([
-      'Восстановите Ифриту 2 здоровья.',
-      'Возьмите 2 карты.',
-      'Сдвиньте Ифрита на расстояние до 2 клеток. Каждая клетка, по которой он прошёл, до конца вашего хода получает дополнительную стихию лавы, если на ней меньше 3 стихий.',
-    ]);
-    // у обязательного окна общей кнопки отказа нет: ui её не показывает
-    expect(runUi(played, '0').controls.ok).toMatchObject({ visible: false, enabled: false });
-    // и подтверждать нечего, пока вариант не отмечен
-    expect(() => runAction(played, { type: 'UI_OK', playerId: '0' })).toThrow(
-      /закрывается только выбором/,
-    );
+    expect(after.lastCombat.attackValue).toBe(6);
+    expect(after.lastCombat.defenseValue).toBe(5);
+    // 6 против 5 — атакующий проходит на 1
+    expect(after.lastCombat.winner).toBe('attacker');
+    expect(after.lastCombat.combatDamage).toBe(1);
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(13);
   });
 
-  it('клик по варианту только отмечает его: применяет выбор общая кнопка', () => {
-    const marked = runAction(play(buildState()), {
+  it('в защиту карта не двигает своё значение: без среза урона было бы на 1 больше', () => {
+    // та же атака 7, но Ифрит защищается картой без свойства (5): проходит 2 вместо 1
+    const state = buildState({ actionsTotal: 2, actionsLeft: 2 });
+    state.turn = { ...state.turn, playerId: '1', actedRound: ['1'] };
+    player(state, '1').hand = zone([
+      {
+        id: 'beta_atk',
+        instanceId: 'beta_atk_1',
+        type: 'attack',
+        value: 7,
+        bonus: 1,
+        fighter: 'beta',
+      },
+    ]);
+    const plain = {
+      id: 'plain_def',
+      instanceId: 'plain_def_1',
+      type: 'defense',
+      value: 5,
+      bonus: 1,
+      fighter: 'ifrit',
+    };
+    player(state, '0').hand = zone([plain]);
+
+    const opened = runAction(state, {
       type: 'PICK',
-      kind: 'option',
-      id: 'heal',
+      kind: 'card',
+      id: 'beta_atk_1',
+      playerId: '1',
+    });
+    const after = runAction(opened, {
+      type: 'PICK',
+      kind: 'card',
+      id: 'plain_def_1',
       playerId: '0',
     });
 
-    // эффект ещё не применён: окно открыто, отметка стоит
-    expect(fighterOf(marked, '0', 'ifrit').currentHp).toBe(10);
-    expect(marked.targeting).toMatchObject({ kind: 'options', picked: 'heal' });
-    // отметка включает общую кнопку — иначе выбор было бы нечем подтвердить
-    expect(runUi(marked, '0').controls.ok).toMatchObject({ visible: true, enabled: true });
-
-    const confirmed = runAction(marked, { type: 'UI_OK', playerId: '0' });
-
-    expect(fighterOf(confirmed, '0', 'ifrit').currentHp).toBe(12);
-    expect(confirmed.targeting).toBeNull();
+    expect(after.lastCombat.attackValue).toBe(7);
+    expect(after.lastCombat.combatDamage).toBe(2);
+    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(12);
   });
 
-  it('вариант heal — 2 здоровья Ифриту', () => {
-    const after = pick(play(buildState()), 'heal');
+  it('первым действием в атаку: окно по всем врагам, 1 урон выбранному', () => {
+    // кроме цели боя (Беты на 3) на поле второй враг на 4 — он тоже кандидат, область ни при чём
+    const state = buildState({
+      actionsTotal: 2,
+      actionsLeft: 2,
+      map: splitMap,
+      enemies: [unit('beta', 3, 14), unit('gamma', 4, 14)],
+    });
 
-    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(12);
-    expect(hand(player(after, '0'))).toEqual([]);
-    expect(after.movement ?? null).toBeNull();
+    const opened = battleAndPass(state, 'beta');
+
+    expect(opened.lastCombat.attackValue).toBe(5);
+    expect(opened.lastCombat.combatDamage).toBe(5);
+    expect(opened.lastCombat.targetFighterId).toBe('beta');
+    // окно обязательное, кандидаты — все враги, включая стоящего в другой области
+    expect(opened.targeting).toMatchObject({
+      playerId: '0',
+      kind: 'fighters',
+      required: true,
+    });
+    expect(opened.targeting.candidates.map(entry => entry.fighterId).sort()).toEqual([
+      'beta',
+      'gamma',
+    ]);
+    expect(runUi(opened, '0').pickFighters).toBe(true);
+    expect(runUi(opened, '0').highlightedFighterIds.sort()).toEqual(['beta', 'gamma']);
+    // окно обязательное: завершать нечего, кнопки нет — только выбор подсвеченной цели
+    expect(runUi(opened, '0').controls.ok).toMatchObject({
+      visible: false,
+      enabled: false,
+      label: null,
+    });
+    expect(() => runAction(opened, { type: 'UI_OK', playerId: '0' })).toThrow(
+      /закрывается только выбором цели/,
+    );
+
+    // выбираем не цель боя: 1 урон уходит именно гамме
+    const after = extraHit(opened, 'gamma');
+
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
+    expect(fighterOf(after, '1', 'gamma').currentHp).toBe(13);
+    expect(after.targeting ?? null).toBeNull();
+    expect(after.combat ?? null).toBeNull();
+  });
+
+  it('первым действием враг один — движок отмечает его сам, окна игрок не видит', () => {
+    const after = battle(buildState({ actionsTotal: 2, actionsLeft: 2 }));
+
+    // 5 от карты и 1 от свойства: выбор безальтернативный, клика нет
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
     expect(after.targeting ?? null).toBeNull();
   });
 
-  it('вариант draw — 2 карты из колоды', () => {
-    const after = pick(play(buildState()), 'draw');
+  it('первым действием можно добить и цель самой битвы: 5 + 1 = 6 урона', () => {
+    const after = battleAndHit(
+      buildState({
+        actionsTotal: 2,
+        actionsLeft: 2,
+        enemies: [unit('beta', 3, 14), unit('gamma', 4, 14)],
+      }),
+      'beta',
+      'beta',
+    );
 
-    // добор идёт с верха колоды (конец массива), поэтому в руке deck_2, потом deck_1
-    expect(hand(player(after, '0')).map(entry => entry.id)).toEqual(['deck_2', 'deck_1']);
-    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(10);
-    expect(after.movement ?? null).toBeNull();
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+    expect(fighterOf(after, '1', 'gamma').currentHp).toBe(14);
   });
 
-  it('вариант step — перемещение Ифрита до 2 клеток', () => {
-    const after = pick(play(buildState()), 'step');
+  it('третьим действием без движения бонуса нет: карта держит своё значение 5', () => {
+    const after = battle(buildState({ actionsTotal: 4, actionsLeft: 2, movedThisTurn: false }));
 
-    expect(after.movement).toMatchObject({
-      playerId: '0',
-      budget: 2,
-      optional: true,
-      fighters: ['ifrit'],
-      terrainOnStep: 'lava',
+    expect(after.lastCombat.attackValue).toBe(5);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
+  });
+
+  it('третьим действием с движением — +2, атака 7', () => {
+    const after = battle(buildState({ actionsTotal: 4, actionsLeft: 2, movedThisTurn: true }));
+
+    expect(after.lastCombat.attackValue).toBe(7);
+    expect(after.lastCombat.combatDamage).toBe(7);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(7);
+  });
+
+  it('первым действием в атаку свойство «после битвы» не путается с третьим', () => {
+    // тот же бой, но действие первое: +2 за движение (третий режим) не применяется,
+    // зато работает окно после битвы — враг один, поэтому урон наносится без клика
+    const after = battle(buildState({ actionsTotal: 2, actionsLeft: 2, movedThisTurn: true }));
+
+    expect(after.lastCombat.attackValue).toBe(5);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+  });
+
+  it('вторым действием в атаку свойства карты противника отменяются', () => {
+    // условная защита Беты дала бы +1 и снизила урон; вторым действием свойство отменено
+    const state = buildState({
+      actionsTotal: 4,
+      actionsLeft: 3,
+      betaHand: [conditionalDefense],
     });
-    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(10);
-    expect(hand(player(after, '0'))).toEqual([]);
-  });
 
-  it('варианты дают именно своё: heal не двигает и не добирает', () => {
-    const after = pick(play(buildState()), 'heal');
-
-    // сравнение с двумя другими вариантами на том же состоянии
-    const drew = pick(play(buildState()), 'draw');
-    const stepped = pick(play(buildState()), 'step');
-
-    expect(after.movement ?? null).toBeNull();
-    expect(hand(player(after, '0'))).toEqual([]);
-    expect(hand(player(drew, '0'))).toHaveLength(2);
-    expect(drew.movement ?? null).toBeNull();
-    expect(stepped.movement).not.toBeNull();
-    expect(stepped.targeting ?? null).toBeNull();
-  });
-
-  it('после выбора шага можно уйти на две клетки и закончить эффект', () => {
-    const after = pick(play(buildState()), 'step');
-    const stepped = runAction(after, {
+    const opened = attack(state);
+    const after = runAction(opened, {
       type: 'PICK',
-      kind: 'cell',
-      id: '4',
-      fighterId: 'ifrit',
-      playerId: '0',
+      kind: 'card',
+      id: 'beta_tricky_1',
+      playerId: '1',
     });
-    const closed = runAction(stepped, { type: 'UI_OK', playerId: '0' });
 
-    expect(String(fighterOf(closed, '0', 'ifrit').currentPosition)).toBe('4');
-    expect(closed.movement ?? null).toBeNull();
-    expect(closed.effect ?? null).toBeNull();
+    expect(after.lastCombat.attackValue).toBe(5);
+    expect(after.lastCombat.defenseValue).toBe(0);
+    expect(after.lastCombat.combatDamage).toBe(5);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
+    // бой не завис: очередь дошла до закрытия
+    expect(after.combat ?? null).toBeNull();
+    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['ifrit_13']);
   });
 
-  it('один шаг на две клетки обжигает весь пройденный путь, а не только клетку прихода', () => {
-    const stepped = runAction(pick(play(buildState()), 'step'), {
-      type: 'PICK',
-      kind: 'cell',
-      id: '4',
-      fighterId: 'ifrit',
-      playerId: '0',
+  it('без второго действия та же условная защита срабатывает: урона меньше', () => {
+    const state = buildState({
+      actionsTotal: 4,
+      actionsLeft: 4,
+      betaHand: [conditionalDefense],
     });
 
-    expect(String(fighterOf(stepped, '0', 'ifrit').currentPosition)).toBe('4');
-    // шёл 2 → 4 через 3: лава ложится на обе клетки пути
-    expect(nodeOf(stepped, 3)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
-    expect(nodeOf(stepped, 4)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
-    expect(nodeOf(stepped, 2).extraTerrain).toBeUndefined();
-  });
-
-  it('каждая клетка под шагом получает временную лаву, стихия клетки остаётся', () => {
-    const stepped = runAction(pick(play(buildState()), 'step'), {
+    const opened = attack(state);
+    const after = runAction(opened, {
       type: 'PICK',
-      kind: 'cell',
-      id: '3',
-      fighterId: 'ifrit',
-      playerId: '0',
-    });
-    const twice = runAction(stepped, {
-      type: 'PICK',
-      kind: 'cell',
-      id: '4',
-      fighterId: 'ifrit',
-      playerId: '0',
+      kind: 'card',
+      id: 'beta_tricky_1',
+      playerId: '1',
     });
 
-    // добавка лежит отдельно от `terrain`: цвет и основная стихия клетки не меняются
-    expect(nodeOf(twice, 3)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
-    expect(nodeOf(twice, 4)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
-    // клетка, с которой Ифрит начал, не получает ничего: на неё он не ступал
-    expect(nodeOf(twice, 2).extraTerrain).toBeUndefined();
-  });
-
-  it('на клетке уже есть лава — второй лавы не появляется', () => {
-    const lavaLine = {
-      ...lineMap,
-      nodes: lineMap.nodes.map(node => (node.id === 3 ? { ...node, terrain: 'lava' } : node)),
-    };
-    const stepped = runAction(pick(play(buildState({ map: lavaLine })), 'step'), {
-      type: 'PICK',
-      kind: 'cell',
-      id: '3',
-      fighterId: 'ifrit',
-      playerId: '0',
-    });
-
-    expect(nodeOf(stepped, 3).terrain).toBe('lava');
-    expect(nodeOf(stepped, 3).extraTerrain).toBeUndefined();
-  });
-
-  it('три стихии — предел: четвёртая на клетку не добавляется', () => {
-    const fullLine = {
-      ...lineMap,
-      nodes: lineMap.nodes.map(node =>
-        node.id === 3 ? { ...node, terrain: ['ice', 'forest', 'desert'] } : node,
-      ),
-    };
-    const stepped = runAction(pick(play(buildState({ map: fullLine })), 'step'), {
-      type: 'PICK',
-      kind: 'cell',
-      id: '3',
-      fighterId: 'ifrit',
-      playerId: '0',
-    });
-
-    expect(nodeOf(stepped, 3).terrain).toEqual(['ice', 'forest', 'desert']);
-    expect(nodeOf(stepped, 3).extraTerrain).toBeUndefined();
-  });
-
-  it('временная лава снимается в конце хода', () => {
-    const stepped = runAction(pick(play(buildState()), 'step'), {
-      type: 'PICK',
-      kind: 'cell',
-      id: '3',
-      fighterId: 'ifrit',
-      playerId: '0',
-    });
-    const after = endTurn(runAction(stepped, { type: 'UI_OK', playerId: '0' }));
-
-    expect(after.map.nodes.every(node => node.extraTerrain == null)).toBe(true);
-    expect(nodeOf(after, 3).terrain).toBe('ice');
-  });
-
-  it('вариант heal не поднимает здоровье выше startHp', () => {
-    const state = buildState();
-    player(state, '0').fighters[0] = unit('ifrit', 2, 13, { attackRange: 3, startHp: 14 });
-
-    const after = pick(play(state), 'heal');
-
-    expect(fighterOf(after, '0', 'ifrit').currentHp).toBe(14);
+    expect(after.lastCombat.attackValue).toBe(5);
+    expect(after.lastCombat.defenseValue).toBe(1);
+    expect(after.lastCombat.combatDamage).toBe(4);
+    // это первое действие хода: следом сработало свойство «после битвы» (враг один, без клика)
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
   });
 });
