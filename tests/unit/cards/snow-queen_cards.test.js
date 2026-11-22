@@ -70,6 +70,30 @@ const crowBattle = ({ hp = 1, actionsLeft = 0 } = {}) => {
 
 const crowState = state => player(state, '0').fighters.find(entry => entry.id === 'crow_1');
 
+/** Третий игрок: враг обеим сторонам боя, но в самой битве не участвовал. */
+const thirdPlayer = (state, handCards) => {
+  state.players.push({
+    id: '2',
+    name: 'Gamma',
+    order: 3,
+    placementReady: true,
+    deck: { visibility: [], cards: [] },
+    hand: { visibility: [], cards: [...handCards] },
+    discard: { visibility: [], cards: [] },
+    fighters: [
+      fighter({
+        id: 'gamma',
+        name: 'Gamma',
+        type: 'hero',
+        currentPosition: 9,
+        currentHp: 13,
+        startHp: 13,
+      }),
+    ],
+  });
+  return state;
+};
+
 describe('03 «Клёв в темноте»: выбитую карту выбирает королева, а не противник', () => {
   /** Бой вскрыт и уже посчитан: ворона 0 победила, у защитника 1 — своя рука. */
   const winBattle = handCards => {
@@ -129,6 +153,34 @@ describe('03 «Клёв в темноте»: выбитую карту выби�
     expect(() => run(state, '03', 'afterCombat', '0')).not.toThrow();
 
     expect(state.targeting ?? null).toBeNull();
+  });
+
+  it('в игре на троих карту сбрасывает тот, на кого напали, а не первый враг партии', () => {
+    // битва была у вороны с третьим игроком; игрок 1 — тоже враг, но в бою не участвовал
+    const state = thirdPlayer(crowBattle({ hp: 2 }), [
+      card({ id: 'foe_a', title: 'Ледяной панцирь', bonus: 1 }),
+    ]);
+    state.lastCombat.defenderPlayerId = '2';
+    state.combat = {
+      stage: 'close',
+      attackerPlayerId: '0',
+      defenderPlayerId: '2',
+      attackerFighterId: 'crow_1',
+      targetFighterId: 'gamma',
+      attackCard: { id: 'snow-queen_03', instanceId: 'sq03_0', bonus: 2, rules: [] },
+      defenseCard: { id: 'bdef', instanceId: 'bdef_0', bonus: 1, rules: [] },
+      attackValue: 5,
+      defenseValue: 4,
+    };
+
+    const opened = run(state, '03', 'afterCombat', '0');
+    expect(opened.targeting.candidates.map(entry => entry.title)).toEqual(['Ледяной панцирь']);
+
+    opened.targeting.picked = [opened.targeting.candidates[0].optionId];
+    const next = run(opened, '03', 'picked', '0');
+
+    expect(discard(player(next, '2')).map(entry => entry.id)).toEqual(['foe_a']);
+    expect(discard(player(next, '1'))).toHaveLength(0);
   });
 });
 
@@ -355,6 +407,33 @@ describe('09 «Ледяное зеркало»: чужая рука в окне 
 
     expect(state.targeting ?? null).toBeNull();
   });
+
+  it('в игре на троих зеркало смотрит руку того, с кем была битва, а не первого врага партии', () => {
+    // битва у игрока 0 с третьим игроком; игрок 1 — тоже враг, но в бою не участвовал
+    const state = thirdPlayer(battle(), []);
+    player(state, '2').hand = {
+      visibility: [],
+      cards: [card({ id: 'foe_a', title: 'Ледяной панцирь', bonus: 1 })],
+    };
+    player(state, '1').hand = {
+      visibility: [],
+      cards: [card({ id: 'other_a', title: 'Своя', bonus: 1 })],
+    };
+    state.combat.defenderPlayerId = '2';
+    state.combat.targetFighterId = 'gamma';
+
+    const opened = run(state, '09', 'duringCombat', '0');
+    expect(opened.targeting.playerId).toBe('0');
+    expect(opened.targeting.candidates.map(entry => entry.title)).toEqual(['Ледяной панцирь']);
+
+    opened.targeting.picked = [opened.targeting.candidates[0].optionId];
+    const next = run(opened, '09', 'picked', '0');
+
+    expect(discard(player(next, '2')).map(entry => entry.id)).toEqual(['foe_a']);
+    expect(hand(player(next, '2'))).toHaveLength(0);
+    expect(discard(player(next, '1'))).toHaveLength(0);
+    expect(hand(player(next, '1')).map(entry => entry.id)).toEqual(['other_a']);
+  });
 });
 
 describe('10 «Трещина»: отмена свойств с трёх осколков', () => {
@@ -413,7 +492,7 @@ describe('11 «Метель из осколков»: проход сквозь �
     return state;
   };
 
-  it('открывает перемещение на 4 клетки сквозь врагов с уроном 2', () => {
+  it('открывает перемещение на 4 клетки сквозь врагов с уроном 1', () => {
     const state = blizzardState();
 
     const next = run(state, '11', 'effect', '0');
@@ -422,22 +501,22 @@ describe('11 «Метель из осколков»: проход сквозь �
       playerId: '0',
       budget: 4,
       throughEnemies: true,
-      damageOnPass: 2,
+      damageOnPass: 1,
       fighters: ['snow-queen'],
     });
   });
 
-  it('враг на маршруте получает 2 урона', () => {
+  it('враг на маршруте получает 1 урон', () => {
     const state = blizzardState();
     run(state, '11', 'effect', '0');
 
     // пошаговый проход: шаг на клетку врага наносит урон, второй шаг — уже за ним
     SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId: 'snow-queen', cellId: 9 });
-    expect(player(state, '1').fighters[0].currentHp).toBe(3);
+    expect(player(state, '1').fighters[0].currentHp).toBe(4);
 
     SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId: 'snow-queen', cellId: 10 });
 
-    expect(player(state, '1').fighters[0].currentHp).toBe(3);
+    expect(player(state, '1').fighters[0].currentHp).toBe(4);
     expect(player(state, '0').fighters[0].currentPosition).toBe(10);
   });
 

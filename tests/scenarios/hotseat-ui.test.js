@@ -86,6 +86,7 @@ vi.mock('~/composables/api/heroes.js', async () => {
   const vue = await import('vue');
   return {
     useHeroPacks: () => ({ packs: { data: vue.ref(null) }, load: () => {}, heroPack: () => null }),
+    useHeroArt: () => ({ nameOf: () => null, imageOf: () => null, artOf: () => null }),
     useHeroQuery: () => ({
       data: vue.ref(null),
       isPending: vue.ref(false),

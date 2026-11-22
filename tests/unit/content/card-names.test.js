@@ -1,19 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import commonCards from '../../../server/content/common/cards.js';
 import { heroes } from '../../../server/content/index.js';
 
 /**
  * Названия уникальных карт героя не повторяются ни внутри колоды, ни у других героев
- * (`.docs/hero-algorithm.md` §6). Общие карты пула в колоды больше не берутся (решение владельца,
- * m04728: «Обманный маневр» и «Залп» у Дороти стали её «Ловкостью рук» и «Дружным отпором»), но пул
- * остаётся библиотекой для будущих героев — его id по-прежнему вырезаны из «своих».
+ * (`.docs/hero-algorithm.md` §6). Колоды собираются только своими картами: общего пула больше нет
+ * (решение владельца, m04731 — «Обманный маневр» и «Залп» Дороти стали её «Ловкостью рук» и
+ * «Дружным отпором»).
  */
-const commonIds = new Set(commonCards.map(card => card.id));
-
 const ownCards = Object.values(heroes).flatMap(hero =>
-  (hero.cards ?? [])
-    .filter(card => !commonIds.has(card.id))
-    .map(card => ({ hero: hero.id, id: card.id, title: card.title })),
+  (hero.cards ?? []).map(card => ({ hero: hero.id, id: card.id, title: card.title })),
 );
 
 describe('названия карт героев', () => {
@@ -40,22 +35,9 @@ describe('названия карт героев', () => {
     expect(duplicates).toEqual([]);
   });
 
-  it('ни одна колода не берёт карты общего пула', () => {
-    // пул остаётся библиотекой (его карты должны быть описаны правилами), но колоды собираются своими
-    expect(commonCards.length).toBeGreaterThan(0);
-
-    const pooled = Object.values(heroes).flatMap(hero =>
-      (hero.cards ?? [])
-        .filter(card => commonIds.has(card.id))
-        .map(card => `${hero.id}/${card.id}`),
-    );
-    expect(pooled).toEqual([]);
-  });
-
   it('id своих карт — всегда id героя и две цифры: у помощников своих префиксов нет', () => {
     for (const hero of Object.values(heroes)) {
       for (const card of hero.cards ?? []) {
-        if (commonIds.has(card.id)) continue;
         // `.docs/hero-algorithm.md` §7: `medusa_07`, `anubis_13`; `toto_01`, `amat_01`, `ash_03` — ошибка
         expect(card.id, `карта «${card.title}» героя ${hero.id}`).toMatch(
           new RegExp(`^${hero.id}_\\d{2}$`),

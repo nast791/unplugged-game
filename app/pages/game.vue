@@ -16,6 +16,7 @@
 
 <script setup>
 import { HINTS } from '#shared/constants/hints.js';
+import { LIMITS } from '#shared/constants/tuning.js';
 import GameScreen from '~/components/organisms/game/GameScreen.vue';
 import { persistentEffectsOf } from '#shared/constants/effects.js';
 import { ensureClock, useClock } from '~/composables/ui/useClock.js';
@@ -27,20 +28,41 @@ import { useGameView } from '~/composables/game/useGameView.js';
 import { useSeoTitle } from '~/composables/ui/useSeoTitle';
 
 const route = useRoute();
-const { bootstrap, clear } = useGameView();
+const { bootstrap, clear, gameId } = useGameView();
 
 const compact = ref(false);
+
+/**
+ * «Вкладка открыта»: партия живёт в памяти сервера, и пока экран открыт, он говорит об этом серверу —
+ * такую партию лимит памяти не вытесняет (`LIMITS.partiesOpen`, `server/party.js`). Молчащий экран
+ * сервер считает закрытым и волен вытеснить: так ушедшая в фон вкладка не держала память вечно.
+ */
+let partyTouch = null;
+
+const keepPartyAlive = () => {
+  const id = String(gameId.value ?? '');
+  if (!id) return;
+  $fetch('/api/party/touch', { method: 'POST', body: { gameId: id } }).catch(() => {});
+};
+
+onMounted(() => {
+  keepPartyAlive();
+  partyTouch = setInterval(keepPartyAlive, LIMITS.partyTouch);
+});
+
+onUnmounted(() => clearInterval(partyTouch));
 
 const toggleCompact = () => {
   compact.value = !compact.value;
 };
 
+// Заголовок и текст окна ошибки берёт `error.vue` (код + message), поэтому `statusMessage` не передаём:
+// h3 чистит его от нелатинских символов и ругается в консоль («Please prefer using `message`»).
 const partyFailure = err => {
   const status = Number(err?.statusCode ?? err?.status ?? err?.data?.statusCode ?? 0);
   if (status === 404) {
     return {
       statusCode: 404,
-      statusMessage: 'Партия не найдена',
       message:
         'Сервер держит партии в памяти и теряет их при перезапуске: этой партии у него больше нет. Начните новую из лобби.',
     };
@@ -48,14 +70,12 @@ const partyFailure = err => {
   if (!status) {
     return {
       statusCode: 404,
-      statusMessage: 'Партия не найдена',
       message:
         'Этой вкладке партия неизвестна — она открыта заново или в другом окне. Начните новую из лобби.',
     };
   }
   return {
     statusCode: status,
-    statusMessage: 'Партия не открылась',
     message: err instanceof Error ? err.message : 'Сервер не отдал партию',
   };
 };
@@ -180,8 +200,8 @@ useSeoTitle(() => (isPlacement.value ? 'Расстановка' : 'Партия'
 const { aiThinking } = useGameAi();
 
 const boardWaitingForAi = computed(() => aiThinking.value && !isPlacement.value);
-// «Важно!» — только про СВОИ постоянные эффекты (сниженный лимит руки, включённое умение): чужой эффект
-// показан кругом у его гекса, а в подсказке за столом на четверых он был бы шумом
+// «Важно!» — только про СВОИ постоянные эффекты (сниженный лимит руки): чужой эффект показан кругом
+// у его гекса, а в подсказке за столом на четверых он был бы шумом
 const myEffects = computed(() => persistentEffectsOf(me.value ?? null));
 const { hint: gameHint } = useGameHint({
   error,

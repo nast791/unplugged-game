@@ -208,7 +208,10 @@ describe('доска: клики доходят до движка', () => {
     const fighter = wrapper
       .findAllComponents({ name: 'VGroup' })
       .find(node => node.props('config')?.cellName === 'fighter');
-    await fighter.trigger('mouseenter');
+    // наведение приходит событием конвы из config (`onMouseenter`), а не Vue-слушателем: у группы
+    // vue-konva фрагментный корень, и `@mouseenter` в консоли давал предупреждение на каждую фишку
+    fighter.props('config').onMouseenter();
+    await nextTick();
 
     expect(wrapper.findComponent({ name: 'VLabel' }).exists()).toBe(true);
     const tip = wrapper
@@ -221,7 +224,8 @@ describe('доска: клики доходят до движка', () => {
     expect(tip).toContain('Удар 1');
     expect(tip).toContain('Шаг 3');
 
-    await fighter.trigger('mouseleave');
+    fighter.props('config').onMouseleave();
+    await nextTick();
     expect(wrapper.findComponent({ name: 'VLabel' }).exists()).toBe(false);
   });
 
@@ -248,7 +252,8 @@ describe('доска: клики доходят до движка', () => {
       .find(node => node.props('config')?.cellName === 'fighter');
     expect(fighter.props('config')?.listening).not.toBe(false);
 
-    await fighter.trigger('mouseenter');
+    fighter.props('config').onMouseenter();
+    await nextTick();
 
     const tip = wrapper
       .findAllComponents({ name: 'VText' })
@@ -473,10 +478,17 @@ describe('доска: статика в кэше, волны отдельным 
   it('держит номера мест поверх подсветки, чтобы кольцо не закрывало цифру', async () => {
     const wrapper = await mountLayered();
     const layers = layersOf(wrapper);
-    const markerAt = layers.findIndex(layer => layer.find('[name="start-marker"]').exists());
+    // свет, пульс и метки мест лежат одной подложкой (`Board.vue`): важно, что метки в ней последние
+    const groupsOf = layer => layer.findAllComponents({ name: 'VGroup' });
+    const markerAt = layers.findIndex(layer =>
+      groupsOf(layer).some(group => group.props('config')?.name === 'start-marker'),
+    );
 
-    expect(markerAt).toBeGreaterThan(1);
+    expect(markerAt).toBeGreaterThan(0);
     expect(callsOf(layers[markerAt]).cache).toBe(0);
+
+    const groups = groupsOf(layers[markerAt]);
+    expect(groups[groups.length - 1].props('config')?.name).toBe('start-marker');
   });
 });
 

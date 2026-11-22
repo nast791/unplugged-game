@@ -148,7 +148,9 @@ describe('план на ход', { timeout: 30000 }, () => {
   });
 
   it('на границе хода оценка плана — это оценка позиции, а с ответом соперника она уже другая', () => {
-    const boundary = opponentTurnState(19);
+    // сид 3: на этой границе у соперника есть ответ, который меняет оценку (19 после правок весов —
+    // позиция без ответа, и проверять было нечего)
+    const boundary = opponentTurnState(3);
     expect(boundary).not.toBeNull();
     const budget = planBudget();
 

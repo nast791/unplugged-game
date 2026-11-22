@@ -82,6 +82,12 @@ const greedyBase = ({ canAttack = false, hand = 3, canDraw = true } = {}) => {
     target: 2,
     // добивание тела: обычный помощник с 2 hp не стоит карты с запасом, важный (Амат, ворона) — стоит
     finishBody: 1,
+    /**
+     * Перерасход по телу: во сколько раз строже штраф за «урон сверх здоровья» у помощника (героя не
+     * касается — у него запас, и лишний урон всё равно идёт в победу). Так «карта 7 в ворону с 2 hp»
+     * перестаёт выигрывать у удара по герою (жалоба владельца, замер §75).
+     */
+    overkill: 2,
     // позиция тела: шаг на клетку, которая перекрывает путь к моему герою, и штраф за подставу под удар
     guard: 3,
     // потолок премии за перекрытие у шага «в никуда»: встать в коридор — тоже ход, хотя дистанция не
@@ -767,15 +773,20 @@ export const attackWeight = (
       : 1;
 
   // За что платит добивание: убрать героя — победа; важного помощника (Амат держит пелену, ворона носит
-  // «Клёв в темноте») — половина цены; обычное тело — мелочь. Без этой доли карта с 5 атаки на помощника
-  // с 2 hp получала ту же премию, что и удар по герою (жалоба владельца, m01732).
+  // «Клёв в темноте») — половина цены; обычное тело — мелочь. Потолок важности 0,55, а не 0,85: помощник
+  // не должен весить как герой — иначе бот тратит карту 7 в тело с 2 hp, когда рядом стоит герой
+  // (замер §75, партия владельца).
   const finishGene = Number(weights?.finish) || 0;
   const finishBody = Math.max(0, Math.min(1, gene('finishbody', Number(weights?.finishBody) || 0)));
   const bodyWorth =
     enemyType == null || String(enemyType) === 'hero'
       ? 1
-      : 0.15 + 0.85 * Math.min(1, Math.max(0, Number(enemyImportant) || 0));
+      : 0.15 + 0.55 * Math.min(1, Math.max(0, Number(enemyImportant) || 0));
   const finishGain = kills ? finishGene * (1 - finishBody * (1 - bodyWorth)) : 0;
+
+  // перерасход по телу: урон вдвое больше его здоровья — выброшенная карта, а не умное добивание
+  const overkillGene = Math.max(1, gene('overkill', Number(weights?.overkill) || 0) || 1);
+  const wasteWeight = enemyType == null || String(enemyType) === 'hero' ? 1 : overkillGene;
 
   return Math.max(
     0,
@@ -793,7 +804,7 @@ export const attackWeight = (
       focusGain *
       stockGain *
       leadGain -
-      (attack * worth * waste) / Math.max(1, average) / 2) /
+      (attack * worth * waste * wasteWeight) / Math.max(1, average) / 2) /
       Math.max(1, cost) +
       finishGain +
       premium -

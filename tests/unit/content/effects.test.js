@@ -9,8 +9,8 @@ import {
 
 /**
  * Постоянные эффекты на героя — не боевые статусы: эффект действует, пока включён, и показывается только
- * у того, на кого действует. Реестр проверяем на полноту и на два случая, которые уже есть в игре:
- * сниженный лимит руки и включённое умение Снежной королевы.
+ * у того, на кого действует. Реестр проверяем на полноту и на живой случай: сниженный лимит руки («Вечная
+ * мерзлота» Снежной королевы бьёт по врагам, круг встаёт у них, а не у неё).
  */
 describe('реестр постоянных эффектов', () => {
   const base = rules.maxHandSize;
@@ -43,34 +43,18 @@ describe('реестр постоянных эффектов', () => {
     expect(persistentEffectsOf(null)).toEqual([]);
   });
 
-  it('включённое умение — эффект, название берётся из пака героя', () => {
+  it('включённое своё умение эффектом на героя не считается', () => {
+    // `player.skillActive` — состояние правила героя, а не эффект на нём: круг у его гекса не встаёт
     expect(persistentEffectsOf({ skillActive: true, skill: { title: 'Вечная мерзлота' } })).toEqual(
-      [
-        {
-          id: 'skill',
-          title: 'Умение действует',
-          text: 'Действует умение «Вечная мерзлота»',
-        },
-      ],
+      [],
     );
-    // умение без названия строку не ломает
-    expect(persistentEffectsOf({ skillActive: true })[0].text).toBe('Действует умение «героя»');
-    expect(
-      persistentEffectsOf({ skillActive: false, skill: { title: 'Вечная мерзлота' } }),
-    ).toEqual([]);
   });
 
-  it('порядок — лимит первым, а перечисление без «Важно!» и со строчной буквой после точки с запятой', () => {
-    const effects = persistentEffectsOf({
-      handLimit: 5,
-      skillActive: true,
-      skill: { title: 'Вечная мерзлота' },
-    });
+  it('перечисление без «Важно!» и со строчной буквой после точки с запятой', () => {
+    const effects = persistentEffectsOf({ handLimit: 5 });
 
-    expect(effects.map(effect => effect.id)).toEqual(['handLimit', 'skill']);
-    expect(effectsNoticeText(effects)).toBe(
-      'Снижен лимит карт в руке до 5; действует умение «Вечная мерзлота»',
-    );
+    expect(effects.map(effect => effect.id)).toEqual(['handLimit']);
+    expect(effectsNoticeText(effects)).toBe('Снижен лимит карт в руке до 5');
     // «Важно!» добавляет словарь подсказок, чтобы фраза жила в одном месте
     expect(effectsNoticeText([])).toBe('');
     expect(effectsNoticeText(null)).toBe('');

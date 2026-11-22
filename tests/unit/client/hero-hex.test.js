@@ -2,6 +2,11 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h } from 'vue';
+import {
+  HEX_PLATE_COLOR,
+  HEX_PLATE_COLOR_2,
+  HEX_PLATE_COLOR_3,
+} from '../../../shared/constants/tuning.js';
 
 /**
  * Гекс героя (`HeroHex`) — всё, что осталось от карточки героя на минимальном экране: аватар на весь
@@ -36,6 +41,18 @@ vi.mock('~/svg/game/action.svg', async () => {
       name: 'ActionIcon',
       setup() {
         return () => h('svg', { 'data-action': 'true' });
+      },
+    }),
+  };
+});
+
+vi.mock('~/svg/game/effect.svg', async () => {
+  const { defineComponent, h } = await import('vue');
+  return {
+    default: defineComponent({
+      name: 'EffectIcon',
+      setup() {
+        return () => h('svg', { 'data-effect-circle': 'true' });
       },
     }),
   };
@@ -258,20 +275,37 @@ describe('гекс героя', () => {
     expect(mountHex().find('[data-effect-badge]').exists()).toBe(false);
     expect(mountHex({ effects: [] }).find('[data-effect-badge]').exists()).toBe(false);
 
-    const badge = mountHex({
+    const wrapper = mountHex({
       effects: [{ id: 'handLimit', title: 'Лимит руки снижен', text: 'Снижен до 5' }],
-    }).find('[data-effect-badge]');
+    });
+    const badge = wrapper.find('[data-effect-badge]');
 
     expect(badge.exists()).toBe(true);
-    // размер как у сердца и счёта действий, белый фон и чёрная обводка (решение владельца)
-    expect(badge.classes()).toEqual(
-      expect.arrayContaining(['size-54', 'rounded-full', 'bg-white', 'border-ink', 'border-2']),
-    );
+    // объёмный лиловый круг тем же приёмом, что сердце и счёт действий, и заметная иконка поверх:
+    // белого круга с тонкой искрой больше нет (найдено владельцем)
+    expect(badge.classes()).toEqual(expect.arrayContaining(['size-54']));
+    expect(badge.classes()).not.toContain('bg-white');
+    expect(badge.find('[data-effect-circle]').exists()).toBe(true);
+    expect(badge.find('[data-icon-name="lucide:zap"]').exists()).toBe(true);
     // угол верхний левый, но внутрь гекса: над ним висят карты-кнопки «i» и стопок (`-top-45`, высота 38),
     // и круг не должен на них налезать
     expect(badge.classes()).toContain('top-0');
     expect(badge.classes()).toContain('-left-2');
     expect(badge.classes()).not.toContain('-top-6');
+  });
+
+  it('красит подложку под аватаром тоном владельца места, а без тона — общим', () => {
+    const plateOf = props =>
+      mountHex({ portrait: 'anubis.webp', ...props })
+        .find('[data-picture]')
+        .attributes('style') ?? '';
+
+    // тон приходит от `HeroRail` (`seatPlateTones`): у каждого владельца места свой
+    expect(plateOf({ tone: HEX_PLATE_COLOR_2 })).toContain(HEX_PLATE_COLOR_2);
+    expect(plateOf({ tone: HEX_PLATE_COLOR_3 })).toContain(HEX_PLATE_COLOR_3);
+    expect(plateOf({ tone: HEX_PLATE_COLOR_3 })).not.toContain(HEX_PLATE_COLOR_2);
+    // без тона — общий первый тон, а не пустой фон
+    expect(plateOf({})).toContain(HEX_PLATE_COLOR);
   });
 
   it('перечисляет в подсказке круга все действующие эффекты', () => {

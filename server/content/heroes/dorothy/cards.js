@@ -285,12 +285,36 @@ export default [
     bonus: 3,
     quantity: 2,
     fighter: 'any',
-    text: 'Возьмите 2 карты.',
+    text: 'Возьмите 2 карты. Можете нанести 1 урона любому бойцу в области своего героя.',
     rules: [
       {
         moment: 'effect',
         text: 'Возьмите 2 карты.',
         then: [{ action: 'SET_CARDS', op: 'draw', count: 2 }],
+      },
+      {
+        // урон — второй шаг карты: окно выбора цели, от которого можно отказаться («можете»)
+        moment: 'effect',
+        text: 'Можете нанести 1 урона любому бойцу в области своего героя.',
+        when: [
+          { fact: 'FIGHTERS', params: { fighterIds: ['dorothy'], min: 1 }, var: 'hero' },
+          { fact: 'FIGHTERS', params: { areaOf: '$hero' }, min: 1, var: 'targets' },
+        ],
+        then: [
+          {
+            action: 'SET_TARGETING',
+            op: 'open',
+            kind: 'fighters',
+            candidates: '$targets',
+            count: 1,
+          },
+        ],
+      },
+      {
+        moment: 'picked',
+        text: 'Нанесите 1 урона выбранному бойцу.',
+        when: [{ fact: 'PICKED', var: 'picked' }],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$picked', delta: -1 }],
       },
     ],
   },
@@ -371,7 +395,7 @@ export default [
     id: 'dorothy_14',
     title: 'Ловкость рук',
     type: 'hybrid',
-    value: 2,
+    value: 3,
     bonus: 1,
     quantity: 2,
     fighter: 'any',
@@ -387,8 +411,8 @@ export default [
     ],
   },
   {
-    // своя копия «залпа» (прежде — общий «Залп»): ответ на рой — 1 урон всем бойцам противника в
-    // области Дороти. Тото в этой области и держит свору на расстоянии
+    // своя копия «залпа» (прежде — общий «Залп»): ответ на рой — урон всем бойцам противника в
+    // области, где стоит свой боец. Тото рядом с Дороти удваивает залп: вдвоём они и держат свору
     id: 'dorothy_15',
     title: 'Дружный отпор',
     type: 'attack',
@@ -396,14 +420,32 @@ export default [
     bonus: 2,
     quantity: 2,
     fighter: 'any',
-    text: 'ПОСЛЕ БИТВЫ: 1 урон всем бойцам противника в области вашего бойца.',
+    text: 'ПОСЛЕ БИТВЫ: 1 урон всем бойцам противника в области вашего бойца. Если ещё один дружественный боец находится в одной области с тем, кто разыгрывает эту карту, нанесите 2 урона вместо 1.',
     rules: [
       {
+        // напарник в той же области — отпор вдвое сильнее
         moment: 'afterCombat',
-        text: '1 урон всем бойцам противника в области вашего бойца.',
+        text: 'Если ещё один дружественный боец в той же области — 2 урона всем бойцам противника в ней.',
         when: [
           // свой боец из этой битвы: он ещё на поле, и его область известна
           { fact: 'COMBAT', params: { select: 'self' }, var: 'ours' },
+          { fact: 'FIGHTERS', params: { side: 'self', areaOf: '$ours', min: 2 } },
+          {
+            fact: 'FIGHTERS',
+            params: { side: 'opponent', areaOf: '$ours' },
+            min: 1,
+            var: 'foes',
+          },
+        ],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$foes', delta: -2 }],
+      },
+      {
+        // один в области — базовый урон
+        moment: 'afterCombat',
+        text: '1 урон всем бойцам противника в области вашего бойца.',
+        when: [
+          { fact: 'COMBAT', params: { select: 'self' }, var: 'ours' },
+          { fact: 'FIGHTERS', params: { side: 'self', areaOf: '$ours' }, max: 1 },
           {
             fact: 'FIGHTERS',
             params: { side: 'opponent', areaOf: '$ours' },

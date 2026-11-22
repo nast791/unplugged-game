@@ -35,7 +35,6 @@
 | `hero-balance.md` | баланс героев и замеры |
 | `hero-bot-axes.md` | оси героев для бота |
 | `bot-strategies.md` | стратегии живых игроков: что из них умеет бот, что нет и почём |
-| `common-cards.md` | общий пул карт и их мета |
 | `reference-heroes.md`, `reference-stats.md`, `reference-skills.md` | справочники по референсам |
 | `glossary.md` | словарь терминов |
 | `world.md`, `campaign-season-1.md`, `campaign-season-1-script.md` | мир, мета, кампания |

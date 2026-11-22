@@ -178,6 +178,16 @@ export const buildHeroSummary = pack => {
     portrait: heroImageUrl(pack.id, portraitFile(pack)),
     promo: heroImageUrl(pack.id, pack.images?.promo),
     cardBack: heroImageUrl(pack.id, pack.images?.back),
+    /**
+     * Арт настроения для окон итогов: `victory` — весёлый кадр героя-победителя, `defeat` — грустный
+     * кадр выбывшего. Файлы объявляет сам пак (`images.victory` / `images.defeat`); пока их нет —
+     * здесь null, и окно показывает обычный портрет. Маршрут арта отдаёт только объявленные файлы,
+     * поэтому «файла нет» — это null, а не битая картинка.
+     */
+    art: {
+      victory: heroImageUrl(pack.id, pack.images?.victory),
+      defeat: heroImageUrl(pack.id, pack.images?.defeat),
+    },
     terrainAffinity: pack.terrainAffinity ?? [],
     skill: pack.skill ? { title: pack.skill.title ?? 'Умение', text: pack.skill.text ?? '' } : null,
     fighters: [

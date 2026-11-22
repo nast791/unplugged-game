@@ -114,26 +114,26 @@ describe('политики: выбор действия', () => {
     expect(pressGap).toBeGreaterThan(patientGap);
   });
 
-  it('условия карты меняют выбор: «Погребальный звон» в покое сильнее карты на 4', () => {
+  it('условия карты меняют выбор: «Погребальный звон» в покое сильнее карты на 5', () => {
     const state = attackReady();
     const anubis = player(state, '0');
     anubis.heroId = 'anubis';
     anubis.fighters.find(fighter => fighter.id === 'alpha').id = 'anubis';
     anubis.hand.cards = [
       { ...cardById('anubis_01'), instanceId: 'bell_0' },
-      fixtureCard({ id: 'plain_04', type: 'attack', value: 4, bonus: 1, fighter: 'anubis' }),
+      fixtureCard({ id: 'plain_05', type: 'attack', value: 5, bonus: 1, fighter: 'anubis' }),
     ];
 
-    // по напечатанному числу карта на 4 сильнее (3 против 4) — так выбирает `greedy`
+    // по напечатанному числу карта на 5 сильнее (4 против 5) — так выбирает `greedy`
     const greedy = actionsFor(state, '0', { policy: 'greedy' });
-    expect(weightOf(greedy, isCard('plain_04_0'))).toBeGreaterThan(
+    expect(weightOf(greedy, isCard('plain_05_0'))).toBeGreaterThan(
       weightOf(greedy, isCard('bell_0')),
     );
 
-    // политика `conditions` читает правило карты: пока Анубис не двигался, звон — это 5
+    // политика `conditions` читает правило карты: пока Анубис не двигался, звон — это 6
     const conditions = actionsFor(state, '0', { policy: 'conditions' });
     expect(weightOf(conditions, isCard('bell_0'))).toBeGreaterThan(
-      weightOf(conditions, isCard('plain_04_0')),
+      weightOf(conditions, isCard('plain_05_0')),
     );
   });
 
@@ -292,6 +292,38 @@ describe('политики: выбор действия', () => {
     // эталон без признаков карты: все карты атаки равны
     expect(attackWeight({ value: 2 }, economy, { ...deck, weakness: 2 })).toBe(
       attackWeight({ value: 5 }, economy, { ...deck, weakness: 2 }),
+    );
+  });
+
+  it('карта с запасом не уходит в тело: удар по герою весит больше перерасхода по помощнику', () => {
+    // Живой случай владельца (замер §75): Ифрит бьёт картой 7 по вороне с 2 hp, хотя рядом стоят
+    // герои. Помощник «важный» (ворона носит осколки), но весить как герой не должен.
+    const weights = weightsFor('conditions');
+    const card = { value: 7, type: 'attack' };
+    const fight = { average: 3, hp: 12, threat: 4, rivalHand: 5, inFight: true };
+
+    const body = attackWeight(card, weights, {
+      ...fight,
+      weakness: 2,
+      enemyHp: 2,
+      enemyType: 'assistant',
+      enemyImportant: 0.9,
+    });
+    const hero = attackWeight(card, weights, {
+      ...fight,
+      weakness: 15,
+      enemyHp: 15,
+      enemyType: 'hero',
+      enemyImportant: 1,
+    });
+
+    expect(hero).toBeGreaterThan(body);
+    // и важность помощника всё ещё считается: точное добивание важного тела платит больше, чем обычного
+    const kill = { ...fight, weakness: 2, enemyHp: 2, enemyType: 'assistant' };
+    expect(
+      attackWeight({ value: 2, type: 'attack' }, weights, { ...kill, enemyImportant: 0.9 }),
+    ).toBeGreaterThan(
+      attackWeight({ value: 2, type: 'attack' }, weights, { ...kill, enemyImportant: 0 }),
     );
   });
 

@@ -168,14 +168,14 @@ describe('карты Анубиса: атаки', () => {
     });
   });
 
-  it('«Погребальный звон»: стоящий бьёт на 5, двигавшийся — на 3', () => {
+  it('«Погребальный звон»: стоящий бьёт на 6, двигавшийся — на 4', () => {
     const standing = passDefense(attackWith(buildState(), 'anubis_01_1'));
-    expect(standing.lastCombat.attackValue).toBe(5);
-    expect(hpOf(standing, '1', 'beta')).toBe(8);
+    expect(standing.lastCombat.attackValue).toBe(6);
+    expect(hpOf(standing, '1', 'beta')).toBe(7);
 
     const moved = passDefense(attackWith(buildState({ moved: true }), 'anubis_01_1'));
-    expect(moved.lastCombat.attackValue).toBe(3);
-    expect(hpOf(moved, '1', 'beta')).toBe(10);
+    expect(moved.lastCombat.attackValue).toBe(4);
+    expect(hpOf(moved, '1', 'beta')).toBe(9);
   });
 
   it('«Песчаная буря»: враг на песке получает 2 урона до чисел боя', () => {
@@ -306,19 +306,27 @@ describe('карты Анубиса: Саван', () => {
     return runAction(opened, { type: 'PICK', kind: 'card', id: 'anubis_04_1', playerId: '0' });
   };
 
-  it('значение Савана равно усилению атаки противника', () => {
+  it('значение Савана — усиление атаки противника плюс 1', () => {
     const after = battle(defendState({ attackBonus: 2, attackValue: 6 }));
+
+    // «становится равным бонусу карты, которой напали на вас, +1»: 2 + 1 = 3
+    expect(after.lastCombat.defenseValue).toBe(3);
+    expect(after.lastCombat.combatDamage).toBe(3);
+    expect(hpOf(after, '0', 'anubis')).toBe(13);
+  });
+
+  it('карта без усиления не защищает: Саван даёт ровно +1', () => {
+    const after = battle(defendState({ attackBonus: 0, attackValue: 6 }));
+
+    expect(after.lastCombat.defenseValue).toBe(1);
+    expect(after.lastCombat.combatDamage).toBe(5);
+  });
+
+  it('чужое усиление 1 даёт Савану 2 (разбор партии владельца: «должно же быть 2»)', () => {
+    const after = battle(defendState({ attackBonus: 1, attackValue: 6 }));
 
     expect(after.lastCombat.defenseValue).toBe(2);
     expect(after.lastCombat.combatDamage).toBe(4);
-    expect(hpOf(after, '0', 'anubis')).toBe(12);
-  });
-
-  it('карта без усиления не защищает: Саван остаётся нулём', () => {
-    const after = battle(defendState({ attackBonus: 0, attackValue: 6 }));
-
-    expect(after.lastCombat.defenseValue).toBe(0);
-    expect(after.lastCombat.combatDamage).toBe(6);
   });
 });
 
@@ -455,7 +463,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(ids(hand(player(after, '0')))).toEqual([]);
   });
 
-  it('«Канопа»: пустая колода не раскрывается и не падает', () => {
+  it('«Канопа»: пустая колода не раскрывается и окна не открывает', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -468,10 +476,10 @@ describe('карты Анубиса: позиция и контроль', () => 
     const after = passDefense(attackWith(state, 'anubis_08_1'));
 
     expect(after.reveal ?? null).toBeNull();
-    expect(after.movement ?? null).toBeNull();
+    expect(after.targeting ?? null).toBeNull();
   });
 
-  it('«Канопа»: раскрытая колода двигает Анубиса и уходит под низ', () => {
+  it('«Канопа»: единственная цель в области — движок бьёт по бонусу раскрытой карты сам', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -486,19 +494,54 @@ describe('карты Анубиса: позиция и контроль', () => 
 
     const after = passDefense(attackWith(state, 'anubis_08_1'));
 
-    // раскрытие ещё открыто: под низ карта уходит после движения
-    expect(after.reveal?.[0]?.cards).toHaveLength(1);
-    expect(after.movement).toMatchObject({ playerId: '0', budget: 2, fighters: ['anubis'] });
-    expect(ids(player(after, '0').deck.cards)).toEqual(['deck_low', 'deck_top']);
+    // цель одна (Бета на песке 1): окно не висит, урон по бонусу раскрытой карты (2) уже нанесён
+    expect(after.targeting ?? null).toBeNull();
+    // 13 − 3 боем (атака 3 без защиты) − 2 картой
+    expect(hpOf(after, '1', 'beta')).toBe(8);
+    // раскрытая карта ушла под низ: низ — начало массива
+    expect(after.reveal ?? null).toBeNull();
+    expect(ids(player(after, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
+  });
 
-    // движение «Канопы» заканчивается: «затем положите раскрытую карту под низ» — один раз,
-    // повторного правила, которое убирало бы то, чего в раскрытии уже нет, у карты нет
-    const closed = finishMove(after);
+  it('«Канопа»: несколько целей — окно выбора, урон по выбранному', () => {
+    const state = buildState({
+      cardInHand: 'anubis_08',
+      anubisCell: 2,
+      amatCell: 2,
+      foeCell: 1,
+      anubisHandExtra: [],
+    });
+    player(state, '1').fighters.push(unit('gamma', 1, 6));
+    player(state, '0').deck = zone([
+      { id: 'deck_low', title: 'Low', type: 'effect', value: 0, bonus: 1 },
+      { id: 'deck_top', title: 'Top', type: 'effect', value: 0, bonus: 2 },
+    ]);
 
-    expect(closed.combat ?? null).toBeNull();
-    expect(closed.reveal ?? null).toBeNull();
-    // карта ушла под низ: низ — начало массива
-    expect(ids(player(closed, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
+    // двое врагов в радиусе: сначала атакующий выбирает защитника, потом тот пропускает защиту
+    const defenderChosen = runAction(attackWith(state, 'anubis_08_1'), {
+      type: 'PICK',
+      kind: 'fighter',
+      id: 'beta',
+      playerId: '0',
+    });
+    const opened = passDefense(defenderChosen);
+
+    // раскрытие ещё открыто: под низ карта уходит после выбора цели
+    expect(opened.reveal?.[0]?.cards).toHaveLength(1);
+    expect(opened.targeting).toMatchObject({ kind: 'fighters', count: 1, required: true });
+    expect(opened.targeting.candidates.map(entry => String(entry.fighterId)).sort()).toEqual([
+      'beta',
+      'gamma',
+    ]);
+
+    const hit = runAction(opened, { type: 'PICK', kind: 'fighter', id: 'gamma', playerId: '0' });
+
+    expect(hpOf(hit, '1', 'gamma')).toBe(4);
+    // защитник получил только урон боя (3), карта «Канопы» ушла в другую цель
+    expect(hpOf(hit, '1', 'beta')).toBe(10);
+    expect(hit.combat ?? null).toBeNull();
+    expect(hit.reveal ?? null).toBeNull();
+    expect(ids(player(hit, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
   });
 });
 
@@ -596,16 +639,29 @@ describe('карты Анубиса: эффекты', () => {
     expect(card('anubis_11').tags ?? []).toEqual([]);
     expect(card('anubis_11').text).not.toContain('Помилование');
     expect(card('anubis_11').text).toContain('не может быть возвращена');
-    expect(card('anubis_11').rules.map(rule => rule.moment)).toEqual(['effect', 'effect']);
+    expect(card('anubis_11').rules.map(rule => rule.moment)).toEqual([
+      'effect',
+      'picked',
+      'picked',
+    ]);
     for (const rule of card('anubis_11').rules) expect(isMoment(rule.moment)).toBe(true);
-    // урон равен числу эффектов в сбросе: факт `CARDS` отдаёт число, `SET_HEALTH` — урон
+    // кого бить, решает игрок: правило эффекта открывает окно выбора среди героев врагов
     expect(card('anubis_11').rules[0].then[0]).toMatchObject({
+      action: 'SET_TARGETING',
+      op: 'open',
+      kind: 'fighters',
+      candidates: '$heroes',
+      count: 1,
+      auto: true,
+    });
+    // урон равен числу эффектов в сбросе: факт `CARDS` отдаёт число, `SET_HEALTH` — урон
+    expect(card('anubis_11').rules[1].then[0]).toMatchObject({
       action: 'SET_HEALTH',
-      fighterIds: '$hero',
+      fighterIds: '$picked',
       damage: '$n',
     });
     expect(
-      card('anubis_11').rules[0].when.some(
+      card('anubis_11').rules[1].when.some(
         condition => condition.fact === 'CARDS' && condition.params.count === true,
       ),
     ).toBe(true);
@@ -632,6 +688,51 @@ describe('карты Анубиса: эффекты', () => {
     // в сбросе лежал один эффект, сыгранная карта тоже эффект — 2 урона герою
     expect(hpOf(after, '1', 'beta')).toBe(11);
     expect(ids(discard(player(after, '0')))).toContain('anubis_11');
+    // вражеский герой один — движок отмечает его сам, окна нет
+    expect(after.targeting ?? null).toBeNull();
+  });
+
+  it('«Зал суда»: врагов несколько — бить выбирает игрок, а не порядок партии', () => {
+    const state = buildState({
+      cardInHand: 'anubis_11',
+      withAmat: true,
+      shroudState: 'active',
+      discardCards: [
+        {
+          id: 'anubis_09',
+          instanceId: 'anubis_09_1',
+          title: 'Суд молчит',
+          type: 'effect',
+          bonus: 2,
+        },
+      ],
+    });
+    state.players.push(slot('2', 'Гамма', 3, [unit('gamma', 4, 10)], []));
+
+    const opened = playEffect(state, 'anubis_11');
+
+    // урон не уходит первому по порядку: открыто окно выбора среди героев врагов
+    expect(opened.targeting).toMatchObject({
+      playerId: '0',
+      kind: 'fighters',
+      count: 1,
+      required: true,
+    });
+    expect(opened.targeting.candidates.map(entry => entry.fighterId).sort()).toEqual([
+      'beta',
+      'gamma',
+    ]);
+    // обе цели подсвечены на доске: кликать можно по любой
+    expect(runUi(opened, '0').highlightedFighterIds.sort()).toEqual(['beta', 'gamma']);
+    expect(hpOf(opened, '1', 'beta')).toBe(13);
+    expect(hpOf(opened, '2', 'gamma')).toBe(10);
+
+    const after = runAction(opened, { type: 'PICK', kind: 'fighter', id: 'gamma', playerId: '0' });
+
+    // в сбросе был один эффект, сыгранная карта тоже эффект — 2 урона выбранному герою
+    expect(hpOf(after, '2', 'gamma')).toBe(8);
+    expect(hpOf(after, '1', 'beta')).toBe(13);
+    expect(after.targeting ?? null).toBeNull();
   });
 
   it('«Зал суда»: двигавшийся Анубис улики не сжигает', () => {
@@ -731,8 +832,9 @@ describe('карты Анубиса: эффекты', () => {
     expect(String(fighterOf(after, '0', 'anubis').currentPosition)).toBe('2');
   });
 
-  it('«Путь на закат»: перенос на выбранный песок не считается движением', () => {
+  it('«Путь на закат»: перенос на выбранный песок не считается движением и лечит на 1', () => {
     const state = buildState({ map: sandMap, cardInHand: 'anubis_12', anubisCell: 2, foeCell: 3 });
+    fighterOf(state, '0', 'anubis').currentHp = 10;
 
     const moved = pickCell(playEffect(state, 'anubis_12'), '4');
     const anubis = fighterOf(moved, '0', 'anubis');
@@ -742,6 +844,8 @@ describe('карты Анубиса: эффекты', () => {
     expect(anubis.movedThisTurn).toBeFalsy();
     expect(moved.movement ?? null).toBeNull();
     expect(moved.targeting ?? null).toBeNull();
+    // восстановление идёт за переносом
+    expect(anubis.currentHp).toBe(11);
   });
 
   it('«Путь на закат»: единственный свободный песок движок отмечает сам', () => {
@@ -867,7 +971,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(ids(hand(player(after, '1')))).toEqual(['spare']);
   });
 
-  it('«Саван»: яростная атака — наказание укрепляет копию на +3', () => {
+  it('«Саван»: яростная атака — наказание укрепляет копию на +2', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -880,12 +984,12 @@ describe('карты Анубиса: весы при целой пелене', (
 
     const after = defendBattle(state, 'anubis_04_1');
 
-    // зеркало 3 плюс 3 за грех нападающего — удар гасится целиком
+    // копия чужого усиления 3, +1 из текста и ещё +2 за грех нападающего: удар 6 гасится целиком
     expect(after.lastCombat.defenseValue).toBe(6);
     expect(after.lastCombat.combatDamage).toBe(0);
   });
 
-  it('«Саван»: лёгкая атака — помилование приносит карту после битвы', () => {
+  it('«Саван»: лёгкая атака — помилование приносит две карты после битвы', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -896,14 +1000,17 @@ describe('карты Анубиса: весы при целой пелене', (
       foeHand: [betaAttack('batk', 6, 1)],
     });
     fighterOf(state, '0', 'anubis').currentHp = 10;
-    player(state, '0').deck = zone([{ id: 'deck_top', title: 'Top', bonus: 1 }]);
+    player(state, '0').deck = zone([
+      { id: 'deck_top', title: 'Top', bonus: 1 },
+      { id: 'deck_mid', title: 'Mid', bonus: 1 },
+    ]);
 
     const after = defendBattle(state, 'anubis_04_1');
 
-    // помилование больше не лечит: 5 урона остаются, зато карта приходит в руку
-    expect(after.lastCombat.defenseValue).toBe(1);
-    expect(hpOf(after, '0', 'anubis')).toBe(5);
-    expect(ids(hand(player(after, '0')))).toEqual(['deck_top']);
+    // копия усиления 1 плюс 1 из текста: 4 урона, зато помилование приносит две карты в руку
+    expect(after.lastCombat.defenseValue).toBe(2);
+    expect(hpOf(after, '0', 'anubis')).toBe(6);
+    expect(ids(hand(player(after, '0'))).sort()).toEqual(['deck_mid', 'deck_top']);
   });
 
   it('«Врата»: тяжёлая атака — свойства чужой карты не действуют, числа остаются', () => {
@@ -944,7 +1051,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(after.lastCombat.combatDamage).toBe(0);
   });
 
-  it('«Немой приговор»: наказание бьёт бойца оппонента на 2', () => {
+  it('«Немой приговор»: наказание бьёт бойца оппонента на 3', () => {
     const state = buildState({
       cardInHand: 'anubis_06',
       shroudState: 'active',
@@ -953,8 +1060,8 @@ describe('карты Анубиса: весы при целой пелене', (
 
     const after = defendWith(attackWith(state, 'anubis_06_1'), 'bdef_1');
 
-    // 2 урона картой + 4 приговором (в руке осталась 1 карта) + 2 судом = 8
-    expect(hpOf(after, '1', 'beta')).toBe(5);
+    // 3 урона картой + 4 приговором (в руке осталась 1 карта) + 3 судом = 9
+    expect(hpOf(after, '1', 'beta')).toBe(4);
   });
 
   it('«Немой приговор»: помилование двигает Анубиса или Амат', () => {
@@ -975,7 +1082,7 @@ describe('карты Анубиса: весы при целой пелене', (
     });
   });
 
-  it('«Немой приговор»: помилование щитом — в защиту урон боя меньше на 1', () => {
+  it('«Немой приговор»: помилование щитом — в защиту урон боя меньше на 2', () => {
     const state = buildState({
       map: iceMap,
       anubisCell: 2,
@@ -988,9 +1095,9 @@ describe('карты Анубиса: весы при целой пелене', (
 
     const after = defendBattle(state, 'anubis_06_1');
 
-    // печатная 3 плюс 1 от суда: 6 − 4 = 2 урона вместо 3
-    expect(after.lastCombat.defenseValue).toBe(4);
-    expect(after.lastCombat.combatDamage).toBe(2);
+    // печатная 3 плюс 2 от суда: 6 − 5 = 1 урон вместо 3
+    expect(after.lastCombat.defenseValue).toBe(5);
+    expect(after.lastCombat.combatDamage).toBe(1);
   });
 
   it('«Немой приговор»: щит — только в защиту, в атаку значение прежнее', () => {

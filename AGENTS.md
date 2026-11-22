@@ -45,7 +45,7 @@
 | Статусы бойца: реестр, как ставить из карты, что закрывают, как показаны | `.docs/statuses.md` |
 | Постоянные эффекты на героя: реестр, круг у гекса, строка «Важно!» в подсказке | `.docs/effects.md` |
 | Баланс героев и замеры | `.docs/hero-balance.md` |
-| Общие карты, возможности карт | `.docs/common-cards.md`, `.docs/card-capabilities.md` |
+| Возможности карт по типам | `.docs/card-capabilities.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
 | Оси героев для бота | `.docs/hero-bot-axes.md` |
 | Стратегии живых игроков: что из них умеет бот, что нет и почём | `.docs/bot-strategies.md` |
@@ -74,10 +74,10 @@
 | `shared/lifecycle/`, `shared/phases/` | хуки и фазы-брики |
 | `shared/facts/` | факты для условий правил (`CELLS`, `FIGHTERS`, `run.js`) |
 | `shared/actions/` | универсальные экшены |
-| `shared/constants/` | хуки, моменты, правила, стихии, места, видимость полей; `ui.js` — константы интерфейса (пункты меню, советы лобби), `hints.js` — словарь текстов подсказок партии (один ключ на подсказку фазы, `.docs/engine.md`); **`tuning.js` — меняемые числа: таймауты, правила партии, лимиты, длительности анимаций** (правило владельца, m01732: всё в одном месте, чтобы не искать по файлам; `rules.js` собирает `rules` из `RULES`, а `app/constants/animation.js` ре-экспортирует `ANIMATION_DURATIONS`) |
-| `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js` |
+| `shared/constants/` | хуки, моменты, правила, стихии, места, видимость полей; `ui.js` — константы интерфейса (пункты меню, советы лобби), `hints.js` — словарь текстов подсказок партии (один ключ на подсказку фазы, `.docs/engine.md`); **`tuning.js` — меняемые числа и тона: таймауты, правила партии, лимиты, длительности анимаций, фоны гексов по владельцам мест (`HEX_PLATE_COLOR`…`_4`)** (правило владельца, m01732: всё в одном месте, чтобы не искать по файлам; `rules.js` собирает `rules` из `RULES`, а `app/constants/animation.js` ре-экспортирует `ANIMATION_DURATIONS`) |
+| `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
-| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen,tesla}` (у каждого `index.js`, `cards.js`, паспорт), `common/cards.js` (общий пул) |
+| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen,tesla}` (у каждого `index.js`, `cards.js`, паспорт); общих карт нет — колоды собираются только своими |
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `index.vue` (лобби), `game.vue` (партия), `heroes/[id].vue`, `error.vue`; композаблы в четырёх папках `game/`, `ui/`, `animations/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
@@ -150,7 +150,7 @@ node node_modules\nuxt\bin\nuxt.mjs build    # ожидаем BUILD_EXIT=0
 | Задача | Скил |
 | --- | --- |
 | Новый герой целиком: пак, карты, паспорт, тесты | `.docs/skills/new-hero/SKILL.md` |
-| Новая карта или правка текста карты | `.docs/skills/new-card/SKILL.md` |
+| Новая карта, правка текста и чисел; присланный блок карты («поправь» — правим все поля) | `.docs/skills/new-card/SKILL.md` |
 | Правка движка: хук, фаза, действие, факт | `.docs/skills/engine-change/SKILL.md` |
 | Новый компонент или экран | `.docs/skills/new-component/SKILL.md` |
 | Замер бота и разбор его находок | `.docs/skills/bot-measure/SKILL.md` |

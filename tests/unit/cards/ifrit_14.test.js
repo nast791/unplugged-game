@@ -88,7 +88,7 @@ describe('карта ifrit_14 «Сжечь всех дотла»', () => {
       type: 'effect',
       value: null,
       bonus: 2,
-      quantity: 1,
+      quantity: 2,
       fighter: 'ifrit',
     });
     expect(card.rules[0].when[1]).toMatchObject({

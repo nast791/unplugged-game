@@ -1,4 +1,5 @@
 import { isPlayerAlive, isTeamFormat } from '#shared/helpers/base.js';
+import { lastOutPlayerId } from '#shared/helpers/results.js';
 
 const sortedPlayers = state =>
   [...(state.players ?? [])].sort(
@@ -74,14 +75,16 @@ export const aliveSideCount = state => {
 
 /**
  * Итог партии по живым сторонам: finished, если осталась одна сторона (или ни одной).
- * Если живых не осталось (оба героя погибли в одном бою), побеждает активный игрок — тот, чей ход.
+ * Живых не осталось (последние герои погибли в одном бою или все сдались) — побеждает **тот, кто
+ * выбыл последним**: это решает номер выбывания (`shared/helpers/results.js: lastOutPlayerId`).
+ * Ничьей в правилах нет: кто-то всегда уходит раньше.
  */
 export const finishedSides = state => {
   if (aliveSideCount(state) > 1) return { finished: false, winner: null };
   const alive = queryPlayers(state, { alive: true }, {});
   return {
     finished: true,
-    winner: alive[0]?.playerId ?? state.turn?.playerId ?? null,
+    winner: alive[0]?.playerId ?? lastOutPlayerId(state) ?? state.turn?.playerId ?? null,
   };
 };
 

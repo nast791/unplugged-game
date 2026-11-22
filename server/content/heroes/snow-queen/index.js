@@ -7,7 +7,7 @@ export default {
       id: 'snow-queen',
       name: 'Снежная королева',
       type: 'hero',
-      hp: 16,
+      hp: 15,
       move: 2,
       attackRange: 3,
       size: 1,

@@ -85,6 +85,27 @@
 
       <ConfirmModal />
 
+      <DefeatModal
+        :open="kind === WINDOWS.defeat || kind === WINDOWS.defeatFinal"
+        :results="results"
+        :ids="defeatIds"
+        :hero="defeatHero"
+        :winner="winner"
+        :timeout="defeatReason === 'timeout'"
+        :finished="kind === WINDOWS.defeatFinal"
+        :can-watch="canWatch"
+        @watch="watchGame"
+        @leave="onLeaveGame"
+      />
+
+      <GameOverModal
+        :open="kind === WINDOWS.final"
+        :results="finalResults"
+        :ids="finalIds"
+        :winner="winner"
+        @leave="onLeaveGame"
+      />
+
       <GameMenu />
 
       <div
@@ -130,12 +151,15 @@ import HandFan from '~/components/organisms/game/HandFan.vue';
 import HeroRail from '~/components/organisms/game/HeroRail.vue';
 import TopRail from '~/components/organisms/game/TopRail.vue';
 import ConfirmModal from '~/components/organisms/modals/ConfirmModal.vue';
+import DefeatModal from '~/components/organisms/modals/DefeatModal.vue';
+import GameOverModal from '~/components/organisms/modals/GameOverModal.vue';
 import HeroDetailsModal from '~/components/organisms/modals/HeroDetailsModal.vue';
 import ProfileModal from '~/components/organisms/modals/ProfileModal.vue';
 import SettingsModal from '~/components/organisms/modals/SettingsModal.vue';
 import { addActiveModal, isAnyModalOpen, removeActiveModal } from '~/composables/ui/useModal.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { railShown } from '~/composables/game/useGameHelpers.js';
+import { WINDOWS, useGameOver } from '~/composables/game/useGameOver.js';
 import BrandLogo from '~/svg/brand/logo.svg';
 
 const props = defineProps({
@@ -168,6 +192,37 @@ const {
 const railsShown = computed(() =>
   railShown({ compact: props.compact, modalOpen: anyModalOpen.value }),
 );
+
+// Окна итогов: «Вы проиграли» (мои герои выбыли, партия идёт) и итог партии. Кнопки «Смотреть партию»
+// и «Выйти» — единственный выход из них: оверлей и Esc окно не закрывают (`useGameOver`)
+const {
+  kind,
+  results,
+  finalResults,
+  myIds,
+  defeatHero,
+  defeatReason,
+  winner,
+  canWatch,
+  watchGame,
+  close,
+} = useGameOver();
+
+const allIds = computed(() =>
+  (finalResults.value?.players ?? []).map(entry => entry.playerId),
+);
+
+// в окне поражения — только мои герои, в варианте «поражение = конец партии» — общая вкладка и все
+const defeatIds = computed(() =>
+  kind.value === WINDOWS.defeatFinal ? ['total', ...allIds.value] : myIds.value,
+);
+
+const finalIds = computed(() => ['total', ...allIds.value]);
+
+const onLeaveGame = async () => {
+  close();
+  await navigateTo('/');
+};
 
 watch(
   showPickNumHero,

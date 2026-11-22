@@ -169,14 +169,14 @@ describe('обещание карты: условия её же правил', (
   };
   const target = { fighterId: 'beta', playerId: '1' };
 
-  it('Анубис: «Погребальный звон» — 5 в покое и 3 после шага', () => {
+  it('Анубис: «Погребальный звон» — 6 в покое и 4 после шага', () => {
     const state = stateOf();
     const card = cardById('anubis_01');
-    expect(card.value).toBe(3);
-    expect(cardPromise(card, state, '0').strength).toBe(5);
+    expect(card.value).toBe(4);
+    expect(cardPromise(card, state, '0').strength).toBe(6);
 
     player(state, '0').fighters[0].movedThisTurn = true;
-    expect(cardPromise(card, state, '0').strength).toBe(3);
+    expect(cardPromise(card, state, '0').strength).toBe(4);
   });
 
   it('Анубис: «Печать Маат» дороже, когда у врага 4 карты и больше', () => {
@@ -225,7 +225,7 @@ describe('обещание карты: условия её же правил', (
     expect(ready.fires).toBeGreaterThan(dry.fires);
   });
 
-  it('чужую карту боя обещание не подглядывает: «Саван» без вскрытия не считается', () => {
+  it('чужую карту боя обещание не подглядывает: «Саван» без вскрытия обещает только свой +1', () => {
     const state = stateOf();
     state.combat = {
       stage: 'defense',
@@ -234,8 +234,9 @@ describe('обещание карты: условия её же правил', (
       attackCard: { id: 'hidden', value: 3, bonus: 4 },
       defenseCard: null,
     };
-    // значение «Санава» равно усилению чужой карты, но защитник его ещё не видит (§13)
-    expect(cardPromise(cardById('anubis_04'), state, '0', { open: true }).strength).toBe(0);
+    // копию усиления чужой карты защитник ещё не видит (§13) — иначе обещание было бы 4 + 1;
+    // но «+1» из текста известен всегда, его и обещаем
+    expect(cardPromise(cardById('anubis_04'), state, '0', { open: true }).strength).toBe(1);
   });
 
   it('незнакомая или пустая карта обещаний не даёт', () => {
@@ -508,15 +509,18 @@ describe('обещание карты: скрытые числа и отложе
     const shroud = cardById('anubis_04');
     expect(shroud.value).toBe(0);
 
-    // значение карты становится усилением чужой карты, а «Наказание» добавляет +3, когда чужое усиление
-    // строго больше нашего (у «Санава» бонус 2) — оба исхода взвешены их вероятностями
+    // значение карты становится усилением чужой карты +1, а «Наказание» добавляет ещё +2, когда чужое
+    // усиление строго больше нашего (у «Санава» бонус 2) — оба исхода взвешены их вероятностями
     const outcomes = bonusOutcomes(state, '0');
     const mean = outcomes.reduce((sum, entry) => sum + entry.chance * entry.value, 0);
     const over = outcomes
       .filter(entry => entry.value > shroud.bonus)
       .reduce((sum, entry) => sum + entry.chance, 0);
 
-    expect(cardPromise(shroud, state, '0', { target }).strength).toBeCloseTo(mean + 3 * over, 5);
+    expect(cardPromise(shroud, state, '0', { target }).strength).toBeCloseTo(
+      mean + 1 + 2 * over,
+      5,
+    );
   });
 
   it('Ифрит: ветка `picked` даёт урон и толчок — «Ожог» больше не ноль', () => {

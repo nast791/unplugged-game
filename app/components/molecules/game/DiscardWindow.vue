@@ -12,15 +12,16 @@
             :data-card-stack="stack.cards.length"
             :style="stackStyle(stack.cards.length)"
           >
-            <Card
+            <div
               v-for="(card, index) in stack.cards"
               :key="card.instanceId"
-              :card="card"
-              mode="window"
               class="absolute top-0 left-0"
+              :class="index > 0 && 'pointer-events-none'"
               :data-card-stack-layer="index"
-              :style="{ zIndex: index + 1, transform: stackShift(index) }"
-            />
+              :style="layerStyle(index, stack.cards.length)"
+            >
+              <Card :card="card" mode="window" />
+            </div>
           </div>
         </div>
       </template>
@@ -46,8 +47,12 @@ const target = computed(
     null,
 );
 const cards = computed(() => target.value?.discard ?? []);
+// В заголовке — имя героя, а не игрока: в партии за столом герой и есть лицо, чья это стопка
 const title = computed(() => {
-  const owner = target.value?.name || target.value?.heroId;
+  const hero = [...(target.value?.fighters ?? []), ...(target.value?.lost ?? [])].find(
+    fighter => fighter.type === 'hero',
+  );
+  const owner = hero?.name || target.value?.name || target.value?.heroId;
   return owner ? `Сброс: ${owner}` : 'Сброс';
 });
 
@@ -66,16 +71,22 @@ const tabs = computed(() =>
 const activeType = ref('');
 
 /**
- * Стопка дублей: верхняя карта лежит как одиночная, каждая следующая — ниже на один шаг.
- * Шаг маленький: у нижней карты видна рамка и полоска фона, то есть понятно, что копия есть.
+ * Стопка дублей: верхняя карта лежит как одиночная и она же сверху, копии — под ней, каждая ниже
+ * на шаг, поэтому из-под верхней видна только их нижняя кромка, а по числу кромок — сколько копий.
+ * Слой позиционирует обёртка, не карта: у корня `Card` свой `relative`, а в CSS `.relative` объявлен
+ * позже `.absolute`, и `absolute` на самой карте проигрывал — копия вставала в поток на всю высоту.
+ * Шаг в единицах `--spacing`: стопка растёт вместе с картой.
  */
-const STACK_STEP = 10;
+const STACK_STEP = 12;
 const CARD_WIDTH = 200;
 const CARD_HEIGHT = 295;
-const stackShift = index => `translateY(${index * STACK_STEP}px)`;
+const layerStyle = (index, count) => ({
+  zIndex: count - index,
+  transform: `translateY(calc(var(--spacing) * ${index * STACK_STEP}))`,
+});
 const stackStyle = count => ({
-  width: `${CARD_WIDTH}px`,
-  height: `${CARD_HEIGHT + Math.max(0, count - 1) * STACK_STEP}px`,
+  width: `calc(var(--spacing) * ${CARD_WIDTH})`,
+  height: `calc(var(--spacing) * ${CARD_HEIGHT + Math.max(0, count - 1) * STACK_STEP})`,
 });
 
 watch(

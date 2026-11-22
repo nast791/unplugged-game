@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { TOOLTIPS } from '../../../app/constants/tooltips.js';
-import commonCards from '../../../server/content/common/cards.js';
 import { heroes } from '../../../server/content/index.js';
 import { HINTS } from '../../../shared/constants/hints.js';
 
@@ -58,13 +57,6 @@ for (const hero of Object.values(heroes)) {
   if (hero.skill?.text) playerTexts.push({ where: `${hero.id}/skill`, text: hero.skill.text });
   for (const rule of hero.skill?.rules ?? []) {
     if (rule.text) playerTexts.push({ where: `${hero.id}/skill (правило)`, text: rule.text });
-  }
-}
-
-for (const card of commonCards) {
-  if (card.text) playerTexts.push({ where: `common/${card.id}`, text: card.text });
-  for (const rule of card.rules ?? []) {
-    if (rule.text) playerTexts.push({ where: `common/${card.id} (свойство)`, text: rule.text });
   }
 }
 

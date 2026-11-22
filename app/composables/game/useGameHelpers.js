@@ -6,6 +6,7 @@ import {
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
+import { HEX_PLATE_COLORS } from '#shared/constants/tuning.js';
 import { formatElapsed } from '~/composables/ui/useClock.js';
 import { battleResultShown } from './useBattleGate.js';
 import { useGameView } from './useGameView.js';
@@ -237,6 +238,34 @@ export const stageClockLabel = ({ placement = false, placementMs = 0, playMs = 0
 
 /** Полка героев: свёрнутый вид её прячет всегда, а полка расстановки от свёрнутого вида не зависит. */
 export const railShown = ({ compact = false, modalOpen = false } = {}) => !modalOpen && !compact;
+
+/**
+ * Владелец места за столом: аккаунт называет свои места одним именем из настройки стола, поэтому места
+ * с одним именем — один владелец; компьютер играет сам за себя (имени у него нет вовсе).
+ */
+export const seatOwnerOf = player => {
+  if (String(player?.control ?? 'human') === 'ai') return `bot:${player?.id}`;
+  const name = String(player?.name ?? '').trim();
+  return name ? `owner:${name}` : `seat:${player?.id}`;
+};
+
+/**
+ * Фон гекса на владельца места: первый владелец за столом берёт `HEX_PLATE_COLORS[0]`, второй — следующий
+ * тон, и так по кругу (`shared/constants/tuning.js`). Порядок — по `order` мест, поэтому места одного
+ * аккаунта красятся одним тоном, сколько бы их ни было.
+ */
+export const seatPlateTones = (players = []) => {
+  const tones = new Map();
+  const byOrder = [...(players ?? [])].sort(
+    (left, right) => Number(left?.order ?? 0) - Number(right?.order ?? 0),
+  );
+  for (const player of byOrder) {
+    const owner = seatOwnerOf(player);
+    if (tones.has(owner)) continue;
+    tones.set(owner, HEX_PLATE_COLORS[tones.size % HEX_PLATE_COLORS.length]);
+  }
+  return tones;
+};
 
 /**
  * Остаток действий в окне итога битвы. Счётчик держим снимком боя только когда ход уже перешёл;

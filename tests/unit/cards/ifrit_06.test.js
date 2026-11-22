@@ -121,7 +121,7 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({
       type: 'hybrid',
-      value: 2,
+      value: 3,
       bonus: 3,
       quantity: 3,
       fighter: 'ash',
@@ -147,18 +147,27 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
     expect(opened.combat.attackerFighterId).toBeNull();
   });
 
-  it('три живых духа — значение +3, атака 5', () => {
+  it('три живых духа — значение +3, атака 6', () => {
     const after = fight(buildState({ spirits: [1, 2, 3] }));
 
-    expect(after.lastCombat.attackValue).toBe(5);
-    expect(after.lastCombat.combatDamage).toBe(5);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
+    expect(after.lastCombat.attackValue).toBe(6);
+    expect(after.lastCombat.combatDamage).toBe(6);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
     // добора нет: карта больше не добирает ни на одном тире
     expect(handIds(after)).toEqual([]);
   });
 
-  it('два живых духа — значение +2, атака 4', () => {
+  it('два живых духа — значение +2, атака 5', () => {
     const after = fight(buildState({ spirits: [1, 2] }));
+
+    expect(after.lastCombat.attackValue).toBe(5);
+    expect(after.lastCombat.combatDamage).toBe(5);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
+    expect(handIds(after)).toEqual([]);
+  });
+
+  it('один живой дух — значение +1, атака 4', () => {
+    const after = fight(buildState({ spirits: [1] }));
 
     expect(after.lastCombat.attackValue).toBe(4);
     expect(after.lastCombat.combatDamage).toBe(4);
@@ -166,17 +175,8 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
     expect(handIds(after)).toEqual([]);
   });
 
-  it('один живой дух — значение +1, атака 3', () => {
-    const after = fight(buildState({ spirits: [1] }));
-
-    expect(after.lastCombat.attackValue).toBe(3);
-    expect(after.lastCombat.combatDamage).toBe(3);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
-    expect(handIds(after)).toEqual([]);
-  });
-
   it('дух бьёт в защиту: число карты не растёт, тир считается по живым духам', () => {
-    // Бета защищается картой 3: дух не пробивает защиту, но правило тира всё равно
+    // Бета защищается картой 4: дух не пробивает защиту, но правило тира всё равно
     // срабатывает — оно смотрит на живых, а не на исход боя
     const state = buildState({ spirits: [1], deckCards: [deckCard(1)] });
     player(state, '1').hand = zone([
@@ -184,7 +184,7 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
         id: 'beta_def',
         instanceId: 'beta_def_1',
         type: 'defense',
-        value: 3,
+        value: 4,
         bonus: 1,
         fighter: 'beta',
       },
@@ -197,8 +197,8 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
       playerId: '1',
     });
 
-    expect(after.lastCombat.defenseValue).toBe(3);
-    expect(after.lastCombat.attackValue).toBe(3);
+    expect(after.lastCombat.defenseValue).toBe(4);
+    expect(after.lastCombat.attackValue).toBe(4);
     expect(after.lastCombat.winner).toBe('defender');
     expect(player(after, '0').fighters.map(entry => entry.id)).toEqual(['ifrit', 'ash_1']);
     // карта больше не добирает: рука пуста

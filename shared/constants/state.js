@@ -21,6 +21,8 @@ export const stateFields = {
   // последнее сработавшее умение: карточка героя показывает по нему плашку «Умение»
   lastSkill: ['self', 'team', 'enemy'],
   log: ['self', 'team', 'enemy'],
+  // номер выбывания: общий счётчик партии, по нему видно, кто ушёл последним (имя не раскрывает)
+  outSeq: ['self', 'team', 'enemy'],
 };
 
 export const playerFields = {
@@ -41,9 +43,15 @@ export const playerFields = {
   items: ['self', 'team', 'enemy'],
   fighters: ['self', 'team', 'enemy'],
   // павшие бойцы — публичный факт: карточка игрока и окно битвы показывают их убитыми
+  // (запись несёт `outSeq`, `diedRound` и `diedBy` — по ним окно итогов ставит порядок смертей)
   lost: ['self', 'team', 'enemy'],
+  // счётчики партии: урон, бои, карты, убийства — их показывает окно поражения и окно победы
+  stats: ['self', 'team', 'enemy'],
   placementReady: ['self', 'team', 'enemy'],
   resigned: ['self', 'team', 'enemy'],
+  // почему место выбыло ('menu' | 'timeout'): по этому окно поражения пишет строку под заголовком
+  resignReason: ['self', 'team', 'enemy'],
+  outSeq: ['self', 'team', 'enemy'],
   deck: [],
   hand: ['self', 'team'],
   discard: ['self', 'team', 'enemy'],

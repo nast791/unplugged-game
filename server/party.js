@@ -6,36 +6,62 @@ import { pendingActionCount } from '#shared/helpers/turn.js';
 import { runLifecycle } from '#shared/publicApi.js';
 const parties = new Map();
 
-/** Партия закончена: экран итогов (gameEnd). Итоговое состояние не храним. */
-const isFinished = state => state?.hook === 'gameEnd';
-
+/**
+ * Вытеснение по памяти. Партия, к которой обращались не дольше `LIMITS.partiesOpen` назад, считается
+ * **открытой вкладкой** — её не трогаем: экран партии шлёт «я здесь» (`party/touch`), а действия и
+ * просмотр вида обновляют отметку сами. Сначала уходят старые «закрытые»; и только если и «открытых»
+ * больше жёсткого предела, режутся самые давние — иначе память росла бы без границы.
+ */
 const trimParties = () => {
-  while (parties.size > LIMITS.parties) {
+  if (parties.size <= LIMITS.parties) return;
+  const now = Date.now();
+  for (const [id, entry] of parties) {
+    if (parties.size <= LIMITS.parties) return;
+    if (now - entry.seen > LIMITS.partiesOpen) parties.delete(id);
+  }
+  while (parties.size > LIMITS.partiesHard) {
     const oldest = parties.keys().next().value;
     parties.delete(oldest);
   }
 };
 
+/** Перенести запись в конец очереди вытеснения: порядок Map — «когда обращались последний раз». */
+const place = (id, entry) => {
+  parties.delete(id);
+  parties.set(id, entry);
+};
+
+/**
+ * Партия закончена: экран итогов (gameEnd). Итоговое состояние **остаётся в памяти**: экран итогов
+ * переживает перезагрузку вкладки, а после исчезновения партии F5 показывал «Партия не найдена».
+ * Действия на нём отклонить некому — это делает `runAction` (`shared/publicApi.js`), поэтому здесь
+ * достаточно не забывать состояние и дать его вытеснить общему лимиту `LIMITS.parties`.
+ */
 export const save = state => {
   const id = String(state.id);
-  if (isFinished(state)) {
-    remove(id);
-    return;
-  }
-  const snapshot = structuredClone(state);
-  if (parties.has(id)) parties.delete(id);
-  parties.set(id, snapshot);
+  place(id, { state: structuredClone(state), seen: Date.now() });
   trimParties();
 };
 
 export const load = id => {
   const key = String(id);
-  const state = parties.get(key);
-  if (!state) return null;
-  parties.delete(key);
-  parties.set(key, state);
-  return structuredClone(state);
+  const entry = parties.get(key);
+  if (!entry) return null;
+  entry.seen = Date.now();
+  place(key, entry);
+  return structuredClone(entry.state);
 };
+
+/** «Вкладка открыта»: отметка о том, что экран партии жив, — такую партию лимит не вытеснит. */
+export const touch = id => {
+  const key = String(id);
+  const entry = parties.get(key);
+  if (!entry) return false;
+  entry.seen = Date.now();
+  place(key, entry);
+  return true;
+};
+
 export const remove = id => parties.delete(String(id));
 
 const stack = name => stacks.find(s => s.name === name);

@@ -682,13 +682,51 @@ const movementPassWorth = (action, state, playerId, card) => {
 };
 
 /**
+ * Шаги правила `picked` с подставленными переменными: числа свойства приходят из его собственных
+ * условий — так же, как у правил `effect` (`effectWorth`). Без подстановки `damage: '$n'` («Зал суда»:
+ * урон равен числу карт эффектов в сбросе) читался нулём, и карта обещала 1 урон вместо числа.
+ * Сторону по-прежнему выводит исходный шаг: в подставленном вместо `$переменной` уже стоит id бойца.
+ */
+const pickedSteps = (rule, engine) => {
+  const steps = rule.then ?? [];
+  if (engine?.state == null) return steps;
+
+  // условия, которые до выбора не проверить: отметки окна (`PICKED`) ещё нет, а `$picked` в теле факта
+  // ссылается на неё же. Остальные связывают числа свойства: `CARDS { count: true }` → `$n`
+  const when = (rule?.when ?? []).filter(
+    fact => String(fact?.fact) !== 'PICKED' && !JSON.stringify(fact ?? {}).includes('$picked'),
+  );
+
+  let vars = {};
+  try {
+    vars = runConditions(engine.state, { when }, { playerId: engine.playerId }).vars ?? {};
+  } catch {
+    return steps;
+  }
+
+  return steps.map(step =>
+    // поле за полем: `fighterIds: '$picked'` до выбора не разрешается (отметки ещё нет), а число из
+    // условий (`damage: '$n'`) разрешается, и без него свойство читалось бы нулём
+    Object.fromEntries(
+      Object.entries(step).map(([key, value]) => {
+        try {
+          return [key, resolveVars(value, vars)];
+        } catch {
+          return [key, value];
+        }
+      }),
+    ),
+  );
+};
+
+/**
  * **Ветка `picked`** (`.docs/bot-strategies.md`, «Ветка picked: урон, толчок, выбор варианта»). У эффектной
  * карты польза часто живёт не в правиле `effect` (оно только открывает окно), а в правилах `picked`:
  * «Ожог» (2 урона и толчок), «Три обещания» (лечение, добор или шаг с лавой), «Смена караула». Обещание
  * видело у них ноль, хотя карта без этих правил не играется. Берётся **лучший** вариант: карту играют
  * ради него, а какой из вариантов выбрать, решает то же окно.
  */
-const pickedWorth = (card, context) => {
+const pickedWorth = (card, context, engine = null) => {
   let best = { value: 0, cost: 0 };
   const gainOf = worth => Number(worth?.value) - Number(worth?.cost);
 
@@ -711,7 +749,13 @@ const pickedWorth = (card, context) => {
       if (name === '' || sides[name] != null) continue;
       sides[name] = pickedSideGuess(card, name);
     }
-    const worth = listWorth(rule.then, sides, context);
+    const steps = pickedSteps(rule, engine);
+    const worth = { value: 0, cost: 0 };
+    steps.forEach((resolved, index) => {
+      const part = actionWorth(rule.then[index], sides, resolved, context);
+      worth.value += part.value ?? 0;
+      worth.cost += part.cost ?? 0;
+    });
     if (gainOf(worth) > gainOf(best)) best = worth;
   }
 
@@ -774,7 +818,7 @@ export const effectWorth = (card, state, playerId, { target = null, context = nu
     }
   }
   if (windows > 0 && gene('picked', 1) > 0) {
-    const picked = pickedWorth(card, economy);
+    const picked = pickedWorth(card, economy, { state, playerId });
     value += picked.value ?? 0;
     cost += picked.cost ?? 0;
   }

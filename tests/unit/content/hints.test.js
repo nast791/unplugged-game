@@ -22,6 +22,9 @@ const phases = () => [...new Set(Object.values(lifecycleHooks).flatMap(hook => h
 /** Функции без параметров — статические подсказки: в фазе они должны стоять по ссылке. */
 const isStatic = hint => typeof hint === 'function' && hint.length === 0;
 
+/** Группы словаря, которых нет у фаз: подсказки клиента и тексты окон итогов. */
+const NOT_PHASE_GROUPS = ['client', 'results'];
+
 /** Контекст-образец: каждой подсказке — правдоподобные поля, чтобы она отдала свой текст. */
 const SAMPLE = {
   'choose.skillWindow': { text: 'Обменяйте Дороти и Тото' },
@@ -40,6 +43,18 @@ const SAMPLE = {
   'client.timerExpired': { limit: '30 с' },
   'client.placementExpired': { limit: '2 мин' },
   'client.noticeEffects': { text: 'Снижен лимит карт в руке до 5' },
+  // тексты окон итогов: окно передаёт героя, владельца места и цифры сводки
+  'results.winner': { hero: 'Анубис', owner: 'бот' },
+  'results.winnerLoud': { hero: 'Анубис', owner: 'бот' },
+  'results.round': { round: 12 },
+  'results.stateFallen': { round: 6 },
+  'results.stateFallenBy': { round: 6, hero: 'Анубис' },
+  'results.health': { hp: 9, maxHp: 15 },
+  'results.damage': { dealt: 12, taken: 5 },
+  'results.combats': { won: 3, lost: 1 },
+  'results.kills': { heroes: 1, fighters: 2 },
+  'results.cards': { played: 7, left: 4 },
+  'results.seat': { seat: 2 },
 };
 
 /** Ветки подсказок: у каждой свой набор контекстов. */
@@ -117,8 +132,9 @@ describe('словарь подсказок', () => {
 
     const fromDict = [];
     for (const [group, entries] of Object.entries(HINTS)) {
-      // `client` — подсказки клиента, их движок не отдаёт: у фаз их нет по определению
-      if (group === 'client') continue;
+      // `client` — подсказки клиента, `results` — тексты окон итогов: их движок не отдаёт,
+      // у фаз их нет по определению
+      if (NOT_PHASE_GROUPS.includes(group)) continue;
       for (const key of Object.keys(entries)) fromDict.push(`${group}.${key}`);
     }
 

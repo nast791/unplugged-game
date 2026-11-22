@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { TIMEOUTS } from '#shared/constants/tuning.js';
 import { cardBonus, cardKey, cardValue } from '#shared/helpers/cards.js';
 import { combatOutcome } from '#shared/helpers/combat.js';
 import { cardType } from '~/constants/cards.js';
@@ -17,6 +18,7 @@ import {
   setBattleResultSummary,
 } from './useBattleGate.js';
 import { useGameSession } from './useGameSession.js';
+import { spectatingNow } from './useGameOverState.js';
 import { useSettings } from '../ui/useSettings.js';
 
 export { battleResultShown };
@@ -344,7 +346,14 @@ export const useBattleView = () => {
     setBattleResultSummary('');
   });
 
-  const live = computed(() => (isBattleParticipant(you.value) ? combat.value : null));
+  // Досмотр боя ботов: мои герои выбыли, партия идёт, и экран остался на моём (мёртвом) месте.
+  // Окно битвы в этом случае показывает ту же битву, что увидел бы участник, — это и есть
+  // «Смотреть партию»; карты сторон проекция раскрывает только после вскрытия (`.docs/game-screen.md`).
+  const spectating = () => !isBattleParticipant(you.value) && spectatingNow();
+
+  const live = computed(() =>
+    isBattleParticipant(you.value) || spectating() ? combat.value : null,
+  );
 
   watch(
     [live, players],
@@ -444,7 +453,9 @@ export const useBattleView = () => {
     setBattleResultShown(true);
     settled.value = { battle: record.battle, players: record.players, damage: record.damage };
     setBattleResultSummary(battleSummaryOf(result.value));
-    if (botsOnly(record)) later(duration('battleReveal'), dismiss);
+    // Обе стороны — компьютеры: закрывать окно руками некому, и оно снимается само по таймауту
+    // (`TIMEOUTS.battleResult`). Так же ведёт себя окно у зрителя, который смотрит бой ботов.
+    if (botsOnly(record)) later(TIMEOUTS.battleResult, dismiss);
   };
 
   const advance = () => {
@@ -693,10 +704,20 @@ export const useBattleView = () => {
     () =>
       (Boolean(combat.value) && defenderChosen.value && isBattleParticipant(you.value)) ||
       isBattleSide(replay.value?.battle ?? null, you.value) ||
-      isBattleSide(settled.value?.battle ?? null, you.value),
+      isBattleSide(settled.value?.battle ?? null, you.value) ||
+      // досмотр: окно битвы ботов живёт как у участника — и во время боя, и на итоге
+      (spectating() && model.value != null),
   );
 
   const finished = computed(() => Boolean(settled.value));
+
+  /** Итог битвы закрывает её участник; зритель боя ботов только снимает окно. */
+  const canCloseBattle = () => {
+    const pending = awaitingBattleClose.value;
+    if (pending == null) return false;
+    const ids = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(String);
+    return ids.includes(String(you.value));
+  };
 
   const dismiss = () => {
     clearTimer();
@@ -706,8 +727,9 @@ export const useBattleView = () => {
     setBattleResultSummary('');
     wasMine = false;
     seenLive = 0;
-    // закрытие окна — это конец действия: движок держит ход за атакующим, пока не придёт этот клик
-    if (awaitingBattleClose.value) void onCloseBattle();
+    // закрытие окна — это конец действия: движок держит ход за атакующим, пока не придёт этот клик.
+    // Зритель боя ботов клика не шлёт: ход закрывает сам компьютер своим `UI_CLOSE_BATTLE`.
+    if (canCloseBattle()) void onCloseBattle();
   };
 
   registerBattleDismiss(dismiss);

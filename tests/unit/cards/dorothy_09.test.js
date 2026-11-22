@@ -76,15 +76,15 @@ const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта dorothy_09 «Зелёные очки»', () => {
-  it('описана правилами, момент — из списка', () => {
-    expect(card.rules).toHaveLength(1);
-    expect(card.rules[0].moment).toBe('effect');
-    expect(isMoment(card.rules[0].moment)).toBe(true);
+  it('описана правилами, моменты — из списка', () => {
+    // добор, окно урона по области героя и выбор цели — три правила
+    expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'effect', 'picked']);
+    for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({ type: 'effect', value: null, bonus: 3, fighter: 'any' });
   });
 
-  it('действие целиком: карта в сбросе, из колоды приходят 2 карты', () => {
+  it('действие целиком: карта в сбросе, из колоды приходят 2 карты, дальше — окно урона', () => {
     const state = buildState();
 
     const after = play(state);
@@ -98,9 +98,29 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
       'deck_1',
     ]);
     expect(player(after, '0').deck.cards.map(entry => entry.id)).toEqual(['deck_0']);
-    // эффект закончился в том же клике: слота эффекта и окон не осталось
-    expect(after.effect ?? null).toBeNull();
-    expect(after.targeting ?? null).toBeNull();
+    // урон — необязательный второй шаг: окно на бойцов в области Дороти (она на льду 1, Бета на 2)
+    expect(after.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
+    expect(after.targeting.candidates.map(entry => String(entry.fighterId)).sort()).toEqual([
+      'beta',
+      'dorothy',
+    ]);
+
+    // выбранная цель получает 1 урон, эффект закрывается
+    const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
+    expect(fighterOf(hit, '1', 'beta').currentHp).toBe(12);
+    expect(hit.effect ?? null).toBeNull();
+    expect(hit.targeting ?? null).toBeNull();
+  });
+
+  it('от окна урона можно отказаться: карта уже дала добор', () => {
+    const after = play(buildState());
+
+    // необязательное окно закрывает общая кнопка («Закончить эффект»), а не «назад»
+    const skipped = runAction(after, { type: 'UI_OK', playerId: '0' });
+
+    expect(fighterOf(skipped, '1', 'beta').currentHp).toBe(13);
+    expect(skipped.effect ?? null).toBeNull();
+    expect(skipped.targeting ?? null).toBeNull();
   });
 
   it('пустая колода: обе карты не нашлись, Дороти получает истощение 4', () => {

@@ -1,4 +1,5 @@
 import { findPlayer } from '#shared/helpers/base.js';
+import { nextOutSeq } from '#shared/helpers/stats.js';
 
 /**
  * Базовые манипуляторы состояния партии и хода.
@@ -50,7 +51,8 @@ export default SET_ACTIONS;
 
 /**
  * SET_RESIGNED — игрок сдался: выходит из партии, его бойцы уходят с поля.
- * params: { playerId }
+ * params: { playerId, reason? } — `reason` ('menu' | 'timeout') пишет клиент: он один знает, почему
+ * отправил сдачу, а окно поражения по ней выбирает строку под заголовком.
  */
 export const SET_RESIGNED = (partyState, action = {}) => {
   const playerId = action.playerId ?? partyState.turn?.playerId;
@@ -60,5 +62,8 @@ export const SET_RESIGNED = (partyState, action = {}) => {
 
   player.resigned = true;
   player.fighters = [];
+  player.resignReason = action.reason == null ? null : String(action.reason);
+  // номер выбывания: когда сдались все, победителем становится сдавшийся последним
+  player.outSeq = nextOutSeq(partyState);
   return partyState;
 };

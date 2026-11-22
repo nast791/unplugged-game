@@ -31,7 +31,7 @@ const code = computed(() => Number(props.error?.statusCode) || 500);
 const missing = computed(() => code.value === 404);
 const inParty = computed(() => String(route.path ?? '').startsWith('/game'));
 
-const icon = computed(() => (missing.value ? 'lucide:compass-off' : 'lucide:triangle-alert'));
+const icon = computed(() => (missing.value ? 'lucide:compass' : 'lucide:triangle-alert'));
 
 const title = computed(() => {
   if (!missing.value) return 'Страница не открылась';

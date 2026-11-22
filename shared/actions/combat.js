@@ -27,6 +27,7 @@ import {
   isCombatParticipant,
   restoreConsumedEffects,
 } from '#shared/helpers/combat.js';
+import { addStat } from '#shared/helpers/stats.js';
 
 const playerIdOf = (partyState, action) => action.playerId ?? partyState.turn?.playerId;
 
@@ -666,6 +667,18 @@ const resolveCombat = partyState => {
       playerId: combat.attackerPlayerId,
     });
   }
+
+  // Счётчики партии: разыгранные карты и исход битвы — их показывает окно итогов
+  // (`shared/helpers/results.js`). Считаем здесь, потому что только тут известно, что бой состоялся:
+  // отменённый бой карты тоже сбрасывает, но разыгранными они не были.
+  const attacker = findPlayer(partyState, combat.attackerPlayerId);
+  const defender = findPlayer(partyState, combat.defenderPlayerId);
+  if (combat.attackCard != null) addStat(attacker, 'cardsPlayed', 1);
+  if (combat.defenseCard != null) addStat(defender, 'cardsPlayed', 1);
+  const won = outcome.winner === 'attacker' ? attacker : defender;
+  const lost = outcome.winner === 'attacker' ? defender : attacker;
+  addStat(won, 'combatsWon', 1);
+  addStat(lost, 'combatsLost', 1);
 
   combat.stage = 'close';
   return partyState;

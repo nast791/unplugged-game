@@ -16,9 +16,9 @@
 
 ## Следствия
 
-- Тексты карт и умений — `server/content/**`, общий пул — `server/content/common/cards.js`.
+- Тексты карт и умений — `server/content/**` (общего пула карт нет с m04731).
 - Подсказки — `shared/constants/hints.js`, тултипы — `app/constants/tooltips.js`.
-- `tests/unit/content/player-text-words.test.js` сканирует все паки, общий пул, подсказки и тултипы и
+- `tests/unit/content/player-text-words.test.js` сканирует все паки, подсказки и тултипы и
   падает на `усилен|усилит|усиль`, называя место.
 - Поле `bonus` в API, боте и тестах не переименовывается.
 

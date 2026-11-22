@@ -12,24 +12,24 @@
  */
 export default [
   {
-    // главный удар: существует только у стоящего — шагнул, и карта снова 3
+    // главный удар: существует только у стоящего — шагнул, и карта снова 4
     id: 'anubis_01',
     title: 'Погребальный звон',
     type: 'attack',
-    value: 3,
+    value: 4,
     bonus: 1,
     quantity: 3,
     fighter: 'anubis',
-    text: 'ВО ВРЕМЯ БИТВЫ: Если Анубис не двигался в этом ходу, значение карты становится 5.',
+    text: 'ВО ВРЕМЯ БИТВЫ: Если Анубис не двигался в этом ходу, значение карты становится 6.',
     rules: [
       {
         moment: 'duringCombat',
-        text: 'Если Анубис не двигался в этом ходу, значение карты становится 5.',
+        text: 'Если Анубис не двигался в этом ходу, значение карты становится 6.',
         when: [
           { fact: 'FIGHTERS', params: { fighterIds: ['anubis'], movedThisTurn: true }, max: 0 },
         ],
-        // `to`, а не `delta`: значение ровно 5, его нельзя случайно сложить с чужими прибавками
-        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', to: 5 }],
+        // `to`, а не `delta`: значение ровно 6, его нельзя случайно сложить с чужими прибавками
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', to: 6 }],
       },
     ],
   },
@@ -113,34 +113,39 @@ export default [
     quantity: 3,
     fighter: 'anubis',
     tags: ['scales'],
-    text: 'ВО ВРЕМЯ БИТВЫ: Значение карты становится равным бонусу карты, которой напали на вас. Помилование. ПОСЛЕ БИТВЫ: Возьмите 1 карту. Наказание. ВО ВРЕМЯ БИТВЫ: Значение этой карты +3 (прибавляется к скопированному бонусу).',
+    text: 'ВО ВРЕМЯ БИТВЫ: Значение карты становится равным бонусу карты, которой напали на вас, +1. Помилование. ПОСЛЕ БИТВЫ: Возьмите 2 карты. Наказание. ВО ВРЕМЯ БИТВЫ: Значение этой карты +2 (прибавляется к скопированному бонусу).',
     rules: [
       {
         moment: 'duringCombat',
-        text: 'Значение карты становится равным бонусу карты, которой напали на вас.',
+        text: 'Значение карты становится равным бонусу карты, которой напали на вас, +1.',
         when: [{ fact: 'COMBAT', params: { bonus: 'opponent' }, var: 'bonus' }],
-        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', to: '$bonus' }],
+        // `to` и `delta` в одном действии несовместимы («нужно что-то одно — delta или to»):
+        // копия чужого усиления — отдельным шагом, прибавка «+1» из текста карты — следующим
+        then: [
+          { action: 'SET_COMBAT', op: 'value', side: 'self', to: '$bonus' },
+          { action: 'SET_COMBAT', op: 'value', side: 'self', delta: 1 },
+        ],
       },
       {
         moment: 'afterCombat',
-        text: 'Помилование: возьмите 1 карту.',
+        text: 'Помилование: возьмите 2 карты.',
         when: [
           { fact: 'ITEMS', params: { group: 'shroud', state: 'active' }, min: 1 },
           { fact: 'COMBAT', params: { bonus: 'self' }, var: 'mine' },
           { fact: 'COMBAT', params: { bonus: 'opponent', max: '$mine' } },
         ],
-        then: [{ action: 'SET_CARDS', op: 'draw', count: 1 }],
+        then: [{ action: 'SET_CARDS', op: 'draw', count: 2 }],
       },
       {
-        // яростная атака (усиление строго больше нашего зеркала) — и саван укрепляется на +3
+        // яростная атака (усиление строго больше нашего зеркала) — и саван укрепляется на +2
         moment: 'duringCombat',
-        text: 'Наказание: значение этой карты +3 (прибавляется к скопированному бонусу).',
+        text: 'Наказание: значение этой карты +2 (прибавляется к скопированному бонусу).',
         when: [
           { fact: 'ITEMS', params: { group: 'shroud', state: 'active' }, min: 1 },
           { fact: 'COMBAT', params: { bonus: 'self' }, var: 'mine' },
           { fact: 'COMBAT', params: { bonus: 'opponent', over: '$mine' } },
         ],
-        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 3 }],
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 2 }],
       },
     ],
   },
@@ -229,7 +234,7 @@ export default [
     quantity: 2,
     fighter: 'anubis',
     tags: ['scales'],
-    text: 'ПОСЛЕ БИТВЫ: Если в руке оппонента 1 карта или меньше, нанесите герою оппонента 4 урона. Помилование. ВО ВРЕМЯ БИТВЫ: Если вы защищаетесь, уменьшите боевой урон на 1. ПОСЛЕ БИТВЫ: Переместите Анубиса или Амат на расстояние до 2 клеток (без прохода). Наказание. ПОСЛЕ БИТВЫ: Нанесите участвовавшему в битве бойцу оппонента 2 урона.',
+    text: 'ПОСЛЕ БИТВЫ: Если в руке оппонента 1 карта или меньше, нанесите герою оппонента 4 урона. Помилование. ВО ВРЕМЯ БИТВЫ: Если вы защищаетесь, уменьшите боевой урон на 2. ПОСЛЕ БИТВЫ: Переместите Анубиса или Амат на расстояние до 2 клеток (без прохода). Наказание. ПОСЛЕ БИТВЫ: Нанесите участвовавшему в битве бойцу оппонента 3 урона.',
     rules: [
       {
         moment: 'afterCombat',
@@ -247,16 +252,16 @@ export default [
         then: [{ action: 'SET_HEALTH', fighterIds: '$enemyHero', delta: -4 }],
       },
       {
-        // помилование щитом: в защиту урон боя меньше на 1 (значение своей карты выше на 1)
+        // помилование щитом: в защиту урон боя меньше на 2 (значение своей карты выше на 2)
         moment: 'duringCombat',
-        text: 'Если вы защищаетесь, уменьшите боевой урон на 1.',
+        text: 'Если вы защищаетесь, уменьшите боевой урон на 2.',
         when: [
           { fact: 'ITEMS', params: { group: 'shroud', state: 'active' }, min: 1 },
           { fact: 'COMBAT', params: { bonus: 'self' }, var: 'mine' },
           { fact: 'COMBAT', params: { bonus: 'opponent', max: '$mine' } },
           { fact: 'COMBAT', params: { role: 'defender' } },
         ],
-        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 1 }],
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 2 }],
       },
       {
         // помилование двигает своих: окно перемещения выбирает, кого из двоих вести
@@ -289,7 +294,7 @@ export default [
       {
         // наказание бьёт бойца, которым враг пытался спастись от приговора
         moment: 'afterCombat',
-        text: 'Наказание: нанесите участвовавшему в битве бойцу оппонента 2 урона.',
+        text: 'Наказание: нанесите участвовавшему в битве бойцу оппонента 3 урона.',
         when: [
           { fact: 'ITEMS', params: { group: 'shroud', state: 'active' }, min: 1 },
           { fact: 'COMBAT', params: { bonus: 'self' }, var: 'mine' },
@@ -297,7 +302,7 @@ export default [
           { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
           { fact: 'FIGHTERS', params: { fighterIds: '$foe' }, min: 1 },
         ],
-        then: [{ action: 'SET_HEALTH', fighterIds: '$foe', delta: -2 }],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$foe', delta: -3 }],
       },
     ],
   },
@@ -363,7 +368,7 @@ export default [
     bonus: 3,
     quantity: 3,
     fighter: 'anubis',
-    text: 'ПОСЛЕ БИТВЫ: Раскройте верхнюю карту своей колоды. Анубис может пройти на расстояние, равное бонусу раскрытой карты, затем положите раскрытую карту под низ колоды.',
+    text: 'ПОСЛЕ БИТВЫ: Раскройте верхнюю карту своей колоды. Анубис может нанести урон любому бойцу любого противника в своей области, равный бонусу раскрытой карты. Затем положите раскрытую карту под низ колоды.',
     rules: [
       {
         moment: 'afterCombat',
@@ -378,30 +383,46 @@ export default [
         then: [{ action: 'SET_REVEAL', op: 'open', of: 'self', count: 1 }],
       },
       {
-        // движение — своим правилом: `budget` читается из снимка (`REVEALED → $bonus`), а снимок
-        // появляется только после того, как предыдущее правило его открыло
+        // урон вместо перехода: цель — чужой боец в области Анубиса, сила удара — бонус раскрытой карты.
+        // `budget` читается из снимка (`REVEALED → $bonus`), а снимок появляется только после того,
+        // как предыдущее правило его открыло
         moment: 'afterCombat',
-        text: 'Анубис может пройти на расстояние, равное бонусу раскрытой карты.',
+        text: 'Анубис может нанести урон любому бойцу любого противника в своей области, равный бонусу раскрытой карты.',
         when: [
           { fact: 'REVEALED', params: { of: 'self', select: 'bonus' }, min: 1, var: 'bonus' },
-          // погибшего в бою двигать нечем, а окно перемещения открывать некому
-          { fact: 'FIGHTERS', params: { fighterIds: ['anubis'] }, min: 1, var: 'hero' },
+          {
+            fact: 'FIGHTERS',
+            params: { side: 'opponent', areaOf: 'anubis' },
+            min: 1,
+            var: 'targets',
+          },
         ],
         then: [
           {
-            action: 'SET_MOVEMENT',
+            action: 'SET_TARGETING',
             op: 'open',
-            fighters: '$hero',
-            budget: '$bonus',
-            optional: true,
+            kind: 'fighters',
+            candidates: '$targets',
+            count: 1,
+            required: true,
+            // в области остался один чужой боец — движок отмечает его сам
+            auto: true,
           },
         ],
       },
       {
-        // «затем положите раскрытую карту под низ колоды» — шаг после движения: движение открывает
-        // окно, очередь боя ждёт его конца и продолжает со следующего правила. Правило одно на все
-        // исходы: два «убирающих» сработали бы подряд — первое снимает снимок, второе убирает то,
-        // чего в раскрытии уже нет
+        moment: 'picked',
+        text: 'Нанесите выбранному бойцу урон, равный бонусу раскрытой карты.',
+        when: [
+          { fact: 'PICKED', var: 'picked' },
+          { fact: 'REVEALED', params: { of: 'self', select: 'bonus' }, min: 1, var: 'bonus' },
+        ],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$picked', damage: '$bonus' }],
+      },
+      {
+        // «затем положите раскрытую карту под низ колоды» — шаг после удара: окно выбора держит очередь
+        // боя, и правило выполняется, когда отметка снята. Правило одно на все исходы: два «убирающих»
+        // сработали бы подряд — первое снимает снимок, второе убирает то, чего в раскрытии уже нет
         moment: 'afterCombat',
         text: 'Положите раскрытую карту под низ колоды.',
         when: [{ fact: 'REVEALED', params: { of: 'self', select: 'cards' }, min: 1 }],
@@ -514,6 +535,28 @@ export default [
         when: [
           // сжигать можно только стоя: шаг гасит приговор, как и у «Погребального звона»
           { fact: 'FIGHTERS', params: { fighterIds: ['anubis'], movedThisTurn: true }, max: 0 },
+          // врагов бывает несколько (FFA, команды): сторону берём `side`, а не роль `of` — роль отвечает
+          // «тот, кто напротив», и урон уходил первому по порядку без выбора игрока
+          { fact: 'FIGHTERS', params: { side: 'opponent', type: 'hero' }, min: 1, var: 'heroes' },
+        ],
+        then: [
+          {
+            action: 'SET_TARGETING',
+            op: 'open',
+            kind: 'fighters',
+            candidates: '$heroes',
+            count: 1,
+            required: true,
+            // вражеский герой один (дуэль) — движок отмечает его сам
+            auto: true,
+          },
+        ],
+      },
+      {
+        moment: 'picked',
+        text: 'Нанесите выбранному герою урон, равный количеству карт эффектов в вашем сбросе.',
+        when: [
+          { fact: 'PICKED', var: 'picked' },
           // карта уже в сбросе, когда разыгрываются её правила, — минимум 1 урона
           {
             fact: 'CARDS',
@@ -521,20 +564,20 @@ export default [
             min: 1,
             var: 'n',
           },
-          { fact: 'FIGHTERS', params: { of: 'opponent', type: 'hero' }, min: 1, var: 'hero' },
+          { fact: 'FIGHTERS', params: { fighterIds: '$picked', type: 'hero' }, min: 1 },
         ],
-        then: [{ action: 'SET_HEALTH', fighterIds: '$hero', damage: '$n' }],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$picked', damage: '$n' }],
       },
       {
         // проба «сработает ли эффект» считает сброс без самой карты: тогда бьём ровно на 1
-        moment: 'effect',
-        text: 'Если Анубис не двигался в этом ходу, нанесите герою оппонента урон, равный количеству карт эффектов в вашем сбросе.',
+        moment: 'picked',
+        text: 'Нанесите выбранному герою 1 урон.',
         when: [
-          { fact: 'FIGHTERS', params: { fighterIds: ['anubis'], movedThisTurn: true }, max: 0 },
+          { fact: 'PICKED', var: 'picked' },
           { fact: 'CARDS', params: { zone: 'discard', type: 'effect', count: true }, max: 0 },
-          { fact: 'FIGHTERS', params: { of: 'opponent', type: 'hero' }, min: 1, var: 'hero' },
+          { fact: 'FIGHTERS', params: { fighterIds: '$picked', type: 'hero' }, min: 1 },
         ],
-        then: [{ action: 'SET_HEALTH', fighterIds: '$hero', damage: 1 }],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$picked', damage: 1 }],
       },
     ],
   },
@@ -548,7 +591,7 @@ export default [
     bonus: 1,
     quantity: 2,
     fighter: 'anubis',
-    text: 'Поставьте Анубиса на свободную клетку пустыни.',
+    text: 'Поставьте Анубиса на свободную клетку пустыни. Восстановите Анубису 1 здоровье.',
     rules: [
       {
         moment: 'effect',
@@ -573,10 +616,11 @@ export default [
       },
       {
         moment: 'picked',
-        text: 'Поставьте Анубиса на выбранную клетку пустыни.',
+        text: 'Поставьте Анубиса на выбранную клетку пустыни и восстановите ему 1 здоровье.',
         when: [{ fact: 'PICKED', var: 'picked' }],
         then: [
           { action: 'SET_FIGHTER_CELL', fighterId: 'anubis', cellId: '$picked', teleport: true },
+          { action: 'SET_HEALTH', fighterIds: ['anubis'], delta: 1 },
         ],
       },
     ],

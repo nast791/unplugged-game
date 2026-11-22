@@ -3,6 +3,7 @@ import { LIMITS, TIMEOUTS } from '#shared/constants/tuning.js';
 import { ANIMATION_DURATIONS } from '~/constants/animation.js';
 import { useGameView } from '~/composables/game/useGameView.js';
 import { battleResultShown } from '~/composables/game/useBattleView.js';
+import { gameOverOpen } from '~/composables/game/useGameOverState.js';
 import { useSettings } from '~/composables/ui/useSettings.js';
 
 export const AI_TIME_MS = TIMEOUTS.aiThink;
@@ -38,12 +39,16 @@ export const runAiCycle = async (state, apply, options = {}) => {
     overrides,
     onMove = null,
     onStall = null,
+    stopWhen = null,
     maxSteps = AI_MAX_STEPS,
   } = options;
   let current = state;
 
   for (let step = 0; step < maxSteps; step += 1) {
     if (current == null) return null;
+    // Пауза «снаружи»: пока на экране окно итогов, компьютер не ходит — цикл продолжится, когда
+    // игрок выберет «Смотреть партию» или уйдёт в лобби (`app/composables/game/useGameOver.js`)
+    if (stopWhen != null && stopWhen()) return current;
 
     const placer = await pendingAiPlacer(current);
     const move =
@@ -119,6 +124,7 @@ export const useGameAi = () => {
           },
           onStall: move =>
             (aiError.value = `компьютер (${move.playerId}) не нашёл хода — похоже на тупик в правилах`),
+          stopWhen: () => gameOverOpen(),
         },
       );
     } catch (err) {
@@ -130,6 +136,14 @@ export const useGameAi = () => {
   };
 
   watch(hostState, () => void playAiCycle(), { immediate: true });
+
+  // окно итогов закрыли («Смотреть партию») — компьютер продолжает партию сам
+  watch(
+    () => gameOverOpen(),
+    open => {
+      if (!open) void playAiCycle();
+    },
+  );
 
   return { aiThinking, aiIterations, aiError, aiSeats, isVsAi, playAiCycle };
 };

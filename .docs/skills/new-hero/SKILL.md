@@ -31,7 +31,8 @@ description: Новый герой целиком: роль и числа, ум�
 - Живые паки: `server/content/heroes/{anubis,dorothy,ifrit,medusa,snow-queen,tesla}/` — `index.js` с предметами, метками (`tags`), стихиями и `skill`, `cards.js`, `passport.md`.
 - Реестр контента — `server/content/index.js`; сводка героя (`buildHeroSummary`) — `server/builders.js`.
 - Стражи контента в `tests/unit/content/`: `deck-size` (30 копий), `card-names`, `card-types`, `deck-bonus`, `hero-affinity`, `hero-tags`, `hero-images`, `hero-summary`.
-- Что движок умеет выразить в картах — `.docs/card-capabilities.md`; общий пул и его мета — `.docs/common-cards.md`.
+- Что движок умеет выразить в картах — `.docs/card-capabilities.md`. Колода собирается **только своими
+  картами**: общего пула нет (`card-names` требует у каждой карты id героя и своё название).
 
 ## Проверки
 

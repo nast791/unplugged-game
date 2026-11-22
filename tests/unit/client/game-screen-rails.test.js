@@ -39,6 +39,29 @@ vi.mock('~/components/organisms/modals/HeroDetailsModal.vue', () => ({
 }));
 vi.mock('~/components/organisms/modals/ProfileModal.vue', () => ({ default: panel('profile') }));
 vi.mock('~/components/organisms/modals/SettingsModal.vue', () => ({ default: panel('settings') }));
+// окна итогов партии: их открывает `useGameOver` (сессия и профиль Nuxt), здесь важен только v-if
+vi.mock('~/components/organisms/modals/DefeatModal.vue', () => ({ default: panel('defeat') }));
+vi.mock('~/components/organisms/modals/GameOverModal.vue', () => ({ default: panel('gameover') }));
+vi.mock('~/composables/game/useGameOver.js', async () => {
+  const { computed: makeComputed, ref: makeRef } = await import('vue');
+  return {
+    WINDOWS: { defeat: 'defeat', defeatFinal: 'defeat-final', final: 'final' },
+    ownerLabelOf: () => null,
+    useGameOver: () => ({
+      kind: makeRef(null),
+      results: makeComputed(() => null),
+      finalResults: makeComputed(() => null),
+      myIds: makeComputed(() => []),
+      mine: makeComputed(() => []),
+      defeatHero: makeComputed(() => null),
+      defeatReason: makeComputed(() => null),
+      winner: makeComputed(() => null),
+      canWatch: makeComputed(() => false),
+      watchGame: () => {},
+      close: () => {},
+    }),
+  };
+});
 
 const placement = ref(false);
 

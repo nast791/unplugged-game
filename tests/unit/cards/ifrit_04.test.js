@@ -104,7 +104,7 @@ describe('карта ifrit_04 «Плата пеплом»', () => {
       type: 'attack',
       value: 4,
       bonus: 3,
-      quantity: 3,
+      quantity: 2,
       fighter: 'ifrit',
     });
     // свойства-вариантов у карты нет: пепел просто поднимает значение

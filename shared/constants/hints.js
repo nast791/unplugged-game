@@ -25,6 +25,9 @@
 const optionalTail = ' — или закончите эффект без выбора';
 const optional = pick => `${pick}${optionalTail}`;
 
+/** Строка о победителе: одна формулировка на оба окна итогов, разница только в «!». */
+const winnerLine = ({ hero, owner }) => `Победил ${hero}${owner == null ? '' : ` (${owner})`}`;
+
 export const HINTS = {
   /** `pickNumHero` — выбор героя на номерную клетку (у кого героев больше одного). */
   pickNumHero: {
@@ -212,6 +215,39 @@ export const HINTS = {
      * окна нет вовсе — эффект виден кругом у гекса (`shared/constants/effects.js`).
      */
     noticeEffects: ({ text }) => `Важно! ${text}.`,
+  },
+
+  /**
+   * Окна итогов партии — они стоят поверх экрана и говорят теми же фразами, что подсказки:
+   * «Вы проиграли», «Победил Анубис (бот)». Живут здесь по той же причине, что и `client`:
+   * «где искать текст окна» должен иметь один ответ (`.docs/game-screen.md`, «Итоги партии»).
+   */
+  results: {
+    defeat: () => 'Вы проиграли',
+    /** Подпись под «Вы проиграли», когда места выбыли по таймеру, а не смертью героев. */
+    timeout: () => 'Время на действие вышло',
+    victory: () => 'Вы победили!',
+    /** `hero` — имя героя-победителя, `owner` — «бот» или имя места. */
+    winner: ({ hero, owner }) => winnerLine({ hero, owner }),
+    winnerLoud: ({ hero, owner }) => `${winnerLine({ hero, owner })}!`,
+    ownerBot: () => 'бот',
+    ownerPlayer: () => 'игрок',
+    watch: () => 'Смотреть партию',
+    leave: () => 'Выйти',
+    totalTab: () => 'Общая статистика',
+    round: ({ round }) => `Раунд ${round}`,
+    stateAlive: () => 'Жив',
+    stateFallen: ({ round }) => `Погиб в ${round}-м раунде`,
+    // Имя в именительном падеже: склонение не угадать («Амат», «Бета», «Тото»), поэтому впереди глагол
+    stateFallenBy: ({ round, hero }) => `Погиб в ${round}-м раунде · добил ${hero}`,
+    stateResigned: () => 'Выбыл: сдался',
+    stateTimeout: () => 'Выбыл: время вышло',
+    health: ({ hp, maxHp }) => (maxHp == null ? `Здоровье: ${hp}` : `Здоровье: ${hp} из ${maxHp}`),
+    damage: ({ dealt, taken }) => `Урон: нанёс ${dealt} · получил ${taken}`,
+    combats: ({ won, lost }) => `Битвы: выиграл ${won} · проиграл ${lost}`,
+    kills: ({ heroes, fighters }) => `Убито: героев ${heroes} · бойцов ${fighters}`,
+    cards: ({ played, left }) => `Карты: разыграл ${played} · в колоде ${left}`,
+    seat: ({ seat }) => (seat == null ? '—' : `Место ${seat}`),
   },
 };
 

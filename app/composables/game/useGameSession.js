@@ -495,7 +495,7 @@ export const useGameSession = () => {
       });
       for (const id of losers) {
         if (isGameOver.value) break;
-        await sendAction({ type: 'RESIGN', playerId: String(id) });
+        await sendAction({ type: 'RESIGN', playerId: String(id), reason: 'timeout' });
       }
       await syncHotseat();
     });
@@ -522,6 +522,13 @@ export const useGameSession = () => {
   watch(battleResultShown(), shown => {
     if (!shown) void syncHotseat();
   });
+
+  /**
+   * Смена действующего передаёт экран и **после хода компьютера**: его атака ждёт защиты у человека,
+   * а законченный ход уходит следующему человеку. Без этого вотчера экран оставался у прошлого места —
+   * человек видел «Идёт битва: Ифрит против Амат», а окна битвы у того, кто должен защищаться, не было.
+   */
+  watch(actingPlayerId, () => void syncHotseat(), { flush: 'post' });
 
   const send = action =>
     run(async () => {
@@ -637,7 +644,8 @@ export const useGameSession = () => {
 
   const onResign = () =>
     run(async () => {
-      await sendAction({ type: 'RESIGN' });
+      // причину знает только клиент: по ней окно поражения выбирает строку под заголовком
+      await sendAction({ type: 'RESIGN', reason: 'menu' });
       await syncHotseat();
     });
 

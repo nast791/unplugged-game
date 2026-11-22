@@ -68,6 +68,8 @@
         </v-layer>
 
         <v-layer :config="{ listening: false }">
+          <!-- Свечение, кольцо и пульс клетки плюс метки старта — одна подложка под фишками: порядок
+               отрисовки тот же, а Konva ругается, когда слоёв больше пяти (каждый слой — своё полотно). -->
           <v-group
             v-for="node in nodes"
             :key="`g-${node.id}`"
@@ -76,9 +78,7 @@
             <v-circle v-if="isActiveCell(node)" :config="cellGlowConfig(node)" />
             <v-circle v-if="isActiveCell(node)" :config="cellRingConfig(node)" />
           </v-group>
-        </v-layer>
 
-        <v-layer :config="{ listening: false }">
           <v-group
             v-for="node in nodes"
             :key="`p-${node.id}`"
@@ -89,10 +89,8 @@
               :config="cellPulseConfig(node)"
             />
           </v-group>
-        </v-layer>
 
-        <v-layer :config="{ listening: false }" name="start-marker">
-          <v-group :config="{ listening: false }">
+          <v-group :config="{ listening: false, name: 'start-marker' }">
             <template v-for="marker in startMarkersOf" :key="`m-${marker.id}`">
               <v-circle :config="marker.disc" />
               <v-text :config="marker.label" />
@@ -111,9 +109,12 @@
               cellName: 'fighter',
               fighterId: token.fighter.id,
               ownerId: token.playerId,
+              // Наведение живёт в config, а не в `@mouseenter`: группа vue-konva рисует фрагмент,
+              // и Vue не может унаследовать такой слушатель — на каждую фишку в консоли висело
+              // «Extraneous non-emits event listeners». События Konva читает из этих же ключей.
+              onMouseenter: () => hoverFighter(token),
+              onMouseleave: clearHoveredFighter,
             }"
-            @mouseenter="hoverFighter(token)"
-            @mouseleave="clearHoveredFighter"
           >
             <v-circle v-if="isPulsingFighter(token)" :config="fighterPulseConfig(token)" />
             <v-ellipse :config="fighterShadowConfig(token)" />
@@ -140,9 +141,11 @@
             <v-group
               v-for="badge in fighterStatusBadges(token)"
               :key="`s-${badge.id}`"
-              :config="{ listening: true }"
-              @mouseenter="hoverStatus(badge)"
-              @mouseleave="clearHoveredStatus"
+              :config="{
+                listening: true,
+                onMouseenter: () => hoverStatus(badge),
+                onMouseleave: clearHoveredStatus,
+              }"
             >
               <v-rect :config="badge.rect" />
               <v-line v-for="(arm, armIndex) in badge.arms" :key="`a-${armIndex}`" :config="arm" />

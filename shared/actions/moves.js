@@ -46,7 +46,7 @@ export const UI_CLOSE_BATTLE = (partyState, action) => {
  */
 export const RESIGN = (partyState, action) => {
   const playerId = action.playerId;
-  const state = SET_RESIGNED(partyState, { playerId });
+  const state = SET_RESIGNED(partyState, { playerId, reason: action.reason ?? null });
 
   if (isCombatParticipant(state, playerId)) {
     SET_COMBAT(state, { op: 'cancel', playerId });

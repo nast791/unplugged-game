@@ -92,7 +92,7 @@ describe('бот: окно клеток, которое переносит св�
     // окно без своего бойца (у карты переноса своего нет): веса клеток равны
     const played = play(buildState());
     const others = actionsFor(
-      { ...played, targeting: { ...played.targeting, source: 'common_feint' } },
+      { ...played, targeting: { ...played.targeting, source: 'dorothy_14' } },
       '0',
       { policy: 'greedy' },
     );

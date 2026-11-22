@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { CARD_MOMENT_PREFIXES } from '~/constants/cards.js';
 import { buildCombatEffects } from '#shared/helpers/combat.js';
 import { heroes } from '../../../server/content/index.js';
-import common from '../../../server/content/common/cards.js';
 
 /**
  * Подпись свойства в окне битвы — текст самого правила (`rule.text`), а не фраза, вырезанная из текста
@@ -10,10 +9,10 @@ import common from '../../../server/content/common/cards.js';
  * Отсюда две проверки контента: текст есть у **каждого** правила карты и умения, и он печатается без
  * префикса момента («ПОСЛЕ БИТВЫ:» и т.п.) — момент окно показывает отдельной строкой.
  */
-const decks = [
-  ...Object.values(heroes).map(hero => ({ owner: String(hero.id), cards: hero.cards ?? [] })),
-  { owner: 'common', cards: common },
-];
+const decks = Object.values(heroes).map(hero => ({
+  owner: String(hero.id),
+  cards: hero.cards ?? [],
+}));
 
 const skills = Object.values(heroes)
   .map(hero => ({ owner: String(hero.id), skill: hero.skill }))

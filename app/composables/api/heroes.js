@@ -20,6 +20,27 @@ export const useHeroPacks = () => {
   return { packs, load, heroPack };
 };
 
+/**
+ * Имя и арт героя по id пака — для окон итогов: там герой часто известен только по `heroId`
+ * (место выбыло сдачей, и бойцов в состоянии уже нет), а пак отдаёт и имя, и картинку.
+ * `artOf(id, 'defeat' | 'victory')` берёт кадр настроения из пака, а пока файлов нет — портрет героя.
+ */
+export const useHeroArt = () => {
+  const { heroPack } = useHeroPacks();
+
+  const packOf = id => heroPack(id);
+  const heroOf = id =>
+    (packOf(id)?.fighters ?? []).find(fighter => fighter.type === 'hero') ?? null;
+
+  const nameOf = id => heroOf(id)?.name ?? packOf(id)?.name ?? null;
+  const imageOf = id => heroOf(id)?.image ?? packOf(id)?.portrait ?? null;
+  /** Кадр настроения из пака; null — файла нет, окно показывает обычный портрет героя. */
+  const artOf = (id, mood) =>
+    (mood === 'defeat' ? packOf(id)?.art?.defeat : packOf(id)?.art?.victory) ?? null;
+
+  return { nameOf, imageOf, artOf };
+};
+
 export const useHeroQuery = id =>
   useQuery({
     queryKey: computed(() => [...API.hero.key, String(toValue(id) ?? '')]),

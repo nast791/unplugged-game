@@ -20,14 +20,15 @@
               :src="props.portrait"
               provider="none"
               :alt="props.name"
-              :ui="{ picture_img: 'object-top' }"
+              :ui="pictureUi"
+              :style="pictureStyle"
               :class="['size-full', props.dead && 'grayscale']"
             />
 
             <span
               v-else
               class="flex size-full items-center justify-center"
-              :style="{ background: tint }"
+              :style="{ background: initialsTint }"
             >
               <span
                 class="text-24 leading-none font-semibold tracking-[0.04em] text-[var(--hero-color)]"
@@ -69,10 +70,16 @@
 
     <ATooltip v-if="hasEffects" :text="effectsText">
       <span
-        class="border-ink pointer-events-auto absolute top-0 -left-2 flex size-54 items-center justify-center rounded-full border-2 bg-white"
+        class="pointer-events-auto absolute top-0 -left-2 flex size-54 items-center justify-center"
         data-effect-badge
       >
-        <Icon name="lucide:sparkles" class="text-ink size-26" aria-hidden="true" />
+        <EffectIcon class="size-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]" />
+
+        <Icon
+          name="lucide:zap"
+          class="text-ink absolute inset-0 m-auto size-28 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+          aria-hidden="true"
+        />
       </span>
     </ATooltip>
 
@@ -96,8 +103,10 @@
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import AHexagon from '~/components/atoms/AHexagon.vue';
+import { HEX_PLATE_COLOR } from '#shared/constants/tuning.js';
 import HeartIcon from '~/svg/game/heart.svg';
 import ActionIcon from '~/svg/game/action.svg';
+import EffectIcon from '~/svg/game/effect.svg';
 
 const props = defineProps({
   portrait: { type: String, default: '' },
@@ -109,6 +118,9 @@ const props = defineProps({
   actionTotal: { type: Number, default: null },
   active: { type: Boolean, default: false },
   dead: { type: Boolean, default: false },
+  // фон под аватаром — тон владельца места (`HEX_PLATE_COLORS` в `shared/constants/tuning.js`):
+  // места одного аккаунта красятся одним тоном, новые владельцы берут следующий по порядку
+  tone: { type: String, default: '' },
   silent: { type: Boolean, default: false },
   label: { type: String, default: '' },
   // постоянные эффекты на этого героя (`shared/constants/effects.js`): пусто — круга нет вовсе
@@ -127,11 +139,30 @@ const effectsText = computed(() =>
     .join('\n'),
 );
 
+/**
+ * Рамка и подложка гекса. Обводка всегда в тоне героя (акцент хода — сильнее), а **фон под аватаром —
+ * тон владельца места**: места одного аккаунта красятся одним тоном, каждый новый владелец (другой
+ * аккаунт или компьютер) берёт следующий по порядку из `HEX_PLATE_COLORS` (`shared/constants/tuning.js`).
+ *
+ * Фон под аватаром — это подложка самого `<picture>` (пресет `app/ui/picture.js`), а не тело гекса:
+ * аватар рисуется поверх тела, и подложка гекса под ним не видна.
+ */
 const skin = computed(() => ({
   hexagon_frame: props.active ? 'bg-accent' : 'bg-[var(--hero-color)]',
 }));
 
-const tint = computed(() => `linear-gradient(180deg, ${props.color || '#3a4757'}55, #12161b)`);
+const pictureUi = computed(() => ({ picture_img: 'object-top' }));
+
+const pictureStyle = computed(() => ({ background: props.tone || HEX_PLATE_COLOR }));
+
+/**
+ * Фон инициалов повторяет тон владельца места: у героя без портрета место всё равно должно читаться
+ * своим тоном, а не тоном героя (тот остался у обводки и у самих букв).
+ */
+const initialsTint = computed(() => {
+  const tone = props.tone || HEX_PLATE_COLOR;
+  return `linear-gradient(180deg, ${tone}cc, #12161b)`;
+});
 
 const initials = computed(() =>
   String(props.name || '')

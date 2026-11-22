@@ -1,6 +1,7 @@
-import { findFighter, isTeamFormat } from '#shared/helpers/base.js';
+import { findFighter, findPlayer, isTeamFormat } from '#shared/helpers/base.js';
 import { noteDamageDealt } from '#shared/helpers/damage.js';
 import { runDeathMoment } from '#shared/helpers/death.js';
+import { addStat, nextOutSeq } from '#shared/helpers/stats.js';
 
 /**
  * id бойцов из параметров. Факты отдают объекты (FIGHTERS → { fighterId, … }), поэтому
@@ -51,17 +52,40 @@ export const SET_HEALTH = (partyState, action = {}) => {
 
   if (delta < 0) noteDamageDealt(partyState, { ...action, fighterIds: ids });
 
+  // Кому записать урон и убийства: источник урона движок кладёт в действие (`action.playerId`),
+  // у урона боя это атакующий, а не действующий игрок (`actions/combat.js: resolveCombat`).
+  const source = action.playerId == null ? null : findPlayer(partyState, action.playerId);
+  // Номер выбывания и след смерти: по ним окно итогов ставит героев в порядке, кто дольше продержался,
+  // и решает победу, когда живых не осталось (`shared/helpers/results.js: lastOutPlayerId`).
+  const fallenEntry = fighter => ({
+    ...fighter,
+    currentHp: 0,
+    currentPosition: null,
+    outSeq: nextOutSeq(partyState),
+    diedRound: Number(partyState.round) || 1,
+    diedBy: action.playerId == null ? null : String(action.playerId),
+  });
+
   for (const fighterId of ids) {
     const { player, fighter, index } = findFighter(partyState, fighterId);
     if (!fighter) continue;
 
     const maxHp = Number(fighter.startHp);
     const limit = Number.isFinite(maxHp) ? maxHp : Infinity;
-    const nextHp = Math.max(0, Math.min(limit, (Number(fighter.currentHp) || 0) + delta));
+    const hpBefore = Number(fighter.currentHp) || 0;
+    const nextHp = Math.max(0, Math.min(limit, hpBefore + delta));
+
+    if (nextHp < hpBefore) {
+      const lost = hpBefore - nextHp;
+      addStat(player, 'damageTaken', lost);
+      addStat(source, 'damageDealt', lost);
+    }
 
     if (nextHp <= 0) {
       player.fighters.splice(index, 1);
-      player.lost = [...(player.lost ?? []), { ...fighter, currentHp: 0, currentPosition: null }];
+      player.lost = [...(player.lost ?? []), fallenEntry(fighter)];
+      addStat(source, 'kills', 1);
+      if (fighter.type === 'hero') addStat(source, 'heroKills', 1);
 
       // Момент `lost`: правила умения владельца погибшего бойца («когда ворона погибает…») и правила
       // карты, нанёсшей смертельный урон («погибает от этого эффекта»). Исполнителя даёт слой правил
@@ -76,15 +100,10 @@ export const SET_HEALTH = (partyState, action = {}) => {
       // герой повержен — его свита уходит с поля вместе с ним. В командной игре (2 на 2) помощники
       // остаются: партнёр продолжает бой, и терять фигуры на его ходу нельзя
       if (fighter.type === 'hero' && !isTeamFormat(partyState) && player.fighters.length > 0) {
-        player.lost = [
-          ...(player.lost ?? []),
-          ...player.fighters.map(assistant => ({
-            ...assistant,
-            currentHp: 0,
-            currentPosition: null,
-          })),
-        ];
+        const retinue = player.fighters.map(assistant => fallenEntry(assistant));
+        player.lost = [...(player.lost ?? []), ...retinue];
         player.fighters = [];
+        addStat(source, 'kills', retinue.length);
       }
       continue;
     }
