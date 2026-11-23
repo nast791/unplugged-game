@@ -10,6 +10,13 @@ import { nextOutSeq } from '#shared/helpers/stats.js';
  * params: { playerId, delta } — объявление действия: −1; карта или способность «+1 действие»: +1.
  * Объявление действия (−1) заодно снимает итоги прошлого действия (lastCombat / lastBonus) и отметку
  * сработавшего умения (`lastSkill`): она живёт до первого объявленного действия своего хода.
+ *
+ * `to` вместо `delta` задаёт остаток целиком: «закончите ход оппонента» — это `{ to: 0 }`. До нуля
+ * через `delta` не выразить (сколько именно осталось, правило не знает), поэтому абсолютная запись
+ * живёт здесь же — она считается тем же `delta` и проходит те же проверки. **Итоги действия `to`
+ * не снимает:** это не объявление нового действия, а свойство внутри текущего — иначе «после битвы»
+ * оставалось без записи боя (`COMBAT` не видит своих бойцов, урон соседних свойств теряется), а окно
+ * битвы — без итога, который игрок закрывает кнопкой (замечание владельца: бой закрылся сам).
  */
 export const SET_ACTIONS = (partyState, action = {}) => {
   const playerId = action.playerId ?? partyState.turn?.playerId;
@@ -18,17 +25,32 @@ export const SET_ACTIONS = (partyState, action = {}) => {
     throw new Error(`SET_ACTIONS: игрок ${playerId} не найден`);
   }
 
-  const delta = Number(action.delta);
+  const left = Number(partyState.turn?.actionsLeft) || 0;
+
+  let delta = Number(action.delta);
+  if (action.to != null) {
+    if (action.delta != null) {
+      throw new Error('SET_ACTIONS: нужно что-то одно — delta или to');
+    }
+    const to = Number(action.to);
+    if (!Number.isInteger(to) || to < 0) {
+      throw new Error('SET_ACTIONS: to — целое число действий не меньше 0');
+    }
+    delta = to - left;
+    // остаток уже такой: «закончить ход» на нуле действий — не ошибка и не событие
+    if (delta === 0) return partyState;
+  }
+
   if (!Number.isInteger(delta) || delta === 0) {
     throw new Error('SET_ACTIONS: нужен целый ненулевой delta');
   }
 
-  const left = Number(partyState.turn?.actionsLeft) || 0;
   if (left + delta < 0) {
     throw new Error(`SET_ACTIONS: у игрока ${playerId} нет действий (осталось ${left})`);
   }
 
-  if (delta < 0) {
+  // снимают итоги только объявленные действия (`delta`), абсолютная запись (`to`) — свойство карты
+  if (action.to == null && delta < 0) {
     partyState.lastCombat = null;
     partyState.lastBonus = null;
     partyState.lastSkill = null;

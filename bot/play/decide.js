@@ -1,5 +1,6 @@
 import { runAction, runUi } from '#shared/publicApi.js';
 import { rules } from '#shared/constants/rules.js';
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { nodeAllTerrains, playerFightersPlaced } from '#shared/helpers/placement.js';
 import {
   windowComplete as targetingComplete,
@@ -226,7 +227,7 @@ const weakestReachable = (state, playerId) => {
   let best = null;
 
   for (const fighter of own) {
-    const range = Number(fighter.attackRange) || 1;
+    const range = effectiveAttackRange(fighter);
     for (const enemy of enemiesOf(state, playerId)) {
       const distance = distanceBetween(state, fighter.currentPosition, enemy.currentPosition);
       if (distance > range) continue;
@@ -322,7 +323,7 @@ const cellWindowFighter = (state, playerId, targeting) => {
  */
 export const cellPlacementWeight = (state, playerId, fighter, cellId, weights) => {
   const cell = Number(cellId);
-  const range = Number(fighter.attackRange) || 1;
+  const range = effectiveAttackRange(fighter);
   const here = fighter.currentPosition;
   const hereDistance = distanceToNearestEnemy(state, playerId, here);
   const distance = distanceToNearestEnemy(state, playerId, cell);
@@ -412,7 +413,7 @@ export const banishValue = (state, playerId, foe, cellId) => {
   const cell = Number(cellId);
   const myReach = fightersOf(state, playerId).filter(
     fighter =>
-      distanceBetween(state, cell, fighter.currentPosition) <= (Number(fighter.attackRange) || 1),
+      distanceBetween(state, cell, fighter.currentPosition) <= effectiveAttackRange(fighter),
   ).length;
   const owner = fighterWithOwner(state, foe?.id);
   const theirHero = owner
@@ -585,8 +586,7 @@ const onAffinity = (state, cellId, affinity) => {
 /** Сколько врагов достаёт до клетки: их дальность против расстояния по кэшу карт. */
 const threatenedBy = (state, playerId, cellId) =>
   enemiesOf(state, playerId).filter(
-    enemy =>
-      distanceBetween(state, cellId, enemy.currentPosition) <= (Number(enemy.attackRange) || 1),
+    enemy => distanceBetween(state, cellId, enemy.currentPosition) <= effectiveAttackRange(enemy),
   ).length;
 
 /** Сколько врагов достаём мы с клетки своей дальностью. */
@@ -715,7 +715,7 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
     );
     if (!fighter) continue;
     const ui = runUi(state, playerId, { selectedFighterId: fighterId });
-    const range = Number(fighter.attackRange) || 1;
+    const range = effectiveAttackRange(fighter);
     // позиция тела: помощник — это в первую очередь перекрытие прохода к герою, а не «ещё один стрелок»;
     // хрупкому телу (2–3 hp) стоять под чужими стволами незачем. Герой ведёт себя как раньше
     const body = String(fighter.type) !== 'hero';
@@ -1147,6 +1147,32 @@ const enumerateActions = (
    * «посмотрите две верхние карты колоды и возьмите одну» («Суд молчит» Анубиса) варианты — свои карты
    * из колоды, и там тоже решает ценность карты, а не порядок в списке.
    */
+  /**
+   * Вариант свойства, который **обнуляет значение чужой карты** («Подушка безопасности» Евы), в открытой
+   * битве стоит не константы, а снятого урона: урон = чужое значение минус своё, и пока бой открыт, оба
+   * числа известны. Без этой ветки вариант весил обещанные правила (2) в любой ситуации — и на 6 урона,
+   * и на 1, — то есть «беречь свойство под крупный удар» было невозможно посчитать.
+   */
+  const zeroesRivalValue = source =>
+    (source?.rules ?? []).some(rule =>
+      (rule.then ?? []).some(
+        step =>
+          step.action === 'SET_COMBAT' &&
+          step.op === 'value' &&
+          String(step.side ?? '') === 'opponent' &&
+          Number(step.to) === 0,
+      ),
+    );
+
+  const preventedDamage = source => {
+    const combat = state.combat;
+    if (combat == null || !zeroesRivalValue(source)) return 0;
+    const mineAttacks = String(combat.attackerPlayerId) === String(playerId);
+    const theirs = Number(mineAttacks ? combat.defenseValue : combat.attackValue) || 0;
+    const mineValue = Number(mineAttacks ? combat.attackValue : combat.defenseValue) || 0;
+    return Math.max(0, Math.min(7, theirs - mineValue));
+  };
+
   const optionPickWeight = (weights, choice) => {
     const source = state.targeting?.source ?? state.effect?.source ?? null;
     // экономика руки: вариант с добором при полной руке сжигает карту колоды, а не играет её
@@ -1154,16 +1180,19 @@ const enumerateActions = (
       optionWorth(sourceDefinition(state, playerId, source), choice?.optionId, economy),
       weights,
     );
+    // снятый урон идёт вполовину шкалы: числа боя крупнее, чем единица карты
+    const prevented = 0.5 * preventedDamage(sourceDefinition(state, playerId, source));
+    const scaled = base + prevented;
     const power = gene('foecard', Number(weights?.foecard) || 0);
-    if (!(power > 0) || choice == null) return base;
-    if (choice.value == null && choice.bonus == null) return base;
+    if (!(power > 0) || choice == null) return scaled;
+    if (choice.value == null && choice.bonus == null) return scaled;
     const zone = String(choice.zone ?? '');
     const mine = String(choice.ownerId ?? '') === String(playerId);
     // чужая рука — выбить самую дорогую; своя колода — взять самую дорогую
-    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine)) return base;
+    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine)) return scaled;
     const worth = Math.max(0, Number(choice.value) || 0) + Math.max(0, Number(choice.bonus) || 0);
 
-    return base * (1 + power * Math.min(1, worth / 8));
+    return scaled * (1 + power * Math.min(1, worth / 8));
   };
 
   // окно вариантов свойства: свойства используем. Список вариантов берём из `ui.choices` (его отдаёт

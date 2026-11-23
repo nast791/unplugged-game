@@ -19,7 +19,7 @@ import { createState, player } from '../../fixtures/state.js';
  * из него, а не из конкретного поля.
  */
 describe('реестр статусов', () => {
-  it('у каждого статуса есть id, название, иконка, описание и запреты', () => {
+  it('у каждого статуса есть id, название, иконка, описание и что он делает с правилами', () => {
     for (const id of STATUS_IDS) {
       const status = STATUSES[id];
 
@@ -28,7 +28,12 @@ describe('реестр статусов', () => {
       // имя iconify: коллекция:имя — иначе иконка не отрисуется
       expect(status.icon, id).toMatch(/^[a-z-]+:[a-z0-9-]+$/);
       expect(status.text.length, id).toBeGreaterThan(0);
-      expect(status.forbids.length, id).toBeGreaterThan(0);
+      // статус либо что-то запрещает, либо меняет число: «Заморозка» не даёт ходить,
+      // «Ослепление» сводит дальность атаки к 1
+      expect((status.forbids ?? []).length > 0 || status.attackRange != null, id).toBe(true);
+      // на доске у каждого свои значок и цвет: два статуса не должны выглядеть одинаково
+      expect(status.glyph, id).toMatch(/^(snowflake|cross)$/);
+      expect(status.color, id).toMatch(/^#[0-9a-f]{6}$/);
     }
   });
 
@@ -46,6 +51,19 @@ describe('реестр статусов', () => {
     // срок — условие правила, которое статус поставило, а не свойство статуса
     expect(STATUSES.frozen).not.toHaveProperty('until');
     expect(STATUSES.frozen).not.toHaveProperty('duration');
+  });
+
+  it('«Ослепление» ничего не запрещает, но сводит дальность атаки к 1', () => {
+    expect(STATUSES.blinded).toMatchObject({
+      title: 'Ослепление',
+      forbids: [],
+      attackRange: 1,
+      text: 'Дальность атаки снижена до 1.',
+    });
+    // запретов нет — значит шаг и телепорт им не закрыты
+    expect(blockingStatus({ blinded: true }, 'move')).toBeNull();
+    // и срока в реестре тоже нет
+    expect(STATUSES.blinded).not.toHaveProperty('until');
   });
 
   it('«заморозка» отличается иконкой от осколков Снежной королевы', () => {

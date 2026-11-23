@@ -932,9 +932,9 @@ export const useBoardMap = source => {
    * (`hpHeartOf`), поэтому свободное место зеркально ему, а не поверх фишки. Порядок реестра
    * (`shared/constants/statuses.js`) — снизу вверх, значит первый статус ближе к сердцу.
    *
-   * Иконка рисуется геометрией, а не картинкой: три луча через центр под 0/60/120 — снежинка, которая
-   * масштабируется вместе с полем и не требует ни шрифтов, ни SVG. От «снежинки-осколка» в счётчике
-   * предметов её отличает сама форма значка: синяя плашка с обводкой, а не голая пиктограмма.
+   * Значок и цвет берутся из реестра (`glyph`, `color`): «Заморозка» — снежинка из трёх лучей, на синей
+   * плашке; «Ослепление» — крест, на охристой. Геометрия, а не картинка: значок масштабируется вместе
+   * с полем и не требует ни шрифтов, ни SVG.
    */
   const statusBoxOf = index => {
     const body = tokenRadius(radius.value);
@@ -944,17 +944,22 @@ export const useBoardMap = source => {
     return { x: -reach, y: reach - index * size * 1.2, size };
   };
 
-  const statusGlyphArms = (x, y, size) =>
-    [0, 60, 120].map(angle => ({
+  const statusGlyphArms = (x, y, size, glyph) => {
+    const ray = {
       x,
       y,
-      rotation: angle,
       points: [-size * 0.32, 0, size * 0.32, 0],
       stroke: '#ffffff',
       strokeWidth: Math.max(1, size * 0.12),
       lineCap: 'round',
       listening: false,
-    }));
+    };
+
+    // крест — две перечёркнутые линии: так «Ослепление» не путается со снежинкой «Заморозки»
+    if (glyph === 'cross') return [45, -45].map(angle => ({ ...ray, rotation: angle }));
+
+    return [0, 60, 120].map(angle => ({ ...ray, rotation: angle }));
+  };
 
   const fighterStatusBadges = token =>
     fighterStatuses(token?.fighter).map((status, index) => {
@@ -973,7 +978,7 @@ export const useBoardMap = source => {
           offsetX: size / 2,
           offsetY: size / 2,
           cornerRadius: size * 0.28,
-          fill: '#1d4ed8',
+          fill: status.color ?? '#1d4ed8',
           stroke: 'rgba(255, 255, 255, 0.9)',
           strokeWidth: Math.max(1, size * 0.08),
           shadowColor: 'rgba(0, 0, 0, 0.45)',
@@ -981,7 +986,7 @@ export const useBoardMap = source => {
           shadowOffsetY: 1,
           listening: true,
         },
-        arms: statusGlyphArms(x, y, size),
+        arms: statusGlyphArms(x, y, size, status.glyph),
       };
     });
 

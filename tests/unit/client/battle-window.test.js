@@ -17,7 +17,9 @@ import {
  * участников, и убрать его нечем (ни кнопки, ни клика мимо, ни `Esc`) — открывается оно само.
  * После расчётов окно **остаётся** с итогом, и убирает его игрок: кнопка «Закрыть» в окне или
  * любое действие вне окна; та же битва сама уже не возвращается.
- * Остальным те же сведения отдаёт подсказка (`shared/phases/waiting.js: hints.battle`), а окна у них нет.
+ * Остальным окно тоже показывается — читать про раскрытые карты больше негде (решение владельца:
+ * бой ботов мелькал, прочитать было нельзя), — но «Закрыть» есть только у участника: у зрителя окно
+ * снимается само, когда компьютер закрывает бой.
  *
  * Здесь же стерегутся три алгоритма окна:
  * 1) **лента шагов играется с паузами** — битва движок разыгрывает целиком внутри одного действия,
@@ -187,6 +189,7 @@ const IconStub = defineComponent({
 const { session } = await import('~/composables/game/useGameSession.js');
 const { TOOLTIPS } = await import('../../../app/constants/tooltips.js');
 const { ANIMATION_DURATIONS } = await import('../../../app/constants/animation.js');
+const { TIMEOUTS } = await import('../../../shared/constants/tuning.js');
 const { BATTLE_MIN_SIZE, battleResultShown } =
   await import('../../../app/composables/game/useBattleView.js');
 const { useSettings } = await import('../../../app/composables/ui/useSettings.js');
@@ -257,6 +260,45 @@ const playersFixture = () => [
 /** Запас до края экрана, тот же, что в компоненте: окно не растягивается в самый край. */
 const SCREEN_MARGIN = 24;
 
+/**
+ * Оба участника битвы выбыли: павшие герои лежат в `lost` (с поля они снимаются), а третий игрок
+ * за столом жив — партия идёт дальше.
+ */
+const bothFallenFixture = ({ attackerAlive = false } = {}) => [
+  {
+    id: 'p1',
+    name: 'Элизиф',
+    control: 'human',
+    color: '#22d3ee',
+    heroId: 'dorothy',
+    fighters: attackerAlive
+      ? [{ id: 'f1', name: 'Амат', type: 'hero', currentHp: 2, startHp: 12, currentPosition: 'c1' }]
+      : [],
+    lost: attackerAlive
+      ? []
+      : [{ id: 'f1', name: 'Амат', type: 'hero', currentHp: 0, startHp: 12, outSeq: 7 }],
+  },
+  {
+    id: 'p2',
+    name: 'Гость',
+    control: 'human',
+    color: '#ff7f50',
+    heroId: 'ifrit',
+    fighters: [],
+    lost: [{ id: 'f2', name: 'Тото', type: 'hero', currentHp: 0, startHp: 12, outSeq: 6 }],
+  },
+  {
+    id: 'p3',
+    name: 'Третий',
+    control: 'human',
+    color: '#a3e635',
+    heroId: 'medusa',
+    fighters: [
+      { id: 'f3', name: 'Медуза', type: 'hero', currentHp: 10, startHp: 12, currentPosition: 'c3' },
+    ],
+  },
+];
+
 const openBattle = () => {
   session.combat.value = combatFixture();
   session.players.value = playersFixture();
@@ -318,7 +360,9 @@ beforeEach(() => {
   session.steps.value = 0;
   session.okControl.value = { visible: false, enabled: false, label: null };
   session.pending.value = false;
+  session.awaitingBattleClose.value = false;
   session.onFinishAction.mockClear();
+  session.onCloseBattle.mockClear();
   battleResultShown().value = false;
 });
 
@@ -390,21 +434,108 @@ describe('окно битвы: кому оно открыто', () => {
     expect(wrapper.html()).toBe('<!--v-if-->');
   });
 
-  it('участник битвы видит окно, а третий игрок — нет: ему те же сведения отдаёт подсказка', async () => {
+  it('окно видят все, кто смотрит партию, а «Закрыть» есть только у участника', async () => {
     openBattle();
     const wrapper = mountWindow();
     await nextTick();
     expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
 
-    // третий игрок смотрит на ту же битву — окна у него нет
+    // третий игрок смотрит на ту же битву: окно есть (карты после вскрытия открыты всем), кнопки нет
     session.you.value = 'p3';
     await nextTick();
-    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(false);
 
-    // а защитник видит окно со своей стороны
+    // а участник со своей стороны закрывает бой кнопкой
     session.you.value = 'p2';
     await nextTick();
     expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+  });
+
+  it('третьему игроку итог боя показывают, а снимает его таймер: кнопки «Закрыть» у зрителя нет', async () => {
+    openBattle();
+    const wrapper = mountWindow();
+    session.you.value = 'p3';
+    await nextTick();
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+
+    // бой рассчитан: окно доигрывает ленту и остаётся с итогом — карты и свойства зрителю видны
+    await finishBattle();
+    await nextTick();
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(wrapper.find(`[data-battle-skip]`).exists()).toBe(true);
+
+    await wrapper.find('[data-battle-skip]').trigger('click');
+    expect(wrapper.find('[data-battle-done]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Слепая ярость');
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(false);
+
+    // закрывать чужой итог нечем: окно снимает таймер, и ход идёт дальше
+    await passTime(TIMEOUTS.botBattleRead + 1000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(session.onCloseBattle).not.toHaveBeenCalled();
+  });
+
+  it('итог, ждущий «Закрыть», показывается и без живой битвы: страницу перезагрузили посреди итога', async () => {
+    session.players.value = playersFixture();
+    // страница поднялась уже после боя: снимка «до действия» у окна нет, есть только состояние партии
+    const wrapper = mountWindow();
+    await nextTick();
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+
+    session.awaitingBattleClose.value = {
+      playerId: 'p1',
+      attackerPlayerId: 'p1',
+      defenderPlayerId: 'p2',
+    };
+    session.lastCombat.value = {
+      ...finishedRecord(),
+      // запись боя несёт сами карты: снимка «до действия» после перезагрузки нет
+      attackCard: {
+        id: 'a1',
+        instanceId: 'a1',
+        title: 'Слепая ярость',
+        type: 'attack',
+        value: 4,
+        text: '',
+      },
+      defenseCard: {
+        id: 'd1',
+        instanceId: 'd1',
+        title: 'Клёпка',
+        type: 'defense',
+        value: 2,
+        text: '',
+      },
+    };
+    await nextTick();
+
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    await wrapper.find('[data-battle-skip]').trigger('click');
+    expect(wrapper.text()).toContain('Слепая ярость');
+
+    // у участника кнопка есть, и она закрывает бой в движке: иначе ход стоял бы навсегда
+    await wrapper.find('[data-battle-close]').trigger('click');
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(session.onCloseBattle).toHaveBeenCalled();
+  });
+
+  it('бой ждёт «Закрыть», а записи боя нет: окно показать не из чего — клиент закрывает бой сам', async () => {
+    session.players.value = playersFixture();
+    const wrapper = mountWindow();
+    await nextTick();
+
+    // так остались партии, сыгранные до правки `SET_ACTIONS { to }`: `awaitingBattleClose` есть,
+    // `lastCombat` нет — окна нет и закрыть бой нечем, ход висел навсегда
+    session.awaitingBattleClose.value = {
+      playerId: 'p1',
+      attackerPlayerId: 'p1',
+      defenderPlayerId: 'p2',
+    };
+    await nextTick();
+
+    expect(session.onCloseBattle).toHaveBeenCalled();
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
   });
 
   it('пока защитник не выбран, окна нет: игрок ещё выбирает бойцов по доске, а окно закрыло бы её', async () => {
@@ -823,6 +954,62 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(battleResultShown().value).toBe(false);
   });
 
+  /**
+   * Погибли оба героя битвы, а партия идёт: закрывать итог некому — оба участника уже смотрят окно
+   * поражения. Окно снимается само, но своим числом (`TIMEOUTS.battleResultBothDead`, 20 с), иначе
+   * ход стоял бы, пока кто-нибудь не нажмёт «Закрыть», которого у выбывшего нет (`isGameOver`).
+   */
+  it('оба героя битвы погибли, а партия идёт: окно снимается само через 20 с', async () => {
+    openBattle();
+    const wrapper = mountWindow();
+    await nextTick();
+
+    await finishBattle();
+    // бой закрылся: оба участника выбыли, третий за столом жив
+    session.players.value = bothFallenFixture();
+    // лента доиграна сразу — таймер окна стартует отсюда, и числа проверяются точно
+    await wrapper.find('[data-battle-skip]').trigger('click');
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+
+    await passTime(TIMEOUTS.battleResultBothDead - 1000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+
+    await passTime(2000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(battleResultShown().value).toBe(false);
+  });
+
+  /**
+   * Бой с живым участником сам не закрывается (просьба владельца): «времени на чтение» у окна участника
+   * нет — закрывает только он. Страховка на случай, что он ушёл от стола, — `battleResultFallback`.
+   */
+  it('боец жив — окно ждёт «Закрыть», а через 3 минуты закрывается страховкой', async () => {
+    openBattle();
+    const wrapper = mountWindow();
+    await nextTick();
+
+    await finishBattle();
+    session.players.value = bothFallenFixture({ attackerAlive: true });
+    // движок держит ход за итогом: пока окно открыто, бой ждёт «Закрыть» (`awaitingBattleClose`)
+    session.awaitingBattleClose.value = {
+      playerId: 'p1',
+      attackerPlayerId: 'p1',
+      defenderPlayerId: 'p2',
+    };
+    await wrapper.find('[data-battle-skip]').trigger('click');
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+
+    // «время на чтение» боя ботов здесь не работает: две минуты стоим — окно на экране
+    await passTime(TIMEOUTS.botBattleRead + TIMEOUTS.battleResultBothDead + 5000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
+
+    // страховка: дальше не ждём вечно — окно снимается и закрывает бой
+    await passTime(TIMEOUTS.battleResultFallback);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(session.onCloseBattle).toHaveBeenCalled();
+  });
+
   it('вскрытие берёт карты из записи боя: в снимке их нет, сброс ещё пуст', async () => {
     session.you.value = 'p2';
     // защитнику проекция карту атакующего до вскрытия не отдаёт — снимок боя снят без неё
@@ -964,7 +1151,7 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
   });
 
-  it('итог битвы видит только её участник: третьему игроку окно не показывают', async () => {
+  it('итог битвы показывает и зрителю, но закрыть его может только её участник', async () => {
     openBattle();
     const wrapper = mountWindow();
     await nextTick();
@@ -976,10 +1163,12 @@ describe('окно битвы: лента шагов с паузами', () => {
     await passTime(ANIMATION_DURATIONS.battleDamage);
     expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
 
-    // ход перешёл третьему игроку: чужой итог ему не показываем
+    // ход перешёл третьему игроку: итог чужой битвы он тоже видит (карты и свойства открыты всем),
+    // но кнопки «Закрыть» у него нет — окно снимает таймер
     session.you.value = 'p3';
     await nextTick();
-    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(false);
 
     session.you.value = 'p1';
     await nextTick();

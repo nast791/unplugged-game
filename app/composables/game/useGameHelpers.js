@@ -241,10 +241,12 @@ export const railShown = ({ compact = false, modalOpen = false } = {}) => !modal
 
 /**
  * Владелец места за столом: аккаунт называет свои места одним именем из настройки стола, поэтому места
- * с одним именем — один владелец; компьютер играет сам за себя (имени у него нет вовсе).
+ * с одним именем — один владелец. **Все места компьютера — тоже один владелец** (решение владельца:
+ * боты — одна группа, и фон у их гексов общий; раньше каждый бот считался своим владельцем и получал
+ * свой тон, поэтому два бота в партии выглядели как два разных аккаунта).
  */
 export const seatOwnerOf = player => {
-  if (String(player?.control ?? 'human') === 'ai') return `bot:${player?.id}`;
+  if (String(player?.control ?? 'human') === 'ai') return 'bot';
   const name = String(player?.name ?? '').trim();
   return name ? `owner:${name}` : `seat:${player?.id}`;
 };

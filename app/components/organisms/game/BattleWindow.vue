@@ -53,7 +53,7 @@
     <div v-else data-battle-body :class="windowClass" @click="onBodyClick">
       <header
         class="border-line flex items-center gap-12 border-b-2 px-16 py-10"
-        :class="isDragging ? 'cursor-grabbing' : 'cursor-grab'"
+        :class="[BATTLE_BAR, isDragging ? 'cursor-grabbing' : 'cursor-grab']"
         @pointerdown="beginDrag"
       >
         <Icon name="lucide:swords" class="text-accent size-20 shrink-0" aria-hidden="true" />
@@ -198,7 +198,8 @@
       <div
         v-if="finished"
         data-battle-done
-        class="border-line/60 flex shrink-0 items-center justify-between gap-12 border-t-2 px-12 py-8"
+        class="border-line/60 flex shrink-0 items-center justify-between gap-12 border-t-2 px-12"
+        :class="BATTLE_BAR"
       >
         <div class="flex min-w-0 flex-col gap-2">
           <template v-for="side in result?.sides ?? []" :key="side.key">
@@ -212,15 +213,28 @@
           </template>
         </div>
 
-        <AButton data-battle-close :disabled="pending" @click="dismiss">Закрыть</AButton>
+        <AButton
+          v-if="canClose"
+          data-battle-close
+          :disabled="pending"
+          :class="BATTLE_BAR_BUTTON"
+          @click="dismiss"
+        >
+          Закрыть
+        </AButton>
       </div>
 
       <div
         v-else-if="okVisible"
         data-battle-ok
-        class="border-line/60 flex shrink-0 justify-end border-t-2 px-12 py-8"
+        class="border-line/60 flex shrink-0 items-center justify-end border-t-2 px-12"
+        :class="BATTLE_BAR"
       >
-        <AButton :disabled="!okControl.enabled || pending" @click="onFinishAction">
+        <AButton
+          :disabled="!okControl.enabled || pending"
+          :class="BATTLE_BAR_BUTTON"
+          @click="onFinishAction"
+        >
           {{ okControl.label || 'Завершить' }}
         </AButton>
       </div>
@@ -278,6 +292,7 @@ const {
   asking,
   finished,
   replayActive,
+  canClose,
   skip,
   dismiss,
 } = useBattleView();
@@ -289,6 +304,14 @@ const backOf = side => heroPack(side?.heroId)?.cardBack ?? '';
 
 const SCREEN_MARGIN = 24;
 const KEY_STEP = 24;
+
+/**
+ * Высота плашек — **одна на шапку и подвал**: нижняя плашка с «Закрыть» не должна быть выше верхней
+ * с названием окна (замечание владельца). Кнопка в подвале ниже стандартной (`py-8` вместо `py-10`),
+ * иначе она распирает плашку на треть и та перестаёт совпадать с шапкой.
+ */
+const BATTLE_BAR = 'min-h-46';
+const BATTLE_BAR_BUTTON = 'py-8';
 
 const root = ref(null);
 

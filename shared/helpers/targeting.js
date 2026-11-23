@@ -1,4 +1,5 @@
-import { SET_TARGETING } from '#shared/actions/targeting.js';
+import { runFact } from '#shared/facts/run.js';
+import { refreshWindowCandidates, SET_TARGETING } from '#shared/actions/targeting.js';
 
 /** Ключ отметки зависит от вида окна: у клеток cellId, у вариантов optionId, иначе fighterId. */
 export const candidatePick = candidate =>
@@ -55,5 +56,40 @@ export const pickAutoCandidates = (partyState, playerId) => {
 /** Закрыть окно выбора: движок делает это сам, когда игрок ответил. */
 export const closeTargetingWindow = (partyState, playerId) =>
   partyState.targeting ? SET_TARGETING(partyState, { op: 'close', playerId }) : partyState;
+
+/**
+ * Отложенное окно (`SET_TARGETING { defer: 'actionEnd' }`) открывается, когда действие закончилось:
+ * битва закрыта, черновик перемещения и слот эффекта сняты, итог боя прочитан. Так «Девять жизней»
+ * Евы возвращает её в конце битвы, а не посреди чужого удара, — и до этого момента партия не
+ * объявляется законченной (`endGameIfFinished` сначала продвигает отложенные окна, потом судит).
+ * Первое отложенное окно становится открытым, остальные ждут своей очереди.
+ * Кандидаты пересчитываются в момент открытия (`candidatesFrom`): за время действия убийца мог встать
+ * на клетку гибели. Если выбрать стало не из чего, правило не срабатывает, а очередь идёт дальше.
+ */
+export const promotePendingTargeting = partyState => {
+  const pending = partyState.pendingTargeting;
+  if (!Array.isArray(pending) || pending.length === 0) return partyState;
+  // действие ещё идёт — ждём его конца
+  if (partyState.combat || partyState.movement || partyState.effect) return partyState;
+  if (partyState.awaitingBattleClose) return partyState;
+  // окно уже открыто: чужой выбор не перебиваем
+  if (partyState.targeting) return partyState;
+
+  const queue = [...pending];
+  while (queue.length > 0) {
+    const first = queue.shift();
+    const candidates = refreshWindowCandidates(partyState, first, runFact);
+    if (candidates == null) continue;
+
+    const { refresh, ...window } = first;
+    partyState.targeting = { ...window, candidates, picked: null };
+    if (queue.length > 0) partyState.pendingTargeting = queue;
+    else delete partyState.pendingTargeting;
+    return partyState;
+  }
+
+  delete partyState.pendingTargeting;
+  return partyState;
+};
 
 export default pickAutoCandidates;

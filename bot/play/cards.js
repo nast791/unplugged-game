@@ -82,6 +82,26 @@ export const handContext = (state, playerId) => {
     rivalDeck: others.reduce((total, player) => total + deck(player), 0),
     rivalMaterial: others.reduce((total, player) => total + material(player), 0),
     exhaust: Number(rules.exhaustionDamage) || 0,
+    // остаток действий активного игрока и мой ли он: «закончить чужой ход» (`SET_ACTIONS { to }`) —
+    // польза только в чужой ход, в свой это цена
+    actionsLeft: Number(state?.turn?.actionsLeft) || 0,
+    turnMine: mine != null && String(state?.turn?.playerId) === key,
+    // стол: обещание карты читает цель (`SET_STATUS` по дальнику, `statusOnPass` у перемещения)
+    board: players.flatMap(player =>
+      (player?.fighters ?? []).map(fighter => ({
+        id: String(fighter.id),
+        ownerId: String(player.id),
+        mine: String(player.id) === key,
+        type: String(fighter.type ?? ''),
+        range: Number(fighter.attackRange) || 1,
+        hp: Number(fighter.currentHp) || 0,
+        position: fighter.currentPosition == null ? null : String(fighter.currentPosition),
+      })),
+    ),
+    // жетоны жизни героя (Ева): активные — это и броня, и цена карт, и пороги
+    lives: (mine?.items ?? []).filter(
+      item => String(item.group ?? item.id) === 'life' && String(item.state) === 'active',
+    ).length,
   };
 };
 
@@ -177,6 +197,14 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     // действие — самая дорогая валюта партии: за него платят картой
     case 'SET_ACTIONS': {
       const delta = num(resolved.delta);
+      // `to` — сколько действий **останется** (`SET_ACTIONS { to: 0 }` — «закончите ход оппонента»):
+      // ценность — снятые действия активного игрока, и она есть только в чужой ход
+      const to = resolved.to == null ? null : num(resolved.to);
+      if (to != null && context != null) {
+        const removed = Math.max(0, Number(context.actionsLeft) - to);
+        if (removed === 0) return {};
+        return context.turnMine === true ? { cost: 3 * removed } : { value: 3 * removed };
+      }
       if (!delta) return {};
       return delta > 0 ? { value: 3 * delta } : { cost: 3 * Math.abs(delta) };
     }
@@ -203,10 +231,17 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     }
 
     // ресурс героя: заряд — польза, трата — цена (предметы героя, пелена Анубиса)
-    case 'SET_ITEM':
+    case 'SET_ITEM': {
       if (action.to === 'active') return { value: 2 * amount };
+      // жетон жизни (Ева) — это броня и порог одновременно: последний стоит дороже остальных,
+      // иначе бот платил бы им за свойство на пустом месте
+      const life = String(action.group ?? action.itemId ?? '').startsWith('life');
+      if (life && action.from === 'active' && context != null) {
+        return { cost: (Number(context.lives) <= 1 ? 3 : 1.5) * amount };
+      }
       if (action.to === 'inactive' || action.from === 'active') return { cost: 1 * amount };
       return { value: 1 * amount };
+    }
 
     // здоровье: своим — лечение, чужим — урон; неизвестная сторона считается нейтрально
     case 'SET_HEALTH': {
@@ -264,9 +299,27 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     case 'SET_REVEAL':
     case 'RECALL_PLAYED_CARD':
       return { value: 0.5 };
-    // заморозка отнимает у бойца шаг и телепорт до конца хода — это дороже прочих статусов на полкарты
-    case 'SET_STATUS':
-      return { value: String(action.status ?? '') === 'frozen' ? 1.5 : 0.5 };
+    // заморозка отнимает у бойца шаг и телепорт до конца хода — это дороже прочих статусов на полкарты.
+    // «Ослепление» режет дальность до 1: по дальнику это снятие его преимущества, по ближнику — мелочь
+    case 'SET_STATUS': {
+      const status = String(action.status ?? '');
+      if (status !== 'blinded') return { value: status === 'frozen' ? 1.5 : 0.5 };
+
+      const ids = [resolved.fighterIds ?? resolved.fighters ?? action.fighterIds]
+        .flat(3)
+        .map(entry => String(entry?.fighterId ?? entry?.id ?? entry ?? ''))
+        .filter(Boolean);
+      const board = context?.board ?? [];
+      const targets = ids.length > 0 ? board.filter(entry => ids.includes(entry.id)) : [];
+      if (targets.length === 0) return { value: 0.5 };
+
+      // дальность выше 1 — у цели есть что терять: 2 на единицу преимущества, но не больше 2 с цели
+      const lost = targets.reduce(
+        (total, entry) => total + Math.min(2, Math.max(0, entry.range - 1)),
+        0,
+      );
+      return { value: Math.max(0.5, lost + 0.3 * targets.length) };
+    }
 
     // окно выбора само по себе ничего не даёт: его исход считает правило момента `picked`
     default:
@@ -671,16 +724,12 @@ const pickedSideGuess = (card, varName) => {
 };
 
 /**
- * Урон **на проходе** (`.docs/bot-strategies.md`, «Метель»): «каждый, через кого она прошла, получает 2
- * урона». Маршрута в момент оценки ещё нет, но видно, сколько чужих бойцов стоит в пределах бюджета
- * перемещения: столько их может оказаться на пути. Один враг уже оплачен в `actionWorth` (по пункту за
- * пункт урона), здесь — добавка за второго и третьего; больше двух не считаем, чтобы не оценивать карту
- * по всей доске.
+ * Чужие бойцы, которые могут оказаться на маршруте шага: стоят в пределах бюджета от своих бойцов.
+ * Маршрута в момент оценки ещё нет, поэтому оценка берёт **возможных** — этого хватает, чтобы карта не
+ * выглядела пустой там, где враги рядом.
  */
-const movementPassWorth = (action, state, playerId, card) => {
-  if (String(action?.action) !== 'SET_MOVEMENT') return 0;
-  const damage = num(action.damageOnPass);
-  if (!(damage > 0)) return 0;
+const routeFoes = (action, state, playerId, card) => {
+  if (String(action?.action) !== 'SET_MOVEMENT') return [];
   const budget = Math.max(1, num(action.budget) || 1);
   const mine = (
     (state?.players ?? []).find(player => String(player.id) === String(playerId))?.fighters ?? []
@@ -690,24 +739,57 @@ const movementPassWorth = (action, state, playerId, card) => {
       fighter.currentPosition != null &&
       fighterMatchesCard(fighter, card ?? {}),
   );
-  if (mine.length === 0) return 0;
+  if (mine.length === 0) return [];
 
-  let most = 0;
+  let best = [];
   for (const fighter of mine) {
     const distances = cellDistances(state, fighter.currentPosition);
-    let found = 0;
+    const found = [];
     for (const player of state.players ?? []) {
       if (String(player.id) === String(playerId)) continue;
       for (const foe of player.fighters ?? []) {
         if (foe.currentPosition == null || (Number(foe.currentHp) || 0) <= 0) continue;
         const distance = distances.get(String(foe.currentPosition));
-        if (distance != null && distance > 0 && distance <= budget) found += 1;
+        if (distance != null && distance > 0 && distance <= budget) found.push(foe);
       }
     }
-    most = Math.max(most, found);
+    if (found.length > best.length) best = found;
   }
 
+  return best;
+};
+
+/**
+ * Урон **на проходе** (`.docs/bot-strategies.md`, «Метель»): «каждый, через кого она прошла, получает 2
+ * урона». Один враг уже оплачен в `actionWorth` (по пункту за пункт урона), здесь — добавка за второго
+ * и третьего; больше двух не считаем, чтобы не оценивать карту по всей доске.
+ */
+const movementPassWorth = (action, state, playerId, card) => {
+  const damage = num(action?.damageOnPass);
+  if (!(damage > 0)) return 0;
+  const most = routeFoes(action, state, playerId, card).length;
+
   return Math.max(0, Math.min(2, most) - 1) * damage;
+};
+
+/**
+ * **Статус на проходе** («Тыгыдык в три ночи» Евы — Ослепление всем, через кого прошла Ева): маршрута нет,
+ * поэтому берутся враги в пределах бюджета, и каждый считается тем, что он теряет. Ослепление режет
+ * дальность до 1, поэтому дальник стоит дорого, ближник — почти ничего.
+ */
+const movementStatusWorth = (action, state, playerId, card) => {
+  const status = String(action?.statusOnPass?.status ?? '');
+  if (status === '') return 0;
+  const foes = routeFoes(action, state, playerId, card);
+  if (foes.length === 0) return 0;
+
+  let value = 0;
+  for (const foe of foes) {
+    const range = Number(foe.attackRange) || 1;
+    value += status === 'frozen' ? 1.5 : 0.3 + Math.min(2, Math.max(0, range - 1));
+  }
+
+  return Math.min(2, value);
 };
 
 /**
@@ -844,6 +926,8 @@ export const effectWorth = (card, state, playerId, { target = null, context = nu
       cost += worth.cost ?? 0;
       // урон на проходе: сколько врагов может оказаться на маршруте (`movementPassWorth`)
       value += gene('pass', 1) > 0 ? movementPassWorth(action, state, playerId, card) : 0;
+      // статус на проходе: то же, но по тому, что каждый потеряет (`movementStatusWorth`)
+      value += gene('pass', 1) > 0 ? movementStatusWorth(action, state, playerId, card) : 0;
     }
   }
   if (windows > 0 && gene('picked', 1) > 0) {

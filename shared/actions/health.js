@@ -87,6 +87,15 @@ export const SET_HEALTH = (partyState, action = {}) => {
       addStat(source, 'kills', 1);
       if (fighter.type === 'hero') addStat(source, 'heroKills', 1);
 
+      // Где боец погиб: клетку ещё видно здесь, а в `lost` он уже без позиции. По ней факты считают
+      // «область бойца», когда он вне поля (урон по области в момент гибели — «Мастер акупунктуры»
+      // Евы), и по ней умение возврата выбирает область возврата.
+      partyState.lastDeath = {
+        fighterId: String(fighter.id),
+        playerId: String(player.id),
+        cellId: fighter.currentPosition == null ? null : String(fighter.currentPosition),
+      };
+
       // Момент `lost`: правила умения владельца погибшего бойца («когда ворона погибает…») и правила
       // карты, нанёсшей смертельный урон («погибает от этого эффекта»). Исполнителя даёт слой правил
       // (`shared/helpers/death.js`), поэтому кирпич здоровья о правилах не знает: он лишь передаёт

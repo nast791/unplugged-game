@@ -189,7 +189,8 @@ export const runRules = (
  * карты, которая нанесла смертельный урон (`info.playedCard`). Кто именно погиб, правило узнаёт фактом
  * `DEATH` — сведения лежат в служебном `state._death` только на время прогона (в `stateFields` поля
  * нет, значит наружу оно не уходит). `source` в них — id источника: у карты её id (не ключ копии),
- * у умения id умения.
+ * у умения id умения. `cellId` — клетка, на которой боец стоял в момент гибели: умение, которое
+ * возвращает бойца на поле, само ограничивает возврат её областью (`CELLS { areaOfCell }`).
  */
 const runningLostSources = new Set();
 
@@ -223,6 +224,9 @@ setDeathRunner((partyState, player, fighter, info = {}) => {
     type: fighter.type ?? null,
     playerId: String(player.id),
     source,
+    // клетка гибели: боец лежит в `player.lost` с `currentPosition: null`, но в этот момент у него
+    // ещё есть позиция на поле — её и запоминаем для правил возврата
+    cellId: fighter.currentPosition == null ? null : String(fighter.currentPosition),
   };
 
   if (runCard) runningLostSources.add(source);

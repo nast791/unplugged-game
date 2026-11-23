@@ -2,6 +2,8 @@ import anubis from './heroes/anubis/index.js';
 import anubisCards from './heroes/anubis/cards.js';
 import dorothy from './heroes/dorothy/index.js';
 import dorothyCards from './heroes/dorothy/cards.js';
+import eva from './heroes/eva/index.js';
+import evaCards from './heroes/eva/cards.js';
 import ifrit from './heroes/ifrit/index.js';
 import ifritCards from './heroes/ifrit/cards.js';
 import medusa from './heroes/medusa/index.js';
@@ -20,6 +22,7 @@ const withCards = (hero, cards) => ({ ...hero, cards });
 export const heroes = {
   [anubis.id]: withCards(anubis, anubisCards),
   [dorothy.id]: withCards(dorothy, dorothyCards),
+  [eva.id]: withCards(eva, evaCards),
   [ifrit.id]: withCards(ifrit, ifritCards),
   [medusa.id]: withCards(medusa, medusaCards),
   [snowQueen.id]: withCards(snowQueen, snowQueenCards),

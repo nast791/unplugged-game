@@ -27,7 +27,12 @@ vi.mock('~/composables/game/useGameView.js', async () => {
 
 import { runAction } from '#shared/publicApi.js';
 import { battleResultShown } from '~/composables/game/useBattleView.js';
-import { useGameAi, waitForBattleResult } from '~/composables/game/useGameAi.js';
+import {
+  battleHasHumanSide,
+  useGameAi,
+  waitForBattleClose,
+  waitForBattleResult,
+} from '~/composables/game/useGameAi.js';
 import { useGameView } from '~/composables/game/useGameView.js';
 import { isAiSeat } from '../../../bot/play/ai.js';
 import { actionsFor, actorOf, createDuel, pickWeighted } from '../../../bot/play/duel.js';
@@ -82,4 +87,53 @@ describe('компьютер ждёт итог битвы', () => {
     battleResultShown().value = false;
     expect(await waitUntil(() => sendAction.mock.calls.length > 0, 15000)).toBe(true);
   }, 30000);
+});
+
+/**
+ * Бой, в котором играет живой человек, компьютер не закрывает (просьба владельца): раньше он жал
+ * `UI_CLOSE_BATTLE` за ним, окно с итогом пропадало само, и прочитать карты было нельзя.
+ */
+describe('бой с человеком закрывает человек', () => {
+  const pending = { playerId: 'a', attackerPlayerId: 'a', defenderPlayerId: 'b' };
+  const players = [
+    { id: 'a', control: 'human' },
+    { id: 'b', control: 'ai' },
+  ];
+
+  it('человеческая сторона отличается от компьютерной, а место без признака — человеческое', () => {
+    expect(battleHasHumanSide(pending, players)).toBe(true);
+    expect(
+      battleHasHumanSide(pending, [
+        { id: 'a', control: 'ai' },
+        { id: 'b', control: 'ai' },
+      ]),
+    ).toBe(false);
+    expect(battleHasHumanSide(pending, [{ id: 'a' }, { id: 'b', control: 'ai' }])).toBe(true);
+    // бой не ждёт закрытия — стороне неоткуда взяться
+    expect(battleHasHumanSide(null, players)).toBe(false);
+  });
+
+  it('пока человек не закрыл бой, ожидание не кончается', async () => {
+    const { hostState } = useGameView();
+    hostState.value = { awaitingBattleClose: pending };
+
+    let closed = false;
+    const promise = waitForBattleClose(hostState).then(() => {
+      closed = true;
+    });
+
+    await sleep(50);
+    expect(closed).toBe(false);
+
+    hostState.value = { awaitingBattleClose: null };
+    await promise;
+    expect(closed).toBe(true);
+  });
+
+  it('закрывать было нечего — ожидание отпускает сразу', async () => {
+    const { hostState } = useGameView();
+    hostState.value = { awaitingBattleClose: null };
+
+    await expect(waitForBattleClose(hostState)).resolves.toBeUndefined();
+  });
 });

@@ -479,7 +479,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(after.targeting ?? null).toBeNull();
   });
 
-  it('«Тайна канопы»: единственная цель в области — движок бьёт по бонусу раскрытой карты сам', () => {
+  it('«Тайна канопы»: единственная цель — окно всё равно спрашивает, урон необязательный', () => {
     const state = buildState({
       cardInHand: 'anubis_08',
       anubisCell: 2,
@@ -494,13 +494,43 @@ describe('карты Анубиса: позиция и контроль', () => 
 
     const after = passDefense(attackWith(state, 'anubis_08_1'));
 
-    // цель одна (Бета на песке 1): окно не висит, урон по бонусу раскрытой карты (2) уже нанесён
-    expect(after.targeting ?? null).toBeNull();
-    // 13 − 3 боем (атака 3 без защиты) − 2 картой
-    expect(hpOf(after, '1', 'beta')).toBe(8);
-    // раскрытая карта ушла под низ: низ — начало массива
-    expect(after.reveal ?? null).toBeNull();
-    expect(ids(player(after, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
+    // «может нанести урон» — решает игрок: окно открыто, автовыбора нет даже при одной цели
+    expect(after.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
+    expect(after.targeting.candidates.map(entry => String(entry.fighterId))).toEqual(['beta']);
+    // 13 − 3 боем (атака 3 без защиты); карта ещё ничего не нанесла
+    expect(hpOf(after, '1', 'beta')).toBe(10);
+    // раскрытие ещё открыто: под низ карта уходит после решения по урону
+    expect(after.reveal?.[0]?.cards).toHaveLength(1);
+
+    const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
+
+    // 10 − 2 бонуса раскрытой карты
+    expect(hpOf(hit, '1', 'beta')).toBe(8);
+    expect(hit.reveal ?? null).toBeNull();
+    expect(ids(player(hit, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
+  });
+
+  it('«Тайна канопы»: от урона можно отказаться — раскрытая карта всё равно уходит под низ', () => {
+    const state = buildState({
+      cardInHand: 'anubis_08',
+      anubisCell: 2,
+      amatCell: 2,
+      foeCell: 1,
+      anubisHandExtra: [],
+    });
+    player(state, '0').deck = zone([
+      { id: 'deck_low', title: 'Low', type: 'effect', value: 0, bonus: 1 },
+      { id: 'deck_top', title: 'Top', type: 'effect', value: 0, bonus: 2 },
+    ]);
+
+    const opened = passDefense(attackWith(state, 'anubis_08_1'));
+    const declined = runAction(opened, { type: 'UI_OK', playerId: '0' });
+
+    // отказ — это не урон: карта битвы 3, свойство не сработало
+    expect(hpOf(declined, '1', 'beta')).toBe(10);
+    expect(declined.targeting ?? null).toBeNull();
+    expect(declined.reveal ?? null).toBeNull();
+    expect(ids(player(declined, '0').deck.cards)).toEqual(['deck_top', 'deck_low']);
   });
 
   it('«Тайна канопы»: несколько целей — окно выбора, урон по выбранному', () => {
@@ -528,7 +558,7 @@ describe('карты Анубиса: позиция и контроль', () => 
 
     // раскрытие ещё открыто: под низ карта уходит после выбора цели
     expect(opened.reveal?.[0]?.cards).toHaveLength(1);
-    expect(opened.targeting).toMatchObject({ kind: 'fighters', count: 1, required: true });
+    expect(opened.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
     expect(opened.targeting.candidates.map(entry => String(entry.fighterId)).sort()).toEqual([
       'beta',
       'gamma',

@@ -1,5 +1,5 @@
 import { assistantImportance, heroIds } from './pool.js';
-import { fighterStatuses, hasStatus } from '#shared/constants/statuses.js';
+import { effectiveAttackRange, fighterStatuses, hasStatus } from '#shared/constants/statuses.js';
 import { nodeExtraTerrains } from '#shared/helpers/placement.js';
 import {
   resourceOf,
@@ -220,7 +220,7 @@ const nearestFoeDistance = (state, me, others) => {
 const foesInReach = (state, me, others) => {
   const hero = heroFighter(me);
   if (hero == null) return 0;
-  const range = Math.max(1, Number(hero.attackRange) || 1);
+  const range = effectiveAttackRange(hero);
   const distances = cellDistances(state, hero.currentPosition);
   return foeFighters(others).filter(
     foe => (distances.get(String(foe.currentPosition)) ?? 6) <= range,
@@ -330,6 +330,42 @@ const keyBodies = player => {
       (Number(fighter.currentHp) || 0) > 0 &&
       assistantImportance(heroId, fighter.group) >= BODY_KEY,
   ).length;
+};
+
+/**
+ * **Жетоны жизни** (Ева, «Девять жизней»): активная кучка `life` — это и броня (каждая смерть героя
+ * возвращает его на 1 hp), и цена карт, и пороги. Оценка читает их числом: пока они есть, потеря
+ * героя — не конец партии, и «дешёвая» подстановка под удар стоит дешевле.
+ */
+const lifeTokens = player =>
+  (player?.items ?? []).filter(
+    item => String(item.group ?? item.id) === 'life' && String(item.state) === 'active',
+  ).length;
+
+/**
+ * **Стык стихий под героем**: на клетке с двумя-тремя стихиями возврат после гибели открывает выбор
+ * области (`CELLS { areaOfCell }`), то есть смерть становится сменой позиции. Признак общий: он ничего
+ * не знает про Еву, а значит работает и для будущего героя с таким же умением.
+ */
+const heroJunction = (state, player) => {
+  const hero = (player?.fighters ?? []).find(fighter => String(fighter.type) === 'hero');
+  if (hero?.currentPosition == null) return 0;
+  return Math.max(0, cellTerrainList(state, hero.currentPosition).length - 1);
+};
+
+/**
+ * **Ослепление как средство** (`SET_STATUS { status: 'blinded' }` — режет дальность атаки до 1):
+ * считается потерянное преимущество дальности у бойцов игрока. Дальник с дальностью 3, которому
+ * оставили 1, — это уже другая фигура, и оценивать его надо по тому, что он потерял.
+ */
+const blindedEdge = player => {
+  let edge = 0;
+  for (const fighter of player?.fighters ?? []) {
+    if ((Number(fighter.currentHp) || 0) <= 0) continue;
+    if (!hasStatus(fighter, 'blinded')) continue;
+    edge += Math.min(2, Math.max(0, (Number(fighter.attackRange) || 1) - 1));
+  }
+  return edge;
 };
 
 /** Открытый бой: моё значение против чужого (`state.combat` живёт до закрытия боя). */
@@ -449,6 +485,9 @@ export const baseFeatureNames = [
   'statusLong', // статусы со сроком `ownerTurnEnd`: живут до конца хода владельца бойца
   'keyBodies', // мои живые важные помощники (Амат, вороны, Тото): на них держится механика пака
   'foeKeyBodies', // их важные помощники: снять такого — сломать механику их пака
+  'lives', // жетоны жизни героя (Ева): броня, цена карт и пороги одним счётчиком
+  'junction', // стихий под моим героем: на стыке возврат после гибели открывает выбор области
+  'blindEdge', // ослеплённые чужие бойцы с потерянной дальностью: снятое преимущество дальника
 ];
 
 /** Признаки, которые у разных архетипов значат разное: для каждого героя модель учит их вес отдельно. */
@@ -546,6 +585,12 @@ export const featuresOf = (state, viewerId) => {
     diff(player => statusesByClock(player).long) / 2,
     diff(keyBodies) / 2,
     -sum(others, player => keyBodies(player)) / 2,
+    // жетоны жизни: пока они есть, потеря героя — не конец партии (Ева, «Девять жизней»)
+    diff(lifeTokens) / 8,
+    // стихии под моим героем: стык стихий — это выбор области при возврате после гибели
+    diff(player => heroJunction(state, player)) / 2,
+    // ослепление: чужие бойцы с потерянной дальностью — моё преимущество, своё — потеря
+    sum(others, player => blindedEdge(player)) / 2 - blindedEdge(mine) / 2,
   ];
 
   const myHero = String(mine?.heroId ?? '');

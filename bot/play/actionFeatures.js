@@ -8,6 +8,7 @@
  * Вектор признаков варианта хода (`ACTION_FEATURES` = 23 числа) удалён вместе с учеником
  * (`qvalue`/`qprior`, §64) — ни политика, ни поиск его не читали, он оставался входом снятой модели.
  */
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { numberedCellId } from '#shared/helpers/placement.js';
 
 export const playerOf = (state, playerId) =>
@@ -323,7 +324,7 @@ export const exposureValue = (state, playerId, cellId) => {
     if (String(player.id) === String(playerId)) continue;
     for (const fighter of player.fighters ?? []) {
       if (fighter.currentPosition == null) continue;
-      const range = Number(fighter.attackRange) || 1;
+      const range = effectiveAttackRange(fighter);
       const distance = distances.get(String(fighter.currentPosition));
       if (distance != null && distance > 0 && distance <= range) threats += 1;
     }

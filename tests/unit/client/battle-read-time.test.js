@@ -23,7 +23,8 @@ describe('сколько ещё окно битвы должно висеть', 
     expect(battleReadLeft(1000, 1000 + TIMEOUTS.botBattleRead + 5000)).toBe(0);
   });
 
-  it('минимум боя бота — двадцать секунд', () => {
-    expect(TIMEOUTS.botBattleRead).toBe(20000);
+  it('минимум боя без людей — тридцать секунд', () => {
+    // владелец попросила 30 с: за 20 с лента свойств и карты не читались
+    expect(TIMEOUTS.botBattleRead).toBe(30000);
   });
 });

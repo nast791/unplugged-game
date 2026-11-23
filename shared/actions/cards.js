@@ -1,6 +1,12 @@
 import { SET_HEALTH } from '#shared/actions/health.js';
 import { rules } from '#shared/constants/rules.js';
-import { findPlayer, playerByRole, setZoneCards, zoneCards } from '#shared/helpers/base.js';
+import {
+  findPlayer,
+  playerByRole,
+  playerRefOf,
+  setZoneCards,
+  zoneCards,
+} from '#shared/helpers/base.js';
 import { cardKey } from '#shared/helpers/cards.js';
 import { randomPick, randomValue } from '#shared/helpers/random.js';
 
@@ -92,11 +98,13 @@ const exhaust = (partyState, player) => {
  * `cardIds` / `cardId` — ключи карт или объекты факта (`CARDS`, `HAND`): из объекта берётся его `cardId`.
  * `remember` — ключ служебного транзиента `state._remember`: сброшенная карта кладётся туда целиком,
  * и правило читает её поля как `$remembered.<ключ>.<поле>` (`shared/helpers/vars.js`). Транзиент живёт
- * только на время прогона правил момента: слой правил вычищает его из состояния (`shared/rules/run.js`).
+ * до конца действия (`runAction` его чистит), поэтому его читают и правила следующего окна выбора.
  */
+
 export const SET_CARDS = (partyState, action = {}) => {
   const actingId = action.playerId ?? partyState.turn?.playerId;
-  const owner = action.of ?? actingId;
+  // `of` может прийти объектом факта или id бойца — «его владелец сбрасывает карту»
+  const owner = playerRefOf(partyState, action.of) ?? actingId;
   const player = findPlayer(partyState, playerByRole(partyState, actingId, owner));
   if (!player) {
     throw new Error(`SET_CARDS: игрок ${owner} не найден`);

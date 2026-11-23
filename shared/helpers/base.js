@@ -193,8 +193,7 @@ export const playerByRole = (partyState, actingPlayerId, ref) => {
   if (!PLAYER_ROLES.includes(key)) return ref;
   if (key !== 'self' && actingPlayerId == null) return ref;
 
-  const selfId = actingPlayerId == null ? partyState.turn?.playerId : actingPlayerId;
-  if (key === 'self') return selfId;
+  const selfId = actingPlayerId == null ? partyState.turn?.playerId : actingPlayerId;  if (key === 'self') return selfId;
 
   const combat = partyState.combat ?? null;
   if (combat != null) {
@@ -204,4 +203,27 @@ export const playerByRole = (partyState, actingPlayerId, ref) => {
 
   const other = (partyState.players ?? []).find(entry => isEnemyPlayer(partyState, selfId, entry));
   return other?.id ?? ref;
+};
+
+/**
+ * «Чья это зона» из правила: строка-роль (`'opponent'`), id игрока, объект факта (`FIGHTERS` отдаёт
+ * `{ fighterId, playerId, … }`) или его список, а также id бойца — тогда берётся его владелец.
+ * Одно место для всех, кто ждёт владельца: «его владелец сбрасывает карту» (Ева, «Сюрприз в тапках»),
+ * «рука его владельца» (`CARDS { of: '$target' }`).
+ */
+export const playerRefOf = (partyState, value) => {
+  if (value == null || typeof value !== 'object') return fighterOwnerOf(partyState, value);
+  const first = Array.isArray(value) ? value[0] : value;
+  if (first == null) return value;
+  if (typeof first !== 'object') return fighterOwnerOf(partyState, first);
+  return first.playerId ?? null;
+};
+
+/** Id бойца вместо игрока: роли (`opponent`) не трогаем, бойца переводим в его владельца. */
+export const fighterOwnerOf = (partyState, value) => {
+  if (value == null || typeof value === 'object') return value;
+  const key = String(value);
+  if (['opponent', 'enemy', 'self', 'teammate', 'any'].includes(key)) return value;
+  const { player } = findFighter(partyState, key);
+  return player == null ? value : String(player.id);
 };

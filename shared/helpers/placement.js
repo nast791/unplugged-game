@@ -1,4 +1,5 @@
 import {
+  findFighter,
   findOwnedFighter,
   findPlayer,
   isAiPlayer,
@@ -55,6 +56,20 @@ export const sharesArea = (partyState, leftCellId, rightCellId) => {
   if (left.length === 0) return false;
   const right = cellTerrains(partyState, rightCellId);
   return left.some(terrain => right.includes(terrain));
+};
+
+/**
+ * Клетка, по которой считается область бойца: своя, если он на поле, иначе — клетка его гибели.
+ * Так «в области Евы» работает и в момент, когда она только что погибла в битве и вернётся в эту же
+ * область: последнюю смерть движок помнит в `lastDeath` (его ставит `SET_HEALTH`).
+ */
+export const fighterAreaCell = (partyState, fighterId) => {
+  const { fighter } = findFighter(partyState, fighterId);
+  if (fighter?.currentPosition != null) return fighter.currentPosition;
+
+  const death = partyState.lastDeath ?? null;
+  if (death == null || String(death.fighterId) !== String(fighterId)) return null;
+  return death.cellId == null ? null : String(death.cellId);
 };
 
 export const isNumberedCell = node => node?.heroStart === true;

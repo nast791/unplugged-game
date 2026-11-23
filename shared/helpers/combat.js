@@ -14,9 +14,8 @@ import {
   isDefenseCard,
 } from '#shared/helpers/cards.js';
 import { combatMoments } from '#shared/constants/moments.js';
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { handCards } from '#shared/helpers/turn.js';
-
-const attackRangeOf = fighter => Number(fighter?.attackRange ?? 1);
 
 /** Боец, который может действовать: жив и стоит на клетке. */
 const isReady = fighter =>
@@ -40,12 +39,13 @@ const enemiesOf = (partyState, playerId) => {
 };
 
 /**
- * Достаёт ли атакующий цель: только по `attackRange` (BFS-расстояние не больше дальности).
+ * Достаёт ли атакующий цель: только по `attackRange` (BFS-расстояние не больше дальности) — с поправкой
+ * на статусы бойца (`effectiveAttackRange`: «Ослепление» оставляет ему одну клетку).
  * Дальность 1 — ближний бой, больше — дальник; оба считаются одинаково, отдельного признака
  * «дальнего боя» нет (решение владельца: дальник тоже ориентируется на attackRange).
  */
 const canReach = (partyState, attacker, fighter) => {
-  const range = attackRangeOf(attacker);
+  const range = effectiveAttackRange(attacker);
   return (
     bfsDistance(
       partyState.map?.nodes ?? [],

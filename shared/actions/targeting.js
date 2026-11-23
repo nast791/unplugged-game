@@ -52,11 +52,11 @@ const normalizeCandidates = (candidates, kind = 'fighters') => {
     .filter(Boolean);
 };
 
-const openTargeting = (partyState, action) => {
-  if (partyState.targeting) {
-    throw new Error('SET_TARGETING: выбор цели уже открыт');
-  }
-
+/**
+ * Собрать окно выбора: проверки контракта и нормализация кандидатов. Одно место для немедленного
+ * и отложенного открытия (`defer: 'actionEnd'`), чтобы правила проверялись одинаково.
+ */
+const buildWindow = (partyState, action) => {
   const playerId = playerIdOf(partyState, action);
   if (playerId == null) throw new Error('SET_TARGETING: нужен playerId');
   if (!findPlayer(partyState, playerId)) {
@@ -95,7 +95,7 @@ const openTargeting = (partyState, action) => {
     );
   }
 
-  partyState.targeting = {
+  return {
     playerId: String(playerId),
     source: action.source ?? null,
     required: action.required === true,
@@ -109,9 +109,63 @@ const openTargeting = (partyState, action) => {
     count,
     candidates,
     picked: null,
+    // отложенное окно пересчитывает кандидатов в момент открытия (`promotePendingTargeting`): стол за время
+    // действия успевает измениться — убийца может встать на клетку гибели
+    ...(action.candidatesFrom == null ? {} : { refresh: action.candidatesFrom }),
     // признак есть только у окон на несколько целей: у окна на одну цель отметка и есть завершение
     ...(count > 1 ? { complete: false } : {}),
   };
+};
+
+const openTargeting = (partyState, action) => {
+  if (partyState.targeting) {
+    throw new Error('SET_TARGETING: выбор цели уже открыт');
+  }
+
+  partyState.targeting = buildWindow(partyState, action);
+  return partyState;
+};
+
+/**
+ * Пересчитать кандидатов отложенного окна в момент открытия: `refresh` — факт из `candidatesFrom`
+ * (`{ fact, params }`). За время действия стол меняется (убийца встаёт на клетку гибели), поэтому
+ * список, собранный правилом раньше, к открытию уже неверен. `null` — кандидатов не осталось или их
+ * меньше, чем просит окно: открывать нечего, правило не срабатывает.
+ */
+export const refreshWindowCandidates = (partyState, window, evaluate) => {
+  const spec = window?.refresh;
+  if (spec?.fact == null) return window?.candidates ?? [];
+  const result = evaluate(partyState, spec.fact, spec.params ?? {}, { playerId: window.playerId });
+  const list = result?.ok && Array.isArray(result.value) ? result.value : [];
+  if (list.length === 0 || list.length < Math.max(1, Number(window.count) || 1)) return null;
+
+  return buildWindow(partyState, {
+    playerId: window.playerId,
+    source: window.source,
+    required: window.required,
+    auto: window.auto,
+    manual: window.manual,
+    toggle: window.toggle,
+    kind: window.kind,
+    count: window.count,
+    candidates: list,
+  }).candidates;
+};
+
+/**
+ * Отложенное окно (`defer: 'actionEnd'`): пока действие не закончено, выбор не показывается, а ждёт
+ * в `pendingTargeting`. Так «Девять жизней» Евы возвращает её **в конце битвы** (или в конце действия,
+ * если битвы не было), а не посреди чужого удара: окно откроет `promotePendingTargeting`
+ * (`shared/helpers/targeting.js`). Кандидаты считаются в момент гибели — клетку гибели дальше никто
+ * не занимает: боец уходит с поля сам.
+ * Откладывается окно **всегда**, даже если действия сейчас нет: гибель могла случиться внутри чужого
+ * открытого окна (правило `picked` добило Еву), а второе окно поверх первого открывать нельзя.
+ */
+const deferTargeting = (partyState, action) => {
+  partyState.pendingTargeting = [
+    ...(partyState.pendingTargeting ?? []),
+    buildWindow(partyState, action),
+  ];
   return partyState;
 };
 
@@ -208,10 +262,25 @@ const closeTargeting = (partyState, action) => {
  * (жертва своего бойца): признак стоит в самой карте, а не в памяти того, кто правит движок.
  * `toggle: true` — окно-переключатель: клик только отмечает цель или снимает отметку с неё,
  * а применяет выбор общая кнопка (у необязательного окна без отметки она отказывается от выбора).
+ * `defer: 'actionEnd'` — окно открывается **не сейчас**, а по концу действия: гибель Евы откладывает
+ * выбор клетки возврата до конца битвы (или действия, если битвы не было). Открывает его
+ * `promotePendingTargeting` на выходе действия (`shared/helpers/targeting.js`).
+ * `candidatesFrom` — чем пересчитать кандидатов отложенного окна в момент открытия: `{ fact, params }`
+ * (например `{ fact: 'CELLS', params: { areaOfCell: '9' } }`). За время действия стол меняется — убийца
+ * может встать на клетку гибели, — поэтому список, собранный в момент гибели, к открытию уже неверен.
  */
 export const SET_TARGETING = (partyState, action = {}) => {
   const op = action.op ?? 'open';
-  if (op === 'open') return openTargeting(partyState, action);
+  if (op === 'open') {
+    // отложенное открытие: окно встаёт в очередь и открывается по концу действия
+    if (action.defer != null) {
+      if (String(action.defer) !== 'actionEnd') {
+        throw new Error(`SET_TARGETING: defer "${action.defer}" (нужно actionEnd)`);
+      }
+      return deferTargeting(partyState, action);
+    }
+    return openTargeting(partyState, action);
+  }
   if (op === 'pick') return pickTargeting(partyState, action);
   if (op === 'close') return closeTargeting(partyState, action);
   throw new Error(`SET_TARGETING: op "${op}" (нужны open | pick | close)`);

@@ -34,12 +34,7 @@ describe('фон гекса по владельцу места', () => {
 
   it('два места одного аккаунта — один тон, следующий аккаунт берёт второй, компьютер — третий', () => {
     // места 1–2 — один аккаунт «Аня», место 3 — «Боря», место 4 — компьютер
-    const players = [
-      seat(1, 'Аня'),
-      seat(2, 'Аня'),
-      seat(3, 'Боря'),
-      seat(4, '', 'ai'),
-    ];
+    const players = [seat(1, 'Аня'), seat(2, 'Аня'), seat(3, 'Боря'), seat(4, '', 'ai')];
 
     expect(tonesOf(players)).toEqual([
       HEX_PLATE_COLOR,
@@ -61,14 +56,15 @@ describe('фон гекса по владельцу места', () => {
     ]);
   });
 
-  it('два компьютера — два разных владельца, а места без имени не смешиваются с ботом', () => {
+  it('два компьютера — одна группа: у их мест один тон, а места без имени не смешиваются с ботом', () => {
     const players = [seat(1, '', 'ai'), seat(2, '', 'ai'), seat(3, 'Аня'), seat(4)];
 
+    // боты — одна группа (решение владельца), дальше по порядку идут аккаунт и место без имени
     expect(tonesOf(players)).toEqual([
+      HEX_PLATE_COLOR,
       HEX_PLATE_COLOR,
       HEX_PLATE_COLOR_2,
       HEX_PLATE_COLOR_3,
-      HEX_PLATE_COLOR_4,
     ]);
   });
 
@@ -86,10 +82,11 @@ describe('фон гекса по владельцу места', () => {
     expect(seatPlateTones().size).toBe(0);
   });
 
-  it('владелец узнаётся по имени аккаунта, а у компьютера — по месту', () => {
+  it('владелец узнаётся по имени аккаунта, а все компьютеры — одна группа', () => {
     expect(seatOwnerOf(seat(1, 'Аня'))).toBe('owner:Аня');
     expect(seatOwnerOf(seat(2, '  Аня  '))).toBe('owner:Аня');
-    expect(seatOwnerOf(seat(3, '', 'ai'))).toBe('bot:p3');
-    expect(seatOwnerOf(seat(4))).toBe('seat:p4');
+    expect(seatOwnerOf(seat(3, '', 'ai'))).toBe('bot');
+    expect(seatOwnerOf(seat(4, '', 'ai'))).toBe('bot');
+    expect(seatOwnerOf(seat(5))).toBe('seat:p5');
   });
 });

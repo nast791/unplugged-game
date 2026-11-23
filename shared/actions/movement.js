@@ -1,8 +1,10 @@
 import { SET_CARDS } from '#shared/actions/cards.js';
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
 import { SET_HEALTH } from '#shared/actions/health.js';
+import { SET_STATUS } from '#shared/actions/status.js';
 import { openMovementChoice, finishMovementChoice } from '#shared/actions/combat.js';
 import { addTemporaryTerrain } from '#shared/actions/terrain.js';
+import { STATUS_UNTIL_DEFAULT, statusOf } from '#shared/constants/statuses.js';
 import { isTerrainId } from '#shared/constants/terrain.js';
 import { pathInRadius } from '#shared/helpers/board.js';
 import { findCardInHand, findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
@@ -82,8 +84,23 @@ const damagePassedFighters = (
   movement.damagedFighterIds = [...done];
   if (hurt.length === 0) return partyState;
 
-  // смертельный урон объявляет источник: правило `lost` карты, открывшей перемещение, тоже срабатывает
   let state = partyState;
+
+  // статус на проходе («наложите Ослепление на всех, через кого прошла»): ставится до урона, чтобы
+  // боец, погибший от него, не сделал шаг ошибкой «боец не найден»
+  const passStatus = movement.statusOnPass ?? null;
+  if (passStatus != null) {
+    state = SET_STATUS(state, {
+      playerId,
+      fighterIds: hurt,
+      status: passStatus.status,
+      until: passStatus.until,
+      value: true,
+      source: movement.source ?? null,
+    });
+  }
+
+  // смертельный урон объявляет источник: правило `lost` карты, открывшей перемещение, тоже срабатывает
   if (damage > 0) {
     state = SET_HEALTH(state, {
       fighterIds: hurt,
@@ -171,7 +188,10 @@ const canExtendMovement = (partyState, playerId) => bonusCardIds(partyState, pla
  * (`ifrit` против `snow-queen`, сид 33). Исключение —
  * обычное перемещение с картой усиления в руке: она расширяет радиус, значит выбор всё-таки есть.
  * params: { op: 'open', playerId?, budget?, fighters?, optional?, throughEnemies?, damageOnPass?,
- *           healOnPass?, terrainOnStep?, source?, playedCard? }
+ *           healOnPass?, statusOnPass?, terrainOnStep?, source?, playedCard? }
+ * `statusOnPass` — статус всем бойцам противника, чьи клетки боец прошёл за это перемещение:
+ * `{ status: 'blinded', until: 'ownerTurnEnd' }` (Ева, «Тыгыдык в три ночи»). Телепорт — не шаг,
+ * статусов не ставит; один боец получает статус не больше одного раза за окно движения.
  */
 const openMovement = (partyState, action) => {
   if (partyState.movement) {
@@ -201,6 +221,19 @@ const openMovement = (partyState, action) => {
     throw new Error(`SET_MOVEMENT: неизвестная стихия "${stepTerrain}"`);
   }
 
+  // статус на проходе: неизвестный статус — ошибка контента, а не тихий пропуск
+  let statusOnPass = null;
+  if (action.statusOnPass != null && typeof action.statusOnPass === 'object') {
+    const statusId = String(action.statusOnPass.status ?? '');
+    if (statusOf(statusId) == null) {
+      throw new Error(`SET_MOVEMENT: неизвестный статус "${statusId}"`);
+    }
+    statusOnPass = {
+      status: statusId,
+      until: String(action.statusOnPass.until ?? STATUS_UNTIL_DEFAULT),
+    };
+  }
+
   const draft = {
     playerId: String(playerId),
     origins: {},
@@ -222,6 +255,8 @@ const openMovement = (partyState, action) => {
     ...(action.throughEnemies === true ? { stepwise: true } : {}),
     damageOnPass,
     healOnPass,
+    // статус на проходе: то же поле черновика, что урон, — маршрут считается и для него
+    ...(statusOnPass != null ? { statusOnPass } : {}),
     terrainOnStep: stepTerrain,
     damagedFighterIds: [],
     moves: [],
@@ -308,6 +343,8 @@ const stepMovement = (partyState, action) => {
   const damage = Number(movement.damageOnPass) || 0;
   const heal = Number(movement.healOnPass) || 0;
   const placesTerrain = movement.terrainOnStep != null && movement.teleport !== true;
+  // статус на проходе (Ева, «Тыгыдык в три ночи»): маршрут нужен и ему, телепорт — не шаг
+  const passesStatus = movement.statusOnPass != null;
 
   // пошаговое наступление (проход сквозь врагов): шаг ровно на соседнюю клетку, боец остаётся на ней.
   // Клетка врага — тоже шаг: урон и лечение на проходе считаются по ней, а уйти с неё обязывает подсветка
@@ -318,12 +355,12 @@ const stepMovement = (partyState, action) => {
       fighterId: action.fighterId,
       cellId: action.cellId,
     });
-    // маршрут пишем только там, где он что-то значит: урон, лечение или временная стихия
+    // маршрут пишем только там, где он что-то значит: урон, лечение, статус или временная стихия
     movement.moves.push({
       fighterId,
       from,
       to: action.cellId,
-      ...(damage > 0 || heal > 0 || placesTerrain ? { route } : {}),
+      ...(damage > 0 || heal > 0 || placesTerrain || passesStatus ? { route } : {}),
     });
     if (placesTerrain) {
       state = addTemporaryTerrain(state, action.cellId, movement.terrainOnStep, playerId);
@@ -336,7 +373,7 @@ const stepMovement = (partyState, action) => {
   }
 
   const route =
-    damage > 0 || heal > 0 || placesTerrain
+    damage > 0 || heal > 0 || placesTerrain || passesStatus
       ? stepRoute(partyState, movement, playerId, fighter, action.cellId)
       : null;
 

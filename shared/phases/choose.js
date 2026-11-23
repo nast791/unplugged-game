@@ -272,6 +272,19 @@ const pickedTargetWindow = (partyState, playerId) => {
   return windowReady(window) ? window : null;
 };
 
+/**
+ * Окно выбора, которое игрок отвечает **не в свой ход** (решение владельца, «Девять жизней» Евы):
+ * гибель в чужую атаку открывает окно возврата, когда бой и действие уже закончились, а ход ещё
+ * у противника. Такое окно держит фазу активной и здесь — иначе оно висело бы без фазы (`waiting`),
+ * и клик по клетке отклонялся бы. Объявить действие в чужой ход фаза всё равно не даёт: у такого
+ * игрока нет ни колоды, ни руки, ни кнопки отказа, а клик принимается только по окну.
+ */
+const answersForeignWindow = (partyState, playerId) =>
+  !isActivePlayer(partyState, playerId) && isTargetingMine(partyState, playerId);
+
+/** Клики, которыми отвечают на окно выбора: боец, клетка, вариант свойства. */
+const WINDOW_PICK_KINDS = ['fighter', 'cell', 'option'];
+
 export default {
   name: 'choose',
 
@@ -310,15 +323,19 @@ export default {
    * нужно закрыть, поэтому такое окно держит фазу активной даже с нулём действий.
    */
   active: (partyState, playerId) =>
-    isActivePlayer(partyState, playerId) &&
     !hasAction(partyState) &&
-    (hasActions(partyState) || isTargetingMine(partyState, playerId) || Boolean(partyState.effect)),
+    (answersForeignWindow(partyState, playerId) ||
+      (isActivePlayer(partyState, playerId) &&
+        (hasActions(partyState) ||
+          isTargetingMine(partyState, playerId) ||
+          Boolean(partyState.effect)))),
 
   ui(partyState, playerId) {
+    // своё окно в чужой ход: доступен только выбор цели — ни колоды, ни руки, ни объявления действий
+    const foreign = answersForeignWindow(partyState, playerId);
     // умение в работе: действие принадлежит ему, карты руки ждут (решение владельца, m00194)
-    const playable = skillWindowOf(partyState, playerId)
-      ? []
-      : playableCardIds(partyState, playerId);
+    const playable =
+      foreign || skillWindowOf(partyState, playerId) ? [] : playableCardIds(partyState, playerId);
     const targets = targetingFighters(partyState, playerId);
     const optional = optionalWindowOf(partyState, playerId);
     const picked = Boolean(pickedOptionOf(partyState, playerId));
@@ -329,7 +346,7 @@ export default {
     const finishable = Boolean(optional) || picked || pickedTargets;
 
     return {
-      deck: { clickable: true },
+      deck: { clickable: !foreign },
       highlightedCellIds: targetingCells(partyState, playerId),
       highlightedFighterIds: targets,
       // отмеченные цели окна: доска обводит их рамкой активности, как выбранного бойца
@@ -337,9 +354,9 @@ export default {
       // окно цели с бойцами: клик по бойцу уходит в движок, остальное — выбор для хода
       pickFighters: targets.length > 0,
       playableCardIds: playable,
-      disabledCardIds: handCardIds(partyState, playerId).filter(
-        cardId => !playable.includes(cardId),
-      ),
+      disabledCardIds: foreign
+        ? []
+        : handCardIds(partyState, playerId).filter(cardId => !playable.includes(cardId)),
       controls: finishable
         ? {
             ok: {
@@ -387,6 +404,14 @@ export default {
 
   moves: {
     PICK: (partyState, action) => {
+      if (
+        answersForeignWindow(partyState, action.playerId) &&
+        !WINDOW_PICK_KINDS.includes(action.kind)
+      ) {
+        throw new Error(
+          `PICK: в чужой ход доступен только выбор цели открытого окна (пришло "${action.kind}")`,
+        );
+      }
       if (action.kind === 'deck') {
         return startMovement(partyState, action.playerId);
       }

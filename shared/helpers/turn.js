@@ -5,6 +5,7 @@ import { movementZoneIds } from '#shared/helpers/board.js';
 import { findFighter, findOwnedFighter, findPlayer, zoneCards } from '#shared/helpers/base.js';
 import { cardBonus, cardKey } from '#shared/helpers/cards.js';
 import { findNode } from '#shared/helpers/placement.js';
+import { promotePendingTargeting } from '#shared/helpers/targeting.js';
 
 /** Активный игрок хода. */
 export const activePlayerId = partyState => partyState.turn?.playerId ?? null;
@@ -20,9 +21,22 @@ export const hasActions = partyState => (Number(partyState.turn?.actionsLeft) ||
  * Пока бой не закрыт, победа не объявляется: действие доигрывается до конца, эффекты обеих карт
  * успевают сработать, и только потом проверяется условие победы. Если в одном бою погибли все герои,
  * побеждает активный игрок (это решает finishedSides).
+ * Пока открыто окно выбора, победа тоже не объявляется — **если в нём ещё ничего не отмечено**: выбор
+ * это часть незавершённого действия, и по нему боец может вернуться на поле (гибель Евы открывает окно
+ * возврата, «Девять жизней»). Объявлять итог в этот момент значило бы закрыть партию до ответа игрока.
+ * Отмеченная же цель (момент `picked`) — это уже сыгранный выбор: его правила могут добить последнего
+ * героя, и тогда итог объявляется как обычно (окно закроется сразу после).
  */
 export const endGameIfFinished = partyState => {
+  // отложенное окно выбора (возврат Евы после гибели) открывается по концу действия — и только
+  // после этого есть смысл судить партию: по этому окну боец может вернуться на поле
+  promotePendingTargeting(partyState);
+
   if (partyState.combat) return partyState;
+  if (partyState.targeting && partyState.targeting.picked == null) return partyState;
+  if (Array.isArray(partyState.pendingTargeting) && partyState.pendingTargeting.length > 0) {
+    return partyState;
+  }
 
   const { finished, winner } = finishedSides(partyState);
   if (!finished) return partyState;

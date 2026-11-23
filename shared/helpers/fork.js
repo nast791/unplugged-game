@@ -86,6 +86,14 @@ export const forkState = state => ({
   players: Array.isArray(state.players) ? state.players.map(forkPlayer) : state.players,
   combat: forkCombat(state.combat),
   movement: forkMovement(state.movement),
+  // отложенные окна выбора: правится очередь и кандидаты внутри каждого окна
+  pendingTargeting: Array.isArray(state.pendingTargeting)
+    ? state.pendingTargeting.map(entry =>
+        isObject(entry) ? { ...entry, candidates: forkList(entry.candidates) } : entry,
+      )
+    : state.pendingTargeting,
+  // где погиб последний боец: по этой клетке считается его область, пока он вне поля
+  lastDeath: forkMap(state.lastDeath),
   targeting: isObject(state.targeting)
     ? {
         ...state.targeting,

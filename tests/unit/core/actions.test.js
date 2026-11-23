@@ -37,6 +37,25 @@ describe('SET_ACTIONS', () => {
     expect(() => SET_ACTIONS(state, { playerId: '0', delta: -1 })).toThrow(/нет действий/);
   });
 
+  /**
+   * «Закончите ход оппонента» (`to: 0`, «Пузом кверху» Евы) — свойство внутри текущего действия,
+   * а не объявление нового. Если бы оно снимало итоги, у окна битвы не осталось бы записи боя: кнопки
+   * «Закрыть» игрок не увидел бы, а свойства «после битвы» не узнали бы своих бойцов (факт `COMBAT`).
+   */
+  it('`to` остаток действий меняет, но итоги действия не снимает', () => {
+    const state = createState({ actionsLeft: 2 });
+    state.lastCombat = { combatDamage: 2 };
+    state.lastBonus = { amount: 1 };
+    state.lastSkill = { playerId: '0', skillId: 's', moment: 'turnStart' };
+
+    SET_ACTIONS(state, { playerId: '0', to: 0 });
+
+    expect(ap(state)).toBe(0);
+    expect(state.lastCombat).toEqual({ combatDamage: 2 });
+    expect(state.lastBonus).toEqual({ amount: 1 });
+    expect(state.lastSkill).toMatchObject({ skillId: 's' });
+  });
+
   it('отклоняет неизвестного игрока и нулевой delta', () => {
     const state = createState();
     expect(() => SET_ACTIONS(state, { playerId: 'missing', delta: -1 })).toThrow(/не найден/);

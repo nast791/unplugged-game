@@ -1,7 +1,8 @@
 /**
- * Реестр статусов бойца: одно место, где у статуса есть id, название, иконка, описание и **что он
- * запрещает**. Реестр — источник правды и для движка (что вообще можно поставить), и для интерфейса
- * (чем рисовать), и для контента (какой id писать в правиле карты).
+ * Реестр статусов бойца: одно место, где у статуса есть id, название, иконка, описание и **что он делает
+ * с правилами**: что запрещает (`forbids`) и какие числа меняет (`attackRange`). Реестр — источник правды
+ * и для движка (что вообще можно поставить), и для интерфейса (чем рисовать), и для контента
+ * (какой id писать в правиле карты).
  *
  * **Срок в реестре не хранится** — он принадлежит экземпляру статуса. «Заморожен до конца своего хода»,
  * «до конца чужого хода» и «до явной отмены» — это разные условия у одного и того же `frozen`, поэтому
@@ -20,7 +21,9 @@
  * `fighterIds` — id бойца, список, объект факта (`{ fighterId }`) или переменная условия (`'$foe'`):
  * разбирает само действие (`shared/actions/status.js`). Запреты движок читает **отсюда**:
  * `blockingStatus(fighter, 'move' | 'teleport')` — этим закрыты шаг, перенос, обмен и принудительное
- * перемещение (`shared/actions/fighter.js`, `shared/helpers/turn.js`).
+ * перемещение (`shared/actions/fighter.js`, `shared/helpers/turn.js`). Числа — тоже отсюда:
+ * `effectiveAttackRange(fighter)` считает дальность атаки с поправкой на статусы, и её читают подсветка
+ * цели, факты `FIGHTERS { reachableTo }` и `COMBAT { range }`, бой и бот.
  */
 export const STATUSES = {
   frozen: {
@@ -30,6 +33,22 @@ export const STATUSES = {
     icon: 'material-symbols:ac-unit',
     text: 'Не может перемещаться и телепортироваться.',
     forbids: ['move', 'teleport'],
+    // на доске свой значок: три луча (снежинка), плашка синяя
+    glyph: 'snowflake',
+    color: '#1d4ed8',
+  },
+  // «Ослепление» — статус без запретов: он не отнимает действие, а укорачивает руку. Дальник с ним
+  // бьёт только соседнюю клетку, то есть играет как ближник, пока статус не снят.
+  blinded: {
+    id: 'blinded',
+    title: 'Ослепление',
+    icon: 'lucide:eye-off',
+    text: 'Дальность атаки снижена до 1.',
+    forbids: [],
+    // потолок дальности атаки; сама дальность считается в `effectiveAttackRange`
+    attackRange: 1,
+    glyph: 'cross',
+    color: '#b45309',
   },
 };
 
@@ -84,8 +103,29 @@ export const fighterStatuses = fighter =>
  * закрывает.
  */
 export const blockingStatus = (fighter, kind) =>
-  STATUS_IDS.find(id => hasStatus(fighter, id) && STATUSES[id].forbids.includes(String(kind))) ??
-  null;
+  STATUS_IDS.find(
+    id => hasStatus(fighter, id) && (STATUSES[id].forbids ?? []).includes(String(kind)),
+  ) ?? null;
+
+/**
+ * Дальность атаки бойца с поправкой на статусы: `attackRange` в записи статуса — **потолок** дальности.
+ * «Ослепление» сводит её к 1, поэтому дальник с ним бьёт только соседнюю клетку. Считается здесь, а не
+ * на бойце: дальность читают подсветка цели (`shared/helpers/combat.js`), факты `FIGHTERS { reachableTo }`
+ * и `COMBAT { range }`, запись итога боя (`shared/actions/combat.js`) и бот — все они обязаны видеть
+ * одно и то же число, иначе подсветка предложит удар, который бой не примет.
+ */
+export const effectiveAttackRange = fighter => {
+  let range = Math.max(1, Number(fighter?.attackRange) || 1);
+
+  for (const id of STATUS_IDS) {
+    const cap = Number(STATUSES[id].attackRange);
+    if (!Number.isFinite(cap)) continue;
+    if (!hasStatus(fighter, id)) continue;
+    range = Math.min(range, Math.max(1, cap));
+  }
+
+  return range;
+};
 
 /**
  * Снять с бойца статусы, чей срок вышел на этом конце хода. Возвращает id снятых — по ним видно в логах и

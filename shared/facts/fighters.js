@@ -1,7 +1,12 @@
 import { bfsDistance } from '#shared/helpers/board.js';
-import { hasStatus } from '#shared/constants/statuses.js';
+import { effectiveAttackRange, hasStatus } from '#shared/constants/statuses.js';
 import { findFighter, findPlayer, isTeamFormat, playerByRole } from '#shared/helpers/base.js';
-import { cellTerrain, cellTerrains, sharesArea } from '#shared/helpers/placement.js';
+import {
+  cellTerrain,
+  cellTerrains,
+  fighterAreaCell,
+  sharesArea,
+} from '#shared/helpers/placement.js';
 
 const sortedPlayers = state =>
   [...(state.players ?? [])].sort(
@@ -30,20 +35,23 @@ const sideMatches = (state, side, ownerId, player) => {
 /**
  * Бойцы на поле по фильтру.
  * params: { side, of, type, group, fighterIds, alive, placed, areaOf, terrain, reachableTo, adjacentTo,
- *           withinOf, within, movedThisTurn, dealtDamageThisTurn, frozen }
+ *           withinOf, within, movedThisTurn, dealtDamageThisTurn, frozen, status }
  * side: 'any' — все, 'self' — свои, 'opponent' — бойцы ВСЕХ врагов (в команде — всех чужих команд),
  * 'teammate' — союзники без себя;
  * of — бойцы одного игрока (id), например противника в этой битве: `COMBAT { player: 'opponent' }` → `of: '$enemy'`;
  * group — помощники одного вида (у трёх Гарпий id `harpies_1..3`, группа `harpies`);
  * fighterIds — конкретные бойцы (например, «мой боец из этого боя ещё на поле»);
- * areaOf — в одной области с указанным бойцом (область = стихия клетки, `.docs/terrain.md`);
+ * areaOf — в одной области с указанным бойцом (область = стихия клетки, `.docs/terrain.md`); боец вне
+ * поля берётся по клетке своей гибели (`fighterAreaCell`), так что «в области Евы» работает и после
+ * её смерти в битве;
  * terrain — бойцы, стоящие на клетке с этой стихией (двухцветная клетка считается в обеих);
  * reachableTo — кто дотягивается до него своей attackRange;
  * adjacentTo — кто стоит ровно на соседней с ним клетке (своя клетка не считается);
  * withinOf — центр радиуса (боец), within — радиус в шагах поля: «все бойцы в радиусе 2 клеток
  * от Ифрита» («Сжечь всех дотла»), своя клетка в радиус не входит;
  * movedThisTurn — двигался ли боец в этом ходу; dealtDamageThisTurn — наносил ли он урон в этом ходу;
- * frozen — стоит ли на нём статус «заморожен».
+ * frozen — стоит ли на нём статус «заморожен»;
+ * status — стоит ли на нём названный статус (`status: 'blinded'`: «если цель под Ослеплением»).
  */
 export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
   const ownerId = ownerPlayerId == null ? null : String(ownerPlayerId);
@@ -55,9 +63,10 @@ export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
 
   let areaCellId = null;
   if (params.areaOf != null) {
-    const { fighter } = findFighter(state, params.areaOf);
-    if (!fighter || fighter.currentPosition == null) return [];
-    areaCellId = fighter.currentPosition;
+    // своего бойца ищем по клетке; если он уже вне поля — по клетке гибели («в области Евы» после
+    // её смерти в битве: она вернётся в эту же область)
+    areaCellId = fighterAreaCell(state, params.areaOf);
+    if (areaCellId == null) return [];
     if (cellTerrains(state, areaCellId).length === 0) return [];
   }
 
@@ -116,6 +125,11 @@ export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
       if (params.frozen != null && hasStatus(fighter, 'frozen') !== params.frozen) {
         continue;
       }
+      // «стоит ли на нём статус X» — любой статус из реестра (`status: 'blinded'`): так читается
+      // условие «если цель под Ослеплением»
+      if (params.status != null && !hasStatus(fighter, params.status)) {
+        continue;
+      }
       if (
         params.fighterIds != null &&
         !(Array.isArray(params.fighterIds) ? params.fighterIds : [params.fighterIds])
@@ -135,7 +149,8 @@ export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
         continue;
       }
       if (reference) {
-        const range = Number(fighter.attackRange ?? 1);
+        // дальность с поправкой на статусы: «Ослепление» оставляет бойцу одну клетку
+        const range = effectiveAttackRange(fighter);
         const distance = bfsDistance(
           nodes,
           fighter.currentPosition,

@@ -18,7 +18,7 @@ import {
   setBattleResultSummary,
 } from './useBattleGate.js';
 import { useGameSession } from './useGameSession.js';
-import { spectatingNow } from './useGameOverState.js';
+import { heroAliveOf, spectatingNow } from './useGameOverState.js';
 import { useSettings } from '../ui/useSettings.js';
 
 export { battleResultShown };
@@ -318,7 +318,6 @@ export const useBattleView = () => {
   const settled = ref(null);
 
   const snapshot = ref(null);
-  let wasMine = false;
   let seenFinish = null;
   // Сколько шагов очереди игрок уже видел вживую: после паузы проход боя продолжается с этого места,
   // а не начинается заново с первого пункта
@@ -353,8 +352,39 @@ export const useBattleView = () => {
 
   const defenderChosen = computed(() => combat.value?.defenderPlayerId != null);
 
+  /**
+   * **Чужая битва.** Раньше окно видели только её участники, а остальным оставалась строка подсказки: бой
+   * двух компьютеров проходил мимо игрока, и прочитать карты было нечем (замечание владельца, партия
+   * `game_mwrtj2an_lexnri`). Теперь бой показывается всем — и целиком: после вскрытия окно доигрывает
+   * итог лентой (`play` по записи боя), а закрывает бой только участник: у зрителя кнопки «Закрыть» нет,
+   * окно снимает таймер (`persist`).
+   */
+  const watchingBattle = computed(
+    () => Boolean(combat.value) && defenderChosen.value && !isBattleParticipant(you.value),
+  );
+
+  /** Битва без меня: карты и числа открываются зрителю так же, как её участнику. */
+  const foreignBattle = battle => {
+    if (battle == null) return false;
+    return ![battle.attackerPlayerId, battle.defenderPlayerId].some(
+      id => id != null && String(id) === String(you.value),
+    );
+  };
+
+  /**
+   * Итог битвы ждёт «Закрыть» именно от меня. Нужен случаю, когда снимка «до действия» нет (страницу
+   * перезагрузили посреди итога): окно всё равно показывается по записи боя, иначе бой было бы нечем
+   * закрыть, и ход стоял бы навсегда (замечание владельца: «ничего не могу сделать»).
+   */
+  const awaitingCloseMine = computed(() => {
+    const pending = awaitingBattleClose.value;
+    if (pending == null) return false;
+    const ids = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(String);
+    return ids.includes(String(you.value));
+  });
+
   const live = computed(() =>
-    isBattleParticipant(you.value) || spectating() ? combat.value : null,
+    isBattleParticipant(you.value) || spectating() || watchingBattle.value ? combat.value : null,
   );
 
   watch(
@@ -367,8 +397,9 @@ export const useBattleView = () => {
       settled.value = null;
       setBattleResultShown(false);
       setBattleResultSummary('');
-      wasMine = true;
       seenLive = 0;
+      // бой новый — его итог ещё не показан
+      seenFinish = null;
       snapshot.value = { combat: live.value, players: players.value };
     },
     { immediate: true },
@@ -410,6 +441,18 @@ export const useBattleView = () => {
     };
   };
 
+  /**
+   * Участники боя. Снимок «до действия» знает их, а запись боя знает всегда — и это единственный
+   * источник, когда снимка нет (страницу перезагрузили посреди итога): без ролей окно не понимает,
+   * чья это битва, и не показывает ни сторон, ни кнопки «Закрыть».
+   */
+  const rolesOf = (saved, finish) => ({
+    attackerPlayerId: saved?.combat?.attackerPlayerId ?? finish?.attackerPlayerId,
+    defenderPlayerId: saved?.combat?.defenderPlayerId ?? finish?.defenderPlayerId,
+    attackerFighterId: saved?.combat?.attackerFighterId ?? finish?.attackerFighterId,
+    targetFighterId: saved?.combat?.targetFighterId ?? finish?.targetFighterId,
+  });
+
   const battleOf = (saved, finish, current = []) => {
     const { attackCard, defenseCard } = cardsOfFinish(finish, saved, current);
     const effects = finish?.effects ?? [];
@@ -420,6 +463,7 @@ export const useBattleView = () => {
 
     return {
       battle: {
+        ...rolesOf(saved, finish),
         ...(saved?.combat ?? {}),
         attackCard,
         defenseCard,
@@ -429,7 +473,7 @@ export const useBattleView = () => {
         effects,
         stage: 'close',
       },
-      players: saved?.players ?? [],
+      players: saved?.players ?? current,
       cards: cardsIn(current),
       effects,
       damage,
@@ -448,6 +492,22 @@ export const useBattleView = () => {
     );
   };
 
+  /**
+   * Оба участника битвы выбыли из партии (герои погибли друг против друга), а партия идёт дальше:
+   * закрывать окно итога некому — оба участника уже смотрят окно поражения, а остальным движок
+   * держит ход. Смерть всех героев за столом — не этот случай: там партия кончается, и окно живёт
+   * как обычно (просьба владельца).
+   */
+  const bothSidesOut = (battle, list = []) => {
+    const ids = [battle?.attackerPlayerId, battle?.defenderPlayerId];
+    if (ids.length !== 2 || ids.some(id => id == null)) return false;
+    const inGame = id => {
+      const player = (list ?? []).find(entry => String(entry?.id) === String(id));
+      return player != null && heroAliveOf(player);
+    };
+    return !inGame(ids[0]) && !inGame(ids[1]) && (list ?? []).some(entry => heroAliveOf(entry));
+  };
+
   // Итог битвы остаётся на экране: его убирают кнопка «Закрыть» и круглая кнопка действия
   const persist = record => {
     clearTimer();
@@ -455,10 +515,15 @@ export const useBattleView = () => {
     setBattleResultShown(true);
     settled.value = { battle: record.battle, players: record.players, damage: record.damage };
     setBattleResultSummary(battleSummaryOf(result.value));
-    // Закрывать окно руками некому — снимает таймер: у боя ботов и у зрителя чужой битвы это
-    // `TIMEOUTS.botBattleRead` (успевает прочитать карты), у остальных — `TIMEOUTS.battleResult`.
-    if (botsOnly(record) || !canCloseBattle()) later(TIMEOUTS.botBattleRead, dismiss);
-    else later(TIMEOUTS.battleResult, dismiss);
+    // Итог ждёт «Закрыть» от человека: бой, в котором играет живой игрок, закрывает он сам (просьба
+    // владельца), а `TIMEOUTS.battleResultFallback` — страховка на случай, что он ушёл от стола.
+    // Таймер нужен и там, где закрывать некому: бой ботов и чужая битва у зрителя — `TIMEOUTS.botBattleRead`
+    // (30 с, чтобы успеть прочитать), а когда оба участника погибли в этом бою и партия идёт дальше —
+    // `TIMEOUTS.battleResultBothDead`.
+    if (botsOnly(record) || !battleSideOfMine()) later(TIMEOUTS.botBattleRead, dismiss);
+    else if (bothSidesOut(record.battle, players.value)) {
+      later(TIMEOUTS.battleResultBothDead, dismiss);
+    } else later(TIMEOUTS.battleResultFallback, dismiss);
   };
 
   const advance = () => {
@@ -505,14 +570,54 @@ export const useBattleView = () => {
     later(duration('battleReveal'), advance);
   };
 
+  /**
+   * Приметы записи боя строкой: по ней видно, что итог уже показан. Сравнивать сам объект нельзя —
+   * проекция собирается заново на каждое действие, и та же запись приходит новым объектом: окно
+   * проигрывало бы один и тот же итог после каждого клика.
+   */
+  const finishKey = finish =>
+    [
+      finish?.attackerPlayerId,
+      finish?.defenderPlayerId,
+      finish?.attackerFighterId,
+      finish?.targetFighterId,
+      finish?.attackValue,
+      finish?.defenseValue,
+      finish?.combatDamage,
+      finish?.attackCardId,
+      finish?.defenseCardId,
+      (finish?.effects ?? []).map(step => `${step.order}:${step.status}:${step.damage ?? 0}`),
+    ].join('|');
+
   watch([combat, lastCombat], () => {
     if (combat.value || !lastCombat.value) return;
-    if (seenFinish === lastCombat.value) return;
+    const finish = lastCombat.value;
+    const key = finishKey(finish);
+    if (seenFinish === key) return;
     const saved = snapshot.value;
-    seenFinish = lastCombat.value;
-    if (!wasMine || !saved) return;
-    play(saved, lastCombat.value);
+    seenFinish = key;
+    // Итог, который ждёт кнопки «Закрыть», показываем даже без снимка «до действия»: страницу могли
+    // перезагрузить посреди итога, и окна, которым закрывают бой, не было бы вовсе.
+    if (saved == null && !awaitingCloseMine.value) return;
+    // Чужая битва (бой двух компьютеров) — тоже с итогом: иначе окно мелькало секундой, и ни карт,
+    // ни свойств было не прочитать (замечание владельца).
+    play(saved, finish);
   });
+
+  /**
+   * Застрявший итог: движок держит ход за `awaitingBattleClose`, а записи боя нет вовсе — показать нечего,
+   * и закрыть бой нечем. Так остались партии, сыгранные до правки `SET_ACTIONS { to }` (свойство снимало
+   * `lastCombat`): карты и клик по колоде мертвы, окна нет. Закрываем такой бой сами — это и есть «Закрыть».
+   */
+  watch(
+    [awaitingBattleClose, combat, lastCombat],
+    () => {
+      if (!awaitingCloseMine.value) return;
+      if (combat.value || lastCombat.value) return;
+      void onCloseBattle();
+    },
+    { immediate: true },
+  );
 
   const model = computed(() => {
     if (live.value) {
@@ -526,6 +631,19 @@ export const useBattleView = () => {
     }
     return null;
   });
+
+  /**
+   * Своя ли это битва: окно открыто всем (и зрителю тоже), а закрывает его только сторона боя.
+   * Считается по показанной битве, а не по `awaitingBattleClose`: компьютер закрывает бой сам, и
+   * ожидание к моменту щелчка может быть уже снято.
+   */
+  const battleSideOfMine = () => {
+    const shown = model.value?.combat ?? null;
+    if (shown == null) return false;
+    return [shown.attackerPlayerId, shown.defenderPlayerId].some(
+      id => id != null && String(id) === String(you.value),
+    );
+  };
 
   const damageShown = computed(() =>
     replay.value ? replay.value.phase === 'damage' : Boolean(settled.value),
@@ -707,18 +825,16 @@ export const useBattleView = () => {
       isBattleSide(replay.value?.battle ?? null, you.value) ||
       isBattleSide(settled.value?.battle ?? null, you.value) ||
       // досмотр: окно битвы ботов живёт как у участника — и во время боя, и на итоге
-      (spectating() && model.value != null),
+      (spectating() && model.value != null) ||
+      // чужая битва: окно видят все, кто смотрит партию, — и пока бой идёт, и на его итоге.
+      // Карты и числа после вскрытия открыты всем, а итог держится своим таймером
+      (foreignBattle(model.value?.combat) && model.value != null),
   );
 
   const finished = computed(() => Boolean(settled.value));
 
   /** Итог битвы закрывает её участник; зритель боя ботов только снимает окно. */
-  const canCloseBattle = () => {
-    const pending = awaitingBattleClose.value;
-    if (pending == null) return false;
-    const ids = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(String);
-    return ids.includes(String(you.value));
-  };
+  const canCloseBattle = () => awaitingCloseMine.value;
 
   const dismiss = () => {
     clearTimer();
@@ -726,7 +842,6 @@ export const useBattleView = () => {
     settled.value = null;
     setBattleResultShown(false);
     setBattleResultSummary('');
-    wasMine = false;
     seenLive = 0;
     // закрытие окна — это конец действия: движок держит ход за атакующим, пока не придёт этот клик.
     // Зритель боя ботов клика не шлёт: ход закрывает сам компьютер своим `UI_CLOSE_BATTLE`.
@@ -756,6 +871,8 @@ export const useBattleView = () => {
     finished,
     replayActive: computed(() => Boolean(replay.value)),
     live: computed(() => Boolean(live.value)),
+    // «Закрыть» есть только у участника битвы: зритель окно не закрывает, его снимает таймер
+    canClose: computed(() => battleSideOfMine()),
     dismiss,
     skip: () => {
       if (!replay.value) return;

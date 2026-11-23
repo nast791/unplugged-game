@@ -11,10 +11,10 @@ export const AI_PAUSE_MS = ANIMATION_DURATIONS.aiPause;
 export const AI_MAX_STEPS = LIMITS.aiMaxSteps;
 
 /**
- * Сколько ещё окно битвы должно висеть, чтобы его успели прочитать (мс): компьютер закрывает бой своим
- * `UI_CLOSE_BATTLE` и раньше, чем через `TIMEOUTS.botBattleRead` с момента показа, не жмёт. Иначе бой
- * ботов мелькал, и раскрытые карты прочитать было нельзя (замечание владельца, партия
- * `game_mwrtj2an_lexnri`).
+ * Сколько ещё окно битвы должно висеть, чтобы его успели прочитать (мс): в бою без людей компьютер
+ * закрывает бой своим `UI_CLOSE_BATTLE` и раньше, чем через `TIMEOUTS.botBattleRead` с момента показа,
+ * не жмёт. Иначе бой ботов мелькал, и раскрытые карты прочитать было нельзя (замечание владельца, партия
+ * `game_mwrtj2an_lexnri`). В бою, где играет человек, компьютер не закрывает ничего — ждёт его.
  */
 export const battleReadLeft = (shownAt, now = Date.now(), readMs = TIMEOUTS.botBattleRead) =>
   shownAt == null ? 0 : Math.max(0, readMs - (now - shownAt));
@@ -94,6 +94,44 @@ export const waitForBattleResult = () => {
   });
 };
 
+/** Сторона битвы, за которой сидит человек: id сторон из `awaitingBattleClose`. */
+export const battleSidesOf = pending => {
+  if (pending == null) return [];
+  return [pending.attackerPlayerId, pending.defenderPlayerId].filter(id => id != null).map(String);
+};
+
+/**
+ * В битве играет живой человек — закрывает её он. Компьютер `UI_CLOSE_BATTLE` в таком бою не шлёт:
+ * иначе окно с итогом пропадало само, не давая прочитать карты и свойства, а счётчик действий
+ * обнулялся у игрока за спиной (просьба владельца).
+ * Место компьютера в проекции подписано `control: 'ai'` — по нему и отличаем.
+ */
+export const battleHasHumanSide = (pending, players = []) => {
+  const seats = battleSidesOf(pending);
+  if (seats.length === 0) return false;
+
+  return seats.some(id => {
+    const seat = (players ?? []).find(player => String(player?.id) === String(id));
+    return String(seat?.control ?? 'human') !== 'ai';
+  });
+};
+
+/** Ждём, пока человек закроет бой своим «Закрыть»: окно в его руках, таймера у него нет. */
+export const waitForBattleClose = hostState => {
+  if (hostState.value?.awaitingBattleClose == null) return Promise.resolve();
+
+  return new Promise(resolve => {
+    const stop = watch(
+      () => hostState.value?.awaitingBattleClose ?? null,
+      pending => {
+        if (pending != null) return;
+        stop();
+        resolve();
+      },
+    );
+  });
+};
+
 export const useGameAi = () => {
   const { hostState, view, sendAction } = useGameView();
   const { duration } = useSettings();
@@ -131,10 +169,18 @@ export const useGameAi = () => {
         hostState.value,
         async move => {
           await waitForBattleResult();
-          // бой закрывает компьютер: сначала даём дочитать окно, потом жмём «Закрыть»
+          // Бой закрывает компьютер — но только там, где людей в нём нет: сначала даём дочитать окно,
+          // потом жмём «Закрыть». Бой с живым игроком ждёт его самого (просьба владельца): компьютер
+          // просто ждёт, пока окно закроют, и дальше считает ход из свежего состояния
           if (String(move.action?.type) === 'UI_CLOSE_BATTLE') {
-            const left = battleReadLeft(battleShownAt);
-            if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
+            if (battleHasHumanSide(hostState.value?.awaitingBattleClose, view.value?.players)) {
+              await waitForBattleClose(hostState);
+            } else {
+              const left = battleReadLeft(battleShownAt);
+              if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
+            }
+            // человек (или таймер) уже закрыл бой — решение устарело, цикл пойдёт от свежего состояния
+            if (hostState.value?.awaitingBattleClose == null) return hostState.value;
           }
           await sendAction({ ...move.action, playerId: move.playerId });
           await nextTick();

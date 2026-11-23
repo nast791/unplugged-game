@@ -1,4 +1,4 @@
-import { findPlayer, zoneCards } from '#shared/helpers/base.js';
+import { findPlayer, playerRefOf, zoneCards } from '#shared/helpers/base.js';
 import { cardHasTag, cardKey, cardUiView } from '#shared/helpers/cards.js';
 
 const ZONES = ['deck', 'hand', 'discard'];
@@ -20,7 +20,8 @@ const contextPlayerId = ctx => ctx.playerId ?? ctx.player?.id ?? ctx.state?.turn
  * Так карта вида «посмотрите руку противника и выберите карту» открывает окно по чужой руке.
  */
 export const CARDS = (ctx, params = {}) => {
-  const playerId = params.of ?? contextPlayerId(ctx);
+  // `of` принимает роль, id игрока, объект факта `FIGHTERS` или id бойца — «рука его владельца»
+  const playerId = playerRefOf(ctx.state, params.of) ?? contextPlayerId(ctx);
   const player = findPlayer(ctx.state, playerId);
   const zoneName = params.zone == null ? 'discard' : String(params.zone);
   if (!player || !ZONES.includes(zoneName)) return { ok: false, value: [] };

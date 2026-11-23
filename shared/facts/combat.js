@@ -1,5 +1,6 @@
 import { cardBonus } from '#shared/helpers/cards.js';
 import { findFighter } from '#shared/helpers/base.js';
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 
 /**
  * COMBAT — снимок lastCombat: проверка победителя и выбор бойца.
@@ -224,8 +225,8 @@ const attackerRangeOf = (state, battle) => {
   const recorded = Number(battle?.attackerRange);
   if (Number.isFinite(recorded)) return recorded;
   const fighter = findFighter(state, battle?.attackerFighterId).fighter;
-  const live = Number(fighter?.attackRange);
-  return Number.isFinite(live) ? live : null;
+  // с поправкой на статусы: «Ослепление» делает любую атаку ближней
+  return fighter == null ? null : effectiveAttackRange(fighter);
 };
 
 export const COMBAT = (ctx, params = {}) => {

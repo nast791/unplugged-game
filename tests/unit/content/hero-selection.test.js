@@ -11,6 +11,7 @@ describe('выбор героев в лобби', () => {
     expect(Object.keys(heroes).sort()).toEqual([
       'anubis',
       'dorothy',
+      'eva',
       'ifrit',
       'medusa',
       'snow-queen',
@@ -18,10 +19,10 @@ describe('выбор героев в лобби', () => {
     expect(Object.keys(selectableHeroes)).not.toContain('medusa');
   });
 
-  it('в лобби приходят только четыре играбельных героя', () => {
+  it('в лобби приходят все играбельные герои, кроме эталона', () => {
     const ids = setup().heroes.map(hero => hero.id);
 
-    expect(ids).toEqual(['anubis', 'dorothy', 'ifrit', 'snow-queen']);
+    expect(ids).toEqual(['anubis', 'dorothy', 'eva', 'ifrit', 'snow-queen']);
     expect(ids.every(id => heroes[id])).toBe(true);
   });
 });

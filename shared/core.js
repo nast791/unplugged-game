@@ -12,6 +12,7 @@ import { runFact, runFacts } from '#shared/facts/run.js';
 import { resolvePhaseHint } from '#shared/helpers/base.js';
 import { forkState } from '#shared/helpers/fork.js';
 import { syncAllShardItems } from '#shared/helpers/shards.js';
+import { promotePendingTargeting } from '#shared/helpers/targeting.js';
 import { lifecycleHooks } from '#shared/lifecycle/registry.js';
 import { activePhaseOf, runPhase as runHookPhase } from '#shared/phases/run.js';
 
@@ -99,6 +100,9 @@ export const runAction = (partyState, action) => {
   // Ход считается на форке: кирпичи правят вложенные объекты на месте, а входное состояние
   // обязано остаться прежним (`shared/helpers/fork.js`, инвариант — `tests/unit/core/immutability.test.js`)
   let state = moveHandler(forkState(partyState), action);
+  // действие закончилось (закрыли бой, сняли эффект) — открываем отложенные окна выбора: возврат
+  // бойца после гибели ждёт именно этого момента (`SET_TARGETING { defer: 'actionEnd' }`)
+  state = promotePendingTargeting(state);
   state = runPhase(state, action.playerId);
   state = runLifecycle(state);
   // табло осколков (предмет `shard`) — зеркало сброса: обновляем на выходе действия, чтобы панель

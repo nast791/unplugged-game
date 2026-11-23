@@ -1,5 +1,6 @@
 import { SET_CARDS } from '#shared/actions/cards.js';
 import { SET_HEALTH } from '#shared/actions/health.js';
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import {
   findCardInZone,
   findFighter,
@@ -629,8 +630,9 @@ const resolveCombat = partyState => {
   const attackerType = attackerFighter?.type ?? null;
   const targetType = findFighter(partyState, combat.targetFighterId).fighter?.type ?? null;
   // дальность атакующего тоже пишем в итог: свойство «после битвы» может спрашивать,
-  // была ли атака ближней, а боец к этому времени уже мог уйти в `lost`
-  const attackerRange = Number(attackerFighter?.attackRange);
+  // была ли атака ближней, а боец к этому времени уже мог уйти в `lost`. Считаем с поправкой
+  // на статусы (`effectiveAttackRange`): «Ослеплённый» дальник бьёт как ближник, и это видно итогу.
+  const attackerRange = attackerFighter == null ? null : effectiveAttackRange(attackerFighter);
 
   partyState.lastCombat = {
     attackerPlayerId: String(combat.attackerPlayerId),

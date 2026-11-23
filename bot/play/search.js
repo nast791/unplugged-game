@@ -1,4 +1,5 @@
 import { runAction } from '#shared/publicApi.js';
+import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { cellDistances } from './actionFeatures.js';
 import { stillnessWeight } from './axes.js';
 import { unseenOf } from './counting.js';
@@ -118,7 +119,7 @@ const attackersOf = (state, target, attackers) => {
   return attackers.filter(enemy => {
     if (enemy.currentPosition == null || Number(enemy.currentHp) <= 0) return false;
     const distance = distances.get(String(enemy.currentPosition));
-    return distance != null && distance <= (Number(enemy.attackRange) || 1);
+    return distance != null && distance <= effectiveAttackRange(enemy);
   }).length;
 };
 /** Прикрытие: свои бойцы в одном шаге от героя (щит из помощников вокруг того, кого берегут). */
