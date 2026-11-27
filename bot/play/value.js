@@ -94,7 +94,7 @@ const heroHp = player =>
   sum(
     (player?.fighters ?? []).filter(fighter => fighter.type === 'hero'),
     fighter => Math.max(0, Number(fighter.currentHp) || 0),
-  );
+  ) + lifeReserve(player);
 
 const alive = player =>
   (player?.fighters ?? []).filter(fighter => (Number(fighter.currentHp) || 0) > 0).length;
@@ -119,6 +119,10 @@ export const stillHero = player => {
 /** Замороженные бойцы: статус запрещает шаг, телепорт и обмен (`SET_STATUS`, реестр статусов). */
 const frozenCount = player =>
   (player?.fighters ?? []).filter(fighter => hasStatus(fighter, 'frozen')).length;
+
+/** Ослеплённые бойцы: статус режет дальность атаки и значение выложенных карт (`SET_STATUS`). */
+const blindedCount = player =>
+  (player?.fighters ?? []).filter(fighter => hasStatus(fighter, 'blinded')).length;
 
 const cards = (player, zone) => (player?.[zone]?.cards ?? []).length;
 
@@ -333,10 +337,42 @@ const keyBodies = player => {
 };
 
 /**
- * **Жетоны жизни** (Ева, «Девять жизней»): активная кучка `life` — это и броня (каждая смерть героя
- * возвращает его на 1 hp), и цена карт, и пороги. Оценка читает их числом: пока они есть, потеря
- * героя — не конец партии, и «дешёвая» подстановка под удар стоит дешевле.
+ * **Жетон жизни — это запас здоровья, а не счётчик смертей** (Ева, «Девять жизней»). Правило пака
+ * возвращает героя с `hp` (`REVIVE_FIGHTER` в `picked`), поэтому активный жетон стоит ровно эти hp и
+ * входит в `heroHp` — по той же выученной цене за hp, что и живое здоровье.
+ *
+ * Прежний признак `lives` считал жетоны числом и делил на 8: один жетон давал 0,125 признака, а модель
+ * выучила ему **отрицательный** вес (−0,144 в §80) — она видела не броню, а уже случившуюся смерть.
+ * Цену второй жизни задаёт пак, а не регрессия (§72, `mechanicLoss`), поэтому здесь нет выученного веса.
  */
+const reviveHpCache = new Map();
+const reviveHpOf = heroId => {
+  const key = String(heroId ?? '');
+  if (reviveHpCache.has(key)) return reviveHpCache.get(key);
+  const pack = heroes[key] ?? {};
+  const rules = [
+    ...(pack.skill?.rules ?? []),
+    ...(pack.items ?? []).flatMap(item => item.rules ?? []),
+  ];
+  let hp = 0;
+  for (const rule of rules) {
+    for (const action of rule?.then ?? []) {
+      if (action?.action === 'REVIVE_FIGHTER' && Number(action.hp) > 0) {
+        hp = Number(action.hp);
+        break;
+      }
+    }
+    if (hp > 0) break;
+  }
+  reviveHpCache.set(key, hp);
+  return hp;
+};
+
+/** Сколько здоровья вернёт активный жетон жизни героя: `count` жетонов × hp возврата из правил пака. */
+const lifeReserve = player =>
+  (player == null ? 0 : lifeTokens(player) * reviveHpOf(player.heroId));
+
+/** Активные жетоны жизни героя: у Евы один, стартует активным, после возврата гаснет навсегда. */
 const lifeTokens = player =>
   (player?.items ?? []).filter(
     item => String(item.group ?? item.id) === 'life' && String(item.state) === 'active',
@@ -457,6 +493,7 @@ export const baseFeatureNames = [
   'rivalHand', // рука соперника: его топливо на удар и защиту (не разница, а его запас)
   'sidekickHp', // здоровье помощников отдельно от героя: у Ифрита духи — двигатель, у Анубиса расход
   'frozen', // замороженные бойцы: статус отнимает шаг и телепорт
+  'blinded', // ослеплённые бойцы: статус режет дальность и значение карт (Ева)
   'handLimit', // перебор руки: карты сверх лимита уйдут в сброс
   'round', // ход партии: время работает против того, кто ведёт
   'terrainStand', // бойцы на родной стихии героя: там срабатывают карты «от стихии» (песок, лава)
@@ -485,7 +522,6 @@ export const baseFeatureNames = [
   'statusLong', // статусы со сроком `ownerTurnEnd`: живут до конца хода владельца бойца
   'keyBodies', // мои живые важные помощники (Амат, вороны, Тото): на них держится механика пака
   'foeKeyBodies', // их важные помощники: снять такого — сломать механику их пака
-  'lives', // жетоны жизни героя (Ева): броня, цена карт и пороги одним счётчиком
   'junction', // стихий под моим героем: на стыке возврат после гибели открывает выбор области
   'blindEdge', // ослеплённые чужие бойцы с потерянной дальностью: снятое преимущество дальника
 ];
@@ -555,6 +591,7 @@ export const featuresOf = (state, viewerId) => {
     sum(others, player => cards(player, 'hand')) / limit,
     diff(assistantsHp) / 12,
     diff(frozenCount) / 2,
+    diff(blindedCount) / 2,
     (mine == null ? 0 : Math.max(0, cards(mine, 'hand') - Number(mine.handLimit ?? limit))) / limit,
     Number(state.turn?.index ?? 0) / 20,
     diff(player => onOwnTerrain(state, player)) / 2,
@@ -585,8 +622,6 @@ export const featuresOf = (state, viewerId) => {
     diff(player => statusesByClock(player).long) / 2,
     diff(keyBodies) / 2,
     -sum(others, player => keyBodies(player)) / 2,
-    // жетоны жизни: пока они есть, потеря героя — не конец партии (Ева, «Девять жизней»)
-    diff(lifeTokens) / 8,
     // стихии под моим героем: стык стихий — это выбор области при возврате после гибели
     diff(player => heroJunction(state, player)) / 2,
     // ослепление: чужие бойцы с потерянной дальностью — моё преимущество, своё — потеря
@@ -622,6 +657,7 @@ const baseDefaults = {
   rivalHand: -0.5,
   sidekickHp: 1,
   frozen: -0.5,
+  blinded: -0.5,
   handLimit: -0.5,
   round: 0,
   terrainStand: 0.6,

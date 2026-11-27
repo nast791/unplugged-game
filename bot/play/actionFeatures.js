@@ -224,33 +224,48 @@ const guardValueOf = (state, playerId, cellId, skip) => {
   const myHero = (mine?.fighters ?? []).find(fighter => fighter.type === 'hero');
   if (myHero?.currentPosition == null) return 0;
   const heroCell = String(myHero.currentPosition);
-  const foe = others
-    .flatMap(player =>
-      (player.fighters ?? [])
-        .filter(fighter => fighter.type === 'hero' && fighter.currentPosition != null)
-        .map(fighter => ({ player, fighter })),
-    )
-    .sort(
-      (a, b) =>
-        distanceBetween(state, a.fighter.currentPosition, heroCell) -
-        distanceBetween(state, b.fighter.currentPosition, heroCell),
-    )[0];
-  if (foe == null) return 0;
-  const fromCell = String(foe.fighter.currentPosition);
-  if (String(cellId) === fromCell) return 0;
-  const before =
-    blockedDistances(state, fromCell, { viewerId: foe.player.id, goal: heroCell, skip }).get(
-      heroCell,
-    ) ?? 8;
-  const after =
-    blockedDistances(state, fromCell, {
-      viewerId: foe.player.id,
-      goal: heroCell,
-      skip,
-      extra: { cellId, playerId },
-    }).get(heroCell) ?? 8;
+  const foes = others.flatMap(player =>
+    (player.fighters ?? [])
+      .filter(fighter => fighter.currentPosition != null && (Number(fighter.currentHp) || 0) > 0)
+      .map(fighter => ({ player, fighter })),
+  );
+  /** Прирост пути от клетки врага до моего героя, если встать на `cellId`: 0..1. */
+  const gainOf = (fromCell, viewerId) => {
+    if (String(cellId) === String(fromCell)) return 0;
+    const before =
+      blockedDistances(state, fromCell, { viewerId, goal: heroCell, skip }).get(heroCell) ?? 8;
+    const after =
+      blockedDistances(state, fromCell, {
+        viewerId,
+        goal: heroCell,
+        skip,
+        extra: { cellId, playerId },
+      }).get(heroCell) ?? 8;
 
-  return Math.max(0, Math.min(3, after - before)) / 3;
+    return Math.max(0, Math.min(3, after - before)) / 3;
+  };
+  /** Ближайший к моему герою чужой боец: `hero` или, если `hero: false`, помощник. */
+  const nearest = hero => {
+    const list = foes
+      .filter(entry => (String(entry.fighter.type) === 'hero') === hero)
+      .sort(
+        (a, b) =>
+          distanceBetween(state, a.fighter.currentPosition, heroCell) -
+          distanceBetween(state, b.fighter.currentPosition, heroCell),
+      );
+    return list[0] ?? null;
+  };
+
+  // путь перекрывают и чужим помощникам (гарпии Медузы, ворона, Тото), а не только герою: раньше стена
+  // считалась исключительно от героя, и против роя тело в коридоре не стоило ничего. Помощник весит
+  // половину — он дешевле героя и не несёт механику пака
+  const hero = nearest(true);
+  const assistant = nearest(false);
+  const heroGain = hero == null ? 0 : gainOf(hero.fighter.currentPosition, hero.player.id);
+  const bodyGain =
+    assistant == null ? 0 : gainOf(assistant.fighter.currentPosition, assistant.player.id) * 0.5;
+
+  return Math.max(heroGain, bodyGain);
 };
 
 /**

@@ -10,12 +10,12 @@ import { STAT_KEYS, statsOf } from '#shared/helpers/stats.js';
  */
 
 const heroOf = player =>
-  [...(player?.fighters ?? []), ...(player?.lost ?? [])].find(
-    fighter => fighter.type === 'hero',
-  ) ?? null;
+  [...(player?.fighters ?? []), ...(player?.lost ?? [])].find(fighter => fighter.type === 'hero') ??
+  null;
 
 /** Павший герой с отметкой о выбывании: `outSeq`, `diedRound`, `diedBy`. */
-const fallenHeroOf = player => (player?.lost ?? []).find(fighter => fighter.type === 'hero') ?? null;
+const fallenHeroOf = player =>
+  (player?.lost ?? []).find(fighter => fighter.type === 'hero') ?? null;
 
 /**
  * Кто ушёл из партии последним: самый поздний номер выбывания среди павших бойцов и сдавшихся мест.
@@ -37,6 +37,26 @@ export const lastOutPlayerId = partyState => {
 
 const seatOf = player => (Number.isInteger(Number(player?.order)) ? Number(player.order) : null);
 
+/**
+ * Места партии: **1 — победитель, дальше по выбыванию** (кто выбыл позже, тот выше). Порядок хода
+ * (`player.order`) — это очередь за столом, а не итог, поэтому по нему места не ставятся: у победителя
+ * он мог быть третьим, и «Ева победила, но она третья» — ошибка (замечание владельца). Пока партия
+ * идёт (живых больше одного), мест нет вовсе: там показывается порядок хода.
+ */
+const placesOf = (players, { finished, winner }) => {
+  if (!finished) return new Map();
+
+  const winnerId = winner == null ? players.find(entry => entry.alive)?.playerId : String(winner);
+  const rest = players
+    .filter(entry => String(entry.playerId) !== String(winnerId))
+    .sort((left, right) => (Number(right.outSeq) || 0) - (Number(left.outSeq) || 0));
+
+  const places = new Map();
+  if (winnerId != null) places.set(String(winnerId), 1);
+  rest.forEach((entry, index) => places.set(String(entry.playerId), index + 2));
+  return places;
+};
+
 const playerResults = (partyState, player) => {
   const hero = heroOf(player);
   const fallen = fallenHeroOf(player);
@@ -47,6 +67,8 @@ const playerResults = (partyState, player) => {
   return {
     playerId: String(player.id),
     seat: seatOf(player),
+    // место в итоге партии (1 — победитель): считается сводкой `matchResults`, здесь пусто
+    place: null,
     control: String(player.control ?? 'human'),
     team: player.team ?? null,
     name: player.name ?? null,
@@ -73,9 +95,15 @@ const playerResults = (partyState, player) => {
 export const matchResults = partyState => {
   const players = (partyState?.players ?? []).map(player => playerResults(partyState, player));
   const alive = players.filter(entry => entry.alive);
+  const finished = alive.length <= 1;
+  const winner = partyState?.winner == null ? null : String(partyState.winner);
+  // место в партии считает сводка, а не игрок: оно зависит от всех выбывших
+  const places = placesOf(players, { finished, winner });
+  for (const entry of players) entry.place = places.get(String(entry.playerId)) ?? null;
+
   return {
-    finished: alive.length <= 1,
-    winner: partyState?.winner == null ? null : String(partyState.winner),
+    finished,
+    winner,
     round: Number(partyState?.round) || 1,
     turn: Number(partyState?.turn?.index) || 0,
     players,

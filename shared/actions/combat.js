@@ -1,6 +1,6 @@
 import { SET_CARDS } from '#shared/actions/cards.js';
 import { SET_HEALTH } from '#shared/actions/health.js';
-import { effectiveAttackRange } from '#shared/constants/statuses.js';
+import { effectiveAttackRange, statusCardValueDelta } from '#shared/constants/statuses.js';
 import {
   findCardInZone,
   findFighter,
@@ -31,6 +31,17 @@ import {
 import { addStat } from '#shared/helpers/stats.js';
 
 const playerIdOf = (partyState, action) => action.playerId ?? partyState.turn?.playerId;
+
+/**
+ * Значение выложенной карты с поправкой на статусы бойца: «Ослепление» отнимает 1, ниже 0 не опускаем.
+ * Поправка входит в число карты один раз, до эффектов боя, — свойства вида «атака этой карты равна 6»
+ * ставят число целиком и её не получают.
+ */
+const fighterCardValue = (partyState, fighterId, card) => {
+  const fighter = fighterId == null ? null : findFighter(partyState, fighterId)?.fighter;
+  const delta = fighter == null ? 0 : statusCardValueDelta(fighter);
+  return Math.max(0, cardValue(card) + delta);
+};
 
 /** Объявление атаки: карта из руки уходит в закрытую (в сброс попадёт при закрытии боя). */
 const openCombat = (partyState, action) => {
@@ -71,7 +82,7 @@ const openCombat = (partyState, action) => {
     targetFighterId: null,
     attackCard: card,
     defenseCard: null,
-    attackValue: cardValue(card),
+    attackValue: fighterCardValue(partyState, attackerFighterId, card),
     // «замена защиты»: защитник обязан выложить другую карту (ставит op replaceDefense)
     defenseRequired: false,
     defenseReplaced: false,
@@ -113,6 +124,8 @@ const pickCombatAttacker = (partyState, action) => {
   }
 
   combat.attackerFighterId = chosen.fighterId;
+  // карту могли объявить до выбора атакующего (их было несколько): число пересобираем под него
+  combat.attackValue = fighterCardValue(partyState, combat.attackerFighterId, combat.attackCard);
   return chooseTargetOrDefense(partyState, combat);
 };
 
@@ -187,7 +200,8 @@ const setDefense = (partyState, action) => {
 
     takeCardFromZone(defender.hand, action.cardId);
     combat.defenseCard = card;
-    combat.defenseValue = cardValue(card);
+    combat.defenseValue = fighterCardValue(partyState, combat.targetFighterId, card);
+    combat.defendedWithCard = true;
     combat.defendedWithCard = true;
   }
 

@@ -253,6 +253,48 @@ describe('политики: выбор действия', () => {
     expect(weightOf(options, isDeck)).toBeGreaterThan(weightOf(options, isCard('atk_0')));
   });
 
+  it('пустая рука при живой колоде — только добор: пас оставил бы бота без защиты', () => {
+    const state = attackReady();
+    player(state, '0').hand.cards = [];
+
+    // добор — единственное действие, которое возвращает карту (он же объявляет перемещение)
+    const options = actionsFor(state, '0', { policy: 'random' });
+    expect(options).toHaveLength(1);
+    expect(isDeck(options[0].action)).toBe(true);
+
+    // с картой в руке правило молчит: выбор снова полный
+    const armed = attackReady();
+    player(armed, '0').hand.cards = [player(armed, '0').hand.cards[0]];
+    const full = actionsFor(armed, '0', { policy: 'random' });
+    expect(full.length).toBeGreaterThan(1);
+    expect(full.some(on => isDeck(on.action))).toBe(true);
+
+    // колода пуста — правило не подменяет вес: добор из пустой колоды решает движок (истощение), а не бот
+    const dry = attackReady();
+    player(dry, '0').hand.cards = [];
+    player(dry, '0').deck.cards = [];
+    const none = actionsFor(dry, '0', { policy: 'random' });
+    expect(none.length).toBe(1);
+    expect(isDeck(none[0].action)).toBe(true);
+  });
+
+  it('последняя карта не уходит на последнее действие: добор возвращает карту в руку', () => {
+    const state = attackReady();
+    state.turn.actionsLeft = 1;
+    player(state, '0').hand.cards = [player(state, '0').hand.cards[0]];
+
+    const options = actionsFor(state, '0', { policy: 'greedy' });
+
+    // карта придержана (вес 0 — поиск её не выберет), добор остаётся
+    expect(weightOf(options, isCard('atk_0'))).toBe(0);
+    expect(weightOf(options, isDeck)).toBeGreaterThan(0);
+
+    // пока действий больше одного, правило молчит: карту можно сыграть и добрать после
+    const early = attackReady();
+    player(early, '0').hand.cards = [player(early, '0').hand.cards[0]];
+    expect(weightOf(actionsFor(early, '0', { policy: 'greedy' }), isCard('atk_0'))).toBeGreaterThan(0);
+  });
+
   it('вес траты падает с ростом бонуса: сильные карты берегутся', () => {
     const weights = weightsFor('greedy', { hand: 3, canDraw: true });
 
@@ -418,6 +460,15 @@ describe('политики: выбор действия', () => {
     );
     expect(movementWeight(cards, { kind: 'closer', affinity: true })).toBe(
       movementWeight(cards, { kind: 'closer' }),
+    );
+    // встать на свою стихию — не топтание: у паков на ней играют карты, поэтому «шаг в никуда» на свою
+    // клетку стоит как удержание своей (`hold`), а не ноль (m00354)
+    expect(movementWeight(greedy, { kind: 'idle', affinity: true })).toBeGreaterThan(
+      movementWeight(greedy, { kind: 'idle' }),
+    );
+    expect(movementWeight(greedy, { kind: 'idle', affinity: true })).toBeCloseTo(
+      greedy.hold + greedy.terrain,
+      5,
     );
   });
 
@@ -961,8 +1012,9 @@ describe('отмены по остатку чужой колоды (п. 6)', () 
 
 /**
  * Правило «последнего духа» (`.docs/bot-strategies.md`, Ифрит): умение платит жизнью духа за лишнее
- * действие, но пока жив хоть один дух, работают ступени пака («Пепельная стая», «Зов пепла» на 6).
- * Клик по последнему духу поэтому дешевле, чем по одному из трёх.
+ * действие, но пока жив хоть один дух, «Пепельная стая» бьёт на 4/3 вместо 3/3. Клик по последнему духу
+ * поэтому дешевле, чем по одному из трёх. «Зов пепла» в правиле больше не участвует: он стоит 6 на
+ * пепелище, то есть награждает как раз смерть последнего духа.
  */
 describe('жертва последнего духа', () => {
   const lineMap = {

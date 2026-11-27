@@ -3,7 +3,8 @@ import { runConditions } from '#shared/facts/run.js';
 import { fighterMatchesCard } from '#shared/helpers/cards.js';
 import { resolveVars } from '#shared/helpers/vars.js';
 import { bonusOutcomes, expectedBonus, expectedRuleShare } from './counting.js';
-import { cellDistances } from './actionFeatures.js';
+import { blockedDistances, cellDistances } from './actionFeatures.js';
+import { cardById } from './pool.js';
 import { gene } from './policy.js';
 
 /**
@@ -23,6 +24,20 @@ const count = value => Math.max(1, num(value) || 1);
 
 /** Цена карты, ушедшей из сброса **обратно в колоду**: это не сброс топлива, а потеря ресурса. */
 const MOVE_BACK_COST = 1.5;
+
+/**
+ * Надбавка к цене Ослепления за каждого «продолжателя» в руке (потолок — 2): у Евы «Смертельный кусь»,
+ * «Пирожочек с начинкой» и «Внезапный огурец» бьют по ослеплённому, и статус без этой связки — половина
+ * карты. Так слепота считается началом связки, а не наградой за чужую ошибку (m01226).
+ */
+const BLIND_SETUP = 1;
+
+/**
+ * Цена «значения карт на 1 меньше» у ослеплённого (m02401): статус удешевляет каждый его бой на единицу,
+ * а за раунд статуса боёв бывает полтора-два. Берём 1 на цель — это отдельный от дальности выигрыш,
+ * который раньше не считался вовсе.
+ */
+const BLIND_VALUE = 1;
 
 /**
  * Изменение здоровья из действия: движок принимает и `delta` (знак в числе), и `damage` (урон
@@ -74,6 +89,8 @@ export const handContext = (state, playerId) => {
   return {
     hand: size(mine),
     limit: limitOf(mine),
+    // карты руки по id: цена статуса считается не только по цели, но и по связке в руке (Ева, m01226)
+    handIds: (mine?.hand?.cards ?? []).map(card => String(card?.id ?? '')),
     // запас защит: рука + колода (`policy.js: stockFactor`, ген `stock`)
     defenses: defenses(mine),
     deckDefenses: deckDefenses(mine),
@@ -94,6 +111,8 @@ export const handContext = (state, playerId) => {
         mine: String(player.id) === key,
         type: String(fighter.type ?? ''),
         range: Number(fighter.attackRange) || 1,
+        // шаг нужен цене заморозки: заморозка отнимает именно его (и телепорт) до конца хода цели
+        move: Number(fighter.move) || 0,
         hp: Number(fighter.currentHp) || 0,
         position: fighter.currentPosition == null ? null : String(fighter.currentPosition),
       })),
@@ -102,6 +121,22 @@ export const handContext = (state, playerId) => {
     lives: (mine?.items ?? []).filter(
       item => String(item.group ?? item.id) === 'life' && String(item.state) === 'active',
     ).length,
+    // числа открытой битвы с моей стороны: «обнулить чужое значение» стоит снятого урона, а не константы
+    ...combatNumbersOf(state, key),
+  };
+};
+
+/** Числа открытой битвы глазами игрока: `{ combatTheirs, combatMine }`, вне боя — нули. */
+const combatNumbersOf = (state, key) => {
+  const combat = state?.combat ?? null;
+  if (combat == null) return { combatTheirs: 0, combatMine: 0 };
+  const mineAttacks = String(combat.attackerPlayerId) === String(key);
+  const mineDefends = String(combat.defenderPlayerId) === String(key);
+  if (!mineAttacks && !mineDefends) return { combatTheirs: 0, combatMine: 0 };
+
+  return {
+    combatTheirs: Number(mineAttacks ? combat.defenseValue : combat.attackValue) || 0,
+    combatMine: Number(mineAttacks ? combat.attackValue : combat.defenseValue) || 0,
   };
 };
 
@@ -141,13 +176,18 @@ const combatSide = fact => {
   return side == null ? null : String(side);
 };
 
-/** Сторона переменной правила: `FIGHTERS { side: 'self', var: 'heroes' }` → `heroes: self`. */
+/** Роли стороны: сторона переменной читается и из `of: 'opponent'`, и из переменной, из которой взят `of`. */
 const varSides = rule => {
   const sides = {};
   const collect = list => {
     for (const fact of list ?? []) {
       if (fact?.var == null) continue;
-      const side = fact.params?.side ?? combatSide(fact);
+      // явная `side` важнее; `of: 'opponent'` — это роль; `of: '$enemy'` — та же сторона, что у `$enemy`
+      // (`FIGHTERS { of: '$enemy', type: 'hero' }`: бойцы того же чужого игрока)
+      let side = fact.params?.side ?? combatSide(fact);
+      const of = String(fact.params?.of ?? '');
+      if (side == null && SIDE_ROLES.includes(of)) side = of;
+      if (side == null && of.startsWith('$') && sides[of.slice(1)] != null) side = sides[of.slice(1)];
       if (side != null) sides[String(fact.var)] = String(side);
     }
   };
@@ -180,6 +220,77 @@ const sideOf = (action, sides) => {
     if (name && sides[name]) return sides[name];
   }
   return 'self';
+};
+
+/** Карты руки игрока по id: связки статуса считаются по ним, а не по размеру руки. */
+const handIdsOf = (state, playerId) =>
+  (
+    (state?.players ?? []).find(player => String(player.id) === String(playerId))?.hand?.cards ?? []
+  ).map(card => String(card?.id ?? ''));
+
+/**
+ * Факты правила вместе с альтернативами `any` (`[{ COMBAT }, { FIGHTERS status }]` — так «Пирожочек с
+ * начинкой» включает исход «цель под Ослеплением» наравне с победой).
+ */
+const ruleFacts = rule => [...(rule?.when ?? []), ...(rule?.any ?? []).flat()];
+
+/** Сколько карт в руке включаются по ослеплённому бойцу (`FIGHTERS { status: 'blinded' }`). */
+const blindFollowUps = handIds =>
+  (handIds ?? []).filter(id =>
+    (cardById(id)?.rules ?? []).some(rule =>
+      ruleFacts(rule).some(
+        fact => String(fact?.fact) === 'FIGHTERS' && String(fact?.params?.status ?? '') === 'blinded',
+      ),
+    ),
+  ).length;
+
+/** Ходит ли карта сквозь чужих (`SET_MOVEMENT { throughEnemies }` — «Тыгыдык», «Пепельный ветер»). */
+const walksThroughEnemies = card =>
+  (card?.rules ?? []).some(rule =>
+    (rule?.then ?? []).some(action => action?.throughEnemies === true),
+  );
+
+/**
+ * Сколько шагов срезает проход сквозь чужих: путь к **чужому герою**, если тела считать стеной, минус
+ * свободный путь до него. Цель — герой, а не ближайшее тело: сквозь строй идут, чтобы дотянуться до
+ * героя, а не до заслона. Ноль — стены нет, и «через строй» не даёт ничего сверх обычного шага
+ * (m01451: стена из духов Ифрита обходится именно так).
+ */
+const passWall = (state, playerId) => {
+  const players = state?.players ?? [];
+  const mine = players.find(player => String(player?.id) === String(playerId));
+  const hero = (mine?.fighters ?? []).find(
+    fighter => String(fighter?.type) === 'hero' && Number(fighter?.currentHp) > 0,
+  );
+  if (hero?.currentPosition == null) return 0;
+
+  const foes = players
+    .filter(player => String(player?.id) !== String(playerId))
+    .flatMap(player => player?.fighters ?? [])
+    .filter(fighter => fighter?.currentPosition != null && Number(fighter?.currentHp) > 0);
+  // цель — чужой герой; если героев не осталось (партия заканчивается), берём любое тело
+  const targets = foes.filter(fighter => String(fighter?.type) === 'hero');
+  const pool = targets.length > 0 ? targets : foes;
+  if (pool.length === 0) return 0;
+
+  const free = cellDistances(state, hero.currentPosition);
+  let goal = null;
+  for (const foe of pool) {
+    const cell = String(foe.currentPosition);
+    const distance = free.get(cell);
+    if (!Number.isFinite(distance)) continue;
+    if (goal == null || distance < goal.distance) goal = { cell, distance };
+  }
+  if (goal == null) return 0;
+
+  // стена считается только из чужих тел: свои проходимы всегда (`canPassThroughTeammates`)
+  const through = blockedDistances(state, hero.currentPosition, {
+    viewerId: playerId,
+    goal: goal.cell,
+  });
+  const blocked = through.get(goal.cell);
+  if (!Number.isFinite(blocked)) return 0;
+  return Math.min(3, Math.max(0, blocked - goal.distance));
 };
 
 /**
@@ -259,10 +370,25 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     // правка боя: «значение карты становится N» и отмена свойств противника
     case 'SET_COMBAT': {
       if (action.op === 'cancelEffects') return { value: 3 };
+      // защитник выбрасывает выложенную карту и обязан ответить **другой** защитой или гибридом; нет
+      // второй — его защита 0. Цена падает с размером его руки: из двух карт одна уже сыграна в бой
+      if (action.op === 'replaceDefense') {
+        const hand = Math.max(0, Number(context?.rivalHand) || 0);
+        return { value: hand <= 2 ? 3 : 1.5 };
+      }
       if (action.op === 'value') {
         const delta = num(resolved.delta);
         if (delta) return { value: 0.5 * Math.abs(delta) };
         const to = num(resolved.to);
+        // обнуление чужой карты — это снятый урон: пока бой открыт, оба числа известны, и свойство
+        // стоит тем дороже, чем крупнее удар; без чисел — прежняя оценка 2
+        if (isOpponent(side) && to === 0) {
+          const prevented = Math.max(
+            0,
+            Math.min(7, Number(context?.combatTheirs ?? 0) - Number(context?.combatMine ?? 0)),
+          );
+          return { value: Math.max(2, 0.5 * prevented) };
+        }
         // своему бойцу число поднимают, чужому — обнуляют: второе ценнее
         return isOpponent(side) ? { value: 2 } : { value: 0.5 * Math.max(0, to) };
       }
@@ -278,7 +404,11 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
       let value = 1.5;
       // каждый шаг сверх первого дешевле первого: дальний манёвр — это свобода, а не второй ход
       if (budget > 1) value += 0.25 * (budget - 1);
-      if (action.throughEnemies === true) value += 0.5;
+      // проход сквозь чужих срезает стену на пути: цена растёт с её толщиной, а не стоит всегда полкарты
+      if (action.throughEnemies === true) {
+        const wall = Math.max(0, Number(context?.wall) || 0);
+        value += (0.5 + wall) * Math.max(0, Number(gene('passwall', 1)) || 0);
+      }
       // урон чужому бойцу и лечение себе — по шкале `SET_HEALTH`, но вполовину: урон на проходе
       // не гарантирован (врагов на маршруте может и не быть), а маршрут оценке неизвестен
       value += 1 * Math.max(0, num(action.damageOnPass));
@@ -295,7 +425,15 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     case 'SET_FIGHTER_CELL':
     case 'SWAP_FIGHTERS':
       return { value: 1 };
-    case 'SET_HAND_LIMIT':
+    // лимит руки — не мелкая польза: под него уходит то, что враг может держать. Снежная королева роняет
+    // чужой лимит до 5 при 5+ осколках (`server/content/heroes/snow-queen/index.js`), а цена — сколько
+    // карт он обязан сбросить сверх нового лимита (m02201)
+    case 'SET_HAND_LIMIT': {
+      const limit = num(action.value);
+      const rivalHand = num(context?.rivalHand);
+      if (!(limit > 0) || !(rivalHand > limit)) return { value: 0.5 };
+      return { value: Math.min(3, 1.5 * (rivalHand - limit)) };
+    }
     case 'SET_REVEAL':
     case 'RECALL_PLAYED_CARD':
       return { value: 0.5 };
@@ -303,7 +441,6 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     // «Ослепление» режет дальность до 1: по дальнику это снятие его преимущества, по ближнику — мелочь
     case 'SET_STATUS': {
       const status = String(action.status ?? '');
-      if (status !== 'blinded') return { value: status === 'frozen' ? 1.5 : 0.5 };
 
       const ids = [resolved.fighterIds ?? resolved.fighters ?? action.fighterIds]
         .flat(3)
@@ -311,14 +448,33 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
         .filter(Boolean);
       const board = context?.board ?? [];
       const targets = ids.length > 0 ? board.filter(entry => ids.includes(entry.id)) : [];
-      if (targets.length === 0) return { value: 0.5 };
 
-      // дальность выше 1 — у цели есть что терять: 2 на единицу преимущества, но не больше 2 с цели
+      // заморозка отнимает шаг и телепорт до конца хода цели, поэтому цена — по тому, что она теряет:
+      // герой с шагом 3 теряет больше, чем тело с шагом 1 (m02201). Без цели — «примерно герой»
+      if (status === 'frozen') {
+        if (targets.length === 0) return { value: 2 };
+        const frozen = targets.reduce(
+          (total, entry) =>
+            total + (entry.type === 'hero' ? Math.min(3, 1 + 0.5 * Math.max(2, entry.move)) : 1),
+          0,
+        );
+        return { value: frozen };
+      }
+      if (status !== 'blinded') return { value: 0.5 };
+
+      // слепота — ещё и вход в связку: под неё в руке может лежать карта, которая без статуса слабее.
+      // Считается и без цели: обещание карты цели ещё не знает, а связка в руке уже известна
+      const setup = Math.min(2, BLIND_SETUP * blindFollowUps(context?.handIds));
+      if (targets.length === 0) return { value: 0.5 + setup };
+
+      // дальность выше 1 — у цели есть что терять: 2 на единицу преимущества, но не больше 2 с цели.
+      // Плюс «−1 к значению карт» (m02401): каждый бой с ослеплённым идёт в её пользу на единицу, а боёв
+      // за раунд статуса бывает полтора-два — берём 1 на цель
       const lost = targets.reduce(
         (total, entry) => total + Math.min(2, Math.max(0, entry.range - 1)),
         0,
       );
-      return { value: Math.max(0.5, lost + 0.3 * targets.length) };
+      return { value: Math.max(0.5, lost + BLIND_VALUE * targets.length) + setup };
     }
 
     // окно выбора само по себе ничего не даёт: его исход считает правило момента `picked`
@@ -537,6 +693,20 @@ const conditionsFor = (
   let usable = true;
   let pending = false;
   const ownCard = rule?.card ?? null;
+  // в дуэли соперник один: его рука видна по размеру, поэтому `$enemy`, который связывал факт
+  // `COMBAT { player: 'opponent' }`, разрешается и без объявленного боя
+  const rivals = (state?.players ?? []).filter(player => String(player.id) !== String(playerId));
+  // уже связанные переменные подставляются в **параметры** следующих фактов: `HAND { of: '$enemy' }`
+  // движок сам не разворачивает, поэтому без подстановки условие на чужую руку не срабатывало никогда
+  const bindRefs = fact => {
+    const params = fact?.params ?? {};
+    const resolved = {};
+    for (const [key, value] of Object.entries(params)) {
+      const name = typeof value === 'string' && value.startsWith('$') ? value.slice(1) : null;
+      resolved[key] = name != null && bound[name] != null ? bound[name] : value;
+    }
+    return { ...fact, params: resolved };
+  };
   const strip = list => {
     const kept = [];
     for (const fact of list ?? []) {
@@ -566,10 +736,23 @@ const conditionsFor = (
         continue;
       }
       if (String(fact?.fact) !== 'COMBAT') {
-        kept.push(fact);
+        kept.push(bindRefs(fact));
         continue;
       }
       const params = fact.params ?? {};
+      // `COMBAT { player: 'opponent' }, var: 'enemy'` — это не свойство боя, а **чья рука**: в дуэли
+      // соперник один, и его рука видна по размеру. Без этой подстановки факт вырезался (боя ещё нет),
+      // переменная терялась, и условия на чужую руку не срабатывали никогда — «Немой приговор» (рука ≤1 →
+      // 4 урона герою) и «Печать Маат» (рука ≥4 → сброс) стоили одинаково при руке 1 и 5
+      if (
+        fact.var != null &&
+        String(params.player ?? '') === 'opponent' &&
+        Object.keys(params).length === 1 &&
+        rivals.length === 1
+      ) {
+        bound[String(fact.var)] = String(rivals[0].id);
+        continue;
+      }
       // скрытые числа боя: усиление карты и наличие у неё свойств. Читать их вправе только вскрытый бой
       // (границы те же, что у проекции: `reveal | resolve | close`), иначе решает оценка по остатку колоды
       const revealed = ['reveal', 'resolve', 'close'].includes(String(state?.combat?.stage));
@@ -789,7 +972,14 @@ const movementStatusWorth = (action, state, playerId, card) => {
     value += status === 'frozen' ? 1.5 : 0.3 + Math.min(2, Math.max(0, range - 1));
   }
 
-  return Math.min(2, value);
+  // «Тыгыдык» — тот же вход в связку, что и точечная слепота: продолжение лежит в руке
+  if (status === 'blinded') {
+    value += Math.min(2, BLIND_SETUP * blindFollowUps(handIdsOf(state, playerId)));
+  }
+
+  // потолок растёт с числом пройденных: «ослепить троих одним проходом» — три чужих хода, а не один.
+  // Прежние 2 уравнивали одного дальника и всю свиту (m01226)
+  return Math.min(2 * Math.max(1, foes.length), value);
 };
 
 /**
@@ -890,7 +1080,12 @@ export const effectWorth = (card, state, playerId, { target = null, context = nu
   const cardRules = card?.rules ?? [];
   // контекст считается на решение и передаётся снаружи (`bot/play/decide.js`): зовётся это на каждую
   // карту каждого перечисления, а обход игроков в поиске недешёв
-  const economy = context ?? handContext(state, playerId);
+  let economy = context ?? handContext(state, playerId);
+  // толщина стены нужна только карте, которая сквозь неё ходит: остальным лишний обход не платим
+  if (economy?.wall == null && walksThroughEnemies(card)) {
+    const wall = passWall(state, playerId);
+    if (wall > 0) economy = { ...economy, wall };
+  }
   let value = 0;
   let cost = 0;
   let fires = 0;

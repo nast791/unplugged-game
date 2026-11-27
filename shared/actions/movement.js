@@ -190,7 +190,8 @@ const canExtendMovement = (partyState, playerId) => bonusCardIds(partyState, pla
  * params: { op: 'open', playerId?, budget?, fighters?, optional?, throughEnemies?, damageOnPass?,
  *           healOnPass?, statusOnPass?, terrainOnStep?, source?, playedCard? }
  * `statusOnPass` — статус всем бойцам противника, чьи клетки боец прошёл за это перемещение:
- * `{ status: 'blinded', until: 'ownerTurnEnd' }` (Ева, «Тыгыдык в три ночи»). Телепорт — не шаг,
+ * `{ status: 'blinded', until: 'sourceTurnEnd' }` (Ева, «Тыгыдык в три ночи»: Ослепление висит целый
+ * раунд — до конца следующего хода того, кто его наложил). Телепорт — не шаг,
  * статусов не ставит; один боец получает статус не больше одного раза за окно движения.
  */
 const openMovement = (partyState, action) => {
@@ -366,10 +367,16 @@ const stepMovement = (partyState, action) => {
       state = addTemporaryTerrain(state, action.cellId, movement.terrainOnStep, playerId);
     }
 
-    return damagePassedFighters(state, movement, playerId, route, damage, {
-      heal,
-      moverId: fighterId,
-    });
+    // шаги кончились и подсвеченных клеток больше нет — эффект закрывается сам (см. ниже)
+    return closeExhaustedMovement(
+      damagePassedFighters(state, movement, playerId, route, damage, {
+        heal,
+        moverId: fighterId,
+      }),
+      movement,
+      playerId,
+      fighterId,
+    );
   }
 
   const route =
@@ -396,12 +403,34 @@ const stepMovement = (partyState, action) => {
   if (route) move.route = route;
   movement.moves.push(move);
 
-  if (!route?.length) return state;
+  if (!route?.length) return closeExhaustedMovement(state, movement, playerId, fighterId);
 
-  return damagePassedFighters(state, movement, playerId, route, damage, {
-    heal,
-    moverId: fighterId,
-  });
+  return closeExhaustedMovement(
+    damagePassedFighters(state, movement, playerId, route, damage, {
+      heal,
+      moverId: fighterId,
+    }),
+    movement,
+    playerId,
+    fighterId,
+  );
+};
+
+/**
+ * Эффект «веди бойца, пока есть куда» (Ева, «Тыгыдык в три ночи»): когда шаги кончились и подсвеченных
+ * клеток не осталось, действие закрывается само — иначе игрок видит пустое поле и должен ещё раз
+ * нажать «Закончить эффект» (просьба владельца). Обычное перемещение хода так не закрывается: там
+ * игрок заканчивает действие сам. С занятой клетки уйти обязаны, поэтому такой случай не закрываем.
+ */
+const closeExhaustedMovement = (partyState, movement, playerId, fighterId) => {
+  if (movement?.source == null) return partyState;
+  if (movementOnOccupiedCell(partyState, playerId)) return partyState;
+
+  const movers = (movement.fighters?.length ? movement.fighters : [fighterId]).map(String);
+  const canMove = movers.some(id => movementDestinations(partyState, playerId, id).length > 0);
+  if (canMove) return partyState;
+
+  return closeMovement(partyState, { op: 'close', playerId });
 };
 
 /** Усиление перемещения: карта из руки в сброс, её bonus — всему действию, один раз. */

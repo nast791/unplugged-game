@@ -157,6 +157,13 @@ describe('phase choose', () => {
 
     const ui = uiOf(choose, state, '0');
     expect(ui.highlightedFighterIds).toEqual(['beta']);
+    // окно необязательное (`required: false`): подсказка говорит, что выбирать не обязательно
+    expect(resolvePhaseHint(choose.hints, state, '0')).toBe(
+      'Выберите цель среди подсвеченных бойцов — или закончите эффект без выбора',
+    );
+
+    // обязательное окно — без хвоста про отказ
+    state.targeting.required = true;
     expect(resolvePhaseHint(choose.hints, state, '0')).toBe(
       'Выберите цель среди подсвеченных бойцов',
     );

@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, watch } from 'vue';
+import { soleHumanPlayerId } from '#shared/helpers/combat.js';
 import { LIMITS, TIMEOUTS } from '#shared/constants/tuning.js';
 import { ANIMATION_DURATIONS } from '~/constants/animation.js';
 import { useGameView } from '~/composables/game/useGameView.js';
@@ -101,12 +102,17 @@ export const battleSidesOf = pending => {
 };
 
 /**
- * В битве играет живой человек — закрывает её он. Компьютер `UI_CLOSE_BATTLE` в таком бою не шлёт:
- * иначе окно с итогом пропадало само, не давая прочитать карты и свойства, а счётчик действий
- * обнулялся у игрока за спиной (просьба владельца).
- * Место компьютера в проекции подписано `control: 'ai'` — по нему и отличаем.
+ * Бой закрывает живой человек — компьютер `UI_CLOSE_BATTLE` в таком бою не шлёт: иначе окно с итогом
+ * пропадало само, не давая прочитать карты и свойства, а счётчик действий обнулялся у игрока за спиной
+ * (просьба владельца). Место компьютера в проекции подписано `control: 'ai'` — по нему и отличаем.
+ *
+ * В партии «один человек против ботов» человек закрывает и бой двух компьютеров: ждать его «Закрыть»
+ * честнее, чем показывать окно, которое снимет таймер бота (просьба владельца, m-п.2).
  */
-export const battleHasHumanSide = (pending, players = []) => {
+export const battleClosesByHuman = (pending, players = []) => {
+  if (pending == null) return false;
+  if (soleHumanPlayerId(players) != null) return true;
+
   const seats = battleSidesOf(pending);
   if (seats.length === 0) return false;
 
@@ -169,11 +175,12 @@ export const useGameAi = () => {
         hostState.value,
         async move => {
           await waitForBattleResult();
-          // Бой закрывает компьютер — но только там, где людей в нём нет: сначала даём дочитать окно,
-          // потом жмём «Закрыть». Бой с живым игроком ждёт его самого (просьба владельца): компьютер
-          // просто ждёт, пока окно закроют, и дальше считает ход из свежего состояния
+          // Бой закрывает компьютер — но только там, где людей нет: сначала даём дочитать окно,
+          // потом жмём «Закрыть». Бой с живым игроком (и любой бой в партии «один человек против
+          // ботов») ждёт его самого: компьютер просто ждёт, пока окно закроют, и дальше считает ход
+          // из свежего состояния (просьба владельца)
           if (String(move.action?.type) === 'UI_CLOSE_BATTLE') {
-            if (battleHasHumanSide(hostState.value?.awaitingBattleClose, view.value?.players)) {
+            if (battleClosesByHuman(hostState.value?.awaitingBattleClose, view.value?.players)) {
               await waitForBattleClose(hostState);
             } else {
               const left = battleReadLeft(battleShownAt);

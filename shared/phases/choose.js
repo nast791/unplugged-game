@@ -239,9 +239,16 @@ const pickTarget = (partyState, playerId, pick) => {
   return closePickedWindow(state, playerId);
 };
 
-/** Закрыть окно, чья отметка уже разыграна: правила `picked`, закрытие окна, освобождение слота карты. */
+/**
+ * Закрыть окно, чья отметка уже разыграна: правила `picked`, закрытие окна, освобождение слота карты.
+ *
+ * Правило `picked` может открыть **следующее** окно того же свойства (двухшаговый выбор: боец, потом
+ * клетка). Тогда закрывать нечего: окно уже заменено новым, и `picked` старого не должен его снести —
+ * сравниваем ссылку на окно, которое закрывали, а не просто наличие `targeting`.
+ */
 const closePickedWindow = (partyState, playerId) => {
-  const source = partyState.targeting?.source ?? null;
+  const window = partyState.targeting ?? null;
+  const source = window?.source ?? null;
   const skill = findPlayer(partyState, playerId)?.skill;
   const bySkill = source != null && skill != null && String(source) === String(skill.id);
 
@@ -249,7 +256,7 @@ const closePickedWindow = (partyState, playerId) => {
     ? runSkillMoment(partyState, playerId, 'picked')
     : runEffectMoment(partyState, 'picked');
 
-  state = SET_TARGETING(state, { op: 'close', playerId });
+  if (state.targeting === window) state = SET_TARGETING(state, { op: 'close', playerId });
   if (!state.targeting && !state.movement) state.effect = null;
 
   return state;
@@ -309,6 +316,9 @@ export default {
           cells: partyState.targeting?.kind === 'cells',
           count: windowCount(partyState.targeting),
           picked: windowPicked(partyState.targeting).length,
+          // необязательное окно («можете …») говорит об этом словами: иначе «выберите» читается
+          // как приказ, и игрок тратит карту или жизнь против своей воли
+          required: partyState.targeting?.required === true,
         }),
     },
     chooseAction: {

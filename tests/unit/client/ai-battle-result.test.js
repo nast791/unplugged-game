@@ -28,7 +28,7 @@ vi.mock('~/composables/game/useGameView.js', async () => {
 import { runAction } from '#shared/publicApi.js';
 import { battleResultShown } from '~/composables/game/useBattleView.js';
 import {
-  battleHasHumanSide,
+  battleClosesByHuman,
   useGameAi,
   waitForBattleClose,
   waitForBattleResult,
@@ -92,6 +92,9 @@ describe('компьютер ждёт итог битвы', () => {
 /**
  * Бой, в котором играет живой человек, компьютер не закрывает (просьба владельца): раньше он жал
  * `UI_CLOSE_BATTLE` за ним, окно с итогом пропадало само, и прочитать карты было нельзя.
+ *
+ * В партии «один человек против ботов» человек закрывает и бой двух компьютеров — иначе такое окно
+ * снимал бы таймер бота, и игрок ждал бы чужого клика (замечание владельца, m00010 п.2).
  */
 describe('бой с человеком закрывает человек', () => {
   const pending = { playerId: 'a', attackerPlayerId: 'a', defenderPlayerId: 'b' };
@@ -101,16 +104,34 @@ describe('бой с человеком закрывает человек', () =>
   ];
 
   it('человеческая сторона отличается от компьютерной, а место без признака — человеческое', () => {
-    expect(battleHasHumanSide(pending, players)).toBe(true);
+    expect(battleClosesByHuman(pending, players)).toBe(true);
     expect(
-      battleHasHumanSide(pending, [
+      battleClosesByHuman(pending, [
         { id: 'a', control: 'ai' },
         { id: 'b', control: 'ai' },
       ]),
     ).toBe(false);
-    expect(battleHasHumanSide(pending, [{ id: 'a' }, { id: 'b', control: 'ai' }])).toBe(true);
+    expect(battleClosesByHuman(pending, [{ id: 'a' }, { id: 'b', control: 'ai' }])).toBe(true);
     // бой не ждёт закрытия — стороне неоткуда взяться
-    expect(battleHasHumanSide(null, players)).toBe(false);
+    expect(battleClosesByHuman(null, players)).toBe(false);
+  });
+
+  it('единственный живой игрок закрывает и бой двух компьютеров', () => {
+    const bots = [
+      { id: 'a', control: 'ai' },
+      { id: 'b', control: 'ai' },
+      { id: 'me', control: 'human' },
+    ];
+    expect(battleClosesByHuman(pending, bots)).toBe(true);
+    // в hotseat двух людей чужой бой закрывает компьютер своим таймером
+    expect(
+      battleClosesByHuman(pending, [
+        { id: 'a', control: 'ai' },
+        { id: 'b', control: 'ai' },
+        { id: 'me', control: 'human' },
+        { id: 'two', control: 'human' },
+      ]),
+    ).toBe(false);
   });
 
   it('пока человек не закрыл бой, ожидание не кончается', async () => {

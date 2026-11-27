@@ -1,5 +1,5 @@
 import { bfsDistance } from '#shared/helpers/board.js';
-import { effectiveAttackRange, hasStatus } from '#shared/constants/statuses.js';
+import { blockingStatus, effectiveAttackRange, hasStatus } from '#shared/constants/statuses.js';
 import { findFighter, findPlayer, isTeamFormat, playerByRole } from '#shared/helpers/base.js';
 import {
   cellTerrain,
@@ -123,6 +123,16 @@ export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
       }
       // «заморожен» — статус бойца (ставит `SET_STATUS`, снимает конец хода по сроку статуса)
       if (params.frozen != null && hasStatus(fighter, 'frozen') !== params.frozen) {
+        continue;
+      }
+      // «здоровья не больше N» — порог по остатку (`hpMax: 6`): так читается условие «если у героя
+      // 6 или меньше здоровья» (карта Евы «Я вижу дно!»)
+      if (params.hpMax != null && (Number(fighter.currentHp) || 0) > Number(params.hpMax)) {
+        continue;
+      }
+      // «его можно перенести» — запрет даёт реестр статусов (`blockingStatus(fighter, 'teleport')`):
+      // заморозка закрывает и шаг, и перенос, а будущий статус «только не двигаться» перенос разрешит
+      if (params.canTeleport === true && blockingStatus(fighter, 'teleport') != null) {
         continue;
       }
       // «стоит ли на нём статус X» — любой статус из реестра (`status: 'blinded'`): так читается

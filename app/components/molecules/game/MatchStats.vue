@@ -1,39 +1,44 @@
 <template>
-  <ATabs v-model="active" :items="items" class="w-full">
+  <ATabs v-model="active" :items="items" class="min-h-0 w-full">
     <template v-for="entry in shown" :key="entry.playerId" #[entry.playerId]>
-      <ul class="flex flex-col gap-6" :data-stats-hero="entry.playerId">
-        <li v-for="line in linesOf(entry)" :key="line.key" class="text-15 leading-1.25">
-          {{ line.text }}
-        </li>
-      </ul>
+      <AScroll class="min-h-0" :class="CONTENT_SCROLL">
+        <ul class="flex flex-col gap-6 py-2" :data-stats-hero="entry.playerId">
+          <li v-for="line in linesOf(entry)" :key="line.key" class="text-15 leading-[1.25]">
+            {{ line.text }}
+          </li>
+        </ul>
+      </AScroll>
     </template>
 
     <template v-if="withTotal" #total>
-      <ul class="flex flex-col gap-8" data-stats-total>
-        <li
-          v-for="entry in props.results.players"
-          :key="entry.playerId"
-          class="flex flex-col gap-2"
-          :data-stats-seat="entry.playerId"
-        >
-          <span class="flex items-baseline justify-between gap-8">
-            <span class="text-16 font-semibold">{{ heroNameOf(entry) }}</span>
-            <span class="text-13 text-dim">{{ HINTS.results.seat({ seat: entry.seat }) }}</span>
-          </span>
+      <AScroll class="min-h-0" :class="CONTENT_SCROLL">
+        <ul class="flex flex-col gap-8 py-2" data-stats-total>
+          <li
+            v-for="entry in totalEntries"
+            :key="entry.playerId"
+            class="flex flex-col gap-2"
+            :data-stats-seat="entry.playerId"
+          >
+            <span class="flex items-baseline justify-between gap-8">
+              <span class="text-16 font-semibold">{{ heroNameOf(entry) }}</span>
+              <span class="text-13 text-dim">{{ HINTS.results.seat({ seat: placeOf(entry) }) }}</span>
+            </span>
 
-          <span class="text-13 text-dim leading-1.25">{{ stateOf(entry) }}</span>
+            <span class="text-13 text-dim leading-[1.25]">{{ stateOf(entry) }}</span>
 
-          <span class="text-13 text-dim leading-1.25">
-            {{ healthOf(entry) }} · {{ damageOf(entry) }} · {{ combatsOf(entry) }}
-          </span>
-        </li>
-      </ul>
+            <span class="text-13 text-dim leading-[1.25]">
+              {{ damageOf(entry) }} · {{ combatsOf(entry) }}
+            </span>
+          </li>
+        </ul>
+      </AScroll>
     </template>
   </ATabs>
 </template>
 
 <script setup>
 import ATabs from '~/components/atoms/ATabs.vue';
+import AScroll from '~/components/atoms/AScroll.vue';
 import { HINTS } from '#shared/constants/hints.js';
 import { useHeroArt } from '~/composables/api/heroes.js';
 
@@ -53,8 +58,25 @@ const shown = computed(() =>
     .filter(Boolean),
 );
 
+/**
+ * Высота содержимого вкладки: не больше половины экрана, дальше — свой вертикальный скролл. Так окно
+ * не растягивает список, а длинная сводка остаётся читаемой (просьба владельца: «скролл на контенте
+ * каждого таба, если не влезает»).
+ */
+const CONTENT_SCROLL = 'max-h-[52dvh]';
+
 const heroNameOf = entry =>
   entry?.heroName ?? nameOf(entry?.heroId) ?? String(entry?.heroId ?? '—');
+
+/** Место в партии: 1 — победитель, дальше по выбыванию; в идущей партии — порядок хода. */
+const placeOf = entry => entry?.place ?? entry?.seat ?? null;
+
+/** Общая вкладка: первое место сверху, последнее снизу (замечание владельца). */
+const totalEntries = computed(() =>
+  [...(props.results?.players ?? [])].sort(
+    (left, right) => (placeOf(left) ?? 99) - (placeOf(right) ?? 99),
+  ),
+);
 
 const killerNameOf = entry => {
   if (entry?.diedBy == null) return null;

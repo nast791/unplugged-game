@@ -48,6 +48,7 @@
 | Возможности карт по типам | `.docs/card-capabilities.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
 | Оси героев для бота | `.docs/hero-bot-axes.md` |
+| Журнал работ по героям: замечания, правки бота, замеры | `.docs/hero-bot-work.md` |
 | Стратегии живых игроков: что из них умеет бот, что нет и почём | `.docs/bot-strategies.md` |
 | Справочники по референсам | `.docs/reference-heroes.md`, `.docs/reference-stats.md`, `.docs/reference-skills.md` |
 | Словарь терминов | `.docs/glossary.md` |
@@ -106,7 +107,7 @@ node bot/tools/hotseat.js --seed=18 --players=4          # разобрать о
 $env:UI_SEEDS='20'; node node_modules\vitest\vitest.mjs run tests/scenarios/hotseat-ui.test.js --pool=threads  # клиентский прогон того же стола: клики по подсветке, пустые экраны, кнопки-пустышки, падения панелей
 node tests/support/hotseat-browser.mjs --steps=60 --seed=5 --headful  # живой Chrome: канва, карты, кнопки, скриншоты в .workbuddy/browser/<сид>
 node node_modules\vitest\vitest.mjs run tests/unit/core/immutability.test.js --pool=threads
-pnpm test:matrix -- --games=200 --policy=search   # матрица матчапов и метрики по героям (живой бот)
+pnpm test:matrix -- --policy=search --workers=8   # матрица матчапов и метрики по героям (живой бот): 40 партий на пару = 800–1200 партий
 pnpm test:matrix -- --policy=net --policy-b=search --games=10 --workers=8  # две оценки листа (.docs/hero-balance.md §17)
 $env:SEARCH_TIME='400'; node bot/tools/matrix.js --games=40 --policy=search --workers=8  # замер баланса — только живьём (.docs/hero-balance.md §5)
 $env:SEARCH_TIME='400'; node bot/tools/stats.js --games=60 --workers=12 --policy=search  # разрез по героям + профиль героя: что влияет, что нет (`.docs/skills/bot-balance/SKILL.md`)

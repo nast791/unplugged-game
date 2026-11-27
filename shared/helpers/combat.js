@@ -209,6 +209,19 @@ export const isCombatParticipant = (partyState, playerId) => {
   );
 };
 
+/**
+ * Единственное живое место за столом, если остальные — компьютеры (партия «один человек против ботов»).
+ * Такой игрок закрывает **любой** итог боя, в том числе бой двух ботов: иначе окно закрывал бы таймер
+ * компьютера, и человек ждал бы чужого клика (просьба владельца).
+ */
+export const soleHumanPlayerId = (players = []) => {
+  const list = players ?? [];
+  const humans = list.filter(player => String(player?.control ?? 'human') !== 'ai');
+  const bots = list.filter(player => String(player?.control) === 'ai');
+  if (humans.length !== 1 || bots.length === 0) return null;
+  return String(humans[0].id);
+};
+
 /** Итог боя по числам карт: урон = атака − защита, победитель по урону. */
 export const combatOutcome = ({ attackValue = 0, defenseValue = 0 } = {}) => {
   const attack = Math.max(0, Number(attackValue) || 0);

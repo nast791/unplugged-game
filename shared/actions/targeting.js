@@ -117,8 +117,15 @@ const buildWindow = (partyState, action) => {
   };
 };
 
+/**
+ * Открыть окно. Второе окно поверх неотвеченного — ошибка (игрок ещё не выбрал в первом), а поверх
+ * **уже отвеченного** — замена: так работает двухшаговое свойство («выберите бойца — поместите его на
+ * клетку»): правило `picked` первого окна открывает второе, и игрок видит подсветку следующего шага
+ * вместо закрытого окна. Отвеченное окно опознаётся по отметке (`picked != null`).
+ */
 const openTargeting = (partyState, action) => {
-  if (partyState.targeting) {
+  const current = partyState.targeting;
+  if (current && current.picked == null) {
     throw new Error('SET_TARGETING: выбор цели уже открыт');
   }
 

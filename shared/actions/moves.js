@@ -2,7 +2,7 @@ import { SET_ACTIONS, SET_RESIGNED } from '#shared/actions/base.js';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
-import { isCombatParticipant } from '#shared/helpers/combat.js';
+import { isCombatParticipant, soleHumanPlayerId } from '#shared/helpers/combat.js';
 import { endGameIfFinished } from '#shared/helpers/turn.js';
 
 export const UI_OK = (partyState, action, phase) => {
@@ -22,6 +22,9 @@ export const UI_BACK = (partyState, action, phase) => {
 /**
  * Итог битвы закрывает сам игрок кнопкой «Закрыть»: пока окно открыто, действие не закончено
  * (`state.awaitingBattleClose`), поэтому ход не передаётся. Закрыть может участник битвы.
+ *
+ * В партии «один человек против ботов» закрывает и единственный живой игрок: бой двух компьютеров иначе
+ * держал бы окно своим таймером, а человек ждал бы чужого клика (просьба владельца).
  */
 export const UI_CLOSE_BATTLE = (partyState, action) => {
   const pending = partyState.awaitingBattleClose;
@@ -30,7 +33,8 @@ export const UI_CLOSE_BATTLE = (partyState, action) => {
   const allowed = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(
     String,
   );
-  if (!allowed.includes(String(action.playerId))) {
+  const sole = soleHumanPlayerId(partyState.players);
+  if (!allowed.includes(String(action.playerId)) && sole !== String(action.playerId)) {
     throw new Error('UI_CLOSE_BATTLE: итог битвы закрывает её участник');
   }
 

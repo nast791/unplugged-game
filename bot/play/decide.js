@@ -285,17 +285,38 @@ const sourceDefinition = (state, playerId, source) => {
 
 /**
  * Боец, которого переносит окно клеток (карта-телепорт, «Немой приговор»): правило `picked` пишет перенос
- * (`SET_FIGHTER_CELL`, `cellId: '$picked'`), оттуда и берём бойца вместе с владельцем — свой уход и
- * **выселение врага** оцениваются по-разному (`cellPlacementWeight` против `banishWeight`).
+ * (`SET_FIGHTER_CELL`), оттуда и берём бойца вместе с владельцем — свой уход и **выселение врага**
+ * оцениваются по-разному (`cellPlacementWeight` против `banishWeight`).
+ *
+ * Боец приходит тремя путями: id прямо в правиле, `$picked`/`$foe` (цель боя) и `$remembered.<ключ>`
+ * — двухшаговое свойство («Инвентаризация поверхностей» Евы: сначала выбрали бойца, потом клетку)
+ * кладёт выбор шага в память, и второй клик оценивается уже как перенос **этого** бойца.
  */
 const cellWindowFighter = (state, playerId, targeting) => {
   const card = sourceDefinition(state, playerId, targeting?.source);
   const step = (card?.rules ?? [])
     .filter(rule => rule.moment === 'picked')
     .flatMap(rule => rule.then ?? [])
-    .find(entry => entry.action === 'SET_FIGHTER_CELL' && String(entry.cellId ?? '') === '$picked');
+    .find(
+      entry =>
+        entry.action === 'SET_FIGHTER_CELL' &&
+        String(entry.cellId ?? '').startsWith('$') &&
+        // `$picked` — отметка этого окна, `$cell` — её имя в правиле двухшагового свойства
+        ['$picked', '$cell', '$cells'].includes(String(entry.cellId ?? '')),
+    );
   const wanted = String(step?.fighterId ?? '');
   if (wanted === '') return null;
+  // боец из памяти шага: `$remembered.foe.0` — первый отмеченный в предыдущем окне
+  if (wanted.startsWith('$remembered.')) {
+    const [key, ...path] = wanted.slice('$remembered.'.length).split('.');
+    let entry = state._remember?.[key] ?? null;
+    for (const part of path) {
+      if (entry == null) break;
+      entry = Array.isArray(entry) ? entry[Number(part)] : entry[part];
+    }
+    const remembered = Array.isArray(entry) ? entry[0] : entry;
+    return remembered == null ? null : fighterWithOwner(state, String(remembered));
+  }
   // боец из боя («Врата» ставит побеждённого на песок): карта ловит его переменной `$foe`, а сама цель
   // боя открыта публично (`combat`/`lastCombat.targetFighterId`)
   if (wanted.startsWith('$')) {
@@ -474,6 +495,28 @@ const defenseThreat = (state, playerId) => {
 const PLACE_GUARD = 10;
 const PLACE_FAR = 0.5;
 const PLACE_NEAR_STEPS = 2;
+/** Штраф за постановку тела вплотную к уже стоящему своему: область соперника снимет пачку за один ход. */
+const PLACE_CROWD = 4;
+
+/** Герой этого игрока: по нему политика берёт профиль пака (`bot/play/hero-profiles.js`). */
+const heroIdOfState = (state, playerId) => String(playerOf(state, playerId)?.heroId ?? '');
+
+/**
+ * Сколько **своих** бойцов стоит вплотную к клетке (соседняя клетка). Оценивается только для помощников:
+ * герой в пачке — редкость, а духи/гарпии гибнут от одной области все сразу, поэтому профиль героя
+ * платит за разнесение (`spread`, `bot/play/policy.js: CROWD_STEP`).
+ */
+const clusterAt = (state, playerId, cellId, selfId) => {
+  if (cellId == null) return 0;
+  return fightersOf(state, playerId).filter(
+    entry =>
+      String(entry.type) !== 'hero' &&
+      String(entry.id) !== String(selfId) &&
+      (Number(entry.currentHp) || 0) > 0 &&
+      entry.currentPosition != null &&
+      distanceBetween(state, entry.currentPosition, cellId) <= 1,
+  ).length;
+};
 
 export const placementWeight = (state, playerId, fighter, cellId, weights) => {
   const power = gene('place', weights?.place ?? 1);
@@ -488,10 +531,12 @@ export const placementWeight = (state, playerId, fighter, cellId, weights) => {
   // герой ставится движком на номерную клетку: перекрытие считаем только для остальных тел
   if (String(fighter.type) === 'hero') return 1;
 
-  return Math.max(
-    0.2,
-    1 + power * (PLACE_GUARD * placementGuardValue(state, playerId, cellId) - PLACE_FAR * far),
-  );
+  // пачку своих область соперника снимает целиком, поэтому второе тело рядом с первым — плохая клетка
+  const spread = Math.max(0, Number(weights?.spread) || 0);
+  const crowd = spread > 0 ? PLACE_CROWD * clusterAt(state, playerId, cellId, fighter.id) : 0;
+  const guard = PLACE_GUARD * placementGuardValue(state, playerId, cellId);
+
+  return Math.max(0.2, 1 + power * (guard - PLACE_FAR * far - crowd));
 };
 
 /** Действия на расстановке: поставить бойца на подсветку — и по весу клетки, — либо подтвердить. */ const placementActions =
@@ -599,10 +644,10 @@ const reachFrom = (state, playerId, cellId, range) =>
 const HERO_ALERT = 3;
 
 /**
- * Грозит ли что-то герою: 1 — чужой герой подошёл ближе `HERO_ALERT`, 0 — нет. Тело ставится в проход
- * только по этому сигналу: «блокировать» на пустой доске значит отказываться от боя и тянуть партию.
+ * Грозит ли что-то герою: 1 — чужой герой ближе `HERO_ALERT`, 0 — нет. Тело ставится в проход только
+ * по этому сигналу: «блокировать» на пустой доске значит отказываться от боя и тянуть партию.
  */
-const heroDanger = (state, playerId) => {
+const heroDanger = (state, playerId, limit = HERO_ALERT) => {
   const myHero = fightersOf(state, playerId).find(fighter => fighter.type === 'hero');
   if (myHero?.currentPosition == null) return 0;
   const nearest = enemiesOf(state, playerId)
@@ -613,7 +658,7 @@ const heroDanger = (state, playerId) => {
       Infinity,
     );
 
-  return nearest <= HERO_ALERT ? 1 : 0;
+  return nearest <= limit ? 1 : 0;
 };
 
 /**
@@ -659,6 +704,11 @@ const BODY_HARDY = 5;
  * равноценных вариантов на ход и он думает минутами (m02668).
  */
 const IDLE_GUARD_CELLS = 2;
+/**
+ * Сколько клеток **своей стихии** без смены дистанции предлагать бойцу. Это не топтание: у паков на своей
+ * земле играют карты, и без такого ведра шаг на лаву рядом с врагом не попадал в перечень вовсе.
+ */
+const IDLE_GROUND_CELLS = 2;
 
 /**
  * Счётчики отходов и «что уже достигнуто» по бойцу **за ход**: ключ — сам объект бойца (он живёт, пока
@@ -694,6 +744,28 @@ const escapeFactor = (fighter, weights, hp) => {
   return count <= ESCAPE_LIMIT ? 1 : ESCAPE_PENALTY ** (count - ESCAPE_LIMIT);
 };
 
+/**
+ * Есть ли в руке карта, которой нужен **неподвижный** герой. Условие пишут двумя способами:
+ * `FIGHTERS { movedThisTurn: false }` («Генеральный директор по ничегонеделанию» Евы) и
+ * `FIGHTERS { movedThisTurn: true, max: 0 }` («Кара стража», «Суд молчит», «Книга мёртвых» Анубиса).
+ * Пока такая карта в руке, шаг героя отнимает у неё силу, и профиль героя (`handstill`) делает шаг дешевле
+ * (m01226). Признак читается по правилам карты, а не по её id: другая колода с тем же условием получит
+ * то же поведение.
+ */
+const stillWanted = cards =>
+  (cards ?? []).some(card =>
+    (cardById(card?.id)?.rules ?? []).some(rule =>
+      [...(rule.when ?? []), ...(rule.any ?? []).flat()].some(
+        fact =>
+          String(fact?.fact) === 'FIGHTERS' &&
+          (fact?.params?.movedThisTurn === false ||
+            // `max` пишут и на уровне триггера, и внутри `params` (`runFacts` переносит первое во второе)
+            (fact?.params?.movedThisTurn === true &&
+              Number(fact?.params?.max ?? fact?.max) === 0)),
+      ),
+    ),
+  );
+
 const movementActions = (state, playerId, movement, weights, { afterCard = false } = {}) => {
   noteTurn(state);
   const options = [];
@@ -702,6 +774,16 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
   // (`.docs/bot-strategies.md` п. 2 «б»): пока там стоит моё тело, карты соперника «от стихии» не работают
   // так свободно, а само тело перекрывает ему выгодную клетку.
   const foeAffinity = foeAffinityOf(state, playerId);
+  // стихии, которые читают именно карты в руке: шаг «в никуда» на такую клетку предлагается, только пока
+  // такая карта есть (m00354) — иначе бот топтал лаву без карты и тратил на это ход
+  const handGround =
+    gene('handterrain', 1) > 0 ? new Set(handTerrains(playerCards(state, playerId))) : new Set();
+  // шаг героя против карты «не двигалась»: пока такая карта в руке, шаг дешевеет на `handstill`
+  // (профиль Евы) — мобильность 3 при дальности 1 даёт выбор, когда именно шагнуть (m01226)
+  const stillPower = stillWanted(playerCards(state, playerId))
+    ? Math.max(0, gene('handstill', Number(weights?.handstill) || 0))
+    : 0;
+  const stillFactor = Math.max(0, 1 - stillPower);
   // «Опасная дистанция» (п. 7) включается по часам партии: своя колода не тоньше чужой — спешить некуда, и
   // шаг в контакт без удара — потеря темпа; тоньше — наоборот, давить выгоднее, и штраф не нужен
   const clockOk = deckSize(state, playerId) >= rivalDeckSize(state, playerId);
@@ -720,6 +802,21 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
     // хрупкому телу (2–3 hp) стоять под чужими стволами незачем. Герой ведёт себя как раньше
     const body = String(fighter.type) !== 'hero';
     const fragile = body && (Number(fighter.currentHp) || 0) <= BODY_HARDY;
+    // «Тело — якорь для героя»: обмен местами у Дороти бесплатный и достаёт через всю карту, поэтому
+    // помощник, ушедший вперёд, ценен ещё и как **место, куда прыгнет герой** (m00944, профиль `anchor`).
+    // Признак дешёвый — сокращение дистанции до врага: полная цена клетки (`cellPlacementWeight`) звала
+    // BFS на каждом узле поиска и растягивала партию до минут.
+    const anchorPower = body ? Math.max(0, Number(weights?.anchor) || 0) : 0;
+    const anchorFrom =
+      anchorPower > 0
+        ? fightersOf(state, playerId).find(
+            entry => entry.type === 'hero' && entry.currentPosition != null,
+          )
+        : null;
+    const anchorHere =
+      anchorFrom == null
+        ? 0
+        : distanceToNearestEnemy(state, playerId, anchorFrom.currentPosition);
     // перекрытие считаем **приростом**: шаг в проход стоит премии, а перетаптывание между равными
     // клетками прохода — ничего (иначе помощник кружил по коридору весь ход)
     const guardHere = body ? guardValue(state, playerId, fighter.currentPosition) : 0;
@@ -728,7 +825,8 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
     const takenCells = occupiedCellIds(state, fighter.id);
     const standingOnTaken = takenCells.has(String(fighter.currentPosition));
     // тело встаёт в проход только когда герою что-то грозит и тратить бойцу нечего: иначе помощник
-    // перекрывает путь вместо боя, бой не начинается и партия тянется (m02668)
+    // перекрывает путь вместо боя, бой не начинается и партия тянется (m02668). Порог 5 проверен и отменён
+    // (m00354): партии становились длиннее на треть, победы не росли — турят все тела, а не только духи
     const guardWanted =
       body &&
       guardHere <= 0 &&
@@ -822,16 +920,25 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
         kind !== 'away' &&
         reachFrom(state, playerId, cell, range) === 0 &&
         threatenedBy(state, playerId, cell) > 0;
-      const weight = noProgress
+      // своя стихия под ногами: шаг на неё не сокращает дистанцию, но у паков на своей земле играют
+      // карты («Мстительный джинн» на лаве), поэтому такая клетка не считается топтанием
+      const ownGround = onAffinity(state, cell, affinity);
+      // пачка: сколько своих тел уже стоит вплотную к клетке (область соперника снимает их разом)
+      const crowd = body ? clusterAt(state, playerId, cell, fighter.id) : 0;
+      // увести тело туда, где герою было бы лучше, — это вложение в обмен: прыжок бесплатен
+      const anchor =
+        anchorFrom == null ? 0 : anchorPower * Math.max(0, anchorHere - distance);
+      let weight = noProgress
         ? 0
         : movementWeight(weights, {
             kind,
-            affinity: onAffinity(state, cell, affinity),
+            affinity: ownGround,
             guard: guardGain,
+            cluster: crowd,
             exposed: fragile ? exposureValue(state, playerId, cell) : 0,
             noAttack: contactNoAttack,
             // чужая стихия: встать туда, где играет соперник, и перекрыть ему выгодную клетку
-            foeTerrain: onAffinity(state, cell, foeAffinity) && !onAffinity(state, cell, affinity),
+            foeTerrain: onAffinity(state, cell, foeAffinity) && !ownGround,
             // перекрыть кратчайший путь чужого героя к моему дешёвому бойцу (п. 2 «б»)
             foeRoute: body ? routeBlockValue(state, playerId, cell) : 0,
             // закрыть выход из тупика чужому герою (п. 8) — шаг ценится приростом тесноты
@@ -844,6 +951,9 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
           }) *
           shrink *
           pursuit;
+
+      if (weight > 0 && !body) weight *= stillFactor;
+      if (weight > 0) weight += anchor;
       if (weight > 0) usefulStep = true;
       if (kind === 'away' && weight > 0) {
         // отход реально предложен — считаем его бойцу: следующий в этом же ходу будет стоить копейки
@@ -853,6 +963,7 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
       cells.push({
         kind,
         gain: guardGain,
+        ground: ownGround,
         weight,
         action: {
           type: 'PICK',
@@ -869,10 +980,28 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
       .filter(entry => entry.kind === 'idle' && entry.gain > 0)
       .sort((left, right) => right.weight - left.weight)
       .slice(0, IDLE_GUARD_CELLS);
+    // встать на свою стихию — отдельное ведро: перекрытия тут нет, но у паков на своей земле играют
+    // карты, и без этого шаг на лаву рядом с врагом (дистанция не меняется) не предлагался вообще.
+    // Только герой и только под карту в руке: без карты такой шаг — то же топтание, а лишние варианты
+    // стоили хода и времени планировщика (замер m00354)
+    const ground =
+      body || handGround.size === 0
+        ? []
+        : cells
+            .filter(
+              entry =>
+                entry.kind === 'idle' &&
+                !(entry.gain > 0) &&
+                entry.ground &&
+                terrainsOf(state, entry.action.id).some(terrain => handGround.has(terrain)),
+            )
+            .sort((left, right) => right.weight - left.weight)
+            .slice(0, IDLE_GROUND_CELLS);
     for (const entry of cells) {
       if (entry.kind !== 'idle') options.push({ weight: entry.weight, action: entry.action });
     }
     for (const entry of idle) options.push({ weight: entry.weight, action: entry.action });
+    for (const entry of ground) options.push({ weight: entry.weight, action: entry.action });
     // ход всё равно обязан быть: если кроме «топтания» движок ничего не подсветил, предлагаем лучшую из
     // этих клеток — иначе окно остаётся без вариантов и партия встаёт (на этом матрица дала deadlock)
     if (options.length === 0 && cells.length > 0) {
@@ -885,10 +1014,17 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
     if (awaySteps > 0) escapes.set(fighter, (escapes.get(fighter) ?? 0) + 1);
   }
 
-  // завершить перемещение можно всегда
+  // завершить перемещение можно всегда; держать место в пачке своих — плохо (область соперника снимает
+  // всех разом), поэтому штраф берём по худшему телу на поле
   if (runUi(state, playerId).controls?.ok?.enabled) {
+    const crowdedHere = Math.max(
+      0,
+      ...fightersOf(state, playerId)
+        .filter(entry => String(entry.type) !== 'hero' && entry.currentPosition != null)
+        .map(entry => clusterAt(state, playerId, entry.currentPosition, entry.id)),
+    );
     options.push({
-      weight: holdWeight(weights, { useful: usefulStep, good: holdHere }),
+      weight: holdWeight(weights, { useful: usefulStep, good: holdHere, cluster: crowdedHere }),
       action: { type: 'UI_OK' },
     });
   }
@@ -935,6 +1071,23 @@ export const PROPOSER_POLICY = 'trade';
 export const proposalPolicy = policy =>
   SEARCH_POLICIES.has(policy) || PLAN_POLICIES.has(policy) ? PROPOSER_POLICY : policy;
 
+/**
+ * Пустая рука при живой колоде: единственное действие, которое возвращает карту, — клик по колоде, а он же
+ * объявляет перемещение (`shared/phases/choose.js: startMovement`). Поэтому в такой ситуации пас и шаг
+ * не дают ничего, а добор даёт карту в руку — ту самую, которой бот закроется в чужой ход. Владелец
+ * видел, как бот показывает всем пустую руку при картах в колоде и получает гарантированный урон
+ * (m00010, п.5/7), поэтому здесь правило, а не вес: поиск иначе вправе предпочесть пас.
+ */
+const forcedDraw = (state, playerId, options) => {
+  const player = playerOf(state, playerId);
+  if (player == null) return null;
+  if (String(state?.turn?.playerId) !== String(playerId)) return null;
+  if ((player.hand?.cards?.length ?? 0) > 0) return null;
+  if ((player.deck?.cards?.length ?? 0) === 0) return null;
+  const draw = options.find(entry => entry.action?.type === 'PICK' && entry.action.kind === 'deck');
+  return draw == null ? null : [{ ...draw, weight: 1 }];
+};
+
 export const actionsFor = (
   state,
   playerId,
@@ -951,6 +1104,9 @@ export const actionsFor = (
     style,
     skipAllowed,
   });
+  // пустая рука при живой колоде — добор, а не пас (правило владельца, m00010 п.5/7)
+  const forced = forcedDraw(state, playerId, options);
+  if (forced != null) return forced;
   if (!searching) return options;
 
   // поиск перебирает только те действия, которые политика действительно предлагает: вес 0 значит
@@ -1055,8 +1211,8 @@ const enumerateActions = (
   { policy = 'random', style = 2, skipAllowed = false } = {},
 ) => {
   if (state.hook === 'gameStart') {
-    // на расстановке от ситуации нужен только стиль: веса клеток живут в `placementWeight`
-    return placementActions(state, playerId, weightsFor(policy, { style }));
+    // на расстановке от ситуации нужен только стиль и герой: веса и профиль живут в `placementWeight`
+    return placementActions(state, playerId, weightsFor(policy, { style, heroId: heroIdOfState(state, playerId) }));
   }
 
   // Итог битвы ждёт кнопки «Закрыть»: без неё действие не закончено и ход не передаётся — закрываем
@@ -1066,6 +1222,8 @@ const enumerateActions = (
 
   const situation = {
     style,
+    // чей это ход: профиль героя (`bot/play/hero-profiles.js`) накладывается на веса политики по нему
+    heroId: heroIdOfState(state, playerId),
     hand: playerCards(state, playerId).length,
     // лимит руки берётся у игрока: умение его понижает (у Снежной королевы до 5), а добор сверх лимита
     // в конце хода уходит в сброс — это та же сожжённая карта колоды (`drawWeight`, ген `choke`)
@@ -1147,32 +1305,6 @@ const enumerateActions = (
    * «посмотрите две верхние карты колоды и возьмите одну» («Суд молчит» Анубиса) варианты — свои карты
    * из колоды, и там тоже решает ценность карты, а не порядок в списке.
    */
-  /**
-   * Вариант свойства, который **обнуляет значение чужой карты** («Подушка безопасности» Евы), в открытой
-   * битве стоит не константы, а снятого урона: урон = чужое значение минус своё, и пока бой открыт, оба
-   * числа известны. Без этой ветки вариант весил обещанные правила (2) в любой ситуации — и на 6 урона,
-   * и на 1, — то есть «беречь свойство под крупный удар» было невозможно посчитать.
-   */
-  const zeroesRivalValue = source =>
-    (source?.rules ?? []).some(rule =>
-      (rule.then ?? []).some(
-        step =>
-          step.action === 'SET_COMBAT' &&
-          step.op === 'value' &&
-          String(step.side ?? '') === 'opponent' &&
-          Number(step.to) === 0,
-      ),
-    );
-
-  const preventedDamage = source => {
-    const combat = state.combat;
-    if (combat == null || !zeroesRivalValue(source)) return 0;
-    const mineAttacks = String(combat.attackerPlayerId) === String(playerId);
-    const theirs = Number(mineAttacks ? combat.defenseValue : combat.attackValue) || 0;
-    const mineValue = Number(mineAttacks ? combat.attackValue : combat.defenseValue) || 0;
-    return Math.max(0, Math.min(7, theirs - mineValue));
-  };
-
   const optionPickWeight = (weights, choice) => {
     const source = state.targeting?.source ?? state.effect?.source ?? null;
     // экономика руки: вариант с добором при полной руке сжигает карту колоды, а не играет её
@@ -1180,19 +1312,16 @@ const enumerateActions = (
       optionWorth(sourceDefinition(state, playerId, source), choice?.optionId, economy),
       weights,
     );
-    // снятый урон идёт вполовину шкалы: числа боя крупнее, чем единица карты
-    const prevented = 0.5 * preventedDamage(sourceDefinition(state, playerId, source));
-    const scaled = base + prevented;
     const power = gene('foecard', Number(weights?.foecard) || 0);
-    if (!(power > 0) || choice == null) return scaled;
-    if (choice.value == null && choice.bonus == null) return scaled;
+    if (!(power > 0) || choice == null) return base;
+    if (choice.value == null && choice.bonus == null) return base;
     const zone = String(choice.zone ?? '');
     const mine = String(choice.ownerId ?? '') === String(playerId);
     // чужая рука — выбить самую дорогую; своя колода — взять самую дорогую
-    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine)) return scaled;
+    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine)) return base;
     const worth = Math.max(0, Number(choice.value) || 0) + Math.max(0, Number(choice.bonus) || 0);
 
-    return scaled * (1 + power * Math.min(1, worth / 8));
+    return base * (1 + power * Math.min(1, worth / 8));
   };
 
   // окно вариантов свойства: свойства используем. Список вариантов берём из `ui.choices` (его отдаёт
@@ -1290,6 +1419,14 @@ const enumerateActions = (
     // Тото каждый ход наугад — на этом её винрейт падал до нуля (m02680)
     if (targeting.required !== true) {
       options.push({ weight: weights.pick, action: { type: 'UI_OK' } });
+    }
+    // «Пламя преисподней»: дух — плата за действие, и при двух духах один лишний — умение будет и
+    // следующим ходом, а ход без лишнего действия уже потерян (правило владельца, m00010 п.5). Пропуск
+    // остаётся при одном духе: он ещё тело на поле, а другого у Ифрита не появится.
+    if (spareSpirit(state, targeting)) {
+      for (const option of options) {
+        if (option.action.type === 'UI_OK') option.weight = 0;
+      }
     }
     return options;
   }
@@ -1531,11 +1668,51 @@ const enumerateActions = (
       action: { type: 'PICK', kind: 'deck' },
     });
   }
+  // Последняя карта не уходит на последнее действие, пока в колоде есть доборы: иначе ход кончается
+  // пустой рукой, которую видно всем, и любой чужой удар проходит без ответа (правило владельца,
+  // m00010 п.7). Добор того же действия даёт карту и объявляет перемещение — бот ничего не теряет,
+  // кроме удара этим ходом. Вес 0, а не множитель: веса политики тонут в оценке поиска (§43), а
+  // решение здесь должно быть правилом, а не настроением листа.
+  if (holdsLastCard(state, playerId, situation, cards)) {
+    for (const option of options) {
+      if (option.action.type === 'PICK' && option.action.kind === 'card') option.weight = 0;
+    }
+  }
   if (ui.controls?.ok?.visible && ui.controls.ok.enabled) {
     options.push({ weight: weights.pass, action: { type: 'UI_OK' } });
   }
 
   return options;
+};
+
+/**
+ * Последняя карта на последнем действии: рука опустеет, а рука на столе открыта — соперник увидит, что
+ * защиты нет. Пока в колоде есть доборы, карту придерживают: добор того же действия возвращает карту в
+ * руку и объявляет перемещение (правило владельца, m00010 п.7). Лимит руки учитывается: при полной руке
+ * добор всё равно уйдёт в сброс, и держать карту незачем.
+ */
+const holdsLastCard = (state, playerId, situation, cards) =>
+  state.combat == null &&
+  String(state.turn?.playerId) === String(playerId) &&
+  cards.length === 1 &&
+  Number(situation.actionsLeft) <= 1 &&
+  Number(situation.fuel) > 0 &&
+  Number(situation.hand) < Number(situation.handLimit);
+
+/**
+ * Запас пепла: два и больше живых духа в окне умения. Тогда отказ от платы — потерянный темп, а не
+ * осторожность: `sacrificeFactor` уже бережёт только последнего духа, но поиск всё равно перебивал
+ * предлагателя и оставлял духов на поле (m00010 п.5). Окно узнаётся по кандидатам: все они — свои
+ * бойцы группы `ash`, поэтому чужие окна правило не трогает.
+ */
+const spareSpirit = (state, targeting) => {
+  if (targeting?.kind !== 'fighters') return false;
+  const candidates = (targeting.candidates ?? []).filter(candidate => candidate.disabled !== true);
+  if (candidates.length < 2) return false;
+  return candidates.every(candidate => {
+    const found = fighterWithOwner(state, candidate.fighterId);
+    return found != null && String(found.fighter.group) === 'ash';
+  });
 };
 
 const playerCards = (state, playerId) =>
@@ -1599,11 +1776,29 @@ const permanentCard = card => card?.noReturn === true || cardById(card?.id)?.noR
 
 /**
  * **Последнего духа не жгут** (`.docs/bot-strategies.md`, Ифрит). Окно умения «Пламя преисподней» платит
- * жизнью духа за действие; пока жив **хоть один** дух, «Пепельная стая» объявляется, а «Плата пеплом» бьёт
- * на 6 — поэтому последний дух стоит дороже лишнего действия. Множитель к весу клика: 1 — обычный выбор,
- * меньше — жертва последнего. Окно узнаётся по правилу, а не по id умения: `picked` с уроном `$picked`.
+ * жизнью духа за действие; пока жив **хоть один** дух, «Пепельная стая» бьёт на 4/3 вместо 3/3 — за это
+ * последний дух стоит дороже лишнего действия. «Зов пепла» сюда не входит: он стоит 6 именно на пепелище,
+ * когда духов не осталось, поэтому карта в руке снимает защиту (см. `feedsOnEmpty`). Множитель к весу
+ * клика: 1 — обычный выбор, меньше — жертва последнего. Окно узнаётся по правилу, а не по id умения:
+ * `picked` с уроном `$picked`.
  */
 const LAST_SPIRIT_KEEP = 0.75;
+
+/**
+ * Карта включается на **пустой** группе: её правило проверяет `FIGHTERS { group, min: 0, max: 0 }` — так
+ * написан «Зов пепла» (6, когда все духи мертвы). Раньше такой карты не было, и защита последнего духа
+ * была безусловной; теперь, если она в руке, дух — топливо, а не охраняемый ресурс.
+ */
+const feedsOnEmpty = (card, group) =>
+  (cardById(card?.id)?.rules ?? []).some(rule =>
+    (rule.when ?? []).some(
+      fact =>
+        String(fact?.fact) === 'FIGHTERS' &&
+        String(fact.params?.group ?? '') === String(group) &&
+        Number(fact.params?.min) === 0 &&
+        Number(fact.params?.max) === 0,
+    ),
+  );
 
 const sacrificeFactor = (state, playerId, targeting, fighterId, weights) => {
   const power = gene('lastspirit', Number(weights?.lastspirit) || 0);
@@ -1631,6 +1826,8 @@ const sacrificeFactor = (state, playerId, targeting, fighterId, weights) => {
       (Number(fighter.currentHp) || 0) > 0 &&
       String(fighter.group ?? fighter.id) === kind,
   );
+  // на пепелище включается «Зов пепла»: последний дух оплачивает и действие, и карту — не бережём
+  if (same.length <= 1 && playerCards(state, playerId).some(card => feedsOnEmpty(card, kind))) return 1;
 
   return same.length <= 1 ? Math.max(0.1, 1 - LAST_SPIRIT_KEEP * Math.min(1, power)) : 1;
 };

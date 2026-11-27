@@ -659,8 +659,9 @@
 **Третий круг калибровки (решение владельца, m04079; числа — `.docs/hero-balance.md` §66).** Суд
 получил рычаг против своей слабости — чужой защиты:
 
-- «Врата Дуата» (5): Помилование обнуляет **карту оппонента** (`SET_COMBAT { op: 'value', side: 'opponent', to: 0 }`),
-  Наказание **отменяет её свойства** (`cancelEffects`) — числа карты остаются, тексты молчат;
+- «Врата Дуата» (5): Помилование **мгновенно** обнуляет базовое значение **карты оппонента**
+  (`SET_COMBAT { op: 'value', side: 'opponent', to: 0 }` в момент `immediately`, до её бонусов),
+  Наказание **мгновенно отменяет её свойства** (`cancelEffects`) — числа карты остаются, тексты молчат;
 - «Немой приговор» (6): базовое условие стало «1 карта или меньше» (`HAND { max: 1 }`) — приговор
   срабатывает чаще, Наказание бьёт бойца на 3;
 - «Книга мёртвых» (11) стал **сожжением улик**: стоя, урон в лицо, равный числу карт эффектов в сбросе
@@ -771,9 +772,10 @@ side: 'self', to: '$bonus' }` и следующим шагом того же п�
    **Движок:** базовое (после битвы) — `COMBAT { winner: 'self' }` + `COMBAT { select: 'opponent' },
 var: 'foe'` + `FIGHTERS { fighterIds: '$foe', frozen: false }, min: 1` + `CELLS { terrain: 'desert',
 free: true }, var: 'cells'` → `SET_TARGETING { kind: 'cells', candidates: '$cells', auto: true }` → в
-   `picked` `SET_FIGHTER_CELL { fighterId: '$foe', cellId: '$picked', teleport: true }`; Помилование —
-   `ITEMS active` + `max: '$mine'` → `SET_COMBAT { op: 'value', side: 'opponent', to: 0 }`; Наказание —
-   `ITEMS active` + `over: '$mine'` → `SET_COMBAT { op: 'cancelEffects', side: 'opponent' }`.
+   `picked` `SET_FIGHTER_CELL { fighterId: '$foe', cellId: '$picked', teleport: true }`; Помилование
+   (`immediately`) — `ITEMS active` + `max: '$mine'` → `SET_COMBAT { op: 'value', side: 'opponent', to: 0 }`;
+   Наказание (`immediately`) — `ITEMS active` + `over: '$mine'` → `SET_COMBAT { op: 'cancelEffects',
+   side: 'opponent' }`.
    **Есть:** отмена чужого текста — отдельная операция `cancelEffects`.
    **Приём:** принудительная постановка чужого бойца (телепорт), обнуление и отмена чужой карты.
 7. **Немой приговор** (гибрид 3/2, ×2, карта Анубиса, весы)

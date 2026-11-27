@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
-import { SET_TARGETING } from '#shared/actions/targeting.js';
 import { advanceCombat } from '#shared/cards/run.js';
 import { STATUSES } from '#shared/constants/statuses.js';
-import { runAction } from '#shared/core.js';
+import { runAction, runUi } from '#shared/core.js';
 import { runRules } from '#shared/rules/run.js';
 import { runSkillMoment } from '#shared/skills/run.js';
 import evaCards from '../../../server/content/heroes/eva/cards.js';
@@ -12,16 +11,16 @@ import eva from '../../../server/content/heroes/eva/index.js';
 import { createState, fighter, hand, player } from '../../fixtures/state.js';
 
 /**
- * Колода Евы: пороги по потраченным жизням, Ослепление и возврат в область гибели.
+ * Колода Евы: один жетон жизни, Ослепление на целый раунд, перенос чужого бойца и возврат по области.
  * Проверяем правила карт на собранном бое и на живом состоянии, а не «поле существует»:
- * каждая карта либо меняет числа боя, либо ставит статус, либо двигает карты.
+ * каждая карта либо меняет числа боя, либо ставит статус, либо двигает карты и бойцов.
  */
 
 const cardOf = id => evaCards.find(entry => entry.id === id);
 
 /**
  * Линия из пяти клеток: 8 и 9 — пустыня (её область), 10 — вода, 11 и 12 — лес.
- * Так проверяются и «в её области» (`eva_04`, `eva_10`), и «вне её области».
+ * Так проверяются и «в её области» (`eva_04`, `eva_13`), и «вне её области».
  */
 const lineMap = {
   id: 'eva-line',
@@ -43,16 +42,20 @@ const lineMap = {
 /**
  * Партия за Еву: она стоит на 9 (пустыня), боец противника — где скажут. Бой и его итог уже
  * записаны (`state.combat`, `state.lastCombat`): карты читают `COMBAT` и `lastCombat`.
+ * `tokenSpent` — жетон жизни уже потрачен (тогда `life` в состоянии `inactive`).
  */
 const evaState = ({
   evaCell = 9,
   betaCell = 8,
-  spent = 0,
-  lives = 9,
+  tokenSpent = false,
+  evaHp = 9,
   attackValue = 3,
   winner = 'attacker',
+  actionsLeft = 2,
 } = {}) => {
-  const state = createState({ map: lineMap });
+  const state = createState({ map: lineMap, turn: { playerId: '0', actionsLeft } });
+  // ход уже открыт: иначе `runAction` заново входит в хук `turn` и снимает моменты (окно, бой)
+  state._enteredHooks = { gameStart: true, turn: true };
   const me = player(state, '0');
   me.skill = structuredClone(eva.skill);
   me.fighters = [
@@ -61,28 +64,21 @@ const evaState = ({
       name: 'Ева (Евлентий)',
       type: 'hero',
       currentPosition: evaCell,
-      currentHp: 9,
+      currentHp: evaHp,
       startHp: 9,
       move: 3,
       attackRange: 1,
     }),
   ];
-  // две кучки, как в паке: `life` — активные жетоны (видимые), `life_spent` — потраченные
+  // один жетон жизни, как в паке: активен — возврат доступен, потрачен — погас
   me.items = [
-    ...Array.from({ length: lives }, (_, index) => ({
+    {
       ...structuredClone(eva.items[0]),
-      id: `life_${index + 1}`,
+      id: 'life_1',
       group: 'life',
-      copies: lives,
-      state: index < spent ? 'inactive' : 'active',
-    })),
-    ...Array.from({ length: lives }, (_, index) => ({
-      ...structuredClone(eva.items[1]),
-      id: `life_spent_${index + 1}`,
-      group: 'life_spent',
-      copies: lives,
-      state: index < spent ? 'active' : 'inactive',
-    })),
+      copies: 1,
+      state: tokenSpent ? 'inactive' : 'active',
+    },
   ];
   player(state, '1').fighters = [
     fighter({ id: 'beta', name: 'Beta', type: 'hero', currentPosition: betaCell, currentHp: 13 }),
@@ -122,23 +118,37 @@ const play = (state, id, moment) =>
 
 const combatValue = state => state.combat?.attackValue;
 
-/** Потраченные жетоны — это активные копии второй кучки. */
-const spentLives = state =>
-  player(state, '0').items.filter(item => item.group === 'life_spent' && item.state === 'active')
-    .length;
+/** Жетон жизни: `active` — возврат ещё доступен, `inactive` — потрачен. */
+const tokenState = state => player(state, '0').items.find(item => item.group === 'life')?.state;
 
-/** Активные жетоны — то, чем ещё можно платить. */
-const activeLives = state =>
-  player(state, '0').items.filter(item => item.group === 'life' && item.state === 'active').length;
+const attackDefends = (state, values = {}) =>
+  Object.assign(state.combat, {
+    attackerPlayerId: '1',
+    defenderPlayerId: '0',
+    attackerFighterId: 'beta',
+    targetFighterId: 'eva',
+    attackValue: values.attack ?? 6,
+    defenseValue: values.defense ?? 3,
+  });
 
 describe('колода Евы: состав', () => {
-  it('в начале партии один жетон уже неактивен: 8 активных, 1 потраченный', () => {
+  it('один жетон жизни, активен с начала партии', () => {
+    expect(eva.items).toHaveLength(1);
+    expect(eva.items[0]).toMatchObject({ id: 'life', count: 1, state: 'active' });
+    expect(eva.items[0].display).toBeUndefined();
+    expect(eva.items[0].hiddenStates).toBeUndefined();
+
     const state = evaState();
-    player(state, '0').skill = structuredClone(eva.skill);
+    expect(tokenState(state)).toBe('active');
+  });
+
+  it('умение не тратит жетон в начале партии: правила на gameStart нет', () => {
+    expect(eva.skill.rules.some(rule => rule.moment === 'gameStart')).toBe(false);
+
+    const state = evaState();
     runSkillMoment(state, '0', 'gameStart');
 
-    expect(activeLives(state)).toBe(8);
-    expect(spentLives(state)).toBe(1);
+    expect(tokenState(state)).toBe('active');
   });
 
   it('14 карт, ровно 30 копий, у каждой усиление 1–4 и одна четвёрка', () => {
@@ -162,40 +172,45 @@ describe('колода Евы: состав', () => {
   });
 });
 
-describe('пороги по потраченным жизням', () => {
-  it('«Я вижу дно!» — 7 при 4 потраченных, печатная четвёрка без них', () => {
-    const fresh = evaState({ attackValue: 4 });
-    play(fresh, 'eva_01', 'duringCombat');
-    expect(combatValue(fresh)).toBe(4);
+describe('пороги считают здоровье и жетон, а не число потраченных жизней', () => {
+  it('«Я вижу дно!» — 7 при 6 и меньше здоровья, печатная четвёрка выше', () => {
+    const healthy = evaState({ attackValue: 4, evaHp: 9 });
+    play(healthy, 'eva_01', 'duringCombat');
+    expect(combatValue(healthy)).toBe(4);
 
-    const spent = evaState({ attackValue: 4, spent: 4 });
-    play(spent, 'eva_01', 'duringCombat');
-    expect(combatValue(spent)).toBe(7);
+    const wounded = evaState({ attackValue: 4, evaHp: 7 });
+    play(wounded, 'eva_01', 'duringCombat');
+    expect(combatValue(wounded)).toBe(4);
+
+    const cornered = evaState({ attackValue: 4, evaHp: 6 });
+    play(cornered, 'eva_01', 'duringCombat');
+    expect(combatValue(cornered)).toBe(7);
   });
 
-  it('«Генеральный директор» даёт +2 со второго потраченного жетона', () => {
-    const one = evaState({ spent: 1 });
-    play(one, 'eva_07', 'duringCombat');
-    expect(combatValue(one)).toBe(3);
+  it('«Генеральный директор» даёт +2, только если Ева не шагала', () => {
+    const stayed = evaState();
+    play(stayed, 'eva_07', 'duringCombat');
+    expect(combatValue(stayed)).toBe(5);
 
-    const two = evaState({ spent: 2 });
-    play(two, 'eva_07', 'duringCombat');
-    expect(combatValue(two)).toBe(5);
+    const walked = evaState();
+    evaFighter(walked).movedThisTurn = true;
+    play(walked, 'eva_07', 'duringCombat');
+    expect(combatValue(walked)).toBe(3);
   });
 
-  it('«Мастер акупунктуры»: 1 урон в области Евы, 2 — с трёх потраченных', () => {
-    const low = evaState({ spent: 2 });
-    play(low, 'eva_04', 'afterCombat');
-    expect(beta(low).currentHp).toBe(12);
+  it('«Мастер акупунктуры»: 1 урон в области Евы, 2 — если жетон уже потрачен', () => {
+    const fresh = evaState();
+    play(fresh, 'eva_04', 'afterCombat');
+    expect(beta(fresh).currentHp).toBe(12);
 
-    const high = evaState({ spent: 3 });
-    play(high, 'eva_04', 'afterCombat');
-    expect(beta(high).currentHp).toBe(11);
+    const spent = evaState({ tokenSpent: true });
+    play(spent, 'eva_04', 'afterCombat');
+    expect(beta(spent).currentHp).toBe(11);
   });
 
   it('«Мастер акупунктуры» бьёт любого противника в её области, но не вне её', () => {
     // бета в той же пустыне — задет; второй враг в лесу — нет
-    const state = evaState({ spent: 3 });
+    const state = evaState({ tokenSpent: true });
     player(state, '1').fighters.push(
       fighter({ id: 'gamma', name: 'Gamma', type: 'assistant', currentPosition: 11, currentHp: 4 }),
     );
@@ -207,30 +222,34 @@ describe('пороги по потраченным жизням', () => {
   });
 });
 
-describe('Ослепление', () => {
-  it('«Шерсть в твоём чае» вешает статус до конца его следующего хода', () => {
+describe('Ослепление на целый раунд', () => {
+  it('«Шерсть в твоём чае» вешает статус до конца следующего хода Евы', () => {
     const state = evaState();
     play(state, 'eva_03', 'afterCombat');
 
-    expect(beta(state).statuses.blinded).toEqual({ until: 'ownerTurnEnd' });
+    expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
+    expect(beta(state).statuses.blinded.by).toBe('0');
   });
 
-  it('«Шерсть в твоём чае» платит жетоном и сбрасывает случайную карту', () => {
-    const state = evaState({ spent: 1 });
-    // вторая карта в чужой руке: сброс случайный, но одна карта уйти обязана
-    player(state, '1').hand.cards.push({
-      ...player(state, '1').hand.cards[0],
+  it('«Шерсть в твоём чае» сбрасывает карту только в первое действие хода', () => {
+    const first = evaState({ actionsLeft: 2 });
+    player(first, '1').hand.cards.push({
+      ...player(first, '1').hand.cards[0],
       instanceId: 'bdef_2',
     });
+    play(first, 'eva_03', 'afterCombat');
+    expect(hand(player(first, '1'))).toHaveLength(1);
 
-    play(state, 'eva_03', 'afterCombat');
-    expect(state.targeting?.kind).toBe('options');
-
-    state.targeting.picked = 'life';
-    play(state, 'eva_03', 'picked');
-
-    expect(spentLives(state)).toBe(2);
-    expect(hand(player(state, '1'))).toHaveLength(1);
+    // второе действие хода: карту уже объявляли раньше, свойства со сбросом нет
+    const second = evaState({ actionsLeft: 1 });
+    player(second, '1').hand.cards.push({
+      ...player(second, '1').hand.cards[0],
+      instanceId: 'bdef_2',
+    });
+    play(second, 'eva_03', 'afterCombat');
+    expect(hand(player(second, '1'))).toHaveLength(2);
+    // Ослепление при этом всё равно ложится: оно безусловное
+    expect(beta(second).statuses.blinded.until).toBe('sourceTurnEnd');
   });
 
   it('«Смертельный кусь» бьёт на 5, если цель ослеплена', () => {
@@ -239,19 +258,19 @@ describe('Ослепление', () => {
     expect(combatValue(plain)).toBe(3);
 
     const blinded = evaState();
-    beta(blinded).statuses = { blinded: { until: 'ownerTurnEnd' } };
+    beta(blinded).statuses = { blinded: { until: 'sourceTurnEnd', by: '0', atTurn: 1 } };
     play(blinded, 'eva_02', 'duringCombat');
     expect(combatValue(blinded)).toBe(5);
   });
 
-  it('ослепление ставится до конца хода владельца и режет его дальность', () => {
+  it('ослепление режет чужую дальность через реестр статусов', () => {
     const state = evaState();
     Object.assign(beta(state), { attackRange: 3 });
 
     play(state, 'eva_03', 'afterCombat');
 
     expect(beta(state).attackRange).toBe(3);
-    expect(beta(state).statuses.blinded.until).toBe('ownerTurnEnd');
+    expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
     expect(STATUSES.blinded.attackRange).toBe(1);
   });
 
@@ -269,8 +288,64 @@ describe('Ослепление', () => {
     state.targeting.picked = 'beta';
     play(state, 'eva_13', 'picked');
 
-    expect(beta(state).statuses.blinded.until).toBe('ownerTurnEnd');
+    expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
     expect(hand(player(state, '1'))).toHaveLength(1);
+  });
+
+  it('«Тыгыдык в три ночи» слепит всех, через кого прошла', () => {
+    const state = evaState({ evaCell: 8, betaCell: 9 });
+    play(state, 'eva_11', 'effect');
+
+    expect(state.movement?.statusOnPass).toEqual({
+      status: 'blinded',
+      until: 'sourceTurnEnd',
+    });
+    // проход сквозь врагов — пошаговый: шаг на соседнюю клетку, а не перенос в радиус (m02680)
+    expect(state.movement?.throughEnemies).toBe(true);
+    expect(state.movement?.stepwise).toBe(true);
+
+    SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId: 'eva', cellId: 9 });
+
+    expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
+  });
+
+  /**
+   * Замечание владельца: «нет подсветки клеток с врагами, не могу пройти через них». Подсветку строит
+   * движок: боец выбран — клетка чужого бойца обязана быть среди целей шага, иначе проход сквозь него
+   * кликнуть нечем.
+   */
+  it('«Тыгыдык»: после выбора Евы клетка врага подсвечена как цель шага', () => {
+    const state = evaState({ evaCell: 8, betaCell: 9 });
+    play(state, 'eva_11', 'effect');
+
+    const ui = runUi(state, '0', { selectedFighterId: 'eva' });
+
+    expect(ui.phase).toBe('movement');
+    expect(ui.selectFighters).toBe(true);
+    expect(ui.highlightedCellIds).toContain('9');
+    expect(ui.hint).toContain('сквозь бойцов противника');
+  });
+
+  /**
+   * Замечание владельца: «использовала все доступные шаги, а действие не закончилось — должно
+   * заканчиваться, если пойти уже некуда». Подсвеченных клеток нет — эффект закрывается сам.
+   */
+  it('«Тыгыдык»: шаги кончились — эффект закрывается сам', () => {
+    const done = evaState({ evaCell: 9, betaCell: 12 });
+    play(done, 'eva_11', 'effect');
+    done.movement.budget = 1;
+
+    SET_MOVEMENT(done, { op: 'step', playerId: '0', fighterId: 'eva', cellId: 10 });
+
+    expect(done.movement).toBe(null);
+
+    // пока шаги остались, эффект ждёт игрока: закрывать его раньше времени нельзя
+    const busy = evaState({ evaCell: 9, betaCell: 12 });
+    play(busy, 'eva_11', 'effect');
+
+    SET_MOVEMENT(busy, { op: 'step', playerId: '0', fighterId: 'eva', cellId: 10 });
+
+    expect(busy.movement).not.toBe(null);
   });
 });
 
@@ -346,42 +421,34 @@ describe('срыв темпа и отмена свойств', () => {
     expect(after.turn.actionsLeft).toBeGreaterThan(0);
   });
 
-  it('«Жидкий кот» за жетон отменяет свойства карты оппонента', () => {
-    const state = evaState({ spent: 1 });
-    // Ева защищается: отменяется карта атакующего
-    Object.assign(state.combat, {
-      attackerPlayerId: '1',
-      defenderPlayerId: '0',
-      attackerFighterId: 'beta',
-      targetFighterId: 'eva',
-    });
+  it('«Жидкий кот» отменяет свойства карты оппонента без условий', () => {
+    const one = evaState();
+    attackDefends(one);
+    play(one, 'eva_08', 'immediately');
+    expect(one.combat.cancelled.attacker).toBe(true);
 
-    play(state, 'eva_08', 'duringCombat');
-    expect(state.targeting?.kind).toBe('options');
-
-    state.targeting.picked = 'life';
-    play(state, 'eva_08', 'picked');
-
-    expect(state.combat.cancelled.attacker).toBe(true);
-    expect(spentLives(state)).toBe(2);
+    // и при двух чужих бойцах в области — тоже: условие снято, отмена безусловная
+    const two = evaState();
+    attackDefends(two);
+    player(two, '1').fighters.push(
+      fighter({ id: 'gamma', name: 'Gamma', type: 'assistant', currentPosition: 9, currentHp: 4 }),
+    );
+    play(two, 'eva_08', 'immediately');
+    expect(two.combat.cancelled.attacker).toBe(true);
   });
 
-  it('«Подушка безопасности»: +2 при узкой руке врага и обнуление его карты за жетон', () => {
-    const state = evaState({ spent: 1 });
-    state.combat.defenderPlayerId = '0';
-    state.combat.attackerPlayerId = '1';
-    state.combat.attackValue = 6;
-    state.combat.defenseValue = 3;
-    player(state, '1').hand.cards = player(state, '1').hand.cards.slice(0, 3);
+  it('«Подушка безопасности» обнуляет карту оппонента, если он бьёт с дальней дистанции', () => {
+    // Ева на 9, бета на 11 — дистанция 2, удар дальней
+    const far = evaState({ betaCell: 11 });
+    attackDefends(far);
+    play(far, 'eva_05', 'immediately');
+    expect(far.combat.attackValue).toBe(0);
 
-    play(state, 'eva_05', 'duringCombat');
-    expect(state.combat.defenseValue).toBe(5);
-
-    state.targeting.picked = 'life';
-    play(state, 'eva_05', 'picked');
-
-    expect(state.combat.attackValue).toBe(0);
-    expect(spentLives(state)).toBe(2);
+    // сосед бьёт вплотную — свойства нет, число оппонента как было
+    const close = evaState({ betaCell: 8 });
+    attackDefends(close);
+    play(close, 'eva_05', 'immediately');
+    expect(close.combat.attackValue).toBe(6);
   });
 });
 
@@ -413,7 +480,7 @@ describe('сбросы и доборы', () => {
 
   it('«Пирожочек с начинкой» работает и без победы, если цель ослеплена', () => {
     const state = evaState({ winner: 'defender' });
-    beta(state).statuses = { blinded: { until: 'ownerTurnEnd' } };
+    beta(state).statuses = { blinded: { until: 'sourceTurnEnd', by: '0', atTurn: 1 } };
 
     play(state, 'eva_09', 'afterCombat');
 
@@ -432,30 +499,109 @@ describe('сбросы и доборы', () => {
     expect(hand(player(state, '0'))).toHaveLength(5);
   });
 
-  it('«Инвентаризация поверхностей»: платно сброс у владельца выбранного бойца', () => {
-    const state = evaState({ spent: 1 });
-    player(state, '1').hand.cards = [
-      {
-        id: 'beta_def',
-        instanceId: 'beta_def_0',
-        title: 'BDef',
-        type: 'defense',
-        value: 3,
-        bonus: 1,
-        fighter: 'beta',
-      },
-    ];
+  /**
+   * Двухшаговое свойство: сначала боец противника (подсвечен), потом клетка рядом с Евой. Оба клика
+   * приходят **разными действиями**, поэтому проверяем живой путь: окно бойцов → окно клеток (замена
+   * отвеченного окна) → перенос. Память шага (`SET_REMEMBER`) переживает переход между окнами.
+   */
+  it('«Инвентаризация поверхностей» переносит выбранного бойца на клетку рядом с Евой', () => {
+    // два чужих бойца в радиусе — движок спрашивает, какого именно тянуть
+    const state = evaState({ evaCell: 9, betaCell: 11 });
+    state.combat = null;
+    player(state, '1').fighters.push(
+      fighter({ id: 'gamma', name: 'Gamma', type: 'assistant', currentPosition: 12, currentHp: 4 }),
+    );
+    player(state, '0').hand.cards.push({
+      ...structuredClone(cardOf('eva_12')),
+      instanceId: 'eva_12_1',
+      type: 'effect',
+    });
 
-    // «можете» — необязательное окно по бойцам: закрыл кнопкой — не заплатил
-    play(state, 'eva_12', 'effect');
-    expect(state.targeting?.kind).toBe('fighters');
-    expect(state.targeting.required).toBe(false);
+    const played = runAction(state, { type: 'PICK', kind: 'card', id: 'eva_12_1', playerId: '0' });
+    expect(played.targeting).toMatchObject({ kind: 'fighters', required: true, playerId: '0' });
+    expect(played.targeting.candidates.map(entry => entry.fighterId).sort()).toEqual([
+      'beta',
+      'gamma',
+    ]);
 
-    state.targeting.picked = 'beta';
-    play(state, 'eva_12', 'picked');
+    // первый шаг: выбран боец — окно меняется на клетки рядом с Евой (8 и 10 пусты)
+    const pickedFighter = runAction(played, {
+      type: 'PICK',
+      kind: 'fighter',
+      id: 'beta',
+      playerId: '0',
+    });
+    expect(pickedFighter.targeting).toMatchObject({ kind: 'cells', required: true });
+    expect(pickedFighter.targeting.candidates.map(entry => entry.cellId).sort()).toEqual([
+      '10',
+      '8',
+    ]);
 
-    expect(spentLives(state)).toBe(2);
-    expect(hand(player(state, '1'))).toHaveLength(0);
+    // второй шаг: клетка рядом с Евой; боец встаёт туда
+    const moved = runAction(pickedFighter, {
+      type: 'PICK',
+      kind: 'cell',
+      id: '10',
+      playerId: '0',
+    });
+    expect(String(beta(moved).currentPosition)).toBe('10');
+    expect(moved.targeting).toBeFalsy();
+  });
+
+  it('«Инвентаризация поверхностей» ставит бойца только на свободную клетку рядом с Евой', () => {
+    // 8 занята самим бетой, 10 свободна: выбирать можно только 10
+    const state = evaState({ evaCell: 9, betaCell: 8 });
+    state.combat = null;
+    player(state, '0').hand.cards.push({
+      ...structuredClone(cardOf('eva_12')),
+      instanceId: 'eva_12_1',
+      type: 'effect',
+    });
+
+    const played = runAction(state, { type: 'PICK', kind: 'card', id: 'eva_12_1', playerId: '0' });
+    expect(played.targeting).toMatchObject({ kind: 'fighters' });
+
+    const picked = runAction(played, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
+    expect(picked.targeting.candidates.map(entry => entry.cellId)).toEqual(['10']);
+
+    const moved = runAction(picked, { type: 'PICK', kind: 'cell', id: '10', playerId: '0' });
+    expect(String(beta(moved).currentPosition)).toBe('10');
+    // Ева остаётся на месте: переносили чужого бойца, не её
+    expect(String(evaFighter(moved).currentPosition)).toBe('9');
+  });
+
+  it('«Инвентаризация поверхностей» не трогает замороженного бойца', () => {
+    const state = evaState({ evaCell: 9, betaCell: 11 });
+    state.combat = null;
+    beta(state).statuses = { frozen: { until: 'turnEnd' } };
+    player(state, '0').hand.cards.push({
+      ...structuredClone(cardOf('eva_12')),
+      instanceId: 'eva_12_1',
+      type: 'effect',
+    });
+
+    const played = runAction(state, { type: 'PICK', kind: 'card', id: 'eva_12_1', playerId: '0' });
+
+    // свойство не срабатывает: выбирать некого, окно не открывается
+    expect(played.targeting).toBeFalsy();
+  });
+
+  it('«Инвентаризация поверхностей» не открывает окно, когда рядом с Евой нет места', () => {
+    // вокруг 9 занято: 8 — бета, 10 — второй враг
+    const state = evaState({ evaCell: 9, betaCell: 8 });
+    state.combat = null;
+    player(state, '1').fighters.push(
+      fighter({ id: 'gamma', name: 'Gamma', type: 'assistant', currentPosition: 10, currentHp: 4 }),
+    );
+    player(state, '0').hand.cards.push({
+      ...structuredClone(cardOf('eva_12')),
+      instanceId: 'eva_12_1',
+      type: 'effect',
+    });
+
+    const played = runAction(state, { type: 'PICK', kind: 'card', id: 'eva_12_1', playerId: '0' });
+
+    expect(played.targeting).toBeFalsy();
   });
 });
 
@@ -473,6 +619,42 @@ describe('движение Евы', () => {
     expect(String(evaFighter(state).currentPosition)).toBe('8');
   });
 
+  it('«Внезапный огурец» добавляет 2 урона ослеплённому бойцу из битвы', () => {
+    const state = evaState({ evaCell: 9, betaCell: 10 });
+    beta(state).statuses = { blinded: { until: 'sourceTurnEnd', by: 'eva', atTurn: 1 } };
+
+    play(state, 'eva_10', 'afterCombat');
+
+    // урон идёт своим правилом того же момента, перенос — окном клеток
+    expect(beta(state).currentHp).toBe(11);
+    expect(state.targeting?.kind).toBe('cells');
+  });
+
+  it('«Внезапный огурец» не бьёт, если боец из битвы не ослеплён', () => {
+    const state = evaState({ evaCell: 9, betaCell: 10 });
+
+    play(state, 'eva_10', 'afterCombat');
+
+    expect(beta(state).currentHp).toBe(13);
+  });
+
+  it('«Бригадир песчаного карьера» снимает с Евы все отрицательные статусы, положительные не трогает', () => {
+    const state = evaState();
+    // `blessing` в реестре нет: неизвестный тон не отрицательный, значит снятие его не касается
+    evaFighter(state).statuses = {
+      frozen: { until: 'turnEnd' },
+      blinded: { until: 'sourceTurnEnd', by: '1', atTurn: 3 },
+      blessing: { until: 'turnEnd' },
+    };
+    // прямое поле старого вида живёт отдельно от `statuses` и тоже должно сниматься
+    evaFighter(state).frozen = true;
+
+    play(state, 'eva_14', 'immediately');
+
+    expect(evaFighter(state).statuses).toEqual({ blessing: { until: 'turnEnd' } });
+    expect(evaFighter(state).frozen).toBeUndefined();
+  });
+
   it('«Бригадир песчаного карьера» меняет Еву и бойца противника местами', () => {
     const state = evaState({ evaCell: 9, betaCell: 8 });
     play(state, 'eva_14', 'afterCombat');
@@ -484,18 +666,28 @@ describe('движение Евы', () => {
     expect(String(evaFighter(state).currentPosition)).toBe('8');
     expect(String(beta(state).currentPosition)).toBe('9');
   });
+});
 
-  it('«Тыгыдык в три ночи» слепит всех, через кого прошла', () => {
-    const state = evaState({ evaCell: 8, betaCell: 9 });
-    play(state, 'eva_11', 'effect');
-
-    expect(state.movement?.statusOnPass).toEqual({
-      status: 'blinded',
-      until: 'ownerTurnEnd',
+describe('свойства окна', () => {
+  it('первое окно «Инвентаризации» подсвечивает бойцов, второе — клетки', () => {
+    // двое в радиусе: первое окно спрашивает бойца, второе — клетку рядом с Евой
+    const state = evaState({ evaCell: 9, betaCell: 11 });
+    state.combat = null;
+    player(state, '1').fighters.push(
+      fighter({ id: 'gamma', name: 'Gamma', type: 'assistant', currentPosition: 12, currentHp: 4 }),
+    );
+    player(state, '0').hand.cards.push({
+      ...structuredClone(cardOf('eva_12')),
+      instanceId: 'eva_12_1',
+      type: 'effect',
     });
 
-    SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId: 'eva', cellId: 9 });
+    const played = runAction(state, { type: 'PICK', kind: 'card', id: 'eva_12_1', playerId: '0' });
+    const firstUi = runUi(played, '0');
+    expect(firstUi.highlightedFighterIds.sort()).toEqual(['beta', 'gamma']);
 
-    expect(beta(state).statuses.blinded.until).toBe('ownerTurnEnd');
+    const picked = runAction(played, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
+    const secondUi = runUi(picked, '0');
+    expect(secondUi.highlightedCellIds.slice().sort()).toEqual(['10', '8']);
   });
 });

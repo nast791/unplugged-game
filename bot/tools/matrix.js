@@ -5,8 +5,10 @@
  * герою (винрейт, длина, урон, покрытие колоды, распределение действий): её переносят в
  * `.docs/hero-balance.md`, а не пересказывают.
  *
- * Запуск: `pnpm test:matrix`, быстрая проверка — `pnpm test:matrix -- --games=20`,
- * пара героев — `--heroes=anubis,ifrit`, другой набор сидов — `--from=500`,
+ * Запуск: `pnpm test:matrix` — по умолчанию 40 партий на пару, это 800 партий при пяти героях и 1200 при
+ * шести (правило владельца, m01831): поиск стоит ≈57 с процессорного времени на партию, поэтому серия
+ * 200 на пару — это 6000 партий и около 12 ч, так не меряем. Быстрая проверка — `--games=20`, пара
+ * героев — `--heroes=anubis,ifrit`, другой набор сидов — `--from=500`,
  * политики сторон — `--policy=greedy --policy-b=random` (так меряется «лестница»: насколько
  * осмысленная игра сильнее случайной; замер идёт в обе стороны, поэтому времени вдвое больше).
  */
@@ -52,7 +54,7 @@ const policyArg = (name, fallback) => {
   return value;
 };
 
-const games = numberArg('games', 200);
+const games = numberArg('games', 40);
 const from = numberArg('from', 1);
 const maxSteps = numberArg('max-steps', null);
 const workers = numberArg('workers', 1);
@@ -135,6 +137,25 @@ console.log(matrixTable(pairResults, heroes));
 console.log(`\n## Герои\n`);
 console.log(heroesTable(reports, heroes));
 console.log(`\n${totalsLine(reports)}`);
+
+/**
+ * Незавершённые партии (`stuck`): уложились ли они в лимит шагов. Прогон они не роняют — лимит
+ * свойство бота, — но их источником бывает и баг: поэтому в отчёт идут и сиды, а не только счёт.
+ * Винрейты считаются по дошедшим до конца, так что эти партии в средние не входят.
+ */
+const stuck = reports.filter(report => report.status === 'stuck');
+if (stuck.length > 0) {
+  const seeds = stuck
+    .slice(0, 12)
+    .map(report => `${report.matchup ?? '?'} сид ${report.seed}`)
+    .join(', ');
+  console.log(
+    `не завершились: ${stuck.length} из ${reports.length}` +
+      ` (${seeds}${stuck.length > 12 ? ', …' : ''})`,
+  );
+} else {
+  console.log(`не завершились: 0 из ${reports.length}`);
+}
 console.log(turnsLine(reports));
 console.log(seatLine(reports));
 if (policyB) {

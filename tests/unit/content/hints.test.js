@@ -76,6 +76,8 @@ const BRANCHES = {
     { fromEffect: false },
     { fromEffect: true, picked: true },
     { fromEffect: false, picked: true },
+    { fromEffect: true, picked: true, throughEnemies: true },
+    { fromEffect: true, picked: false, throughEnemies: true },
   ],
   'defense.effectOption': [
     { required: true },

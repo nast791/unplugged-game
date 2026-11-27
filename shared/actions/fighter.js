@@ -5,9 +5,10 @@ import { findNode } from '#shared/helpers/placement.js';
 /**
  * SET_FIGHTER_CELL — позиция бойца: поставить на клетку или снять с поля (cellId = null).
  * Один кирпич и для расстановки, и для шага: кто, куда и когда может — условия фазы.
- * params: { fighterId, cellId, start, teleport } — start: true пишет и startPosition (расстановка),
- * teleport: true — постановка без прохода (обмен местами, возврат, карта-телепорт): движением
- * не считается и `movedThisTurn` не ставит (правило владельца).
+ * params: { fighterId, cellId, start, teleport, ignoreForbids } — start: true пишет и startPosition
+ * (расстановка), teleport: true — постановка без прохода (обмен местами, возврат, карта-телепорт):
+ * движением не считается и `movedThisTurn` не ставит (правило владельца). ignoreForbids: true при
+ * teleport — обмен, на который не действуют запреты на телепортацию (умение Дороти).
  */
 export const SET_FIGHTER_CELL = (partyState, action = {}) => {
   // выбранная цель приходит из правила как `$picked`, а факт PICKED отдаёт список — берём первую клетку
@@ -27,9 +28,13 @@ export const SET_FIGHTER_CELL = (partyState, action = {}) => {
     throw new Error(`SET_FIGHTER_CELL: клетка "${cellId}" не найдена на карте`);
   }
 
-  // статус запрещает шаг и/или телепорт («заморожен» — оба): что именно, знает реестр статусов
+  // статус запрещает шаг и/или телепорт («заморожен» — оба): что именно, знает реестр статусов.
+  // ignoreForbids снимает запрет только у телепорта — так «Серебряные башмачки» Дороти меняют пару
+  // даже под заморозкой («на это умение не действуют никакие запреты на телепортацию»)
+  const ignoringTeleportBan = action.ignoreForbids === true && action.teleport === true;
   if (
     action.start !== true &&
+    !ignoringTeleportBan &&
     blockingStatus(fighter, action.teleport === true ? 'teleport' : 'move') != null
   ) {
     throw new Error(`SET_FIGHTER_CELL: боец "${fighterId}" заморожен`);

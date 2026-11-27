@@ -1,3 +1,4 @@
+import { STATUS_IDS } from '#shared/constants/statuses.js';
 import { findPlayer } from '#shared/helpers/base.js';
 import { fighterMatchesBinding } from '#shared/helpers/cards.js';
 import { findNode } from '#shared/helpers/placement.js';
@@ -50,8 +51,14 @@ export const REVIVE_FIGHTER = (partyState, action = {}) => {
   const wanted = action.hp == null ? startHp : Math.trunc(Number(action.hp));
   const hp = Number.isFinite(wanted) && wanted > 0 ? Math.min(wanted, startHp) : startHp;
 
+  // тело возвращается **чистым**: статусы, которые висели на нём в момент гибели (Ослепление, Заморозка),
+  // умирают вместе с трупом — иначе возврат приносил бы на поле чужую помеху, поставленную до смерти
+  const revived = { ...fighter, currentHp: hp, currentPosition: cellId };
+  delete revived.statuses;
+  for (const statusId of STATUS_IDS) delete revived[statusId];
+
   player.lost = lost;
-  player.fighters = [...player.fighters, { ...fighter, currentHp: hp, currentPosition: cellId }];
+  player.fighters = [...player.fighters, revived];
 
   return partyState;
 };

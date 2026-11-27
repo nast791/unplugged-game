@@ -45,8 +45,22 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-/** Дороти против Беты; `target` — герой противника или его помощник на соседней клетке. */
-const buildState = ({ assistant = false, assistantHp = 2 } = {}) =>
+/** Защита, которая бьёт атаку 3 и отбирает победу у Дороти. */
+const defenseCard = {
+  id: 'bdef',
+  title: 'Оборона',
+  type: 'defense',
+  value: 4,
+  bonus: 1,
+  quantity: 1,
+  rules: [],
+};
+
+/**
+ * Дороти против Беты; `target` — герой противника или его помощник на соседней клетке.
+ * `defense` — защитник отвечает картой (иначе пасует и проигрывает бой).
+ */
+const buildState = ({ assistant = false, assistantHp = 2, defense = false } = {}) =>
   createState({
     phase: PHASES.turn,
     map: lineMap,
@@ -62,6 +76,7 @@ const buildState = ({ assistant = false, assistantHp = 2 } = {}) =>
               unit('beta', 4, 13),
             ]
           : [unit('beta', 3, 13)],
+        defense ? [{ ...defenseCard, instanceId: 'bdef_1' }] : [],
       ),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
@@ -79,12 +94,30 @@ const battle = state => {
   return runAction(opened, { type: 'UI_OK', playerId: '1' });
 };
 
+/** То же, но защитник отвечает картой «Оборона» (4 против атаки 3). */
+const battleLost = state => {
+  const opened = runAction(state, {
+    type: 'PICK',
+    kind: 'card',
+    id: 'dorothy_08_1',
+    playerId: '0',
+  });
+  const defended = runAction(opened, {
+    type: 'PICK',
+    kind: 'card',
+    id: 'bdef_1',
+    playerId: '1',
+  });
+  // выбор защиты сразу считает бой: подтверждения вторым шагом нет
+  return defended;
+};
+
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта dorothy_08 «Слепая ярость»', () => {
   it('описана правилами, моменты — из списка', () => {
-    expect(card.rules).toHaveLength(2);
+    expect(card.rules).toHaveLength(3);
     for (const rule of card.rules) {
       expect(rule.moment).toBe('afterCombat');
       expect(isMoment(rule.moment)).toBe(true);
@@ -95,36 +128,54 @@ describe('карта dorothy_08 «Слепая ярость»', () => {
       fact: 'COMBAT',
       params: { select: 'opponent', type: 'assistant' },
     });
+    // надбавка за победу — отдельное правило с исходом боя в условии
+    expect(card.rules[2].when).toContainEqual({
+      fact: 'COMBAT',
+      params: { winner: 'self' },
+    });
+    expect(card.rules[2].then).toEqual([
+      { action: 'SET_HEALTH', fighterIds: '$foe', delta: -4 },
+    ]);
   });
 
-  it('бой против героя: 2 урона сверх боя, герою противника добавки нет', () => {
+  it('бой против героя: победа добавляет 4 урона сверх 2 — всего 6', () => {
     const after = battle(buildState());
 
-    // бой: 13 − 3 = 10, затем свойство карты — ещё 2
+    // бой: 13 − 3 = 10, затем свои 2 и надбавка за победу ещё 4
+    expect(after.lastCombat.winner).toBe('attacker');
     expect(after.lastCombat.combatDamage).toBe(3);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(4);
   });
 
-  it('бой против помощника: 2 урона ему и 1 урон его герою', () => {
+  it('проигранный бой: 2 урона остаются, надбавки за победу нет', () => {
+    const after = battleLost(buildState({ defense: true }));
+
+    // защита 4 против атаки 3: победил защитник, бета получает только 2 от свойства
+    expect(after.lastCombat.winner).toBe('defender');
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
+  });
+
+  it('бой против помощника: 2 урона ему и 2 урона его герою', () => {
     const after = battle(buildState({ assistant: true, assistantHp: 5 }));
 
-    // помощник: 5 − 3 (бой) − 2 (свойство) = 0, он гибнет, а герой получает 1
+    // помощник: 5 − 3 (бой) − 2 (свойство) = 0, он гибнет; надбавка за победу добивать некого,
+    // а герой получает 2
     expect(fighterOf(after, '1', 'harpies_1')).toBeUndefined();
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(12);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
   });
 
-  it('у каждого свойства в ленте свой урон: 2 бойцу и 1 его герою', () => {
+  it('у каждого свойства в ленте свой урон: 2 бойцу, 2 его герою и 4 за победу', () => {
     const after = battle(buildState({ assistant: true, assistantHp: 9 }));
 
     // окно битвы показывает урон свойства рядом с самим свойством, а не только сумму
-    expect(after.lastCombat.effects.map(step => step.damage)).toEqual([2, 1]);
+    expect(after.lastCombat.effects.map(step => step.damage)).toEqual([2, 2, 4]);
   });
 
-  it('помощник погиб уже в бою — тип берётся из записи боя, герой всё равно получает 1', () => {
+  it('помощник погиб уже в бою — тип берётся из записи боя, герой всё равно получает 2', () => {
     const after = battle(buildState({ assistant: true, assistantHp: 2 }));
 
     expect(fighterOf(after, '1', 'harpies_1')).toBeUndefined();
     expect(after.lastCombat.targetType).toBe('assistant');
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(12);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
   });
 });

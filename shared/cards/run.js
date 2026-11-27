@@ -280,18 +280,27 @@ const waitingForPlayer = partyState =>
  * Так свойство карты, у которого нет выбора, не спрашивает игрока о клике. Доигрываются только
  * правила `picked` этого свойства: у карты их бывает несколько, и чужое правило ждёт чужой отметки.
  */
+/**
+ * Автовыбор единственного кандидата: движок отмечает его сам и доигрывает правила `picked`. Окно
+ * закрывается **только то, на которое ответили**: правило `picked` может открыть следующее окно того же
+ * свойства (двухшаговый выбор «боец, потом клетка»), и оно должно остаться открытым.
+ */
 const autoPickFor =
   (card, pickedRules = []) =>
   (state, ownerId) => {
     const picked = pickAutoCandidates(state, ownerId);
     if (!picked) return state;
+    const window = picked.targeting ?? null;
 
     const afterPicked = runRules(picked, pickedRules, 'picked', {
       playerId: ownerId,
       source: cardKey(card),
       card,
     });
-    return closeTargetingWindow(afterPicked, ownerId);
+
+    return afterPicked.targeting === window
+      ? closeTargetingWindow(afterPicked, ownerId)
+      : afterPicked;
   };
 
 /** Подписи отмеченного в окне выбора: «Результат» показывает то, что игрок выбрал, а не номер правила. */

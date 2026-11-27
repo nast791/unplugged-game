@@ -8,7 +8,7 @@
         data-animation-speed
       />
 
-      <p class="text-14 text-dim leading-1.2">{{ hint }}</p>
+      <p class="text-14 text-dim leading-[1.2]">{{ hint }}</p>
     </div>
 
     <template #footer>

@@ -199,7 +199,7 @@
         v-if="finished"
         data-battle-done
         class="border-line/60 flex shrink-0 items-center justify-between gap-12 border-t-2 px-12"
-        :class="BATTLE_BAR"
+        :class="[BATTLE_BAR, BATTLE_BAR_FOOTER_PADDING]"
       >
         <div class="flex min-w-0 flex-col gap-2">
           <template v-for="side in result?.sides ?? []" :key="side.key">
@@ -228,7 +228,7 @@
         v-else-if="okVisible"
         data-battle-ok
         class="border-line/60 flex shrink-0 items-center justify-end border-t-2 px-12"
-        :class="BATTLE_BAR"
+        :class="[BATTLE_BAR, BATTLE_BAR_FOOTER_PADDING]"
       >
         <AButton
           :disabled="!okControl.enabled || pending"
@@ -306,12 +306,15 @@ const SCREEN_MARGIN = 24;
 const KEY_STEP = 24;
 
 /**
- * Высота плашек — **одна на шапку и подвал**: нижняя плашка с «Закрыть» не должна быть выше верхней
- * с названием окна (замечание владельца). Кнопка в подвале ниже стандартной (`py-8` вместо `py-10`),
- * иначе она распирает плашку на треть и та перестаёт совпадать с шапкой.
+ * Высота плашек. `min-h` и `h` — не одно и то же: высота здесь **минимальная**, поэтому кнопка не
+ * прилипает к краям, а стоит в плашке с полями. Шапка и подвал больше не обязаны совпадать: в подвале
+ * полей сверху столько же, сколько сбоку (`px-12`), и сама кнопка выше прежней (`h-40`) — иначе
+ * «Закрыть» терялась под лентой свойств (просьба владельца).
  */
 const BATTLE_BAR = 'min-h-46';
-const BATTLE_BAR_BUTTON = 'py-8';
+const BATTLE_BAR_PADDING = 'py-6';
+const BATTLE_BAR_FOOTER_PADDING = 'pt-12 pb-6';
+const BATTLE_BAR_BUTTON = 'h-40 py-0';
 
 const root = ref(null);
 

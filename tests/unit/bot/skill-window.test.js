@@ -100,13 +100,21 @@ describe('окно способности: польза по правилам `p
     expect(worth).toMatchObject({ value: 3, cost: 1, known: true });
   });
 
-  it('при трёх духах бот жжёт духа: клик выгоднее отказа', () => {
+  it('при трёх духах бот жжёт духа: отказ снят, клики остаются', () => {
     const { picks, decline } = weightsOf(spiritWindow(ifritState()));
 
-    expect(decline).toBe(1);
+    // держать двух духов и не тратить их на действие — потерянный темп (правило владельца, m00010 п.5)
+    expect(decline).toBe(0);
     for (const spirit of ['ash_1', 'ash_2', 'ash_3']) {
-      expect(picks[spirit]).toBeGreaterThan(decline);
+      expect(picks[spirit]).toBeGreaterThan(0);
     }
+  });
+
+  it('при двух духах отказ тоже снят: один дух всегда лишний', () => {
+    const { picks, decline } = weightsOf(spiritWindow(ifritState(['ash_1', 'ash_2'])));
+
+    expect(decline).toBe(0);
+    expect(picks.ash_1).toBeGreaterThan(0);
   });
 
   it('последнего духа берегут: клик дешевле отказа', () => {
@@ -114,6 +122,16 @@ describe('окно способности: польза по правилам `p
 
     expect(decline).toBe(1);
     expect(picks.ash_1).toBeLessThan(decline);
+  });
+
+  it('с «Зовом пепла» в руке последний дух — топливо, а не охраняемый ресурс', () => {
+    // карта стоит 6 именно на пепелище, поэтому её смерть оплачивает и действие, и удар
+    const state = ifritState(['ash_1']);
+    state.players[0].hand = zone([card({ id: 'ifrit_04', title: 'Зов пепла' })]);
+
+    const { picks, decline } = weightsOf(spiritWindow(state));
+
+    expect(picks.ash_1).toBeGreaterThan(decline);
   });
 
   it('окно карты по-прежнему стоит как клик: ген работает только на умение', () => {

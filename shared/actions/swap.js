@@ -6,8 +6,10 @@ import { findFighter } from '#shared/helpers/base.js';
  * Так работает умение Дороти «Серебряные башмачки» (в конце хода движок подсвечивает Дороти и Тото,
  * клик по любому из них меняет бойцов местами) и её карта «Тото отвлекает»: боец противника
  * из битвы меняется местами с Тото.
- * params: { a, b } — id бойцов, порядок не важен. Значение приходит из факта, поэтому принимается
- * и список (`COMBAT { select: 'opponent' }` → `['beta']`), и объект факта `{ fighterId }`: у списка
+ * params: { a, b, ignoreForbids } — id бойцов, порядок не важен; ignoreForbids: true — обмен идёт
+ * даже под запретом на телепортацию (умение: «на это умение не действуют никакие запреты на
+ * телепортацию»). Значение приходит из факта, поэтому принимается и список
+ * (`COMBAT { select: 'opponent' }` → `['beta']`), и объект факта `{ fighterId }`: у списка
  * берётся первый — в битве у стороны ровно один боец.
  */
 const idOf = value => {
@@ -34,9 +36,20 @@ export const SWAP_FIGHTERS = (partyState, action = {}) => {
 
   const leftCell = left.currentPosition;
   const rightCell = right.currentPosition;
+  const ignoreForbids = action.ignoreForbids === true;
   // обмен — не шаг: телепорт не помечает бойцов «двигавшимися» (правило владельца)
-  SET_FIGHTER_CELL(partyState, { fighterId: a, cellId: rightCell, teleport: true });
-  SET_FIGHTER_CELL(partyState, { fighterId: b, cellId: leftCell, teleport: true });
+  SET_FIGHTER_CELL(partyState, {
+    fighterId: a,
+    cellId: rightCell,
+    teleport: true,
+    ignoreForbids,
+  });
+  SET_FIGHTER_CELL(partyState, {
+    fighterId: b,
+    cellId: leftCell,
+    teleport: true,
+    ignoreForbids,
+  });
 
   return partyState;
 };

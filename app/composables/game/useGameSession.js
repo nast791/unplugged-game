@@ -668,6 +668,24 @@ export const useGameSession = () => {
     message.value = '';
   };
 
+  /**
+   * Клетка шага под фигурой: в пошаговом перемещении сквозь врагов клетка **под чужим бойцом** — такая же
+   * цель шага, как свободная («Тыгыдык в три ночи» Евы, «Возрождение стаи»). Клик по фигуре уходит в
+   * выбор бойца, а не в шаг, поэтому «пройти сквозь духа» было нечем: окно говорило «этого бойца выбрать
+   * нельзя», хотя клетка подсвечена (замечание владельца).
+   */
+  const stepCellOf = fighterId => {
+    if (!movement.value) return null;
+
+    const cell = (players.value ?? [])
+      .flatMap(entry => entry.fighters ?? [])
+      .find(fighter => String(fighter.id) === String(fighterId))?.currentPosition;
+    if (cell == null) return null;
+
+    const cellId = String(cell);
+    return highlightedCellIds.value.includes(cellId) ? cellId : null;
+  };
+
   const onFighterClick = ({ fighterId }) => {
     const id = String(fighterId);
     const intent = fighterClickIntent(
@@ -682,6 +700,10 @@ export const useGameSession = () => {
       selectFighter(id);
       return undefined;
     }
+
+    // шаг сквозь чужого бойца: клик по фигуре — это шаг на её клетку, а не отказ
+    const stepCell = stepCellOf(id);
+    if (stepCell != null) return onCellClick(stepCell);
 
     const candidateNames = pickCandidates.value
       .map(fighter => fighter.name || fighter.id)

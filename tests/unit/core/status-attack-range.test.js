@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_STATUS } from '#shared/actions/status.js';
-import { effectiveAttackRange, releaseStatuses } from '#shared/constants/statuses.js';
-import { runFact } from '#shared/core.js';
+import { effectiveAttackRange, hasStatus, releaseStatuses } from '#shared/constants/statuses.js';
+import { runFact, runLifecycle } from '#shared/core.js';
 import { attackTargets } from '#shared/helpers/combat.js';
 import { createState, player } from '../../fixtures/state.js';
 
@@ -10,6 +11,8 @@ import { createState, player } from '../../fixtures/state.js';
  * читают четыре места (подсветка цели, `FIGHTERS { reachableTo }`, `COMBAT { range }`, итог боя) и бот,
  * поэтому она считается одной функцией — `effectiveAttackRange`. Иначе подсветка предложила бы удар,
  * который бой не примет.
+ *
+ * С m02401 статус ещё и опускает значение выложенной карты на 1 (не ниже 0): и атакующей, и защитной.
  */
 
 const alpha = state => player(state, '0').fighters.find(fighter => fighter.id === 'alpha');
@@ -103,5 +106,123 @@ describe('«Ослепление» в движке: достаёт только 
         { playerId: '0' },
       ).ok,
     ).toBe(true);
+  });
+});
+
+/**
+ * Срок `ownerTurnEnd` — это «до конца **его** хода», а не «до конца текущего»: статус, поставленный
+ * в чужой ход, обязан пережить конец этого хода и сняться только у владельца бойца (замечание владельца:
+ * «Шерсть в твоём чае» слепила Анубиса и гасла в конце хода Евы).
+ */
+describe('срок статуса: до конца хода владельца бойца', () => {
+  const beta = state => player(state, '1').fighters.find(fighter => fighter.id === 'beta');
+
+  /** Конец хода игрока `playerId`: движок проходит хук `turnEnd` (там и снимаются сроки). */
+  const endTurn = (state, playerId) => {
+    state.turn = { ...state.turn, playerId };
+    state.hook = 'turnEnd';
+    return runLifecycle(state);
+  };
+
+  it('ослепление из чужого хода переживает конец хода Евы', () => {
+    const state = createState();
+    SET_STATUS(state, {
+      playerId: '0',
+      fighterIds: ['beta'],
+      status: 'blinded',
+      until: 'ownerTurnEnd',
+    });
+
+    endTurn(state, '0');
+
+    expect(hasStatus(beta(state), 'blinded')).toBe(true);
+    expect(effectiveAttackRange(beta(state))).toBe(1);
+  });
+
+  it('и снимается в конце хода Анубиса — своего владельца', () => {
+    const state = createState();
+    SET_STATUS(state, {
+      playerId: '0',
+      fighterIds: ['beta'],
+      status: 'blinded',
+      until: 'ownerTurnEnd',
+    });
+
+    endTurn(state, '0');
+    endTurn(state, '1');
+
+    expect(hasStatus(beta(state), 'blinded')).toBe(false);
+  });
+
+  it('«до конца текущего хода» снимается сразу, чей бы ход ни кончался', () => {
+    const state = createState();
+    SET_STATUS(state, { playerId: '0', fighterIds: ['beta'], status: 'blinded' });
+
+    endTurn(state, '0');
+
+    expect(hasStatus(beta(state), 'blinded')).toBe(false);
+  });
+});
+
+/**
+ * «Значения карт на 1 меньше, но не ниже 0» (m02401): поправка входит в число карты при объявлении
+ * атаки и при выставлении защиты, до эффектов боя. Иначе выложенная карта ослеплённого считалась бы
+ * по печатному значению, и статус оставался бы только запретом дальности.
+ */
+describe('«Ослепление»: значение выложенной карты на 1 меньше', () => {
+  /** Карта без привязки к бойцу: атаковать может любой, поэтому атакующего выбирает игрок. */
+  const anyAttack = (state, value) => {
+    player(state, '0').hand.cards.push({
+      id: 'any',
+      instanceId: 'any_0',
+      type: 'attack',
+      value,
+      bonus: 0,
+    });
+    return state;
+  };
+
+  const attackWith = (state, cardId) =>
+    SET_COMBAT(state, { op: 'open', playerId: '0', cardId });
+
+  it('атака ослеплённого бойца идёт на 1 меньше', () => {
+    const state = anyAttack(rangedState(), 4);
+    SET_STATUS(state, { playerId: '0', fighterIds: ['pawn'], status: 'blinded' });
+
+    attackWith(state, 'any_0');
+    SET_COMBAT(state, { op: 'attacker', fighterId: 'pawn' });
+
+    expect(state.combat.attackerFighterId).toBe('pawn');
+    expect(state.combat.attackValue).toBe(3);
+  });
+
+  it('без статуса — печатное значение, с ним — на 1 меньше', () => {
+    const state = anyAttack(rangedState(), 4);
+
+    attackWith(state, 'any_0');
+    SET_COMBAT(state, { op: 'attacker', fighterId: 'alpha' });
+
+    expect(state.combat.attackValue).toBe(4);
+  });
+
+  it('ниже нуля не опускается', () => {
+    const state = anyAttack(rangedState(), 0);
+    SET_STATUS(state, { playerId: '0', fighterIds: ['pawn'], status: 'blinded' });
+
+    attackWith(state, 'any_0');
+    SET_COMBAT(state, { op: 'attacker', fighterId: 'pawn' });
+
+    expect(state.combat.attackValue).toBe(0);
+  });
+
+  it('защита ослеплённого тоже слабее на 1', () => {
+    const state = rangedState();
+    attackWith(state, 'atk_0');
+    SET_STATUS(state, { playerId: '1', fighterIds: ['beta'], status: 'blinded' });
+
+    SET_COMBAT(state, { op: 'defense', playerId: '1', cardId: 'bdef_0' });
+
+    // василиск защищается картой 3, со статусом — 2
+    expect(state.combat.defenseValue).toBe(2);
   });
 });

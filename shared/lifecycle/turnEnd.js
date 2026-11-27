@@ -22,11 +22,16 @@ export default {
       _enteredHooks: { ...(partyState._enteredHooks ?? {}), turnEnd: true },
     };
 
-    // сроки статусов: `turnEnd` снимается здесь, `ownerTurnEnd` — только в конце хода владельца бойца
-    // (`shared/constants/statuses.js: releaseStatuses`)
+    // сроки статусов: `turnEnd` снимается здесь, `ownerTurnEnd` — только в конце хода владельца бойца,
+    // `sourceTurnEnd` — в конце следующего хода того, кто наложил (`shared/constants/statuses.js:
+    // releaseStatuses`); `turnIndex` не даёт снять такой статус в том же ходу, где его поставили
     for (const player of state.players ?? []) {
       for (const fighter of player.fighters ?? []) {
-        releaseStatuses(fighter, { playerId: state.turn?.playerId, ownerId: player.id });
+        releaseStatuses(fighter, {
+          playerId: state.turn?.playerId,
+          ownerId: player.id,
+          turnIndex: state.turn?.index,
+        });
       }
     }
 

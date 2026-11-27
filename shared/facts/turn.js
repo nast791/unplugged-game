@@ -144,7 +144,10 @@ export const HAND_OVER_LIMIT = (ctx, params = {}) => {
  * PICKED — то, что отмечено в открытом окне выбора (момент picked, окно ещё не закрыто):
  * бойцы, клетки или вариант эффекта.
  * value — список id, правило читает отметку как любое другое значение: `var: 'picked'` → `$picked`.
- * params: { is, min } — `is` проверяет конкретный отмеченный id («выбран вариант discharge»).
+ * params: { is, kind, min } — `is` проверяет конкретный отмеченный id («выбран вариант discharge»),
+ * `kind` — **вид окна**, из которого пришла отметка (`fighters` | `cells` | `options`): двухшаговое
+ * свойство спрашивает дважды одним моментом, и правила различают шаги только видом окна
+ * («Инвентаризация поверхностей» Евы: сначала боец, потом клетка).
  */
 export const PICKED = (ctx, params = {}) => {
   // выбор карты в паузе эффекта закрывает само действие: окна нет, а выбранные карты лежат в `_picked`,
@@ -152,6 +155,11 @@ export const PICKED = (ctx, params = {}) => {
   const served = ctx.state?._picked ?? null;
   const picked = served ?? ctx.state?.targeting?.picked ?? null;
   const ids = picked == null ? [] : (Array.isArray(picked) ? picked : [picked]).map(String);
+
+  if (params.kind != null) {
+    const kind = String(ctx.state?.targeting?.kind ?? '');
+    if (kind !== String(params.kind)) return { ok: false, value: ids };
+  }
 
   if (params.is != null) {
     return { ok: ids.includes(String(params.is)), value: ids };

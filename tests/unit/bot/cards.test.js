@@ -168,19 +168,58 @@ describe('обещание карты: условия её же правил', (
   it('Анубис: «Печать Маат» дороже, когда у врага 4 карты и больше', () => {
     const state = stateOf();
     const spell = cardById('anubis_03');
-    expect(cardPromise(spell, state, '0', { target }).worth).toBe(0);
-
     const enemy = player(state, '1');
+    // цель больше не нужна: рука соперника видна по размеру, а в дуэли он один
+    const thin = cardPromise(spell, state, '0').worth;
+
     enemy.hand.cards = [
       ...enemy.hand.cards,
       fixtureCard({ id: 'b1' }),
       fixtureCard({ id: 'b2' }),
       fixtureCard({ id: 'b3' }),
     ];
-    // сброс случайной карты врага — польза в единицах `bot/play/cards.js`
-    expect(cardPromise(spell, state, '0', { target }).worth).toBe(1.5);
-    // без цели чужую руку проверить нечем: обещания нет
-    expect(cardPromise(spell, state, '0').worth).toBe(0);
+    const fat = cardPromise(spell, state, '0').worth;
+
+    // порог «рука 4+» включил сброс ещё одной карты: ровно одна карта сброса
+    expect(fat).toBeGreaterThan(thin);
+    expect(fat - thin).toBeCloseTo(1.5, 5);
+  });
+
+  it('Анубис: «Немой приговор» бьёт на 7, только когда рука врага пуста', () => {
+    const state = stateOf();
+    const verdict = cardById('anubis_06');
+    // одна карта в руке врага — приговор срабатывает: 3 карты + 4 урона герою
+    expect(cardPromise(verdict, state, '0').strength).toBe(7);
+
+    player(state, '1').hand.cards = [
+      ...player(state, '1').hand.cards,
+      fixtureCard({ id: 'b1' }),
+    ];
+    expect(cardPromise(verdict, state, '0').strength).toBe(3);
+  });
+
+  it('Анубис: «Амат разрывает» дороже, когда ответить нечем', () => {
+    const state = stateOf();
+    const rend = cardById('anubis_14');
+    const thin = cardPromise(rend, state, '0').worth;
+
+    player(state, '1').hand.cards = [
+      ...player(state, '1').hand.cards,
+      fixtureCard({ id: 'b1' }),
+      fixtureCard({ id: 'b2' }),
+      fixtureCard({ id: 'b3' }),
+    ];
+    // вторая защита почти наверняка есть: защитник теряет карту, но бой не проигрывает
+    expect(thin).toBeGreaterThan(cardPromise(rend, state, '0').worth);
+  });
+
+  it('Анубис: «Чёрное зеркало» копирует усиление врага из остатка его колоды', () => {
+    const state = stateOf();
+    player(state, '1').heroId = 'ifrit';
+    const mirror = cardById('anubis_04');
+    // сила = ожидаемое усиление чужой карты + своя надбавка 1, а не голая единица
+    const mean = bonusOutcomes(state, '0').reduce((sum, entry) => sum + entry.value * entry.chance, 0);
+    expect(cardPromise(mirror, state, '0').strength).toBeCloseTo(mean + 1, 5);
   });
 
   it('Анубис: «Зыбучая западня» бьёт на 7, если цель стоит на песке', () => {
@@ -644,5 +683,255 @@ describe('оценка действия: карта из сброса обрат
     );
 
     expect(worth.value).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * Ослепление у Евы — не просто «резать дальность»: половина её колоды бьёт по ослеплённому, а
+ * «Тыгыдык в три ночи» вешает статус каждому, через кого прошла. Проверяем оба недочёта, которые
+ * нашлись при разборе (m01226): связка в руке не учитывалась, а потолок 2 уравнивал одного и всех.
+ */
+describe('Ева: ослепление как связка', () => {
+  /** Линия 1—2—3—4—5—6 одной стихии: и дистанции, и «область Евы» считаются по ней. */
+  const lineMap = count => ({
+    id: 'line',
+    name: 'Line',
+    nodes: Array.from({ length: count }, (_, index) => ({
+      id: index + 1,
+      neighbors: [index, index + 2].filter(id => id >= 1 && id <= count),
+      terrain: 'desert',
+      x: index,
+      y: 0,
+    })),
+  });
+
+  /** Ева на первой клетке, чужие бойцы — на перечисленных, рука — из id. */
+  const evaState = ({ foes, handIds }) => {
+    const state = createState({
+      map: lineMap(6),
+      turn: { index: 1, playerId: '0', actionsLeft: 2 },
+    });
+    const mine = player(state, '0');
+    mine.heroId = 'eva';
+    mine.hand = {
+      visibility: [],
+      cards: handIds.map(id => fixtureCard({ id, title: id, type: 'attack', value: 3, bonus: 2 })),
+    };
+    mine.fighters = [
+      fighter({
+        id: 'eva',
+        name: 'Eva',
+        type: 'hero',
+        currentPosition: 1,
+        currentHp: 9,
+        attackRange: 1,
+        move: 3,
+      }),
+    ];
+    const foe = player(state, '1');
+    foe.heroId = 'anubis';
+    foe.fighters = foes.map((cell, index) =>
+      fighter({
+        id: `foe_${index}`,
+        name: `Foe${index}`,
+        type: 'hero',
+        currentPosition: cell,
+        currentHp: 10,
+        attackRange: 3,
+      }),
+    );
+    return state;
+  };
+
+  it('слепота дороже, когда в руке лежит карта «по ослеплённому»', () => {
+    const plain = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_06'] }), '0');
+    const setup = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_02'] }), '0');
+
+    expect(setup.value).toBeGreaterThanOrEqual(plain.value + 1);
+  });
+
+  it('карта, которая только ставит слепоту, цену связки не получает', () => {
+    // «Шерсть в твоём чае» сама вешает статус — она не «продолжатель», и добавки к слепоте не даёт
+    const plain = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_06'] }), '0');
+    const setter = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_03'] }), '0');
+
+    expect(setter.value).toBe(plain.value);
+  });
+
+  it('«Пирожочек с начинкой» в руке тоже считается связкой', () => {
+    const plain = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_06'] }), '0');
+    const setup = effectWorth(cardById('eva_13'), evaState({ foes: [2], handIds: ['eva_09'] }), '0');
+
+    expect(setup.value).toBeGreaterThanOrEqual(plain.value + 1);
+  });
+
+  it('«Тыгыдык» ценит трёх ослеплённых втрое выше одного', () => {
+    const one = effectWorth(cardById('eva_11'), evaState({ foes: [3], handIds: [] }), '0');
+    const three = effectWorth(cardById('eva_11'), evaState({ foes: [3, 4, 5], handIds: [] }), '0');
+
+    expect(three.value - one.value).toBeGreaterThan(2);
+  });
+});
+
+/**
+ * Проход сквозь чужих — снятие стены (m01451): цена зависит от того, сколько шагов она срезает, а не
+ * от одного факта «сквозь строй можно». Полигон — кольцо: короткий путь 1—2—3—4—5 (4 шага) и обход
+ * 2—6—7—8—5 (5 шагов). Тела на коротком пути дают обход, тела на обходе — ничего.
+ */
+describe('проход сквозь строй: цена стены', () => {
+  const ringMap = {
+    id: 'ring',
+    name: 'Ring',
+    nodes: [
+      { id: 1, neighbors: [2], terrain: 'desert', x: 0, y: 0 },
+      { id: 2, neighbors: [1, 3, 6], terrain: 'desert', x: 1, y: 0 },
+      { id: 3, neighbors: [2, 4], terrain: 'desert', x: 2, y: 0 },
+      { id: 4, neighbors: [3, 5], terrain: 'desert', x: 3, y: 0 },
+      { id: 5, neighbors: [4, 8], terrain: 'desert', x: 4, y: 0 },
+      { id: 6, neighbors: [2, 7], terrain: 'desert', x: 1, y: 1 },
+      { id: 7, neighbors: [6, 8], terrain: 'desert', x: 2, y: 1 },
+      { id: 8, neighbors: [7, 5], terrain: 'desert', x: 3, y: 1 },
+    ],
+  };
+
+  /** Ева на 1, чужой герой на 5, чужие тела — на `wall`, свои — на `mineWall`. */
+  const wallState = ({ wall = [], mineWall = [] } = {}) => {
+    const state = createState({
+      map: ringMap,
+      turn: { index: 1, playerId: '0', actionsLeft: 2 },
+    });
+    const mine = player(state, '0');
+    mine.heroId = 'eva';
+    mine.fighters = [
+      fighter({
+        id: 'eva',
+        name: 'Eva',
+        type: 'hero',
+        currentPosition: 1,
+        currentHp: 9,
+        attackRange: 1,
+        move: 3,
+      }),
+      ...mineWall.map((cell, index) =>
+        fighter({
+          id: `own_${index}`,
+          name: `Own${index}`,
+          type: 'assistant',
+          group: 'ash',
+          currentPosition: cell,
+          currentHp: 1,
+          attackRange: 1,
+          move: 3,
+        }),
+      ),
+    ];
+    const foe = player(state, '1');
+    foe.heroId = 'anubis';
+    foe.fighters = [
+      ...wall.map((cell, index) =>
+        fighter({
+          id: `wall_${index}`,
+          name: `Wall${index}`,
+          type: 'assistant',
+          group: 'amat',
+          currentPosition: cell,
+          currentHp: 4,
+          attackRange: 1,
+          move: 2,
+        }),
+      ),
+      fighter({
+        id: 'foe',
+        name: 'Foe',
+        type: 'hero',
+        currentPosition: 5,
+        currentHp: 10,
+        attackRange: 2,
+      }),
+    ];
+    return state;
+  };
+
+  // чужое тело стоит между героями (3 и 4) или на обходе (6 и 7): тел в обоих случаях два
+  const blocking = { wall: [3, 4] };
+  const detour = { wall: [6, 7] };
+
+  it('стена на коротком пути делает «Тыгыдык» дороже ровно на срезанный шаг', () => {
+    const throughDetour = effectWorth(cardById('eva_11'), wallState(detour), '0');
+    const throughWall = effectWorth(cardById('eva_11'), wallState(blocking), '0');
+
+    expect(throughWall.value).toBeCloseTo(throughDetour.value + 1, 5);
+  });
+
+  it('свои тела стеной не считаются: их проходят всегда', () => {
+    const open = effectWorth(cardById('eva_11'), wallState(detour), '0');
+    const own = effectWorth(cardById('eva_11'), wallState({ ...detour, mineWall: [3, 4] }), '0');
+
+    expect(own.value).toBe(open.value);
+  });
+
+  it('карта без прохода сквозь чужих от стены не дорожает', () => {
+    const open = effectWorth(cardById('ifrit_11'), wallState(detour), '0');
+    const walled = effectWorth(cardById('ifrit_11'), wallState(blocking), '0');
+
+    expect(walled.value).toBe(open.value);
+  });
+});
+
+/**
+ * Снежная королева — герой контроля: у неё два ответа, заморозка и снижение чужого лимита руки. Оба
+ * в оценке были плоскими (1.5 и 0.5 на всё), поэтому карты контроля не игрались (m02201).
+ */
+describe('Снежная королева: цена контроля', () => {
+  const control = (when, then) => ({
+    id: 'sq_price',
+    type: 'effect',
+    rules: [{ moment: 'effect', when, then }],
+  });
+  const freeze = effect => {
+    const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
+    const foe = player(state, '1');
+    Object.assign(foe.fighters[0], effect);
+    return effectWorth(
+      control(
+        [{ fact: 'FIGHTERS', params: { side: 'opponent' }, var: 'foes' }],
+        [{ action: 'SET_STATUS', status: 'frozen', fighterIds: '$foes' }],
+      ),
+      state,
+      '0',
+    );
+  };
+
+  it('заморозка стоит по шагу цели: герой с шагом 3 дороже тела с шагом 1', () => {
+    const hero = freeze({ type: 'hero', move: 3 });
+    const body = freeze({ type: 'assistant', move: 1 });
+
+    expect(body.value).toBe(1);
+    expect(hero.value).toBe(2.5);
+    expect(freeze({ type: 'hero', move: 2 }).value).toBe(2);
+  });
+
+  it('лимит руки стоит по числу карт сверх нового лимита', () => {
+    const limit = hand => {
+      const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
+      player(state, '1').hand = {
+        visibility: [],
+        cards: Array.from({ length: hand }, (_, index) => ({
+          ...cardById('eva_01'),
+          instanceId: `foe_${index}`,
+        })),
+      };
+      return effectWorth(
+        control([], [{ action: 'SET_HAND_LIMIT', of: 'enemies', value: 5 }]),
+        state,
+        '0',
+      );
+    };
+
+    // семь карт против лимита 5 — две лишние, по 1.5 за карту
+    expect(limit(7).value).toBe(3);
+    // рука уже в лимите: удушения нет, остаётся мелкая польза
+    expect(limit(5).value).toBe(0.5);
+    expect(limit(4).value).toBe(0.5);
   });
 });

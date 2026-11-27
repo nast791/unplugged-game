@@ -29,6 +29,9 @@ export const STATUSES = {
   frozen: {
     id: 'frozen',
     title: 'Заморозка',
+    // тон нужен действию CLEAR_STATUSES: оно снимает только отрицательные статусы бойца, а
+    // положительные (появятся позже) не трогает
+    tone: 'negative',
     // Иконка отличается от осколков Снежной королевы (`lucide:snowflake`): снежинка, но не та же.
     icon: 'material-symbols:ac-unit',
     text: 'Не может перемещаться и телепортироваться.',
@@ -38,22 +41,41 @@ export const STATUSES = {
     color: '#1d4ed8',
   },
   // «Ослепление» — статус без запретов: он не отнимает действие, а укорачивает руку. Дальник с ним
-  // бьёт только соседнюю клетку, то есть играет как ближник, пока статус не снят.
+  // бьёт только соседнюю клетку, то есть играет как ближник, пока статус не снят. Плюс к этому все
+  // значения его карт ниже на 1: ни ударить, ни защититься в полную силу он не может.
   blinded: {
     id: 'blinded',
     title: 'Ослепление',
+    // тоже помеха: снимается CLEAR_STATUSES
+    tone: 'negative',
     icon: 'lucide:eye-off',
-    text: 'Дальность атаки снижена до 1.',
+    text: 'Дальность атаки снижена до 1. Значения карт снижены на 1 (не ниже 0).',
     forbids: [],
     // потолок дальности атаки; сама дальность считается в `effectiveAttackRange`
     attackRange: 1,
-    glyph: 'cross',
-    color: '#b45309',
+    // поправка к значению выложенной карты бойца (атака, защита, гибрид): ниже 0 не опускается —
+    // см. `cardValueWithStatus` в `shared/actions/combat.js`
+    cardValueDelta: -1,
+    // на доске — **зачёркнутый глаз**: крест читался как «отмена чего-то», а не «не видит»
+    // (замечание владельца: значок должен говорить, что это); фон — тёмно-фиолетовый, а не охристый:
+    // охристый сливался с песком и выглядел «предупреждением», а не состоянием
+    glyph: 'eye-off',
+    color: '#6b21a8',
   },
 };
 
 /** id статусов: порядок реестра — порядок иконок у фишки (первый ближе к сердцу). */
 export const STATUS_IDS = Object.keys(STATUSES);
+
+/**
+ * Тон статуса: `negative` — помеха бойцу, `positive` — бонус. Тон нужен, чтобы снимать «все
+ * отрицательные» (`CLEAR_STATUSES`), не перечисляя их по именам: список закрытый, и новый статус
+ * получает тон там же, где заводится.
+ */
+export const STATUS_TONES = ['negative', 'positive'];
+
+/** id отрицательных статусов — их и только их снимает `CLEAR_STATUSES`. */
+export const NEGATIVE_STATUS_IDS = STATUS_IDS.filter(id => STATUSES[id].tone === 'negative');
 
 /** Что делать запрещено: `move` — шаг и принудительное перемещение, `teleport` — перенос без прохода. */
 export const STATUS_FORBIDS = ['move', 'teleport'];
@@ -65,8 +87,11 @@ export const STATUS_FORBIDS = ['move', 'teleport'];
  * - `turnEnd` (по умолчанию) — на ближайшем конце хода, чей бы он ни был: это «до конца текущего хода»;
  * - `ownerTurnEnd` — в конце хода **владельца бойца**: это «до конца его хода». Если статус поставлен в
  *   чужой ход, он переживёт его и снимется только когда до владельца дойдёт очередь.
+ * - `sourceTurnEnd` — в конце **следующего** хода того, кто наложил, то есть целый раунд: «Ослепление»
+ *   Евы, положенное в её ход, переживает конец её хода и весь ход противника. Запись несёт `by` (кто
+ *   наложил) и `atTurn` (номер хода на момент наложения): без них движок снял бы статус в тот же ход.
  */
-export const STATUS_UNTIL = ['turnEnd', 'ownerTurnEnd'];
+export const STATUS_UNTIL = ['turnEnd', 'ownerTurnEnd', 'sourceTurnEnd'];
 
 /** Срок по умолчанию: ставится, если правило не назвало свой. */
 export const STATUS_UNTIL_DEFAULT = 'turnEnd';
@@ -75,12 +100,19 @@ export const STATUS_UNTIL_DEFAULT = 'turnEnd';
 export const statusOf = id => STATUSES[String(id)] ?? null;
 
 /**
- * Запись статуса на бойце: `{ until }` из нового вида (`fighter.statuses`) или из старого прямого поля
- * (`fighter.frozen = true` — такие партии ещё могут быть в памяти и в `sessionStorage`).
+ * Запись статуса на бойце: `{ until }` (плюс `by`/`atTurn` у `sourceTurnEnd`) из нового вида
+ * (`fighter.statuses`) или из старого прямого поля (`fighter.frozen = true` — такие партии ещё могут
+ * быть в памяти и в `sessionStorage`).
  */
 export const statusEntry = (fighter, id) => {
   const entry = fighter?.statuses?.[String(id)];
-  if (entry != null) return { until: String(entry.until ?? STATUS_UNTIL_DEFAULT) };
+  if (entry != null) {
+    return {
+      until: String(entry.until ?? STATUS_UNTIL_DEFAULT),
+      ...(entry.by == null ? {} : { by: String(entry.by) }),
+      ...(entry.atTurn == null ? {} : { atTurn: Number(entry.atTurn) }),
+    };
+  }
 
   return fighter?.[String(id)] === true ? { until: STATUS_UNTIL_DEFAULT } : null;
 };
@@ -96,6 +128,15 @@ export const fighterStatuses = fighter =>
 
     return entry == null || status == null ? null : { ...status, until: entry.until };
   }).filter(Boolean);
+
+/**
+ * Поправка к значению карты от статусов бойца: сумма `cardValueDelta` по его статусам.
+ * «Ослепление» отнимает 1 у любой выложенной карты (атака, защита, гибрид). Читается в
+ * `shared/actions/combat.js` при объявлении атаки и выставлении защиты — то есть число карты
+ * опускается один раз, до эффектов боя.
+ */
+export const statusCardValueDelta = fighter =>
+  fighterStatuses(fighter).reduce((sum, status) => sum + (Number(status.cardValueDelta) || 0), 0);
 
 /**
  * Какой статус бойца запрещает действие `kind`: `null` — не запрещено. Движок спрашивает это вместо
@@ -131,8 +172,14 @@ export const effectiveAttackRange = fighter => {
  * Снять с бойца статусы, чей срок вышел на этом конце хода. Возвращает id снятых — по ним видно в логах и
  * тестах, что именно отпустили. Зовётся из `shared/lifecycle/turnEnd.js`, больше ниоткуда: срок статуса —
  * единственное место, где движок снимает статус сам.
+ *
+ * `turnIndex` — номер хода на этот момент: он нужен сроку `sourceTurnEnd`, чтобы не снять статус в том же
+ * ходу, которым его наложили (`state.turn.index` растёт на входе в ход).
  */
-export const releaseStatuses = (fighter, { playerId = null, ownerId = null } = {}) => {
+export const releaseStatuses = (
+  fighter,
+  { playerId = null, ownerId = null, turnIndex = null } = {},
+) => {
   if (fighter == null) return [];
   const sameOwner = playerId != null && ownerId != null && String(playerId) === String(ownerId);
   const released = [];
@@ -141,6 +188,14 @@ export const releaseStatuses = (fighter, { playerId = null, ownerId = null } = {
     const entry = statusEntry(fighter, id);
     if (entry == null) continue;
     if (entry.until === 'ownerTurnEnd' && !sameOwner) continue;
+    if (entry.until === 'sourceTurnEnd') {
+      const byApplier = playerId != null && entry.by != null && String(playerId) === entry.by;
+      const nextTurn =
+        turnIndex != null && Number.isFinite(Number(entry.atTurn))
+          ? Number(turnIndex) > Number(entry.atTurn)
+          : false;
+      if (!byApplier || !nextTurn) continue;
+    }
     released.push(id);
 
     if (fighter.statuses != null) {

@@ -40,7 +40,7 @@ export default {
     type: 'skill',
     fighter: 'dorothy',
     title: 'Серебряные башмачки',
-    text: 'КОНЕЦ ХОДА: Можете кликнуть по Дороти или Тото — они меняются местами.',
+    text: 'КОНЕЦ ХОДА: Можете кликнуть по Дороти или Тото — они меняются местами. На это умение не действуют никакие запреты на телепортацию.',
     rules: [
       {
         moment: 'turnEnd',
@@ -48,8 +48,8 @@ export default {
         when: [
           {
             // обмен без ограничения областью: Дороти и Тото меняются местами через всю карту.
-            // Статус проверять не нужно: сроки `turnEnd` снимаются на входе в хук — раньше этого
-            // правила (`shared/lifecycle/turnEnd.js`), поэтому замороженной пары здесь уже не бывает
+            // Статус здесь не проверяется намеренно: умение обходит любой запрет на телепортацию
+            // (`SWAP_FIGHTERS { ignoreForbids: true }`), поэтому окно открывается и под заморозкой
             fact: 'FIGHTERS',
             params: { fighterIds: ['dorothy', 'toto'] },
             min: 2,
@@ -70,7 +70,7 @@ export default {
         moment: 'picked',
         text: 'Поменяйте местами Дороти и Тото.',
         when: [{ fact: 'PICKED', var: 'picked' }],
-        then: [{ action: 'SWAP_FIGHTERS', a: 'dorothy', b: 'toto' }],
+        then: [{ action: 'SWAP_FIGHTERS', a: 'dorothy', b: 'toto', ignoreForbids: true }],
       },
     ],
   },

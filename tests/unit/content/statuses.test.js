@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
-import { FIGHTER_STATUSES, SET_STATUS } from '#shared/actions/status.js';
+import { CLEAR_STATUSES, FIGHTER_STATUSES, SET_STATUS } from '#shared/actions/status.js';
 import {
+  NEGATIVE_STATUS_IDS,
   STATUSES,
   STATUS_IDS,
+  STATUS_TONES,
   blockingStatus,
   fighterStatuses,
   hasStatus,
@@ -32,9 +34,19 @@ describe('реестр статусов', () => {
       // «Ослепление» сводит дальность атаки к 1
       expect((status.forbids ?? []).length > 0 || status.attackRange != null, id).toBe(true);
       // на доске у каждого свои значок и цвет: два статуса не должны выглядеть одинаково
-      expect(status.glyph, id).toMatch(/^(snowflake|cross)$/);
+      expect(status.glyph, id).toMatch(/^(snowflake|cross|eye-off)$/);
       expect(status.color, id).toMatch(/^#[0-9a-f]{6}$/);
+      // тон нужен `CLEAR_STATUSES`: без него статус не попадёт ни в снимаемые, ни в неснимаемые
+      expect(STATUS_TONES, id).toContain(status.tone);
     }
+  });
+
+  it('отрицательные статусы собраны из тона реестра', () => {
+    expect(NEGATIVE_STATUS_IDS).toEqual(
+      STATUS_IDS.filter(id => STATUSES[id].tone === 'negative'),
+    );
+    // оба нынешних статуса — помехи: лечится картой «Бригадир песчаного карьера»
+    expect(NEGATIVE_STATUS_IDS).toEqual(['frozen', 'blinded']);
   });
 
   it('движок валидирует статусы ровно по реестру', () => {
@@ -53,12 +65,13 @@ describe('реестр статусов', () => {
     expect(STATUSES.frozen).not.toHaveProperty('duration');
   });
 
-  it('«Ослепление» ничего не запрещает, но сводит дальность атаки к 1', () => {
+  it('«Ослепление» ничего не запрещает, но сводит дальность атаки к 1 и значение карт — на 1', () => {
     expect(STATUSES.blinded).toMatchObject({
       title: 'Ослепление',
       forbids: [],
       attackRange: 1,
-      text: 'Дальность атаки снижена до 1.',
+      cardValueDelta: -1,
+      text: 'Дальность атаки снижена до 1. Значения карт снижены на 1 (не ниже 0).',
     });
     // запретов нет — значит шаг и телепорт им не закрыты
     expect(blockingStatus({ blinded: true }, 'move')).toBeNull();
@@ -100,6 +113,27 @@ describe('статус на бойце: постановка, запрет, сн
 
     SET_STATUS(state, { playerId: '0', fighterIds: ['alpha'], status: 'frozen', value: false });
     expect(fighterStatuses(alpha(state))).toEqual([]);
+  });
+
+  it('CLEAR_STATUSES снимает все отрицательные и не трогает остальное', () => {
+    const state = createState();
+    const pawn = player(state, '0').fighters.find(fighter => fighter.id === 'pawn');
+    SET_STATUS(state, { playerId: '0', fighterIds: ['alpha'], status: 'frozen', value: true });
+    SET_STATUS(state, { playerId: '0', fighterIds: ['alpha'], status: 'blinded', value: true });
+    SET_STATUS(state, { playerId: '0', fighterIds: ['pawn'], status: 'frozen', value: true });
+    // неизвестный реестру статус не отрицательный, а прямое поле старого вида — наоборот, снимается
+    alpha(state).statuses.blessing = { until: 'turnEnd' };
+    alpha(state).frozen = true;
+
+    CLEAR_STATUSES(state, { fighterIds: ['alpha'] });
+
+    // `fighterStatuses` показывает только статусы реестра, поэтому положительный смотрим в записи
+    expect(Object.keys(alpha(state).statuses)).toEqual(['blessing']);
+    expect(fighterStatuses(alpha(state))).toEqual([]);
+    expect(alpha(state).frozen).toBeUndefined();
+    // статус чужого бойца не тронут: действие чистит только названных
+    expect(fighterStatuses(pawn).map(status => status.id)).toEqual(['frozen']);
+    expect(() => CLEAR_STATUSES(state, { fighterIds: ['нет-такого'] })).toThrow(/не найден/);
   });
 
   it('замороженный не шагает и не телепортируется, сосед без статуса — шагает', () => {
@@ -157,6 +191,29 @@ describe('срок статуса: до конца текущего хода и 
     // дошла очередь владельца — снялась
     expect(releaseStatuses(alpha(state), { playerId: '0', ownerId: '0' })).toEqual(['frozen']);
     expect(hasStatus(alpha(state), 'frozen')).toBe(false);
+  });
+
+  it('`sourceTurnEnd` переживает ход жертвы и снимается в конце следующего хода наложившего', () => {
+    // Ослепление Евы: наложено в её ход (index 6) на чужого бойца
+    const state = createState({ turn: { playerId: '0', index: 6 } });
+    const beta = player(state, '1').fighters.find(fighter => fighter.id === 'beta');
+    SET_STATUS(state, {
+      playerId: '0',
+      fighterIds: ['beta'],
+      status: 'blinded',
+      value: true,
+      until: 'sourceTurnEnd',
+    });
+    expect(beta.statuses.blinded).toMatchObject({ until: 'sourceTurnEnd', by: '0', atTurn: 6 });
+
+    // конец того же хода Евы — статус ещё в силе (боец не успел им воспользоваться)
+    expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 6 })).toEqual([]);
+    // весь ход жертвы (Анубис, index 7) — тоже: баг «снялось после хода Анубиса» не должен вернуться
+    expect(releaseStatuses(beta, { playerId: '1', ownerId: '1', turnIndex: 7 })).toEqual([]);
+    expect(hasStatus(beta, 'blinded')).toBe(true);
+    // следующий ход наложившей — снимается
+    expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 8 })).toEqual(['blinded']);
+    expect(hasStatus(beta, 'blinded')).toBe(false);
   });
 
   it('неизвестный срок — ошибка, а не молчаливое «до конца хода»', () => {

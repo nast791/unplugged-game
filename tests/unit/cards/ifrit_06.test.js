@@ -123,7 +123,7 @@ describe('карта ifrit_06 «Пепельная стая»', () => {
       type: 'hybrid',
       value: 3,
       bonus: 3,
-      quantity: 3,
+      quantity: 2,
       fighter: 'ash',
     });
     // тиры взаимоисключающие: 3 духа — +3, 2 духа — +2, 1 дух — +1

@@ -1081,6 +1081,34 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(after.lastCombat.combatDamage).toBe(0);
   });
 
+  it('«Врата Дуата»: помилование обнуляет базу до бонуса защитника, а не стирает его', () => {
+    // Анубис атакует, защитник играет карту с бонусом «во время битвы» +2.
+    // МГНОВЕННОЕ помилование ставит базу в 0 ДО бонуса — защита 2, а не 0 (жалоба владельца)
+    const state = buildState({
+      cardInHand: 'anubis_05',
+      shroudState: 'active',
+      withAmat: false,
+      foeHand: [
+        betaDefense('bdef', 4, {
+          bonus: 1,
+          rules: [
+            {
+              moment: 'duringCombat',
+              when: [],
+              then: [{ action: 'SET_COMBAT', op: 'value', side: 'self', delta: 2 }],
+            },
+          ],
+        }),
+      ],
+    });
+
+    const after = defendWith(attackWith(state, 'anubis_05_1'), 'bdef_1');
+
+    expect(after.lastCombat.attackValue).toBe(3);
+    expect(after.lastCombat.defenseValue).toBe(2);
+    expect(after.lastCombat.combatDamage).toBe(1);
+  });
+
   it('«Немой приговор»: наказание бьёт бойца оппонента на 3', () => {
     const state = buildState({
       cardInHand: 'anubis_06',

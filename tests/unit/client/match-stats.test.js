@@ -33,7 +33,8 @@ vi.mock('~/composables/api/heroes.js', async () => {
   };
 });
 
-const { default: MatchStats } = await import('../../../app/components/molecules/game/MatchStats.vue');
+const { default: MatchStats } =
+  await import('../../../app/components/molecules/game/MatchStats.vue');
 
 const stats = overrides => ({
   damageDealt: 0,
@@ -65,7 +66,14 @@ const RESULTS = {
       alive: true,
       resigned: false,
       resignReason: null,
-      stats: stats({ damageDealt: 12, damageTaken: 5, cardsPlayed: 7, combatsWon: 3, heroKills: 1, kills: 2 }),
+      stats: stats({
+        damageDealt: 12,
+        damageTaken: 5,
+        cardsPlayed: 7,
+        combatsWon: 3,
+        heroKills: 1,
+        kills: 2,
+      }),
       outSeq: 0,
       diedRound: null,
       diedBy: null,
@@ -92,16 +100,64 @@ const RESULTS = {
   ],
 };
 
-const mountStats = ids =>
-  mount(MatchStats, { props: { results: RESULTS, ids } });
+const mountStats = ids => mount(MatchStats, { props: { results: RESULTS, ids } });
 
-const tabLabels = wrapper =>
-  wrapper.findAll('[role="tab"]').map(tab => tab.text());
+const tabLabels = wrapper => wrapper.findAll('[role="tab"]').map(tab => tab.text());
 
 describe('сводка партии: вкладки', () => {
   it('общая вкладка идёт первой, дальше по герою', () => {
     const wrapper = mountStats(['total', 'anubis', 'dorothy']);
-    expect(tabLabels(wrapper)).toEqual(['Общая статистика', 'Анубис', 'Дороти']);
+    expect(tabLabels(wrapper)).toEqual(['Общее', 'Анубис', 'Дороти']);
+  });
+
+  it('место берётся из итога партии: победа важнее порядка хода', () => {
+    // «Ева победила, но она третья» — ошибка (замечание владельца): место считает сводка
+    const winnerLast = {
+      ...RESULTS.players[0],
+      seat: 3,
+      place: 1,
+    };
+    const loserFirst = { ...RESULTS.players[1], seat: 1, place: 2 };
+    const wrapper = mount(MatchStats, {
+      props: {
+        results: { ...RESULTS, players: [winnerLast, loserFirst] },
+        ids: ['total', 'anubis', 'dorothy'],
+      },
+    });
+
+    const seats = wrapper
+      .find('[data-stats-total]')
+      .findAll('[data-stats-seat]')
+      .map(row => row.text());
+    expect(seats[0]).toContain('Место 1');
+    expect(seats[1]).toContain('Место 2');
+    // без места (партия идёт) — порядок хода из `seat`
+    const running = mount(MatchStats, {
+      props: {
+        results: { ...RESULTS, players: [{ ...winnerLast, place: null }] },
+        ids: ['total'],
+      },
+    });
+    expect(running.text()).toContain('Место 3');
+  });
+
+  it('общая вкладка: первое место сверху, последнее снизу, без здоровья', () => {
+    const winner = { ...RESULTS.players[0], place: 1 };
+    const second = { ...RESULTS.players[1], place: 2 };
+    const third = { ...RESULTS.players[1], playerId: 'eva', heroId: 'eva', heroName: 'Ева', place: 3 };
+    // массив приходит вразнобой — порядок задаёт место
+    const wrapper = mount(MatchStats, {
+      props: { results: { ...RESULTS, players: [third, second, winner] }, ids: ['total'] },
+    });
+
+    const rows = wrapper
+      .find('[data-stats-total]')
+      .findAll('[data-stats-seat]')
+      .map(row => row.text());
+    expect(rows.map(text => text.match(/Место (\d+)/)[1])).toEqual(['1', '2', '3']);
+    expect(rows[0]).toContain('Анубис');
+    // здоровье в общей сводке бессмысленно (у всех 0, кроме первого места) — осталось только на вкладке героя
+    expect(wrapper.find('[data-stats-total]').text()).not.toContain('Здоровье');
   });
 
   it('без общей вкладки остаются только мои герои', () => {

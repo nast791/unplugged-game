@@ -41,6 +41,8 @@
  * состояние чужих бойцов** (здоровье, тип). Скрытого она по-прежнему не видит: ни чужой руки, ни
  * закрытой карты атаки.
  */
+import { profileOf } from './hero-profiles.js';
+
 /**
  * Основа «жадного»: числа этапа §12–§14 (рука, добор, цена карты, сила карты в бою, свойства, цель).
  * Признаки позиции и усталости включаются отдельно — так эталон `cards` остаётся ровно прежним жадным.
@@ -540,13 +542,47 @@ export const policyNames = Object.keys(policies);
  * тихо меняет смысл метрик.
  */
 export const weightsFor = (policy, situation = {}) => {
-  if (typeof policy === 'function') return policy(situation);
-  if (policy != null && typeof policy === 'object') return policy;
+  if (typeof policy === 'function') return applyProfile(policy(situation), situation);
+  if (policy != null && typeof policy === 'object') return applyProfile(policy, situation);
   const factory = policies[policy ?? 'random'];
   if (!factory) {
     throw new Error(`политика "${policy}" (нужны ${policyNames.join(' | ')})`);
   }
-  return factory(situation);
+  return applyProfile(factory(situation), situation);
+};
+
+/** Надбавка к добору, когда действий больше, чем карт: лишнее действие — это тоже добор. */
+const DRAW_SHORT_ACTIONS = 2;
+const DRAW_SHORT_HAND = 2;
+
+/**
+ * **Профиль героя** (`bot/play/hero-profiles.js`): числа, которыми один пак переопределяет веса политики.
+ * Накладывается после политики и до всех потребителей, поэтому работает и в `greedy`, и в `trade`.
+ *
+ * Переменная среды сильнее профиля: `BOT_GENE_<ИМЯ>` уже читается внутри весов и генов, а здесь она
+ * перекрывает само значение профиля — так одиночный ген меряется без правки файла. Целиком профиль
+ * снимается геном `BOT_GENE_PROFILE=0`: это и есть плечо замера «пак против общего случая».
+ */
+const applyProfile = (weights, situation) => {
+  if (gene('profile', 1) <= 0) return weights;
+  const profile = profileOf(situation?.heroId);
+  if (profile == null) return weights;
+  const merged = { ...weights };
+  for (const [name, value] of Object.entries(profile)) {
+    if (name === 'drawShort') continue;
+    merged[name] = envGenes[name] != null ? envGenes[name] : Number(value);
+  }
+  // лишнее действие обесценивает добор на сближении: рука пуста — добор из «пропуска» становится
+  // топливом для этого действия (правило героя, а не общее: у остальных такая же ситуация тоже бывает,
+  // но под их механики надбавка не мерялась)
+  const drawShort = Number(profile.drawShort) || 0;
+  const short = Number(situation?.hand) || 0;
+  const extra = Number(situation?.actionsLeft) || 0;
+  if (drawShort > 0 && short <= DRAW_SHORT_HAND && extra >= DRAW_SHORT_ACTIONS) {
+    merged.draw = (Number(merged.draw) || 0) + drawShort;
+  }
+
+  return merged;
 };
 
 /**
@@ -916,6 +952,7 @@ export const movementWeight = (
     affinity = false,
     guard = 0,
     exposed = 0,
+    cluster = 0,
     noAttack = false,
     foeTerrain = false,
     foeRoute = 0,
@@ -923,6 +960,9 @@ export const movementWeight = (
     flee = 0,
   } = {},
 ) => {
+  // топтание на месте стоит 0 и в предложении не участвует, но встать на **свою** стихию — не топтание:
+  // у паков на ней играют карты («Мстительный джинн» на лаве), поэтому такая клетка стоит столько же,
+  // сколько удержание своей (`hold`). Иначе шаг на лаву рядом с врагом не попадал в перечень вовсе
   const base =
     kind === 'step'
       ? weights?.step
@@ -930,7 +970,9 @@ export const movementWeight = (
         ? weights?.stepCloser
         : kind === 'away'
           ? weights?.stepAway
-          : weights?.stepIdle;
+          : affinity
+            ? Math.max(Number(weights?.stepIdle) || 0, Number(weights?.hold) || 0)
+            : weights?.stepIdle;
   const bonus = affinity ? Number(weights?.terrain) || 0 : 0;
   // тело в проходе: клетка, после которой врагу до героя дольше, стоит премии `guard`; клетка под
   // тремя стволами — штрафа `exposed`. Премия не перевешивает сам шаг: позиция важна, но не вместо хода.
@@ -949,12 +991,22 @@ export const movementWeight = (
   const route = gene('foeguard', Number(weights?.foeguard) || 0) * FOE_ROUTE * share01(foeRoute);
   const room = gene('foeroom', Number(weights?.foeroom) || 0) * FOE_ROOM * share01(foeRoom);
   const rear = gene('flee', Number(weights?.flee) || 0) * FLEE_STEP * share01(flee);
+  // пачка: область соперника снимает всех своих в радиусе сразу («Кристальный резонанс», «Сжечь всех
+  // дотла»), поэтому стоять вплотную к своим — риск. Включается профилем героя (`spread`): у остальных
+  // паков такой механики соперника в разборе не было
+  const crowd = spreadWeight(weights) * CROWD_STEP * Math.max(0, Number(cluster) || 0);
 
   return Math.max(
     0,
-    ((Number(base) || 0) + bonus + cover - risk) * contact + ground + route + room + rear,
+    ((Number(base) || 0) + bonus + cover - risk) * contact + ground + route + room + rear - crowd,
   );
 };
+
+/** Сила штрафа за пачку: во сколько единиц веса обходится **каждый** свой боец вплотную к клетке. */
+export const CROWD_STEP = 2.5;
+
+/** Профиль героя включает штраф за пачку (`spread`); у остальных он нулевой. */
+const spreadWeight = weights => Math.max(0, Number(weights?.spread) || 0);
 
 /**
  * Вес клетки для **телепорта** — постановки без прохода («Немой приговор», перенос Анубиса на песок,
@@ -1033,11 +1085,15 @@ export const banishWeight = (weights, { value = 0 } = {}) => {
  * Вес «закончить перемещение». `good` — позиция уже выгодная (в своей дистанции, а враг оттуда не
  * достаёт), `affinity` — стоим на своей стихии: за такое место держатся, поэтому добавляется `hold`.
  */
-export const holdWeight = (weights, { useful = false, good = false, affinity = false } = {}) => {
+export const holdWeight = (
+  weights,
+  { useful = false, good = false, affinity = false, cluster = 0 } = {},
+) => {
   const base = useful ? weights?.movePass : weights?.movePassIdle;
   const bonus = good || affinity ? Number(weights?.hold) || 0 : 0;
+  const crowd = spreadWeight(weights) * CROWD_STEP * Math.max(0, Number(cluster) || 0);
 
-  return Math.max(0, (Number(base) || 0) + bonus);
+  return Math.max(0, (Number(base) || 0) + bonus - crowd);
 };
 
 /**
@@ -1100,9 +1156,13 @@ export const drawWeight = (
  * `hand` и `handLimit` — свои; лимит берётся у игрока, а не из правил, потому что умение его понижает.
  *
  * Не ноль: маневр — это ещё и **перемещение**, а не только добор, и запирать бойца «на месте, пока рука
- * полная» нельзя — бывает, что уйти дороже, чем сжечь карту. Это вычет (как `keepPrice`), а не вето.
+ * полная» нельзя — бывает, что уйти дороже, чем сжечь карту. Но и не треть: при полной руке добор —
+ * это карта из колоды сразу в сброс, и такой перебор бот не должен предпочитать делу (замечание
+ * владельца: три действия на «перемещение на месте», потом сброс двух карт, а рядом были цели для
+ * атаки). Остаток 0,05 оставляет объявление перемещения **возможным**, когда другого выхода нет, но
+ * ниже паса и любого полезного действия.
  */
-const CHOKE_FLOOR = 0.3;
+const CHOKE_FLOOR = 0.05;
 
 const chokeFactor = (weights, { hand = 3, handLimit = 7, amount = 1 } = {}) => {
   const choke = Number(weights?.choke) || 0;
@@ -1143,8 +1203,12 @@ export const keepPrice = (weights, { fuel = KEEP_FUEL, rivalFuel = null } = {}) 
   return keep * KEEP_CARD * (deficit + behind);
 };
 
-/** Запас защит (рука + колода), ниже которого гибрид в атаку — это трата последнего щита (`defenseStock`). */
-export const KEEP_DEFENSE = 2;
+/**
+ * Запас защит (рука + колода), ниже которого гибрид в атаку — это трата последнего щита (`defenseStock`).
+ * Три, а не два: играя гибридом в атаку, герой отдаёт щит и остаётся с парой — «придерживать пару защит»
+ * это и значит. `BOT_GENE_STOCK=0` отключает правило целиком, поэтому число меряется без правок кода.
+ */
+export const KEEP_DEFENSE = 3;
 
 /** Насколько гибрид в атаку дешевеет при пустом запасе защит и полной чужой руке; пол — `STOCK_FLOOR`. */
 const STOCK_ATTACK = 0.5;

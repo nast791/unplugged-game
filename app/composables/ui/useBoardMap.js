@@ -47,6 +47,9 @@ const read = value => (isRef(value) ? value.value : value);
 // Сколько клетки может занять тень фишки: дальше начинается соседняя клетка, и пятно читается как чужая метка.
 const SHADOW_ROOM = 0.93;
 
+// Значок статуса к стороне круглой плашки: 0.78 оставляет вокруг него поле, и он не липнет к рамке.
+const STATUS_GLYPH_SCALE = 0.78;
+
 export const useBoardMap = source => {
   const nodes = computed(() => {
     const map = read(source.map);
@@ -933,8 +936,12 @@ export const useBoardMap = source => {
    * (`shared/constants/statuses.js`) — снизу вверх, значит первый статус ближе к сердцу.
    *
    * Значок и цвет берутся из реестра (`glyph`, `color`): «Заморозка» — снежинка из трёх лучей, на синей
-   * плашке; «Ослепление» — крест, на охристой. Геометрия, а не картинка: значок масштабируется вместе
-   * с полем и не требует ни шрифтов, ни SVG.
+   * плашке; «Ослепление» — зачёркнутый глаз, на тёмно-фиолетовой. Геометрия, а не картинка: значок
+   * масштабируется вместе с полем и не требует ни шрифтов, ни SVG.
+   *
+   * Плашка — **круг** (`cornerRadius` = половина стороны): прямоугольник с закруглением на мелком
+   * размере читался как «квадрат с толстыми углами» (просьба владельца). Значок при этом меньше плашки
+   * (`STATUS_GLYPH_SCALE`) — он не липнет к рамке.
    */
   const statusBoxOf = index => {
     const body = tokenRadius(radius.value);
@@ -943,6 +950,26 @@ export const useBoardMap = source => {
 
     return { x: -reach, y: reach - index * size * 1.2, size };
   };
+
+  /** Глаз для «Ослепления»: овал и зрачок, а косая черта приходит линией (`statusGlyphArms`). */
+  const statusGlyphEye = (x, y, size) => ({
+    outline: {
+      x,
+      y,
+      radiusX: size * 0.3,
+      radiusY: size * 0.2,
+      stroke: '#ffffff',
+      strokeWidth: Math.max(1, size * 0.1),
+      listening: false,
+    },
+    pupil: {
+      x,
+      y,
+      radius: Math.max(1, size * 0.09),
+      fill: '#ffffff',
+      listening: false,
+    },
+  });
 
   const statusGlyphArms = (x, y, size, glyph) => {
     const ray = {
@@ -955,7 +982,9 @@ export const useBoardMap = source => {
       listening: false,
     };
 
-    // крест — две перечёркнутые линии: так «Ослепление» не путается со снежинкой «Заморозки»
+    // перечёркнутый глаз — одна косая черта поверх овала
+    if (glyph === 'eye-off') return [{ ...ray, rotation: -45 }];
+    // крест — две перечёркнутые линии (значок «отмены», оставлен реестру как запасной)
     if (glyph === 'cross') return [45, -45].map(angle => ({ ...ray, rotation: angle }));
 
     return [0, 60, 120].map(angle => ({ ...ray, rotation: angle }));
@@ -964,12 +993,19 @@ export const useBoardMap = source => {
   const fighterStatusBadges = token =>
     fighterStatuses(token?.fighter).map((status, index) => {
       const { x, y, size } = statusBoxOf(index);
+      // значок рисуется по меньшей стороне, чем плашка: на круге углов нет, и прежний размер
+      // упирался в рамку (просьба владельца — «иконка поменьше»)
+      const icon = size * STATUS_GLYPH_SCALE;
+      const eye = status.glyph === 'eye-off' ? statusGlyphEye(x, y, icon) : null;
 
       return {
         id: status.id,
         title: status.title,
         text: status.text,
-        anchor: { x, y, size },
+        // **координаты полотна**, а не фишки: плашка — ребёнок группы фишки и рисуется от её центра,
+        // а подсказка живёт в отдельном слое, и без смещения на `token` она вставала в левый верхний
+        // угол поля (из-за этого наведение на плашку не показывало ничего, замечание владельца)
+        anchor: { x: Number(token?.x ?? 0) + x, y: Number(token?.y ?? 0) + y, size },
         rect: {
           x,
           y,
@@ -977,16 +1013,19 @@ export const useBoardMap = source => {
           height: size,
           offsetX: size / 2,
           offsetY: size / 2,
-          cornerRadius: size * 0.28,
+          // половина стороны — это круг, а не скруглённый квадрат
+          cornerRadius: size / 2,
           fill: status.color ?? '#1d4ed8',
-          stroke: 'rgba(255, 255, 255, 0.9)',
-          strokeWidth: Math.max(1, size * 0.08),
+          // рамка тонкая и полупрозрачная: толстый белый кант съедал значок на мелкой плашке
+          stroke: 'rgba(255, 255, 255, 0.72)',
+          strokeWidth: Math.max(1, size * 0.04),
           shadowColor: 'rgba(0, 0, 0, 0.45)',
           shadowBlur: Math.max(2, size * 0.25),
           shadowOffsetY: 1,
           listening: true,
         },
-        arms: statusGlyphArms(x, y, size, status.glyph),
+        eye,
+        arms: statusGlyphArms(x, y, icon, status.glyph),
       };
     });
 

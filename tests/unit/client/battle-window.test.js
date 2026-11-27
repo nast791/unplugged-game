@@ -1010,6 +1010,34 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(session.onCloseBattle).toHaveBeenCalled();
   });
 
+  /**
+   * В партии «один живой игрок против ботов» ждать некому: страховки по времени нет вовсе (просьба
+   * владельца) — окно снимает только сам человек кнопкой «Закрыть».
+   */
+  it('единственный человек в партии с ботами — таймера нет, окно ждёт «Закрыть»', async () => {
+    openBattle();
+    const wrapper = mountWindow();
+    await nextTick();
+
+    await finishBattle();
+    session.players.value = bothFallenFixture({ attackerAlive: true }).map(entry => ({
+      ...entry,
+      control: entry.id === 'p1' ? 'human' : 'ai',
+    }));
+    session.awaitingBattleClose.value = {
+      playerId: 'p1',
+      attackerPlayerId: 'p1',
+      defenderPlayerId: 'p2',
+    };
+    await wrapper.find('[data-battle-skip]').trigger('click');
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+
+    await passTime(TIMEOUTS.battleResultFallback + TIMEOUTS.botBattleRead + 5000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
+    expect(session.onCloseBattle).not.toHaveBeenCalled();
+  });
+
   it('вскрытие берёт карты из записи боя: в снимке их нет, сброс ещё пуст', async () => {
     session.you.value = 'p2';
     // защитнику проекция карту атакующего до вскрытия не отдаёт — снимок боя снят без неё
@@ -1149,6 +1177,30 @@ describe('окно битвы: лента шагов с паузами', () => {
     wrapper.find('[data-ok-control]').element.dispatchEvent(pointerEvent('pointerdown'));
     await nextTick();
     expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+  });
+
+  it('итог боя ботов: «Закрыть» не пропадает, когда список игроков приходит пустым', async () => {
+    openBattle();
+    // партия «один человек против ботов»: закрывать итог боя двух компьютеров больше некому
+    session.players.value = session.players.value.map(entry => ({
+      ...entry,
+      control: entry.id === 'p1' ? 'human' : 'ai',
+    }));
+    const wrapper = mountWindow();
+    await nextTick();
+
+    await finishBattle();
+    await passTime(ANIMATION_DURATIONS.battleReveal);
+    await passTime(ANIMATION_DURATIONS.battleStep);
+    await passTime(ANIMATION_DURATIONS.battleStep);
+    await passTime(ANIMATION_DURATIONS.battleDamage);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
+
+    // проекция пришла заново собранной и без игроков: признак «я здесь единственный живой» уже
+    // запомнен на момент показа итога, и кнопка остаётся (замечание владельца)
+    session.players.value = [];
+    await nextTick();
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
   });
 
   it('итог битвы показывает и зрителю, но закрыть его может только её участник', async () => {

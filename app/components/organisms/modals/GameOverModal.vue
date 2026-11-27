@@ -6,7 +6,7 @@
     :close-btn="false"
     :close-on-overlay="false"
     :close-on-escape="false"
-    :ui="{ modal_content: 'w-620' }"
+    :ui="{ modal_content: 'w-760 max-w-[92dvw] max-h-[92dvh]' }"
   >
     <div class="flex flex-col items-center gap-12">
       <HeroFrame v-if="avatar" :src="avatar.src" :name="avatar.name" />

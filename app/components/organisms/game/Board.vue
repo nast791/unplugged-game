@@ -148,6 +148,10 @@
               }"
             >
               <v-rect :config="badge.rect" />
+              <template v-if="badge.eye">
+                <v-ellipse :config="badge.eye.outline" />
+                <v-circle :config="badge.eye.pupil" />
+              </template>
               <v-line v-for="(arm, armIndex) in badge.arms" :key="`a-${armIndex}`" :config="arm" />
             </v-group>
           </v-group>

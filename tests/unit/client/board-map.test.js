@@ -132,6 +132,28 @@ describe('useBoardMap: статусы бойца', () => {
     expect(badge.anchor.size).toBeGreaterThan(0);
   });
 
+  it('«Ослепление» — зачёркнутый глаз, а подсказка плашки встаёт у фишки, а не в углу поля', () => {
+    const { board } = mountMap();
+    const token = tokenWith({
+      id: 'anubis',
+      name: 'Анубис',
+      statuses: { blinded: { until: 'ownerTurnEnd' } },
+    });
+    const [badge] = board.fighterStatusBadges(token);
+
+    expect(badge.id).toBe('blinded');
+    // глаз — овал и зрачок, а косая черта приходит одной линией
+    expect(badge.eye.outline.radiusX).toBeGreaterThan(0);
+    expect(badge.eye.pupil.radius).toBeGreaterThan(0);
+    expect(badge.arms).toHaveLength(1);
+
+    // плашка рисуется от центра фишки, а подсказка живёт в слое полотна — якорь обязан быть
+    // абсолютным: иначе подсказка уезжала в левый верхний угол (замечание владельца: «нет подсказки»)
+    const tip = board.statusTipAnchorConfig(badge.anchor);
+    expect(Math.abs(tip.x - token.x)).toBeLessThan(200);
+    expect(Math.abs(tip.y - token.y)).toBeLessThan(200);
+  });
+
   it('подсказка статуса — название и описание из реестра, остриём вниз над плашкой', () => {
     const { board } = mountMap();
     const [badge] = board.fighterStatusBadges(

@@ -451,13 +451,13 @@ describe('10 «Искажение истины»: отмена свойств с
   };
 
   it('три осколка — свойства карты оппонента отменены', () => {
-    const next = run(crackBattle(3), '10', 'duringCombat', '1');
+    const next = run(crackBattle(3), '10', 'immediately', '1');
 
     expect(next.combat.cancelled).toEqual({ attacker: true });
   });
 
   it('два осколка — старая ступень уже не хватает', () => {
-    const next = run(crackBattle(2), '10', 'duringCombat', '1');
+    const next = run(crackBattle(2), '10', 'immediately', '1');
 
     expect(next.combat.cancelled).toBeUndefined();
   });

@@ -117,6 +117,21 @@ describe('позиция: занятость клеток и перекрыти�
     expect(guardValue(state, '0', 5)).toBe(0);
   });
 
+  it('стена считает и чужих помощников, но за половину героя', () => {
+    const withHero = corridorState({ pup: false });
+    const withBody = createState({
+      map: corridorMap,
+      players: [
+        slot('0', [unit('hound', 'hero', 1, 14, { attackRange: 1 })]),
+        slot('1', [unit('harpy', 'assistant', 5, 4, { group: 'harpy' })]),
+      ],
+    });
+    const hero = guardValue(withHero, '0', 3);
+
+    expect(hero).toBeCloseTo(1 / 3, 5);
+    expect(guardValue(withBody, '0', 3)).toBeCloseTo(hero / 2, 5);
+  });
+
   it('гипотетическое тело, которого ещё нет на поле, тоже закрывает путь', () => {
     const state = corridorState({ pup: false });
     const blocked = blockedDistances(state, 5, {
@@ -406,5 +421,87 @@ describe('обмен: герой дороже помощника', () => {
 
     expect(symmetric).toBeCloseTo(heroDelta + bodyDelta, 6);
     expect(asymmetric).toBeCloseTo(SWAP_HERO * heroDelta + SWAP_BODY * bodyDelta, 6);
+  });
+});
+
+/**
+ * Ева: шаг героя против карты «не двигалась» (`eva_07`, ×3 копии; профиль `handstill`). Пока такая карта
+ * в руке, шаг дешевеет — иначе мобильность 3 отнимает силу сразу у трёх копий (m01226). Проверяем на
+ * весах шага, а не на константе: меню клеток строит `movementActions`, множитель живёт там же.
+ */
+describe('шаг героя и карта «не двигалась»', () => {
+  const evaSlot = handIds => ({
+    id: '0',
+    name: '0',
+    order: 1,
+    heroId: 'eva',
+    placementReady: true,
+    deck: zone([]),
+    hand: zone(
+      handIds.map(id => ({ id, instanceId: `${id}_1`, type: 'hybrid', value: 3, bonus: 2 })),
+    ),
+    discard: zone([]),
+    fighters: [unit('eva', 'hero', 1, 9, { attackRange: 1, move: 3 })],
+  });
+
+  const movingState = handIds =>
+    createState({
+      map: corridorMap,
+      players: [evaSlot(handIds), slot('1', [unit('rival', 'hero', 5, 13, { attackRange: 3 })])],
+    });
+
+  /** Лучший вес шага: чужой герой на 5, Ева на 1 — любой шаг на 3 клетки сокращает дистанцию. */
+  const bestStep = handIds => {
+    const state = movingState(handIds);
+    state.movement = { playerId: '0', budget: 3 };
+    const steps = actionsFor(state, '0', { policy: 'trade' }).filter(
+      option => option.action.kind === 'cell',
+    );
+    return Math.max(...steps.map(option => option.weight));
+  };
+
+  it('с «Генеральным директором» в руке шаг дешевле, чем без него', () => {
+    expect(bestStep(['eva_07'])).toBeLessThan(bestStep(['eva_06']));
+  });
+
+  it('карта без условия «не двигалась» шаг не трогает', () => {
+    expect(bestStep(['eva_06'])).toBe(bestStep(['eva_09']));
+  });
+});
+
+/**
+ * Анубис пишет то же условие наоборот: `FIGHTERS { movedThisTurn: true, max: 0 }` — «Кара стража»,
+ * «Суд молчит», «Книга мёртвых» (7 карт из 30). Признак обязан узнавать обе записи, иначе профиль
+ * `handstill` у него не включается никогда, и шаг молча отнимает силу у половины колоды.
+ */
+describe('Анубис: шаг против карты «не двигался»', () => {
+  const anubisSlot = handIds => ({
+    id: '0',
+    name: '0',
+    order: 1,
+    heroId: 'anubis',
+    placementReady: true,
+    deck: zone([]),
+    hand: zone(
+      handIds.map(id => ({ id, instanceId: `${id}_1`, type: 'attack', value: 4, bonus: 1 })),
+    ),
+    discard: zone([]),
+    fighters: [unit('anubis', 'hero', 1, 15, { attackRange: 2, move: 2 })],
+  });
+
+  const bestStep = handIds => {
+    const state = createState({
+      map: corridorMap,
+      players: [anubisSlot(handIds), slot('1', [unit('rival', 'hero', 5, 13, { attackRange: 3 })])],
+    });
+    state.movement = { playerId: '0', budget: 2 };
+    const steps = actionsFor(state, '0', { policy: 'trade' }).filter(
+      option => option.action.kind === 'cell',
+    );
+    return Math.max(...steps.map(option => option.weight));
+  };
+
+  it('с «Карой стража» в руке шаг дешевле, чем с «Чёрным зеркалом»', () => {
+    expect(bestStep(['anubis_01'])).toBeLessThan(bestStep(['anubis_04']));
   });
 });

@@ -69,6 +69,7 @@ export default {
         HINTS.movement.moveFighters({
           fromEffect: partyState.movement?.source != null,
           picked: clientContext.selectedFighterId != null,
+          throughEnemies: partyState.movement?.throughEnemies === true,
         }),
     },
   },

@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { TIMEOUTS } from '#shared/constants/tuning.js';
 import { cardBonus, cardKey, cardValue } from '#shared/helpers/cards.js';
-import { combatOutcome } from '#shared/helpers/combat.js';
+import { combatOutcome, soleHumanPlayerId } from '#shared/helpers/combat.js';
 import { cardType } from '~/constants/cards.js';
 import {
   cardPropertyText,
@@ -375,12 +375,31 @@ export const useBattleView = () => {
    * Итог битвы ждёт «Закрыть» именно от меня. Нужен случаю, когда снимка «до действия» нет (страницу
    * перезагрузили посреди итога): окно всё равно показывается по записи боя, иначе бой было бы нечем
    * закрыть, и ход стоял бы навсегда (замечание владельца: «ничего не могу сделать»).
+   *
+   * Единственный живой игрок в партии против ботов закрывает любой бой: бой двух компьютеров иначе
+   * держало бы собственное окно-таймер, а человек ждал бы чужого клика (просьба владельца).
    */
+  const soleCloser = () => {
+    const id = soleHumanPlayerId(players.value);
+    return id != null && id === String(you.value);
+  };
+
+  /**
+   * Тот же признак, но запомненный на момент показа итога: список игроков к следующему рендеру приходит
+   * заново собранным и может оказаться пустым, и тогда кнопка «Закрыть» пропадала у того, кому окно и
+   * оставлено (замечание владельца). Хранится именно id, а не «да/нет»: смотреть на итог может и другой
+   * игрок за тем же столом.
+   */
+  const frozenSoleCloser = () => {
+    const id = settled.value?.soleCloserId ?? null;
+    return id != null && String(id) === String(you.value);
+  };
+
   const awaitingCloseMine = computed(() => {
     const pending = awaitingBattleClose.value;
     if (pending == null) return false;
     const ids = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(String);
-    return ids.includes(String(you.value));
+    return ids.includes(String(you.value)) || frozenSoleCloser() || soleCloser();
   });
 
   const live = computed(() =>
@@ -480,18 +499,6 @@ export const useBattleView = () => {
     };
   };
 
-  /** Оба бойца битвы — компьютеры: итог можно не держать, окно закроется само. */
-  const botsOnly = record => {
-    const ids = [record?.battle?.attackerPlayerId, record?.battle?.defenderPlayerId];
-    if (ids.length !== 2 || ids.some(id => id == null)) return false;
-    return ids.every(
-      id =>
-        String(
-          (record?.players ?? []).find(player => String(player?.id) === String(id))?.control ?? '',
-        ) === 'ai',
-    );
-  };
-
   /**
    * Оба участника битвы выбыли из партии (герои погибли друг против друга), а партия идёт дальше:
    * закрывать окно итога некому — оба участника уже смотрят окно поражения, а остальным движок
@@ -513,14 +520,21 @@ export const useBattleView = () => {
     clearTimer();
     replay.value = null;
     setBattleResultShown(true);
-    settled.value = { battle: record.battle, players: record.players, damage: record.damage };
+    // кто закрывает этот итог, решается один раз — в момент показа боя (см. `frozenSoleCloser`)
+    const soleId = soleHumanPlayerId(players.value);
+    settled.value = {
+      battle: record.battle,
+      players: record.players,
+      damage: record.damage,
+      soleCloserId: soleId,
+    };
     setBattleResultSummary(battleSummaryOf(result.value));
-    // Итог ждёт «Закрыть» от человека: бой, в котором играет живой игрок, закрывает он сам (просьба
-    // владельца), а `TIMEOUTS.battleResultFallback` — страховка на случай, что он ушёл от стола.
-    // Таймер нужен и там, где закрывать некому: бой ботов и чужая битва у зрителя — `TIMEOUTS.botBattleRead`
-    // (30 с, чтобы успеть прочитать), а когда оба участника погибли в этом бою и партия идёт дальше —
-    // `TIMEOUTS.battleResultBothDead`.
-    if (botsOnly(record) || !battleSideOfMine()) later(TIMEOUTS.botBattleRead, dismiss);
+    // Единственный живой игрок в партии против ботов закрывает и свой бой, и бой двух ботов — ждать
+    // здесь некого, поэтому таймера нет вовсе (просьба владельца, m00010 п.2). В столе, где живых
+    // несколько, итог ждёт «Закрыть» от человека, а `TIMEOUTS.battleResultFallback` — страховка на
+    // случай, что он ушёл от стола.
+    if (soleId != null && String(soleId) === String(you.value)) return;
+    if (!battleSideOfMine()) later(TIMEOUTS.botBattleRead, dismiss);
     else if (bothSidesOut(record.battle, players.value)) {
       later(TIMEOUTS.battleResultBothDead, dismiss);
     } else later(TIMEOUTS.battleResultFallback, dismiss);
@@ -833,11 +847,13 @@ export const useBattleView = () => {
 
   const finished = computed(() => Boolean(settled.value));
 
-  /** Итог битвы закрывает её участник; зритель боя ботов только снимает окно. */
+  /** Итог битвы закрывает её участник; зритель боя ботов только снимает окно. Исключение — единственный живой игрок в партии против ботов (m-п.2). */
   const canCloseBattle = () => awaitingCloseMine.value;
 
   const dismiss = () => {
     clearTimer();
+    // «Закрываю ли я этот бой» решается до чистки: признак живёт в самом итоге (`settled`)
+    const closing = canCloseBattle();
     replay.value = null;
     settled.value = null;
     setBattleResultShown(false);
@@ -845,7 +861,7 @@ export const useBattleView = () => {
     seenLive = 0;
     // закрытие окна — это конец действия: движок держит ход за атакующим, пока не придёт этот клик.
     // Зритель боя ботов клика не шлёт: ход закрывает сам компьютер своим `UI_CLOSE_BATTLE`.
-    if (canCloseBattle()) void onCloseBattle();
+    if (closing) void onCloseBattle();
   };
 
   registerBattleDismiss(dismiss);
@@ -871,8 +887,11 @@ export const useBattleView = () => {
     finished,
     replayActive: computed(() => Boolean(replay.value)),
     live: computed(() => Boolean(live.value)),
-    // «Закрыть» есть только у участника битвы: зритель окно не закрывает, его снимает таймер
-    canClose: computed(() => battleSideOfMine()),
+    // «Закрыть» есть у участника битвы и у единственного живого игрока в партии против ботов: он
+    // закрывает и бой двух компьютеров (m-п.2); зритель в hotseat окно только снимает
+    canClose: computed(
+      () => battleSideOfMine() || frozenSoleCloser() || soleCloser(),
+    ),
     dismiss,
     skip: () => {
       if (!replay.value) return;

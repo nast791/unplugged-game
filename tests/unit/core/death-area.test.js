@@ -26,13 +26,8 @@ const terrainMap = terrains => ({
   })),
 });
 
-/** Партия, где за игрока «0» играет Ева: её пак, её умение и девять жетонов жизни. */
-const evaState = ({
-  terrains = ['water', 'desert', 'water', 'forest'],
-  evaCell = 9,
-  lives = 9,
-  spent = 0,
-} = {}) => {
+/** Партия, где за игрока «0» играет Ева: её пак, её умение и один жетон жизни. */
+const evaState = ({ terrains = ['water', 'desert', 'water', 'forest'], evaCell = 9 } = {}) => {
   const state = createState({ map: terrainMap(terrains) });
   const me = player(state, '0');
   me.skill = structuredClone(eva.skill);
@@ -49,29 +44,15 @@ const evaState = ({
       currentPosition: evaCell,
     },
   ];
-  // две кучки жетонов, как в паке: активные (видимые) и потраченные
+  // один жетон жизни, как в паке: активен — возврат доступен, потрачен — гаснет серым
   me.items = [
-    ...Array.from({ length: lives }, (_, index) => ({
-      ...structuredClone(eva.items[0]),
-      id: `life_${index + 1}`,
-      group: 'life',
-      copies: lives,
-      state: index < spent ? 'inactive' : 'active',
-    })),
-    ...Array.from({ length: lives }, (_, index) => ({
-      ...structuredClone(eva.items[1]),
-      id: `life_spent_${index + 1}`,
-      group: 'life_spent',
-      copies: lives,
-      state: index < spent ? 'active' : 'inactive',
-    })),
+    { ...structuredClone(eva.items[0]), id: 'life_1', group: 'life', copies: 1, state: 'active' },
   ];
   return state;
 };
 
-const lives = (state, group, itemState) =>
-  (player(state, '0').items ?? []).filter(item => item.group === group && item.state === itemState)
-    .length;
+/** Состояние жетона: `active` — возврат ещё доступен, `inactive` — потрачен. */
+const token = state => player(state, '0').items.find(item => item.group === 'life')?.state;
 
 const evaFighter = state => player(state, '0').fighters.find(entry => entry.id === 'eva');
 
@@ -122,26 +103,38 @@ describe('«Девять жизней»: гибель и возврат', () => 
     expect(state.targeting.candidates.map(entry => entry.cellId)).toEqual(['9']);
     expect(state.targeting.required).toBe(true);
     // жетон уходит не при гибели, а вместе с возвратом: если возвращаться некуда, платить не за что
-    expect(lives(state, 'life', 'active')).toBe(9);
-    expect(lives(state, 'life_spent', 'active')).toBe(0);
+    expect(token(state)).toBe('active');
     // окно открыто — итог партии не объявлен: игрок ещё не выбрал клетку
     expect(state.hook).toBe('turn');
     // `_death` — транзиент прогона правил
     expect('_death' in state).toBe(false);
   });
 
-  it('отмеченная клетка возвращает Еву на поле с 1 здоровьем и стоит жетона', () => {
+  it('отмеченная клетка возвращает Еву на поле с полным здоровьем и тратит жетон', () => {
     const state = evaState();
     kill(state);
 
     SET_TARGETING(state, { op: 'pick', playerId: '0', cellId: '9' });
     runSkillMoment(state, '0', 'picked');
 
-    expect(evaFighter(state)?.currentHp).toBe(1);
+    // решение владельца: возврат «с 9 жизнями», а не с 1 — вторая жизнь, а не ещё одно хрупкое тело
+    expect(evaFighter(state)?.currentHp).toBe(9);
     expect(evaFighter(state)?.currentPosition).toBe('9');
     expect(lostIds(state)).not.toContain('eva');
-    expect(lives(state, 'life', 'active')).toBe(8);
-    expect(lives(state, 'life_spent', 'active')).toBe(1);
+    expect(token(state)).toBe('inactive');
+  });
+
+  it('возврат снимает статусы, которые висели на Еве в момент гибели', () => {
+    const state = evaState();
+    player(state, '0').fighters[0].statuses = {
+      blinded: { until: 'sourceTurnEnd', by: '1', atTurn: 1 },
+    };
+
+    kill(state);
+    SET_TARGETING(state, { op: 'pick', playerId: '0', cellId: '9' });
+    runSkillMoment(state, '0', 'picked');
+
+    expect(evaFighter(state)?.statuses).toBeUndefined();
   });
 
   it('клетку гибели заняли, пока шло действие: окно открывается по свободным клеткам области', () => {
@@ -196,7 +189,7 @@ describe('«Девять жизней»: гибель и возврат', () => 
 
     expect(state.targeting).toBeFalsy();
     expect(state.pendingTargeting).toBeUndefined();
-    expect(lives(state, 'life', 'active')).toBe(9);
+    expect(token(state)).toBe('active');
     expect(lostIds(state)).toContain('eva');
   });
 
@@ -276,7 +269,7 @@ describe('«Девять жизней»: гибель и возврат', () => 
 
     // а выбор клетки принимается и возвращает Еву на поле
     const next = runAction(state, { type: 'PICK', kind: 'cell', id: '9', playerId: '0' });
-    expect(evaFighter(next)?.currentHp).toBe(1);
+    expect(evaFighter(next)?.currentHp).toBe(9);
     expect(next.targeting).toBeFalsy();
   });
 
@@ -295,13 +288,14 @@ describe('«Девять жизней»: гибель и возврат', () => 
     expect(lostIds(state)).toContain('eva');
   });
 
-  it('без жетонов окно не открывается, и партия завершается', () => {
-    const state = evaState({ spent: 9 });
+  it('жетон уже потрачен: окно не открывается, и партия завершается', () => {
+    const state = evaState();
+    player(state, '0').items.find(item => item.group === 'life').state = 'inactive';
 
     kill(state);
 
     expect(state.targeting).toBeFalsy();
-    expect(lives(state, 'life', 'active')).toBe(0);
+    expect(token(state)).toBe('inactive');
     expect(state.hook).toBe('gameEnd');
   });
 });

@@ -52,7 +52,7 @@ const slot = (id, name, order, fighters, hand = [], deck = []) => ({
   fighters,
 });
 
-/** Ифрит на 2 с «Платой пеплом»; `spirits` — живые духи на 1, `lost` — уже убитые. */
+/** Ифрит на 2 с «Зовом пепла»; `spirits` — живые духи на 1, `lost` — уже убитые. */
 const buildState = ({ spirits = [1, 2, 3], lost = [] } = {}) => {
   const state = createState({
     phase: PHASES.turn,
@@ -107,11 +107,11 @@ describe('карта ifrit_04 «Зов пепла»', () => {
       quantity: 2,
       fighter: 'ifrit',
     });
-    // свойства-вариантов у карты нет: пепел просто поднимает значение
+    // свойства-вариантов у карты нет: пепелище просто поднимает значение
     expect(card.options).toBeUndefined();
     expect(card.rules[0].when[0]).toMatchObject({
       fact: 'FIGHTERS',
-      params: { side: 'self', group: 'ash', min: 1 },
+      params: { side: 'self', group: 'ash', min: 0, max: 0 },
     });
     // «значение этой карты становится 6» — не прибавка, а новое значение
     expect(card.rules[0].then[0]).toMatchObject({
@@ -127,12 +127,12 @@ describe('карта ifrit_04 «Зов пепла»', () => {
     expect(card.rules[1].then[0]).toMatchObject({ action: 'SET_CARDS', op: 'draw', count: 1 });
   });
 
-  it('жив хоть один дух — значение становится 6, дух остаётся жив', () => {
+  it('духи живы — свойства нет: атака идёт на 4, окна не открывается', () => {
     const after = attack(buildState());
 
-    expect(after.lastCombat.attackValue).toBe(6);
-    expect(after.lastCombat.combatDamage).toBe(6);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+    expect(after.lastCombat.attackValue).toBe(4);
+    expect(after.lastCombat.combatDamage).toBe(4);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(10);
     // платы нет: духи целы, окно не открывалось
     expect(aliveIds(after)).toEqual(['ifrit', 'ash_1', 'ash_2', 'ash_3']);
     expect(lostIds(after)).toEqual([]);
@@ -141,20 +141,21 @@ describe('карта ifrit_04 «Зов пепла»', () => {
     expect(handIds(after)).toEqual(['ifdraw']);
   });
 
-  it('один живой дух — по-прежнему 6: важно, что дух жив, а не сколько их', () => {
+  it('последний живой дух — по-прежнему 4: важно, что все мертвы, а не сколько их', () => {
     const after = attack(buildState({ spirits: [2], lost: [1, 3] }));
 
-    expect(after.lastCombat.attackValue).toBe(6);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+    expect(after.lastCombat.attackValue).toBe(4);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(10);
     expect(aliveIds(after)).toEqual(['ifrit', 'ash_2']);
   });
 
-  it('духов нет — свойства нет: атака идёт на 4, окна не открывается', () => {
+  it('все духи мертвы — значение становится 6, окна не открывается', () => {
     const state = attack(buildState({ spirits: [], lost: [1, 2, 3] }));
 
     expect(state.targeting ?? null).toBeNull();
-    expect(state.lastCombat.attackValue).toBe(4);
-    expect(fighterOf(state, '1', 'beta').currentHp).toBe(10);
+    expect(state.lastCombat.attackValue).toBe(6);
+    expect(state.lastCombat.combatDamage).toBe(6);
+    expect(fighterOf(state, '1', 'beta').currentHp).toBe(8);
     expect(lostIds(state)).toEqual(['ash_1', 'ash_2', 'ash_3']);
   });
 

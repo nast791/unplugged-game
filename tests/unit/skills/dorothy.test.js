@@ -104,6 +104,7 @@ describe('способность Дороти (Серебряные башмач
     expect(dorothy.skill.text).toContain('КОНЕЦ ХОДА');
     expect(dorothy.skill.text).toContain('Можете кликнуть по Дороти или Тото');
     expect(dorothy.skill.text).toContain('меняются местами');
+    expect(dorothy.skill.text).toContain('не действуют никакие запреты на телепортацию');
     expect(dorothy.skill.rules.map(rule => rule.moment)).toEqual(['turnEnd', 'picked']);
     // обмен — не шаг манёвра: партнёра способность не объявляет
     expect(dorothy.skill.swapWith).toBeUndefined();
@@ -188,6 +189,29 @@ describe('способность Дороти (Серебряные башмач
     expect(positionOf(after, '0', 'dorothy')).toBe(3);
     expect(positionOf(after, '0', 'toto')).toBe(1);
     expect(after.turn.playerId).toBe('1');
+  });
+
+  it('заморозка не мешает: обмен обходит запрет на телепортацию', () => {
+    const state = buildState();
+    // статус «до конца следующего хода наложившего» переживает конец хода Дороти — раньше такой
+    // случай ронял обмен исключением из `SET_FIGHTER_CELL`
+    player(state, '0').fighters.find(entry => entry.id === 'dorothy').statuses = {
+      frozen: { until: 'sourceTurnEnd', by: '1', atTurn: 0 },
+    };
+    expect(player(state, '0').fighters.find(entry => entry.id === 'dorothy').statuses.frozen).toBeTruthy();
+
+    const opened = endTurn(state);
+    expect(opened.targeting).toMatchObject({ source: 'dorothy_skill' });
+
+    const after = clickFighter(opened, 'dorothy');
+
+    expect(positionOf(after, '0', 'dorothy')).toBe(4);
+    expect(positionOf(after, '0', 'toto')).toBe(1);
+    expect(after.turn.playerId).toBe('1');
+    // умение обходит запрет только на время обмена: сам статус остаётся и дальше работает как обычно
+    expect(player(after, '0').fighters.find(entry => entry.id === 'dorothy').statuses).toEqual({
+      frozen: { until: 'sourceTurnEnd', by: '1', atTurn: 0 },
+    });
   });
 
   it('Тото убит — меняться некем, окна нет', () => {
