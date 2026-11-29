@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction, runUi } from '#shared/publicApi.js';
 import { fighterClickIntent } from '#shared/helpers/ui.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import movementPhase from '#shared/phases/movement.js';
 import {
   movableFighterIds,
@@ -107,7 +108,7 @@ describe('карта dorothy_10 «Золотая шапка»', () => {
   it('открывает перенос пары: бюджет 4 шагов каждому, действие тратится один раз', () => {
     const played = play(buildState());
 
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(played.movement).toMatchObject({
       playerId: '0',
       budget: 4,

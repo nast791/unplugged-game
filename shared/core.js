@@ -8,11 +8,13 @@
  */
 import { lifecycle } from '#shared/constants/hooks.js';
 import { commonMoves } from '#shared/actions/moves.js';
+import { flushEffect } from '#shared/cards/run.js';
 import { runFact, runFacts } from '#shared/facts/run.js';
 import { resolvePhaseHint } from '#shared/helpers/base.js';
 import { forkState } from '#shared/helpers/fork.js';
 import { syncAllShardItems } from '#shared/helpers/shards.js';
 import { promotePendingTargeting } from '#shared/helpers/targeting.js';
+import { settleAction } from '#shared/helpers/turn.js';
 import { lifecycleHooks } from '#shared/lifecycle/registry.js';
 import { activePhaseOf, runPhase as runHookPhase } from '#shared/phases/run.js';
 
@@ -100,11 +102,22 @@ export const runAction = (partyState, action) => {
   // Ход считается на форке: кирпичи правят вложенные объекты на месте, а входное состояние
   // обязано остаться прежним (`shared/helpers/fork.js`, инвариант — `tests/unit/core/immutability.test.js`)
   let state = moveHandler(forkState(partyState), action);
-  // действие закончилось (закрыли бой, сняли эффект) — открываем отложенные окна выбора: возврат
-  // бойца после гибели ждёт именно этого момента (`SET_TARGETING { defer: 'actionEnd' }`)
+  // действие закончилось (закрыли бой, сняли эффект) — списываем его и открываем отложенные окна
+  // выбора: возврат бойца после гибели ждёт именно этого момента (`SET_TARGETING { defer: 'actionEnd' }`).
+  // Порядок важен: списание — до открытия окна, иначе окно само держало бы действие незакрытым.
+  // Эффект перед этим доигрывается: его окно могло закрыться само, и без этого слот висел бы вечно
+  state = flushEffect(state);
+  state = settleAction(state);
   state = promotePendingTargeting(state);
   state = runPhase(state, action.playerId);
+  // фаза могла закрыть перемещение/эффект уже после первого списания (эффект «Возрождения стаи»:
+  // движение кончилось в фазе, слот эффекта остался ждать) — доигрываем и списываем ещё раз
+  state = flushEffect(state);
+  state = settleAction(state);
   state = runLifecycle(state);
+  // и после жизненного цикла: хук мог снять движение/окно, оставив слот эффекта ждать
+  state = flushEffect(state);
+  state = settleAction(state);
   // табло осколков (предмет `shard`) — зеркало сброса: обновляем на выходе действия, чтобы панель
   // показывала то же, что видят правила (`shared/helpers/shards.js`)
   return syncAllShardItems(state);

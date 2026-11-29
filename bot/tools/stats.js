@@ -10,8 +10,12 @@
  * сила героя остаётся в обеих половинах одинаковой, поэтому разница винрейтов — это вклад политики.
  *
  * Запуск:
- *   node bot/tools/stats.js --games=60 --workers=12 --policy=net --policy-b=plain
- *   node bot/tools/stats.js --games=60 --workers=12 --policy=search --policy-b=trade
+ *   node bot/tools/stats.js --games=10 --workers=12 --policy=net --policy-b=plain
+ *   node bot/tools/stats.js --games=10 --workers=12 --policy=search --policy-b=greedy
+ * `stats.js` — легаси A/B политик, для винрейтов героев не используется; baseline `trade` убран.
+ * `--games` — число **сидов** на пару; для 6 героев 10 даёт 10 × 15 пар × 2 стороны × 2 серии = 600
+ * партий (около 1 ч). 20 сидов — 1200 партий, верхняя граница двух часов; 40/60 (2400/3600) на 6 героев
+ * владелец запускать запретил — замер 28.11.2026 дал 5,5 ч на 3600.
  * `--max-steps` режет
  * длинные партии: у затянувшихся замер стоит вчетверо дороже, а в винрейт они всё равно не попадают.
  *
@@ -39,13 +43,13 @@ const stringArg = (name, fallback = null) => {
   return found == null ? fallback : found.slice(name.length + 3);
 };
 
-const games = numberArg('games', 60);
+const games = numberArg('games', 10);
 const from = numberArg('from', 1);
 const workers = numberArg('workers', 1);
 const maxSteps = numberArg('max-steps', null);
 const mapId = stringArg('map', 'generated');
 const policy = stringArg('policy', 'search');
-const policyB = stringArg('policy-b', 'trade');
+const policyB = stringArg('policy-b', 'greedy');
 const showCards = process.argv.includes('--cards');
 const requested = (stringArg('heroes') ?? '')
   .split(',')

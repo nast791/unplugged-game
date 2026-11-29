@@ -58,9 +58,14 @@ export const SET_STATUS = (partyState, action = {}) => {
 
   const ids = fighterIdsOf(action);
   const value = action.value !== false;
-  // чей ход — того и статус, если правило не назвало игрока: `runActionList` кладёт `playerId` в действие
-  const by = action.playerId == null ? (partyState.turn?.playerId ?? null) : action.playerId;
-  const atTurn = Number(partyState.turn?.index) || 0;
+  // Чей статус: у разыгранной эффектной карты владелец важнее «кто сейчас кликает» — цель могли
+  // выбрать после передачи хода, и `action.playerId` стал бы чужим. Срок считаем от розыгрыша карты
+  // (`effect.openedTurn`), а не от момента клика: иначе «до конца следующего хода» съезжает.
+  const effect = partyState.effect ?? null;
+  const by =
+    effect?.playerId ??
+    (action.playerId == null ? (partyState.turn?.playerId ?? null) : action.playerId);
+  const atTurn = Number(effect?.openedTurn) || (Number(partyState.turn?.index) || 0);
 
   for (const fighterId of ids) {
     const { fighter } = findFighter(partyState, fighterId);

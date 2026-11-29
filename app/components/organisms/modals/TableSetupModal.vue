@@ -74,7 +74,7 @@
                 :text="TOOLTIPS.tableSetup.heroPage({ name: currentHero(slot.heroId).name })"
               >
                 <a
-                  :href="`/heroes/${slot.heroId}`"
+                  :href="`/heroes?hero=${slot.heroId}`"
                   target="_blank"
                   rel="noopener"
                   class="group relative block shrink-0"

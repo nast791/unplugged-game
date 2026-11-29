@@ -3,8 +3,8 @@ import { heroes } from '../../../content/index.js';
 import { buildHeroSummary } from '../../../builders.js';
 
 /**
- * Карточка героя для страницы `/heroes/{id}`: числа, умение, помощники, предметы и тексты карт.
- * Данные берутся из контента (`server/content`), поэтому новая страница героя не требует правок клиента.
+ * Карточка героя для `/heroes` и окна в партии: числа, умение, помощники, предметы и тексты карт.
+ * Данные берутся из контента (`server/content`), поэтому новая карточка героя не требует правок клиента.
  */
 export default defineEventHandler(event => {
   const id = String(getRouterParam(event, 'id') ?? '').trim();

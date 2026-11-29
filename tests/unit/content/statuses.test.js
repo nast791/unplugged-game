@@ -205,6 +205,7 @@ describe('срок статуса: до конца текущего хода и 
       until: 'sourceTurnEnd',
     });
     expect(beta.statuses.blinded).toMatchObject({ until: 'sourceTurnEnd', by: '0', atTurn: 6 });
+    expect(fighterStatuses(beta)[0].untilText).toBe('до конца следующего хода наложившего');
 
     // конец того же хода Евы — статус ещё в силе (боец не успел им воспользоваться)
     expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 6 })).toEqual([]);
@@ -213,6 +214,29 @@ describe('срок статуса: до конца текущего хода и 
     expect(hasStatus(beta, 'blinded')).toBe(true);
     // следующий ход наложившей — снимается
     expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 8 })).toEqual(['blinded']);
+    expect(hasStatus(beta, 'blinded')).toBe(false);
+  });
+
+  it('`sourceTurnEnd` снимается сразу, если наложивший выбыл: его следующего хода не будет', () => {
+    const state = createState({ turn: { playerId: '1', index: 7 } });
+    const beta = player(state, '1').fighters.find(fighter => fighter.id === 'beta');
+    SET_STATUS(state, {
+      playerId: '0',
+      fighterIds: ['beta'],
+      status: 'blinded',
+      value: true,
+      until: 'sourceTurnEnd',
+    });
+
+    // ход не наложившего, номер хода не больше atTurn — но игрока «0» уже нет среди живых
+    expect(
+      releaseStatuses(beta, {
+        playerId: '1',
+        ownerId: '1',
+        turnIndex: 7,
+        sourceAliveIds: new Set(['1']),
+      }),
+    ).toEqual(['blinded']);
     expect(hasStatus(beta, 'blinded')).toBe(false);
   });
 

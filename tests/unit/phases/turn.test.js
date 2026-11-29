@@ -64,13 +64,15 @@ describe('phase choose', () => {
     expect(choose.active(overLimit, '0')).toBe(true);
   });
 
-  it('клик по колоде: −1 действие, черновик перемещения, добор 1 карты', () => {
+  it('клик по колоде: действие объявлено, черновик перемещения, добор 1 карты', () => {
     const state = turnState();
     const before = hand(player(state, '0')).length;
 
     choose.moves.PICK(state, { kind: 'deck', playerId: '0' });
 
-    expect(ap(state)).toBe(1);
+    // списание — по концу действия, не по объявлению
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'movement', number: 1 });
+    expect(ap(state)).toBe(2);
     expect(state.movement).toEqual({
       playerId: '0',
       origins: {},
@@ -110,7 +112,7 @@ describe('phase choose', () => {
     expect(fighterOf(state, '0', 'alpha2').currentHp).toBe(15 - rules.exhaustionDamage);
     expect(fighterOf(state, '0', 'pawn').currentHp).toBe(4 - rules.exhaustionDamage);
     expect(state.movement).not.toBeNull();
-    expect(ap(state)).toBe(1);
+    expect(ap(state)).toBe(2);
   });
 
   it('истощение добило героя — партия заканчивается сразу и не ждёт его хода', () => {
@@ -335,7 +337,8 @@ describe('phase movement', () => {
     movement.ok.onPress(state, { playerId: '0' });
 
     expect(state.movement).toBeNull();
-    expect(ap(state)).toBe(1);
+    // единицу действия списывает конец действия (`shared/core.js: settleAction`), а не фаза
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'movement' });
     expect(movement.active(state, '0')).toBe(false);
     expect(choose.active(state, '0')).toBe(true);
   });

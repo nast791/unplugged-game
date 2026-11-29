@@ -8,7 +8,7 @@ import { runRules } from '#shared/rules/run.js';
 import { runSkillMoment } from '#shared/skills/run.js';
 import evaCards from '../../../server/content/heroes/eva/cards.js';
 import eva from '../../../server/content/heroes/eva/index.js';
-import { createState, fighter, hand, player } from '../../fixtures/state.js';
+import { createState, declareAction, fighter, hand, player } from '../../fixtures/state.js';
 
 /**
  * Колода Евы: один жетон жизни, Ослепление на целый раунд, перенос чужого бойца и возврат по области.
@@ -232,7 +232,8 @@ describe('Ослепление на целый раунд', () => {
   });
 
   it('«Шерсть в твоём чае» сбрасывает карту только в первое действие хода', () => {
-    const first = evaState({ actionsLeft: 2 });
+    // первое действие: движок держит маркер действия, а остаток списывает его конец
+    const first = declareAction(evaState({ actionsLeft: 2 }));
     player(first, '1').hand.cards.push({
       ...player(first, '1').hand.cards[0],
       instanceId: 'bdef_2',
@@ -241,7 +242,7 @@ describe('Ослепление на целый раунд', () => {
     expect(hand(player(first, '1'))).toHaveLength(1);
 
     // второе действие хода: карту уже объявляли раньше, свойства со сбросом нет
-    const second = evaState({ actionsLeft: 1 });
+    const second = declareAction(evaState({ actionsLeft: 2 }), 2);
     player(second, '1').hand.cards.push({
       ...player(second, '1').hand.cards[0],
       instanceId: 'bdef_2',

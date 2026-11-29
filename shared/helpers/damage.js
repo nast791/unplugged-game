@@ -81,15 +81,32 @@ export const healthSnapshot = partyState => {
 };
 
 /**
+ * Бойцы, ушедшие с поля **вместе с погибшим героем**, а не от урона: их здоровье в `lost` обнулено
+ * записью смерти, и без этого признака окно битвы записывало бы смерть свиты в урон свойства
+ * (замечание владельца: «Немой приговор» приписал вороне 1 урона, которого свойство не наносило).
+ */
+const removedWithHeroIds = partyState => {
+  const ids = new Set();
+  for (const player of partyState?.players ?? []) {
+    for (const fighter of player.lost ?? []) {
+      if (fighter?.removedWithHero === true) ids.add(String(fighter.id));
+    }
+  }
+  return ids;
+};
+
+/**
  * Сколько здоровья сняли с момента снимка: павшие считаются по нулю (`lost` их помнит), лечение
  * вычитается — важно то, насколько бойцам стало хуже. Это урон свойств, а не карт: урон боя
  * (`combatDamage`) считается отдельно.
  */
 export const damagedSince = (partyState, snapshot) => {
   const after = healthSnapshot(partyState);
+  const retired = removedWithHeroIds(partyState);
   let total = 0;
 
   for (const [fighterId, hp] of snapshot) {
+    if (retired.has(fighterId)) continue;
     const now = after.has(fighterId) ? after.get(fighterId) : 0;
     if (now < hp) total += hp - now;
   }
@@ -104,9 +121,11 @@ export const damagedSince = (partyState, snapshot) => {
  */
 export const hurtSince = (partyState, snapshot) => {
   const after = healthSnapshot(partyState);
+  const retired = removedWithHeroIds(partyState);
   const hurt = [];
 
   for (const [fighterId, hp] of snapshot) {
+    if (retired.has(fighterId)) continue;
     const now = after.has(fighterId) ? after.get(fighterId) : 0;
     if (now < hp) hurt.push({ fighterId, amount: hp - now });
   }

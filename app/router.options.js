@@ -18,6 +18,16 @@ export default {
           },
         },
         {
+          path: 'heroes',
+          name: 'heroes',
+          component: () => import('@/pages/heroes.vue'),
+          meta: {
+            seo: {
+              title: 'UnPlugged: Герои',
+            },
+          },
+        },
+        {
           path: 'game',
           name: 'game',
           component: () => import('@/pages/game.vue'),

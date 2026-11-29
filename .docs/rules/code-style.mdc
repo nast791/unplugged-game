@@ -47,6 +47,9 @@ alwaysApply: true
 
 - Состояния — **variants Tailwind** в `class`: `hover:`, `focus:`, `disabled:`, `group-hover:`, `peer-*`, `:class` и т.п.
 - **Не** дублировать их селекторами в `<style>`.
+- **`duration-300` не пишем:** `--default-transition-duration: 0.3s` в `@theme` (`app/assets/styles.css`)
+  уже задаёт эту длительность каждому `transition*`; класс только повторяет значение. Явный
+  `duration-*` — лишь когда нужна другая длительность.
 
 ## Компоненты (`app/components`)
 
@@ -68,6 +71,13 @@ alwaysApply: true
   `vite-svg-loader`. В `public/` остаются только те, что браузер забирает по URL: фавиконки и иконки приложения.
 - **Композаблы ui — в `app/composables/ui/`** (`useUI`, `useModal`): то, что относится к атомам и пресетам,
   лежит отдельно от логики приложения (`useProfile`, `useLobbyBoot`).
+- **Общая логика одного героя — `useHero`** (`app/composables/ui/useHero.js`): из объекта героя отдаёт
+  `hero`, `name`, `portrait`, `hexPortrait`, `initials`, `locked`. В геройных компонентах (`HeroHex`, `HeroFrame`, `HeroCardHeader`) имя,
+  портрет и инициалы берутся оттуда, а не собираются заново. Инициалы — `initialsOf`/`useInitials`
+  (`useInitials.js`); им же пользуются `AAvatar` и `HeroInfo`.
+- **Гекс на странице героев красится фиксированно:** рамка и свечение — золото (`--color-gold-soft`),
+  фон — тёмный; `hero.color` на `/heroes` не используется. Тон героя остаётся игровым местам, где он
+  что-то значит.
 - **В `app.config.js` импорты только через alias** (`~/ui/button.js`): относительные пути в dev-сборке Nitro
   разрешались от корня диска и роняли приложение (`Cannot find module 'C:\app\ui\avatar.js'`).
 - **Организм — всегда `<section>` в корне** (не `<div>`); смысловые теги внутри остаются (`<nav>` в меню).
@@ -87,6 +97,10 @@ alwaysApply: true
 - **Правка `ui` обязана перекрывать пресет** (в этом задумка пары): в `cn` зарегистрирован конфликт
   `w`/`h` с `size`, иначе квадрат пресета (`size-36`) побеждал правку (`h-48 w-192`) порядком утилит в
   CSS, и размер приходилось помечать `!` (стережёт `tests/unit/client/cn.test.js`).
+- **Сначала смотрим, что уже даёт пресет, и только потом правим `ui`.** Локальный `ui` — не пресет, а
+  точечное перекрытие; если настройка ничего не меняет по делу, её быть не должно. Пример: `APicture`
+  уже `size-full object-cover`, его `picture_root` (`rounded-4 bg-surface-2`) под гексом не виден —
+  переопределять его на `rounded-0 bg-transparent` незачем.
 - Состав атомов: `AScroll` (общий скролл — применяется и внутри других атомов), `AModal` (по имени:
   `openModal(name, payload)`, `closeAllModals()`), `AButton`, `ASelect`, `ADropdown`, `ARadio`,
   `ARadioGroup`, `ACheckbox`, `ACheckboxGroup`, `AAvatar`, `APicture`, `ATabs`, `ATooltip`, `ASwitch`,

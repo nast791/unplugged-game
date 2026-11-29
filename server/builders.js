@@ -135,7 +135,7 @@ export const sortPlayersByTeam = players => {
   return interleaved.map((player, index) => ({ ...player, order: index + 1 }));
 };
 
-/** Боец для страницы героя: числа, которые игрок видит на карточке, без служебных полей пака. */
+/** Боец для карточки героя: числа, которые игрок видит на карточке, без служебных полей пака. */
 const summaryFighter = (fighter, type, heroId) => ({
   id: fighter.id,
   name: fighter.name ?? fighter.id,
@@ -152,9 +152,10 @@ const portraitFile = pack =>
   pack.images?.hero ?? (pack.heroes ?? []).find(fighter => fighter.image)?.image ?? null;
 
 /**
- * Карточка героя для страницы `/heroes/{id}`: только то, что видит игрок — числа, умение, помощники,
- * предметы и **тексты** карт. Правила карт (`rules`) наружу не отдаём: движок и контент и так уезжают
- * в браузер целиком, но странице они не нужны, а путаницы добавляют.
+ * Карточка героя из `/api/content/heroes/{id}` (окно в партии, карточка на `/heroes`): только то, что
+ * видит игрок — числа, умение, помощники, предметы и **тексты** карт. Правила карт (`rules`) наружу не
+ * отдаём: движок и контент и так уезжают в браузер целиком, но карточке они не нужны, а путаницы
+ * добавляют.
  */
 export const buildHeroSummary = pack => {
   if (!pack) return null;
@@ -176,6 +177,8 @@ export const buildHeroSummary = pack => {
     // Арт объявлен в паке (`images`), файлы лежат рядом с контентом; нет арта — страница и модалка
     // показывают аватар-заглушку в цвете героя.
     portrait: heroImageUrl(pack.id, portraitFile(pack)),
+    // отдельный кадр для гекса на странице героев (у Евы — кошачий аватар); в партии он не используется
+    hexPortrait: heroImageUrl(pack.id, pack.images?.hex ?? null),
     promo: heroImageUrl(pack.id, pack.images?.promo),
     cardBack: heroImageUrl(pack.id, pack.images?.back),
     /**

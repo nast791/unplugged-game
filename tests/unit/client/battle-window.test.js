@@ -299,6 +299,103 @@ const bothFallenFixture = ({ attackerAlive = false } = {}) => [
   },
 ];
 
+/**
+ * Стол «один аккаунт против компьютеров»: два героя человека названы одним именем места — это один
+ * игрок, а бой идёт между двумя компьютерами.
+ */
+const accountFixture = () => [
+  {
+    id: 'p1',
+    name: 'Хозяйка',
+    control: 'human',
+    color: '#22d3ee',
+    heroId: 'dorothy',
+    fighters: [
+      { id: 'f1', name: 'Амат', type: 'hero', currentHp: 9, startHp: 12, currentPosition: 'c1' },
+    ],
+  },
+  {
+    id: 'p4',
+    name: 'Хозяйка',
+    control: 'human',
+    color: '#a3e635',
+    heroId: 'medusa',
+    fighters: [
+      { id: 'f4', name: 'Медуза', type: 'hero', currentHp: 10, startHp: 12, currentPosition: 'c4' },
+    ],
+  },
+  {
+    id: 'p2',
+    name: '',
+    control: 'ai',
+    color: '#ff7f50',
+    heroId: 'ifrit',
+    fighters: [
+      {
+        id: 'f2',
+        name: 'Тото',
+        type: 'assistant',
+        currentHp: 6,
+        startHp: 6,
+        currentPosition: 'c2',
+      },
+    ],
+  },
+  {
+    id: 'p3',
+    name: '',
+    control: 'ai',
+    color: '#f472b6',
+    heroId: 'snow-queen',
+    fighters: [
+      {
+        id: 'f3',
+        name: 'Пепельный дух',
+        type: 'hero',
+        currentHp: 1,
+        startHp: 12,
+        currentPosition: 'c3',
+      },
+    ],
+  },
+];
+
+/** Бой двух компьютеров: Тото бьёт Пепельного духа. */
+const botsBattleFixture = () => ({
+  stage: 'defense',
+  attackerPlayerId: 'p2',
+  defenderPlayerId: 'p3',
+  attackerFighterId: 'f2',
+  targetFighterId: 'f3',
+  attackCard: {
+    id: 'a2',
+    title: 'Ловкость рук',
+    type: 'attack',
+    value: 3,
+    bonus: 0,
+    text: 'МГНОВЕННО: свойства карты оппонента в этой битве не действуют.',
+  },
+  defenseCard: null,
+  attackValue: 3,
+  defenseValue: 0,
+  effects: [],
+});
+
+/** Тот же бой рассчитан: защита сильнее, урона нет — итог ждёт «Закрыть». */
+const botsBattleRecord = () => ({
+  attackerPlayerId: 'p2',
+  defenderPlayerId: 'p3',
+  attackerFighterId: 'f2',
+  targetFighterId: 'f3',
+  attackValue: 3,
+  defenseValue: 4,
+  combatDamage: 0,
+  winner: 'defender',
+  attackCardId: 'a2',
+  defenseCardId: 'd2',
+  effects: [],
+});
+
 const openBattle = () => {
   session.combat.value = combatFixture();
   session.players.value = playersFixture();
@@ -1036,6 +1133,42 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
     expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
     expect(session.onCloseBattle).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Один аккаунт на несколько героев — это места с **одним именем**, а не два игрока. В таком столе бой
+   * двух компьютеров закрывает человек любым своим местом: раньше «единственным человеком» считалось
+   * только одно место, и у аккаунта с двумя героями кнопки «Закрыть» не было вовсе — окно снимал таймер
+   * бота (замечание владельца: «где кнопка закрыть?»).
+   */
+  it('аккаунт с двумя героями закрывает бой двух компьютеров: кнопка есть, таймеров нет', async () => {
+    session.you.value = 'p4';
+    session.players.value = accountFixture();
+    session.combat.value = botsBattleFixture();
+    const wrapper = mountWindow();
+    await nextTick();
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    // пока лента играет, итога ещё нет: «Закрыть» появляется вместе с ним
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(false);
+
+    session.combat.value = null;
+    session.lastCombat.value = botsBattleRecord();
+    await nextTick();
+
+    expect(wrapper.find('[data-battle-done]').exists()).toBe(true);
+    expect(wrapper.find('[data-battle-close]').exists()).toBe(true);
+
+    // окна прошлых тестов остаются смонтированными и отзываются на общую сессию: считаем только это
+    session.onCloseBattle.mockClear();
+
+    // ни страховки на ушедшего от стола, ни «времени на чтение» бота: окно держит человек
+    await passTime(TIMEOUTS.battleResultFallback + TIMEOUTS.botBattleRead + 5000);
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(true);
+    expect(session.onCloseBattle).not.toHaveBeenCalled();
+
+    await wrapper.find('[data-battle-close]').trigger('click');
+    expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+    expect(session.onCloseBattle).toHaveBeenCalled();
   });
 
   it('вскрытие берёт карты из записи боя: в снимке их нет, сброс ещё пуст', async () => {

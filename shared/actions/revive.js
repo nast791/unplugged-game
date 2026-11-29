@@ -55,6 +55,8 @@ export const REVIVE_FIGHTER = (partyState, action = {}) => {
   // умирают вместе с трупом — иначе возврат приносил бы на поле чужую помеху, поставленную до смерти
   const revived = { ...fighter, currentHp: hp, currentPosition: cellId };
   delete revived.statuses;
+  // признак «свита ушла вместе с героем» относится к прошлой смерти, а не к вернувшемуся бойцу
+  delete revived.removedWithHero;
   for (const statusId of STATUS_IDS) delete revived[statusId];
 
   player.lost = lost;

@@ -245,6 +245,10 @@ describe('карты Анубиса: Амат', () => {
     expect(replaced.combat ?? null).toBeNull();
     expect(replaced.lastCombat.defenseValue).toBe(2);
     expect(ids(discard(player(replaced, '1')))).toEqual(['bdef', 'bdef2']);
+    // замена отработала один раз и записана как сработавшая, а не «не сработало»
+    expect(replaced.lastCombat.effects.filter(step => step.side === 'attacker')).toEqual([
+      expect.objectContaining({ status: 'applied' }),
+    ]);
   });
 
   it('«Амат разрывает»: меняться нечем — защита сброшена, урон полный', () => {
@@ -260,6 +264,10 @@ describe('карты Анубиса: Амат', () => {
     expect(defended.lastCombat.combatDamage).toBe(5);
     expect(hpOf(defended, '1', 'beta')).toBe(8);
     expect(ids(discard(player(defended, '1')))).toEqual(['bdef']);
+    // свойство не повторяется вторым проходом после пересборки очереди: строка «сработало», не «не сработало»
+    expect(defended.lastCombat.effects.filter(step => step.side === 'attacker')).toEqual([
+      expect.objectContaining({ status: 'applied' }),
+    ]);
   });
 
   it('«Амат разрывает» — только атака: в защиту карта не годится', () => {

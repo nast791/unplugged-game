@@ -4,7 +4,7 @@ import { isMoment } from '#shared/constants/moments.js';
 import { runFact } from '#shared/facts/run.js';
 import { runRules } from '#shared/rules/run.js';
 import { runAction } from '#shared/publicApi.js';
-import { movementDestinations } from '#shared/helpers/turn.js';
+import { movementDestinations, remainingActions } from '#shared/helpers/turn.js';
 import dorothyCards from '../../../server/content/heroes/dorothy/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
@@ -132,7 +132,7 @@ describe('карта dorothy_07 «Взять след»', () => {
 
     expect(after.lastCombat.winner).toBe('attacker');
     // карта стоит действие и добавочного не возвращает (гибрид)
-    expect(after.turn.actionsLeft).toBe(before - 1);
+    expect(remainingActions(after)).toBe(before - 1);
     expect(after.movement).toMatchObject({
       playerId: '0',
       budget: 3,
@@ -163,7 +163,7 @@ describe('карта dorothy_07 «Взять след»', () => {
 
     expect(finished.movement).toBeNull();
     expect(fighterOf(finished, '0', 'toto').currentPosition).toBe(3);
-    expect(finished.turn.actionsLeft).toBe(1);
+    expect(remainingActions(finished)).toBe(1);
     // «до 3 клеток» — это 0 шагов: отказ от перемещения карту не отменяет
     expect(player(finished, '0').hand.cards).toHaveLength(1);
   });
@@ -205,7 +205,7 @@ describe('карта dorothy_07 «Взять след»', () => {
       card,
     });
 
-    expect(after.turn.actionsLeft).toBe(before);
+    expect(remainingActions(after)).toBe(before);
     expect(after.movement).toBeNull();
     // добор за победу тоже принадлежит собаке: её нет — свойства нет, верх колоды на месте
     expect(player(after, '0').deck.cards).toHaveLength(1);

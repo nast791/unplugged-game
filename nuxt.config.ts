@@ -82,7 +82,7 @@ export default defineNuxtConfig({
   },
   routeRules: {
     '/game': { ssr: false },
-    '/heroes/**': { ssr: false },
+    '/heroes': { ssr: false },
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
   },
   app: {
@@ -183,6 +183,7 @@ export default defineNuxtConfig({
         'lucide:hourglass',
         'lucide:layers',
         'lucide:lightbulb',
+        'lucide:lock',
         'lucide:maximize-2',
         'lucide:minimize-2',
         'lucide:pause',

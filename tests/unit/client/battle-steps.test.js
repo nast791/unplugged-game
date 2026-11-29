@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { battleSteps } from '../../../app/composables/game/useBattleView.js';
+
+/**
+ * Окно битвы показывает **статус, который изменил число карты**, отдельной строкой до свойств:
+ * «Анубис: ослепление — значение карты −1». Без неё игрок видит `значение карты −1` у карты и не
+ * понимает, откуда оно (просьба владельца, `game_mx0fkuc1_44w11w`).
+ */
+const player = (id, heroId, name, fighter, extra = {}) => ({
+  id,
+  name,
+  heroId,
+  control: 'human',
+  fighters: [fighter],
+  lost: [],
+  ...extra,
+});
+
+const attacker = {
+  id: 'anubis',
+  name: 'Анубис',
+  type: 'hero',
+  currentHp: 15,
+  statuses: { blinded: { until: 'sourceTurnEnd', by: 'eva', atTurn: 20 } },
+};
+const defender = { id: 'snow-queen', name: 'Снежная королева', type: 'hero', currentHp: 15 };
+
+const combat = {
+  attackerPlayerId: 'anubis',
+  defenderPlayerId: 'snow-queen',
+  attackerFighterId: 'anubis',
+  targetFighterId: 'snow-queen',
+  attackCard: { id: 'anubis_06', title: 'Немой приговор', type: 'hybrid', value: 3, bonus: 2 },
+  defenseCard: null,
+  attackValue: 2,
+  defenseValue: 0,
+  effects: [],
+};
+
+const players = [
+  player('anubis', 'anubis', 'Элисиф', attacker),
+  player('snow-queen', 'snow-queen', '', defender, { control: 'ai' }),
+];
+
+describe('окно битвы: статус бойца до свойств', () => {
+  it('ослепление атакующего — отдельная строка, а не догадка по −1 у карты', () => {
+    const steps = battleSteps(combat, players);
+
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({
+      side: 'attacker',
+      moment: 'status',
+      status: 'status',
+      property: 'Анубис: ослепление — значение карты -1',
+      statusLabel: 'действует',
+    });
+    expect(steps[0].property).toContain('Анубис');
+  });
+
+  it('без статуса строки нет: лишнего шума в окне не появляется', () => {
+    const clean = { ...players[0].fighters[0], statuses: undefined };
+    const steps = battleSteps(combat, [
+      { ...players[0], fighters: [clean] },
+      players[1],
+    ]);
+
+    expect(steps).toHaveLength(0);
+  });
+});

@@ -7,19 +7,19 @@
       class="absolute inset-0"
       :class="props.active && 'drop-shadow-[0_0_10px_var(--color-accent)]'"
     >
-      <ATooltip :disabled="!props.name || props.silent" side="top" :side-offset="36">
+      <ATooltip :disabled="!name || props.silent" side="top" :side-offset="36">
         <button
           type="button"
           class="hex-side-clip pointer-events-auto absolute inset-0 block"
-          :aria-label="props.label || props.name"
+          :aria-label="props.label || name"
           @click="emit('click', $event)"
         >
           <AHexagon class="size-full" :ui="skin">
             <APicture
-              v-if="props.portrait"
-              :src="props.portrait"
+              v-if="portrait"
+              :src="portrait"
               provider="none"
-              :alt="props.name"
+              :alt="name"
               :ui="pictureUi"
               :style="pictureStyle"
               :class="['size-full', props.dead && 'grayscale']"
@@ -42,7 +42,7 @@
         <template #content>
           <span class="flex flex-col items-center gap-2">
             <span class="text-14 leading-none font-semibold tracking-[0.08em] uppercase">{{
-              props.name
+              name
             }}</span>
 
             <span v-if="props.actions" class="text-12 text-dim leading-none">{{
@@ -103,6 +103,7 @@
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import AHexagon from '~/components/atoms/AHexagon.vue';
+import { useHero } from '~/composables/ui/useHero.js';
 import { HEX_PLATE_COLOR } from '#shared/constants/tuning.js';
 import HeartIcon from '~/svg/game/heart.svg';
 import ActionIcon from '~/svg/game/action.svg';
@@ -128,6 +129,11 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['click']);
+
+const { name, portrait, initials } = useHero(() => ({
+  name: props.name,
+  portrait: props.portrait,
+}));
 
 // Круг «на герое действует постоянный эффект»: одна иконка на все эффекты, а что именно действует —
 // читается в подсказке. Показывается только у того, на кого эффект действует.
@@ -163,14 +169,4 @@ const initialsTint = computed(() => {
   const tone = props.tone || HEX_PLATE_COLOR;
   return `linear-gradient(180deg, ${tone}cc, #12161b)`;
 });
-
-const initials = computed(() =>
-  String(props.name || '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(word => word[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase(),
-);
 </script>

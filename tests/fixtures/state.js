@@ -180,4 +180,18 @@ export const createState = (patch = {}) => {
 
 export const player = (state, id = '0') => state.players.find(p => String(p.id) === String(id));
 
+/**
+ * «Идёт N-е действие хода» — так это выглядит в движке: у действия есть маркер (`state.action`), а
+ * остаток (`turn.actionsLeft`) ещё не списан — его уменьшит только конец действия
+ * (`shared/helpers/turn.js: finishAction`). Правило карты, собранное без маркера, читает состояние
+ * «между действиями», которого в бою не бывает: на этом молча умерло свойство карты Евы
+ * «Шерсть в твоём чае».
+ */
+export const declareAction = (state, number = 1) => {
+  const total = Number(state.turn?.actionsTotal) || 2;
+  state.turn = { ...state.turn, actionsLeft: Math.max(0, total - (number - 1)) };
+  state.action = { playerId: String(state.turn?.playerId ?? '0'), kind: null, number };
+  return state;
+};
+
 export { card, fighter };

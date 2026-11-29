@@ -3,14 +3,15 @@ import { createGame } from '../../../server/create.js';
 import { load, view } from '../../../server/party.js';
 import { runAction, runUi } from '#shared/publicApi.js';
 import { numberedCellId, startAreaCellIds } from '#shared/helpers/placement.js';
-import { pendingActionCount } from '#shared/helpers/turn.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import { adaptPartyView } from '../../../app/composables/game/useGameView.js';
 import { player } from '../../fixtures/state.js';
 
 /**
- * Счётчик действий на карточке героя (находка владельца, m00001): движок списывает действие в момент
- * объявления, а карточка показывает его законченным — «2/2», пока перемещение открыто, и «1/2» после
- * завершения. Компенсацию считает сервер (`view().actionsPending`), клиент только прибавляет её.
+ * Счётчик действий на карточке героя (находка владельца, m00001). Действие хода — жизненный цикл:
+ * объявили → идёт → закончилось, и единицу убирает **конец** (`shared/helpers/turn.js`). Поэтому
+ * карточка показывает «2/2», пока действие идёт, и «1/2» после, а компенсировать числа нечем: сервер
+ * отдаёт остаток из состояния как есть (`server/party.js: view`).
  */
 const create = () => {
   createGame(
@@ -65,7 +66,7 @@ const turnOfMedusa = () => {
 const shownActions = (state, playerId) => adaptPartyView(view(state, playerId)).actionsLeft;
 
 describe('счётчик действий: списание видно после завершения действия', () => {
-  it('объявленное перемещение держит 2/2, завершённое показывает 1/2', () => {
+  it('идущее перемещение держит 2/2, завершённое показывает 1/2', () => {
     const turn = turnOfMedusa();
     expect(runUi(turn, 'medusa').phase).toBe('choose');
     expect(shownActions(turn, 'medusa')).toBe(2);
@@ -73,29 +74,30 @@ describe('счётчик действий: списание видно посл�
     const moving = runAction(turn, { type: 'PICK', kind: 'deck', playerId: 'medusa' });
     expect(moving.movement).not.toBeNull();
     expect(moving.movement.source).toBeNull();
-    // движок списывает действие уже объявленным, а карточка ещё показывает прежние два
-    expect(moving.turn.actionsLeft).toBe(1);
+    // действие идёт: остаток ещё полный, и карточка показывает те же два
+    expect(moving.turn.actionsLeft).toBe(2);
+    expect(moving.action).toMatchObject({ playerId: 'medusa', kind: 'movement', number: 1 });
     expect(shownActions(moving, 'medusa')).toBe(2);
 
     const closed = runAction(moving, { type: 'UI_OK', playerId: 'medusa' });
     expect(closed.movement).toBeNull();
     expect(closed.turn.actionsLeft).toBe(1);
+    expect(closed.action).toBeNull();
     expect(shownActions(closed, 'medusa')).toBe(1);
   });
 
-  it('чужой смотрит тот же счётчик: перемещение скрыто, компенсация нет', () => {
+  it('чужой смотрит тот же счётчик: перемещение скрыто, но число то же', () => {
     const moving = runAction(turnOfMedusa(), { type: 'PICK', kind: 'deck', playerId: 'medusa' });
 
     expect(view(moving, 'dorothy').movement).toBeNull();
-    expect(view(moving, 'dorothy').actionsPending).toBe(1);
     expect(shownActions(moving, 'dorothy')).toBe(2);
   });
 
-  it('признак незаконченного действия: обычное перемещение да, от эффекта — нет', () => {
-    expect(pendingActionCount({})).toBe(0);
-    expect(pendingActionCount({ movement: { source: null } })).toBe(1);
-    expect(pendingActionCount({ movement: { source: 'medusa_03' } })).toBe(0);
-    expect(pendingActionCount({ combat: { attackerPlayerId: '0' } })).toBe(1);
-    expect(pendingActionCount({ effect: { playerId: '0' } })).toBe(1);
+  it('номер действия виден правилам, а счётчик «после действия» — боту', () => {
+    const moving = runAction(turnOfMedusa(), { type: 'PICK', kind: 'deck', playerId: 'medusa' });
+
+    // остаток в состоянии ещё не списан, а по счёту первое действие уже занято
+    expect(moving.turn.actionsLeft).toBe(2);
+    expect(remainingActions(moving)).toBe(1);
   });
 });

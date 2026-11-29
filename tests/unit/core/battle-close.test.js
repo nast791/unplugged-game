@@ -35,14 +35,40 @@ describe('UI_CLOSE_BATTLE', () => {
     expect(UI_CLOSE_BATTLE(stateOf(bots), { playerId: 'me' }).awaitingBattleClose).toBeUndefined();
   });
 
+  it('аккаунт с несколькими героями закрывает бой ботов любым своим местом', () => {
+    // одно имя места — один аккаунт: два героя за столом против компьютера
+    const account = [
+      { id: 'a', control: 'ai' },
+      { id: 'b', control: 'ai' },
+      { id: 'one', control: 'human', name: 'Хозяйка' },
+      { id: 'two', control: 'human', name: 'Хозяйка' },
+    ];
+    expect(UI_CLOSE_BATTLE(stateOf(account), { playerId: 'two' }).awaitingBattleClose).toBe(
+      undefined,
+    );
+    expect(UI_CLOSE_BATTLE(stateOf(account), { playerId: 'one' }).awaitingBattleClose).toBe(
+      undefined,
+    );
+  });
+
+  it('те же места, но с разными именами, — разные аккаунты: чужой бой не закрывают', () => {
+    const twoHumans = [
+      { id: 'a', control: 'ai' },
+      { id: 'b', control: 'ai' },
+      { id: 'one', control: 'human', name: 'Первый' },
+      { id: 'two', control: 'human', name: 'Второй' },
+    ];
+    expect(() => UI_CLOSE_BATTLE(stateOf(twoHumans), { playerId: 'two' })).toThrow(/участник/);
+  });
+
   it('в hotseat двух людей бой ботов закрывает только его участник', () => {
     const twoHumans = [...bots, { id: 'two', control: 'human' }];
     expect(() => UI_CLOSE_BATTLE(stateOf(twoHumans), { playerId: 'two' })).toThrow(/участник/);
   });
 
   it('без ожидающего итога закрывать нечего', () => {
-    expect(() => UI_CLOSE_BATTLE(stateOf(bots, { awaitingBattleClose: null }), { playerId: 'me' })).toThrow(
-      /уже закрыт/,
-    );
+    expect(() =>
+      UI_CLOSE_BATTLE(stateOf(bots, { awaitingBattleClose: null }), { playerId: 'me' }),
+    ).toThrow(/уже закрыт/);
   });
 });

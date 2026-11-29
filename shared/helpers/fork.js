@@ -105,6 +105,9 @@ export const forkState = state => ({
   effect: isObject(state.effect)
     ? { ...state.effect, steps: forkList(state.effect.steps) }
     : state.effect,
+  // идущее действие: маркер переписывается целиком (`openAction`/`finishAction`), но копия нужна —
+  // движок правит его на форке, как всё остальное
+  action: forkMap(state.action),
   reveal: forkList(state.reveal),
 });
 

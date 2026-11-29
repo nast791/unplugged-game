@@ -125,3 +125,74 @@ describe('расстановка: тело на подходе, а не в пу�
     expect(placementGuardValue(state, '0', 7)).toBe(0);
   });
 });
+
+/**
+ * Тото у Дороти — не просто тело в проходе, а **место, куда героиня прыгнет обменом**. В коридоре
+ * 24—31—32—36—38 перекрытие у 31 и 32 одинаково (оба перекрывают единственный путь), и старый вес
+ * выбирал ближнюю к Дороти клетку 32 — на шаг до узкого места. Дальний конец 31 лучше: обмен уносит
+ * Дороти дальше и полностью запирает подход (замечание владельца, `game_mx0fkuc1_44w11w`).
+ */
+const swampChain = {
+  id: 'dorothy-swamp',
+  name: 'Dorothy swamp',
+  nodes: [
+    { id: 24, neighbors: [31], terrain: 'ice', heroStart: true, position: 2, x: 0, y: 0 },
+    { id: 31, neighbors: [24, 32], terrain: 'swamp', x: 1, y: 0 },
+    { id: 32, neighbors: [31, 36], terrain: 'swamp', x: 2, y: 0 },
+    { id: 36, neighbors: [32, 38], terrain: 'swamp', x: 3, y: 0 },
+    { id: 38, neighbors: [36], terrain: 'swamp', heroStart: true, position: 1, x: 4, y: 0 },
+  ],
+};
+
+const dorothyState = () => {
+  const state = createState({
+    hook: 'gameStart',
+    map: swampChain,
+    players: [
+      {
+        id: 'dorothy',
+        name: 'Dorothy',
+        order: 1,
+        team: 'A',
+        heroId: 'dorothy',
+        placementReady: false,
+        deck: zone([]),
+        hand: zone([]),
+        discard: zone([]),
+        fighters: [
+          unit('dorothy', 'hero', 38, 13),
+          unit('toto', 'assistant', null, 6, { group: 'toto', move: 3 }),
+        ],
+      },
+      {
+        id: 'snow-queen',
+        name: 'Snow',
+        order: 2,
+        team: 'B',
+        heroId: 'snow-queen',
+        placementReady: false,
+        deck: zone([]),
+        hand: zone([]),
+        discard: zone([]),
+        fighters: [unit('snow-queen', 'hero', 24, 15)],
+      },
+    ],
+  });
+  return state;
+};
+
+describe('расстановка Дороти: Тото на дальнем конце коридора', () => {
+  it('дальняя клетка 31 выигрывает у ближней 32', () => {
+    const state = dorothyState();
+    const toto = state.players[0].fighters.find(entry => entry.id === 'toto');
+    const weights = { place: 2, guard: 4 };
+
+    expect(placementGuardValue(state, 'dorothy', 31)).toBeGreaterThan(0);
+    expect(placementWeight(state, 'dorothy', toto, 31, weights)).toBeGreaterThan(
+      placementWeight(state, 'dorothy', toto, 32, weights),
+    );
+    expect(placementWeight(state, 'dorothy', toto, 31, weights)).toBeGreaterThan(
+      placementWeight(state, 'dorothy', toto, 36, weights),
+    );
+  });
+});

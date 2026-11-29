@@ -7,6 +7,7 @@ import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_REVEAL } from '#shared/actions/reveal.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
 import { SET_ACTIONS } from '#shared/actions/base.js';
+import { openAction } from '#shared/helpers/turn.js';
 import { ap, createState, deck, discard, fighter, hand, player } from '../../fixtures/state.js';
 
 describe('SET_ACTIONS', () => {
@@ -18,13 +19,23 @@ describe('SET_ACTIONS', () => {
     expect(ap(SET_ACTIONS(gained, { playerId: '0', delta: 1 }))).toBe(3);
   });
 
-  it('объявление действия снимает итоги прошлого боя, добавление действия — нет', () => {
+  /**
+   * Итоги прошлого действия снимает **объявление** нового (`openAction` в `shared/helpers/turn.js`),
+   * а не экшен остатка: запись боя нужна окну до последнего клика «Закрыть», и `SET_ACTIONS` может
+   * позвать карта внутри текущего действия.
+   */
+  it('итоги прошлого боя снимает объявление действия, а не правка остатка', () => {
+    const opened = createState({ actionsLeft: 2 });
+    opened.lastCombat = { combatDamage: 2 };
+    opened.lastBonus = { amount: 1 };
+    openAction(opened, { playerId: '0', kind: 'attack' });
+    expect(opened.lastCombat).toBeNull();
+    expect(opened.lastBonus).toBeNull();
+
     const spent = createState({ actionsLeft: 2 });
     spent.lastCombat = { combatDamage: 2 };
-    spent.lastBonus = { amount: 1 };
     SET_ACTIONS(spent, { playerId: '0', delta: -1 });
-    expect(spent.lastCombat).toBeNull();
-    expect(spent.lastBonus).toBeNull();
+    expect(spent.lastCombat).toEqual({ combatDamage: 2 });
 
     const gained = createState({ actionsLeft: 2 });
     gained.lastCombat = { combatDamage: 2 };

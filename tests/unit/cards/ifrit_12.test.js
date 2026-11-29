@@ -77,13 +77,12 @@ const slot = (id, name, order, fighters, hand = []) => ({
 });
 
 /**
- * Ифрит на 2 держит «Счёт ударов»; ход Ифрита. `actionsTotal`/`actionsLeft` — состояние ДО объявления
- * действия: карта спишет одно действие сама (`SET_ACTIONS −1`), а `spent` считается как
- * `actionsTotal − actionsLeft` ПОСЛЕ списания, то есть `actionsTotal − actionsLeft + 1`. Отсюда рабочие
- * наборы:
- *   первое действие — `2/2` или `4/4` (spent 1) — 1 урон выбранному врагу после битвы;
- *   второе — `4/3` (spent 2) — свойства карты оппонента не действуют;
- *   третье — `4/2` (spent 3) — +2, если боец двигался в этом ходу.
+ * Ифрит на 2 держит «Счёт ударов»; ход Ифрита. `actionsTotal`/`actionsLeft` — состояние хода **перед**
+ * объявлением действия, а номер действия ставит сам движок маркером (`state.action`, `openAction`):
+ * списание происходит по концу действия, поэтому остаток на момент правил ещё полный. Отсюда наборы:
+ *   первое действие — `2/2` или `4/4` — 1 урон выбранному врагу после битвы;
+ *   второе — `4/3` — свойства карты оппонента не действуют;
+ *   третье — `4/2` — +2, если боец двигался в этом ходу.
  * `movedThisTurn` — флаг «боец двигался в этом ходу»; `betaHand` — карты защиты Беты;
  * `enemies` — бойцы игрока 1 (по умолчанию только Бета).
  */
@@ -196,10 +195,10 @@ describe('карта ifrit_12 «Счёт ударов»', () => {
       delta: -1,
       side: 'opponent',
     });
-    // в атаку номер действия читается фактом AP (spentMin/spentMax)
+    // в атаку номер действия читается фактом AP (`action` — какое по счёту действие идёт)
     expect(card.rules[1].when[0]).toMatchObject({
       fact: 'AP',
-      params: { min: 0, spentMin: 1, spentMax: 1 },
+      params: { action: 1 },
     });
     // первое действие — окно по врагам: не «в области Ифрита», а по любому бойцу противника
     expect(card.rules[1].when[2]).toMatchObject({
@@ -226,7 +225,7 @@ describe('карта ifrit_12 «Счёт ударов»', () => {
     // второе действие — отмена чужих свойств, третье — +2 за движение
     expect(card.rules[3].when[0]).toMatchObject({
       fact: 'AP',
-      params: { min: 0, spentMin: 2, spentMax: 2 },
+      params: { action: 2 },
     });
     expect(card.rules[3].then[0]).toMatchObject({
       action: 'SET_COMBAT',
@@ -235,7 +234,7 @@ describe('карта ifrit_12 «Счёт ударов»', () => {
     });
     expect(card.rules[4].when[0]).toMatchObject({
       fact: 'AP',
-      params: { min: 0, spentMin: 3, spentMax: 3 },
+      params: { action: 3 },
     });
     expect(card.rules[4].then[0]).toMatchObject({
       action: 'SET_COMBAT',

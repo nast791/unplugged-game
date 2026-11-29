@@ -442,12 +442,12 @@ export default [
         then: [{ action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -1 }],
       },
       {
-        // первое действие хода (потрачено ровно одно действие, см. AP { spentMin, spentMax }):
+        // первое действие хода — номер действия (`AP { action }`), а не счётчик «потрачено»:
         // добить выбранного бойца противника — выбор настоящий, поэтому окно обязательное
         moment: 'afterCombat',
         text: 'Первым действием: нанесите 1 урон выбранному бойцу противника.',
         when: [
-          { fact: 'AP', params: { min: 0, spentMin: 1, spentMax: 1 } },
+          { fact: 'AP', params: { action: 1 } },
           { fact: 'COMBAT', params: { role: 'attacker' } },
           { fact: 'FIGHTERS', params: { side: 'opponent', min: 1 }, var: 'foes' },
         ],
@@ -473,7 +473,7 @@ export default [
         moment: 'immediately',
         text: 'Вторым действием: свойства карты оппонента не действуют.',
         when: [
-          { fact: 'AP', params: { min: 0, spentMin: 2, spentMax: 2 } },
+          { fact: 'AP', params: { action: 2 } },
           { fact: 'COMBAT', params: { role: 'attacker' } },
           { fact: 'COMBAT', params: { effects: 'opponent' }, min: 1 },
         ],
@@ -483,7 +483,7 @@ export default [
         moment: 'duringCombat',
         text: 'Третьим действием: значение карты +2, если ваш боец начал ход на другой клетке.',
         when: [
-          { fact: 'AP', params: { min: 0, spentMin: 3, spentMax: 3 } },
+          { fact: 'AP', params: { action: 3 } },
           { fact: 'COMBAT', params: { role: 'attacker' } },
           { fact: 'FIGHTERS', params: { fighterIds: ['ifrit'], movedThisTurn: true }, min: 1 },
         ],

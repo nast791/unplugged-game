@@ -209,17 +209,38 @@ export const isCombatParticipant = (partyState, playerId) => {
   );
 };
 
+/** Владелец места: аккаунт подписывает свои места одним именем (лобби ставит туда ник игрока). */
+const humanOwnerKey = player => {
+  const name = String(player?.name ?? '').trim();
+  return name ? `owner:${name}` : `seat:${player?.id}`;
+};
+
 /**
- * Единственное живое место за столом, если остальные — компьютеры (партия «один человек против ботов»).
+ * Места единственного аккаунта-человека за столом, если остальные места — компьютеры (партия «один
+ * человек против ботов»). Один аккаунт берёт несколько героев — это места с одним именем, поэтому
+ * считаем владельцев, а не места: раньше аккаунт с двумя героями не считался единственным, и кнопки
+ * «Закрыть» у него не было вовсе (замечание владельца).
+ *
  * Такой игрок закрывает **любой** итог боя, в том числе бой двух ботов: иначе окно закрывал бы таймер
  * компьютера, и человек ждал бы чужого клика (просьба владельца).
+ *
+ * Пусто — людей за столом не один владелец или компьютеров нет: у такого боя свой хозяин.
  */
-export const soleHumanPlayerId = (players = []) => {
+export const soleHumanPlayerIds = (players = []) => {
   const list = players ?? [];
   const humans = list.filter(player => String(player?.control ?? 'human') !== 'ai');
   const bots = list.filter(player => String(player?.control) === 'ai');
-  if (humans.length !== 1 || bots.length === 0) return null;
-  return String(humans[0].id);
+  if (humans.length === 0 || bots.length === 0) return [];
+
+  const owners = new Map();
+  for (const player of humans) {
+    const key = humanOwnerKey(player);
+    const ids = owners.get(key) ?? [];
+    ids.push(String(player.id));
+    owners.set(key, ids);
+  }
+
+  return owners.size === 1 ? [...owners.values()][0] : [];
 };
 
 /** Итог боя по числам карт: урон = атака − защита, победитель по урону. */

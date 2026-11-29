@@ -91,20 +91,25 @@ describe('lifecycle turn: каркас хука', () => {
 
 /**
  * Счётчик действий хода: **знаменатель — это весь ход**, он не меняется, пока ход не кончился.
- * Объявленное действие списывает только остаток (`actionsLeft`), а `actionsTotal` растёт лишь тогда,
- * когда карта или умение выдаёт добавочное действие. Клиент рисует «осталось/всего», поэтому по
- * знаменателю игрок видит план хода, а не остаток (жалоба владельца на «1/1» посреди хода).
+ * Действие в работе остаток не трогает: единица уходит только его концом (`openAction`/`finishAction`
+ * в `shared/helpers/turn.js`), а `actionsTotal` растёт лишь тогда, когда карта или умение выдаёт
+ * добавочное действие. Клиент рисует «осталось/всего», поэтому по знаменателю игрок видит план хода,
+ * а не остаток (жалоба владельца на «1/1» посреди хода).
  */
 describe('lifecycle turn: счётчик действий', () => {
-  it('объявленное действие уменьшает остаток, а знаменатель хода не трогает', () => {
+  it('действие списывает остаток по завершении, а знаменатель хода не трогает', () => {
     let state = runLifecycle(turnState({ turn: { playerId: '0', actionsLeft: 2, actionsTotal: 2 } }));
     expect(`${state.turn.actionsLeft}/${state.turn.actionsTotal}`).toBe('2/2');
 
+    // объявили перемещение: идёт действие, остаток ещё полный
     state = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
-    expect(`${state.turn.actionsLeft}/${state.turn.actionsTotal}`).toBe('1/2');
+    expect(`${state.turn.actionsLeft}/${state.turn.actionsTotal}`).toBe('2/2');
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'movement', number: 1 });
 
+    // закрыли действие — единица ушла
     state = runAction(state, { type: 'UI_OK', playerId: '0' });
     expect(`${state.turn.actionsLeft}/${state.turn.actionsTotal}`).toBe('1/2');
+    expect(state.action).toBeNull();
   });
 
   /**

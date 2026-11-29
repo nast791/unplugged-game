@@ -134,6 +134,20 @@ describe('бой с человеком закрывает человек', () =>
     ).toBe(false);
   });
 
+  it('один аккаунт с несколькими героями — тот же единственный человек', () => {
+    // места одного аккаунта названы одним именем: это не два игрока, а два героя одного
+    const account = [
+      { id: 'a', control: 'ai' },
+      { id: 'b', control: 'ai' },
+      { id: 'one', control: 'human', name: 'Хозяйка' },
+      { id: 'two', control: 'human', name: 'Хозяйка' },
+    ];
+    expect(battleClosesByHuman(pending, account)).toBe(true);
+    // разные имена — разные люди за столом: ждём участника
+    const hotseat = account.map(player => ({ ...player, name: `имя-${player.id}` }));
+    expect(battleClosesByHuman(pending, hotseat)).toBe(false);
+  });
+
   it('пока человек не закрыл бой, ожидание не кончается', async () => {
     const { hostState } = useGameView();
     hostState.value = { awaitingBattleClose: pending };

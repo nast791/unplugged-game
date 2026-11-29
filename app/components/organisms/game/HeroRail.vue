@@ -107,9 +107,12 @@ const countOf = (player, zone) => Number(player?.[`${zone}Count`] ?? player?.[zo
 // на кнопке карт — рука и колода дробью: игрок видит, когда колода кончилась и добор бьёт истощением
 
 const portraitOf = player => {
+  const pack = heroPack(player.id);
+  // отдельный кадр гекса (у Евы — кошачий аватар) важнее фишки: он только для гексов
+  if (pack?.hexPortrait) return String(pack.hexPortrait);
+
   const fromView = heroOf(player)?.image;
   if (fromView) return String(fromView);
-  const pack = heroPack(player.id);
   const fromPack = (pack?.fighters ?? []).find(fighter => fighter.type === 'hero')?.image;
   return String(fromPack || pack?.portrait || '');
 };

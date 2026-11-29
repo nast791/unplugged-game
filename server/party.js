@@ -2,7 +2,6 @@ import { stacks } from '#shared/constants/deck.js';
 import { playerFields, stateFields } from '#shared/constants/state.js';
 import { LIMITS } from '#shared/constants/tuning.js';
 import { runUi } from '#shared/core.js';
-import { pendingActionCount } from '#shared/helpers/turn.js';
 import { runLifecycle } from '#shared/publicApi.js';
 const parties = new Map();
 
@@ -264,8 +263,8 @@ export const view = (state, playerId) => {
   return {
     ...projectState(snapshot, you),
     you: String(playerId),
-    // объявленное действие движок списывает сразу, а счётчик карточки видит его законченным
-    actionsPending: pendingActionCount(snapshot),
+    // остаток действий — как в состоянии: идущее действие ещё не списано, компенсации не нужно
+    // (`shared/helpers/turn.js`, жизненный цикл действия)
     ui: runUi(snapshot, playerId),
     players: (snapshot.players ?? []).map(p => projectPlayer(p, snapshot, you)),
   };

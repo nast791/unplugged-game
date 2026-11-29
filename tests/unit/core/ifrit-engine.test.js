@@ -4,6 +4,7 @@ import { SET_ACTIONS } from '#shared/actions/base.js';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
 import { runFact } from '#shared/facts/run.js';
+import { finishAction, openAction } from '#shared/helpers/turn.js';
 import { runAction, runUi } from '#shared/publicApi.js';
 import { runRules } from '#shared/rules/run.js';
 import { ap, card, createState, discard, fighter, hand, player } from '../../fixtures/state.js';
@@ -23,20 +24,56 @@ const recallState = (value = 3) => {
 const factOf = (state, params) => runFact(state, 'AP', params, { playerId: '0' });
 
 describe('движок: номер действия в ходу (факт AP)', () => {
-  it('spentMin/spentMax считают потраченные действия, а не остаток', () => {
-    const first = createState({
+  /** Идущее действие с номером: маркер — то, из чего факт берёт номер. */
+  const action = (state, number = 1) =>
+    createState({
+      ...state,
+      action: { playerId: '0', kind: 'attack', number },
+    });
+
+  it('action считает номер идущего действия, а не остаток', () => {
+    const first = action({
+      turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 2 },
+    });
+    const second = action({ turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 1 } }, 2);
+
+    expect(factOf(first, { action: 1 }).ok).toBe(true);
+    expect(factOf(first, { action: 2 }).ok).toBe(false);
+    expect(factOf(second, { action: 1 }).ok).toBe(false);
+    expect(factOf(second, { action: 2 }).ok).toBe(true);
+  });
+
+  it('между действиями «action» — номер следующего', () => {
+    // маркера нет: одно действие уже позади, значит следующее — второе
+    const between = createState({
       turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 1 },
     });
-    const second = createState({
-      turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 0 },
-    });
-    const spent = { min: 0, spentMin: 1, spentMax: 1 };
-    const spentTwo = { min: 0, spentMin: 2, spentMax: 2 };
+    expect(factOf(between, { action: 1 }).ok).toBe(false);
+    expect(factOf(between, { action: 2 }).ok).toBe(true);
+  });
 
-    expect(factOf(first, spent).ok).toBe(true);
-    expect(factOf(first, spentTwo).ok).toBe(false);
-    expect(factOf(second, spent).ok).toBe(false);
-    expect(factOf(second, spentTwo).ok).toBe(true);
+  it('действие последним в ходу: остаток 0 не мешает номеру', () => {
+    // у карты с `action` остаток не проверяется, иначе первое действие хода из одного действия не срабатывало
+    const only = createState({
+      turn: { index: 1, playerId: '0', actionsTotal: 1, actionsLeft: 1 },
+      action: { playerId: '0', kind: 'attack', number: 1 },
+    });
+    expect(factOf(only, { action: 1 }).ok).toBe(true);
+  });
+
+  it('старая запись spentMin/spentMax падает с подсказкой про action', () => {
+    const state = createState({
+      turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 1 },
+    });
+    expect(() => factOf(state, { min: 0, spentMin: 1, spentMax: 1 })).toThrow(/action/);
+  });
+
+  it('неверный action падает, а не молчит', () => {
+    const state = createState({
+      turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 1 },
+    });
+    expect(() => factOf(state, { action: 0 })).toThrow(/action/);
+    expect(() => factOf(state, { action: 1.5 })).toThrow(/action/);
   });
 
   it('выданное умением действие растёт в общем счёте хода, а не ломает нумерацию', () => {
@@ -44,19 +81,23 @@ describe('движок: номер действия в ходу (факт AP)', 
       turn: { index: 1, playerId: '0', actionsTotal: 2, actionsLeft: 2 },
     });
 
-    // «Пламя преисподней»: −1 за объявленное действие, +1 от умения — ход стал длиннее
-    SET_ACTIONS(state, { playerId: '0', delta: -1 });
+    // первое действие идёт, «Пламя преисподней» добавляет ходу ещё одно
+    openAction(state, { playerId: '0' });
     SET_ACTIONS(state, { playerId: '0', delta: 1 });
 
     expect(state.turn.actionsTotal).toBe(3);
-    expect(state.turn.actionsLeft).toBe(2);
-    // потрачено одно действие из трёх — это по-прежнему первое действие хода
-    expect(factOf(state, { min: 0, spentMin: 1, spentMax: 1 }).ok).toBe(true);
-    expect(factOf(state, { min: 0, spentMin: 2, spentMax: 2 }).ok).toBe(false);
+    // остаток не списан, пока действие не закончилось: списание — конец действия
+    expect(state.turn.actionsLeft).toBe(3);
+    expect(factOf(state, { action: 1 }).ok).toBe(true);
+    expect(factOf(state, { action: 2 }).ok).toBe(false);
 
-    SET_ACTIONS(state, { playerId: '0', delta: -1 });
-    SET_ACTIONS(state, { playerId: '0', delta: -1 });
-    expect(factOf(state, { min: 0, spentMin: 3, spentMax: 3 }).ok).toBe(true);
+    // действие закончилось — ход стал на одно потраченное короче, номер следующего — второй
+    finishAction(state);
+    expect(state.turn.actionsLeft).toBe(2);
+    expect(state.action).toBeNull();
+    openAction(state, { playerId: '0' });
+    expect(factOf(state, { action: 2 }).ok).toBe(true);
+    expect(factOf(state, { action: 3 }).ok).toBe(false);
   });
 
   it('min/max по остатку работают как раньше', () => {

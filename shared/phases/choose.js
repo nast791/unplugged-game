@@ -1,4 +1,3 @@
-import { SET_ACTIONS } from '#shared/actions/base.js';
 import { SET_CARDS } from '#shared/actions/cards.js';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
@@ -17,6 +16,7 @@ import {
   hasActions,
   isActivePlayer,
   isTargetingMine,
+  openAction,
   targetingCandidates,
 } from '#shared/helpers/turn.js';
 import { runSkillMoment } from '#shared/skills/run.js';
@@ -132,13 +132,13 @@ const requireNoSkillWindow = (partyState, playerId) => {
   }
 };
 
-/** Клик по колоде = объявленное перемещение: −1 действие, добор 1 или истощение. */
+/** Клик по колоде = объявленное перемещение: −1 действие по завершении, добор 1 или истощение. */
 const startMovement = (partyState, playerId) => {
   requireNoPendingEffect(partyState, playerId);
 
-  const state = SET_ACTIONS(closeSkillWindow(partyState, playerId), {
+  const state = openAction(closeSkillWindow(partyState, playerId), {
     playerId,
-    delta: -1,
+    kind: 'movement',
   });
   SET_MOVEMENT(state, { op: 'open', playerId });
 
@@ -148,7 +148,7 @@ const startMovement = (partyState, playerId) => {
   return endGameIfFinished(state);
 };
 
-/** Клик по карте атаки = объявление боя: −1 действие, карта в закрытую. */
+/** Клик по карте атаки = объявление боя: карта в закрытую, единица действия — по завершении боя. */
 const startAttack = (partyState, playerId, cardId) => {
   requireNoPendingEffect(partyState, playerId);
   requireNoSkillWindow(partyState, playerId);
@@ -156,10 +156,7 @@ const startAttack = (partyState, playerId, cardId) => {
   const reason = attackRejection(partyState, playerId, cardId);
   if (reason) throw new Error(`PICK: ${reason}`);
 
-  const state = SET_ACTIONS(partyState, {
-    playerId,
-    delta: -1,
-  });
+  const state = openAction(partyState, { playerId, kind: 'attack' });
   return SET_COMBAT(state, { op: 'open', playerId, cardId });
 };
 
@@ -182,10 +179,7 @@ const startEffectCard = (partyState, playerId, cardId) => {
     throw new Error(`PICK: у карты "${cardId}" не описан розыгрыш`);
   }
 
-  let state = SET_ACTIONS(partyState, {
-    playerId,
-    delta: -1,
-  });
+  let state = openAction(partyState, { playerId, kind: 'effect' });
   SET_CARDS(state, {
     playerId,
     op: 'move',

@@ -93,6 +93,13 @@ export const STATUS_FORBIDS = ['move', 'teleport'];
  */
 export const STATUS_UNTIL = ['turnEnd', 'ownerTurnEnd', 'sourceTurnEnd'];
 
+/** Подпись срока для подсказки на доске: у статуса срока в реестре нет, он живёт на экземпляре. */
+export const STATUS_UNTIL_TEXT = {
+  turnEnd: 'до конца текущего хода',
+  ownerTurnEnd: 'до конца хода владельца',
+  sourceTurnEnd: 'до конца следующего хода наложившего',
+};
+
 /** Срок по умолчанию: ставится, если правило не назвало свой. */
 export const STATUS_UNTIL_DEFAULT = 'turnEnd';
 
@@ -126,7 +133,9 @@ export const fighterStatuses = fighter =>
     const entry = statusEntry(fighter, id);
     const status = statusOf(id);
 
-    return entry == null || status == null ? null : { ...status, until: entry.until };
+    return entry == null || status == null
+      ? null
+      : { ...status, until: entry.until, untilText: STATUS_UNTIL_TEXT[entry.until] ?? null };
   }).filter(Boolean);
 
 /**
@@ -174,11 +183,13 @@ export const effectiveAttackRange = fighter => {
  * единственное место, где движок снимает статус сам.
  *
  * `turnIndex` — номер хода на этот момент: он нужен сроку `sourceTurnEnd`, чтобы не снять статус в том же
- * ходу, которым его наложили (`state.turn.index` растёт на входе в ход).
+ * ходу, которым его наложили (`state.turn.index` растёт на входе в ход). `sourceAliveIds` — id живых
+ * игроков: если наложивший выбыл, его следующего хода не будет, и статус снимается сразу, а не висит до
+ * конца партии.
  */
 export const releaseStatuses = (
   fighter,
-  { playerId = null, ownerId = null, turnIndex = null } = {},
+  { playerId = null, ownerId = null, turnIndex = null, sourceAliveIds = null } = {},
 ) => {
   if (fighter == null) return [];
   const sameOwner = playerId != null && ownerId != null && String(playerId) === String(ownerId);
@@ -194,7 +205,10 @@ export const releaseStatuses = (
         turnIndex != null && Number.isFinite(Number(entry.atTurn))
           ? Number(turnIndex) > Number(entry.atTurn)
           : false;
-      if (!byApplier || !nextTurn) continue;
+      // наложивший выбыл: его следующего хода не будет, и статус не должен висеть до конца партии
+      const sourceGone =
+        sourceAliveIds != null && entry.by != null && !sourceAliveIds.has(String(entry.by));
+      if (!sourceGone && (!byApplier || !nextTurn)) continue;
     }
     released.push(id);
 

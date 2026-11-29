@@ -58,18 +58,78 @@ export const hasMoment = partyState =>
     partyState?.awaitingBattleClose,
   );
 
-/** Объявленное действие в работе: перемещение или бой. Выбор цели объявить действие не мешает. */
+/**
+ * Объявленное действие в работе: перемещение или бой. Выбор цели объявить действие не мешает.
+ */
 export const hasAction = partyState => Boolean(partyState?.movement || partyState?.combat);
 
 /**
- * Действие объявлено, но ещё не закончено: списанную единицу счётчик карточки показывает только после
- * завершения. Перемещение от эффекта (`movement.source`) — не объявленное действие, его карта уже заплатила.
+ * Действие хода — это **жизненный цикл**, а не списание в момент объявления (m-«состояния действия»):
+ * объявили (`openAction`) → идёт (моменты хода: перемещение, бой, окно выбора, ожидание «Закрыть») →
+ * закончилось, и только тогда единица уходит из остатка (`finishAction`). Поэтому остаток
+ * (`turn.actionsLeft`) во время действия ещё показывает его доступным, а счётчик карточки не нуждается
+ * в компенсации: он читает ровно остаток.
+ *
+ * Закрывает действие одно место — `settleAction` в `runAction` (`shared/core.js`): как только моментов
+ * не осталось, действие закончено, кто бы и чем его ни закрыл. Отдельного «ожидания» в состоянии нет,
+ * кроме самого маркера: он и говорит, чьё действие и какое по счёту.
  */
-export const pendingActionCount = partyState => {
-  const { effect, combat, movement, awaitingBattleClose } = partyState ?? {};
-  // итог битвы ждёт кнопки «Закрыть»: единица действия ещё не списана — её видно на счётчике
-  return effect || combat || awaitingBattleClose || (movement && movement.source == null) ? 1 : 0;
+export const openAction = (partyState, { playerId, kind = null } = {}) => {
+  const owner = playerId ?? partyState?.turn?.playerId;
+  if (owner == null) throw new Error('openAction: нужен playerId');
+  // Маркер мог остаться от закрытого действия: моментов уже нет, а слот эффекта висит без окна
+  // (эффект «Возрождение стаи»: движение закрылось, слот остался). Это не «действие идёт», а хвост:
+  // снимаем его, иначе бот навсегда упирается в «действие ещё идёт».
+  if (partyState.action && !hasMoment(partyState)) {
+    if (partyState.effect != null) partyState.effect = null;
+    finishAction(partyState);
+  }
+  if (partyState.action) {
+    throw new Error(
+      `openAction: действие игрока ${partyState.action.playerId} ещё идёт — сначала его надо закончить`,
+    );
+  }
+  const left = Number(partyState.turn?.actionsLeft) || 0;
+  if (left <= 0) throw new Error(`openAction: у игрока ${owner} нет действий`);
+  const total = Number(partyState.turn?.actionsTotal) || 0;
+
+  partyState.action = {
+    playerId: String(owner),
+    kind,
+    number: Math.max(1, total - left + 1),
+  };
+  // итоги прошлого действия снимает **объявление** следующего, а не его конец: запись боя нужна окну
+  // до последнего клика (`awaitingBattleClose`), иначе итог стирался бы раньше, чем его прочитали
+  partyState.lastCombat = null;
+  partyState.lastBonus = null;
+  partyState.lastSkill = null;
+  return partyState;
 };
+
+/** Кончилось ли действие: не осталось ни одного момента, который держит ход. */
+export const actionSettled = partyState =>
+  Boolean(partyState?.action) && !hasMoment(partyState) && !partyState?.effect;
+
+/** Списать единицу действия: единственное место, где это происходит. */
+export const finishAction = partyState => {
+  if (!partyState?.action) return partyState;
+  const left = Math.max(0, (Number(partyState.turn?.actionsLeft) || 0) - 1);
+  partyState.turn = { ...partyState.turn, actionsLeft: left };
+  partyState.action = null;
+  return partyState;
+};
+
+/** Закрыть действие, если моменты уже кончились: зовётся после каждого действия движка. */
+export const settleAction = partyState =>
+  actionSettled(partyState) ? finishAction(partyState) : partyState;
+
+/**
+ * Остаток действий так, как его читали до появления жизненного цикла действия: без единицы за идущее
+ * сейчас. Нужен боту и запасным путям: он выбирает ход, стоя между действиями, и «последнее действие»
+ * для него — то же, что и раньше (иначе решения и веса молча поехали бы).
+ */
+export const remainingActions = partyState =>
+  (Number(partyState?.turn?.actionsLeft) || 0) - (partyState?.action ? 1 : 0);
 
 /** Выбор цели открыт и открыт этим игроком. */
 export const isTargetingMine = (partyState, playerId) => {

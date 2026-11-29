@@ -57,14 +57,23 @@ export const SET_HEALTH = (partyState, action = {}) => {
   const source = action.playerId == null ? null : findPlayer(partyState, action.playerId);
   // Номер выбывания и след смерти: по ним окно итогов ставит героев в порядке, кто дольше продержался,
   // и решает победу, когда живых не осталось (`shared/helpers/results.js: lastOutPlayerId`).
-  const fallenEntry = fighter => ({
-    ...fighter,
-    currentHp: 0,
-    currentPosition: null,
-    outSeq: nextOutSeq(partyState),
-    diedRound: Number(partyState.round) || 1,
-    diedBy: action.playerId == null ? null : String(action.playerId),
-  });
+  const fallenEntry = (fighter, { removedWithHero = false } = {}) => {
+    // признак «ушёл вместе с героем» — состояние этой смерти, а не свойство бойца: воскрешённый
+    // помощник не должен пронести его в следующую гибель
+    const entry = { ...fighter };
+    delete entry.removedWithHero;
+    return {
+      ...entry,
+      currentHp: 0,
+      currentPosition: null,
+      outSeq: nextOutSeq(partyState),
+      diedRound: Number(partyState.round) || 1,
+      diedBy: action.playerId == null ? null : String(action.playerId),
+      // свита уходит с поля вместе с героем, но урона ей никто не наносил: окно битвы не должно
+      // записывать её смерть в «урон свойства» (см. `damagedSince`/`hurtSince`)
+      ...(removedWithHero ? { removedWithHero: true } : {}),
+    };
+  };
 
   for (const fighterId of ids) {
     const { player, fighter, index } = findFighter(partyState, fighterId);
@@ -109,7 +118,9 @@ export const SET_HEALTH = (partyState, action = {}) => {
       // герой повержен — его свита уходит с поля вместе с ним. В командной игре (2 на 2) помощники
       // остаются: партнёр продолжает бой, и терять фигуры на его ходу нельзя
       if (fighter.type === 'hero' && !isTeamFormat(partyState) && player.fighters.length > 0) {
-        const retinue = player.fighters.map(assistant => fallenEntry(assistant));
+        const retinue = player.fighters.map(assistant =>
+          fallenEntry(assistant, { removedWithHero: true }),
+        );
         player.lost = [...(player.lost ?? []), ...retinue];
         player.fighters = [];
         addStat(source, 'kills', retinue.length);

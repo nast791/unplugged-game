@@ -22,7 +22,7 @@
 
       <span
         data-tab-indicator
-        class="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[var(--hero-color)] transition-[transform,opacity] duration-300 ease-out"
+        class="pointer-events-none absolute bottom-0 left-0 h-[2px] bg-[var(--hero-color)] transition-[transform,opacity] ease-out"
         :class="bar.ready ? 'opacity-100' : 'opacity-0'"
         :style="indicatorStyle"
         aria-hidden="true"
@@ -215,6 +215,7 @@ import { HERO_INFO_TONE } from '~/constants/colors.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { hpLabel, itemStateLabel } from '~/composables/game/useGameHelpers.js';
+import { initialsOf } from '~/composables/ui/useInitials.js';
 import { TAB_LABEL } from '~/ui/tabs.js';
 
 const props = defineProps({
@@ -372,14 +373,6 @@ const sidekickStats = computed(() => {
     { label: 'Шаг', value: currentStats.value.move },
   ];
 });
-
-const initialsOf = name =>
-  String(name ?? '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(word => word[0].toUpperCase())
-    .join('');
 
 const skill = computed(() => props.catalog?.skill ?? null);
 

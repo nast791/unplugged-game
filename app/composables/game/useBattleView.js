@@ -1,7 +1,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { TIMEOUTS } from '#shared/constants/tuning.js';
+import { fighterStatuses, statusCardValueDelta } from '#shared/constants/statuses.js';
 import { cardBonus, cardKey, cardValue } from '#shared/helpers/cards.js';
-import { combatOutcome, soleHumanPlayerId } from '#shared/helpers/combat.js';
+import { combatOutcome, soleHumanPlayerIds } from '#shared/helpers/combat.js';
 import { cardType } from '~/constants/cards.js';
 import {
   cardPropertyText,
@@ -38,6 +39,7 @@ export const BATTLE_MOMENTS = {
   immediately: 'Мгновенно',
   duringCombat: 'Во время битвы',
   afterCombat: 'После битвы',
+  status: 'Статус',
 };
 
 export const BATTLE_STEP_STATUSES = {
@@ -47,6 +49,8 @@ export const BATTLE_STEP_STATUSES = {
   skipped: { label: 'не сработало', icon: 'lucide:x', tone: 'text-dim' },
   declined: { label: 'отказ', icon: 'lucide:undo-2', tone: 'text-dim' },
   cancelled: { label: 'отменено', icon: 'lucide:ban', tone: 'text-danger' },
+  // статус бойца — не свойство карты, но окно показывает его отдельной строкой над свойствами
+  status: { label: 'действует', icon: 'lucide:eye-off', tone: 'text-danger' },
 };
 
 const FALLBACK_STEP = { label: 'шаг', icon: 'lucide:circle-help', tone: 'text-dim' };
@@ -213,10 +217,60 @@ const stepResultText = parts =>
     )
     .join('');
 
+/**
+ * Статус бойца, который **уже изменил число его карты**: «Ослепление» отнимает 1, и это видно в окне
+ * битвы до всех свойств — иначе игрок видит `значение карты −1` у карты, но не понимает, откуда оно
+ * (просьба владельца: «Анубис: ослепление — значение карты −1»).
+ */
+export const battleStatusSteps = (combat, players = []) => {
+  const steps = [];
+
+  for (const side of ['attacker', 'defender']) {
+    const fighterId = side === 'attacker' ? combat?.attackerFighterId : combat?.targetFighterId;
+    const card = side === 'attacker' ? combat?.attackCard : combat?.defenseCard;
+    const holder = battleFighter(players, fighterId);
+    const fighter = holder?.fighter ?? null;
+    if (fighter == null || card == null) continue;
+
+    const printed = cardValue(card);
+    const actual = Math.max(0, printed + statusCardValueDelta(fighter));
+    if (actual === printed) continue;
+
+    for (const status of fighterStatuses(fighter)) {
+      const delta = Number(status.cardValueDelta) || 0;
+      if (delta === 0) continue;
+      const statusDelta = Math.max(0, printed + delta) - printed;
+      if (statusDelta === 0) continue;
+      const tone = status.tone === 'negative' ? 'text-danger' : 'text-success';
+
+      steps.push({
+        key: `status-${side}-${status.id}`,
+        side,
+        moment: 'status',
+        status: 'status',
+        cardTitle: String(card?.title ?? ''),
+        property: `${fighter.name || fighter.id}: ${status.title.toLowerCase()} — значение карты ${statusDelta > 0 ? '+' : ''}${statusDelta}`,
+        line: 'Статус бойца',
+        damage: 0,
+        hurt: [],
+        heal: [],
+        reveal: [],
+        resultParts: [],
+        result: '',
+        statusLabel: BATTLE_STEP_STATUSES.status.label,
+        statusIcon: status.icon ?? BATTLE_STEP_STATUSES.status.icon,
+        statusTone: tone,
+      });
+    }
+  }
+
+  return steps;
+};
+
 export const battleSteps = (combat, players = []) => {
   const groups = new Map();
 
-  return (combat?.effects ?? []).map((step, index) => {
+  const steps = (combat?.effects ?? []).map((step, index) => {
     const side = step.side === 'defender' ? 'defender' : 'attacker';
     const status = battleStepStatus(step.status);
     const card = side === 'attacker' ? combat?.attackCard : combat?.defenseCard;
@@ -257,6 +311,9 @@ export const battleSteps = (combat, players = []) => {
       statusTone: status.tone,
     };
   });
+
+  // статусы бойцов — над свойствами: число карты уже изменено, и это первое, что должен увидеть игрок
+  return [...battleStatusSteps(combat, players), ...steps];
 };
 
 export const battleOutcome = combat => {
@@ -376,23 +433,21 @@ export const useBattleView = () => {
    * перезагрузили посреди итога): окно всё равно показывается по записи боя, иначе бой было бы нечем
    * закрыть, и ход стоял бы навсегда (замечание владельца: «ничего не могу сделать»).
    *
-   * Единственный живой игрок в партии против ботов закрывает любой бой: бой двух компьютеров иначе
-   * держало бы собственное окно-таймер, а человек ждал бы чужого клика (просьба владельца).
+   * Единственный аккаунт-человек в партии против ботов закрывает любой бой: бой двух компьютеров иначе
+   * держало бы собственное окно-таймер, а человек ждал бы чужого клика (просьба владельца). Считаем
+   * владельцев мест, а не места: у аккаунта может быть несколько героев (одно имя места на всех).
    */
-  const soleCloser = () => {
-    const id = soleHumanPlayerId(players.value);
-    return id != null && id === String(you.value);
-  };
+  const soleCloser = () => soleHumanPlayerIds(players.value).some(id => id === String(you.value));
 
   /**
    * Тот же признак, но запомненный на момент показа итога: список игроков к следующему рендеру приходит
    * заново собранным и может оказаться пустым, и тогда кнопка «Закрыть» пропадала у того, кому окно и
-   * оставлено (замечание владельца). Хранится именно id, а не «да/нет»: смотреть на итог может и другой
-   * игрок за тем же столом.
+   * оставлено (замечание владельца). Хранятся именно id мест, а не «да/нет»: смотреть на итог может и
+   * другой игрок за тем же столом, а у аккаунта мест несколько.
    */
   const frozenSoleCloser = () => {
-    const id = settled.value?.soleCloserId ?? null;
-    return id != null && String(id) === String(you.value);
+    const ids = settled.value?.soleCloserIds ?? [];
+    return ids.some(id => id === String(you.value));
   };
 
   const awaitingCloseMine = computed(() => {
@@ -520,20 +575,22 @@ export const useBattleView = () => {
     clearTimer();
     replay.value = null;
     setBattleResultShown(true);
-    // кто закрывает этот итог, решается один раз — в момент показа боя (см. `frozenSoleCloser`)
-    const soleId = soleHumanPlayerId(players.value);
+    // кто закрывает этот итог, решается один раз — в момент показа боя (см. `frozenSoleCloser`).
+    // Список берём из живой проекции, а пока она пуста — из записи боя: иначе признак терялся бы вместе
+    // с ещё не пришедшим view, и «Закрыть» пропадала
+    const soleIds = soleHumanPlayerIds(players.value.length ? players.value : record.players);
     settled.value = {
       battle: record.battle,
       players: record.players,
       damage: record.damage,
-      soleCloserId: soleId,
+      soleCloserIds: soleIds,
     };
     setBattleResultSummary(battleSummaryOf(result.value));
-    // Единственный живой игрок в партии против ботов закрывает и свой бой, и бой двух ботов — ждать
+    // Единственный аккаунт-человек в партии против ботов закрывает и свой бой, и бой двух ботов — ждать
     // здесь некого, поэтому таймера нет вовсе (просьба владельца, m00010 п.2). В столе, где живых
-    // несколько, итог ждёт «Закрыть» от человека, а `TIMEOUTS.battleResultFallback` — страховка на
-    // случай, что он ушёл от стола.
-    if (soleId != null && String(soleId) === String(you.value)) return;
+    // аккаунтов несколько, итог ждёт «Закрыть» от человека, а `TIMEOUTS.battleResultFallback` — страховка
+    // на случай, что он ушёл от стола.
+    if (soleIds.some(id => id === String(you.value))) return;
     if (!battleSideOfMine()) later(TIMEOUTS.botBattleRead, dismiss);
     else if (bothSidesOut(record.battle, players.value)) {
       later(TIMEOUTS.battleResultBothDead, dismiss);
@@ -847,7 +904,10 @@ export const useBattleView = () => {
 
   const finished = computed(() => Boolean(settled.value));
 
-  /** Итог битвы закрывает её участник; зритель боя ботов только снимает окно. Исключение — единственный живой игрок в партии против ботов (m-п.2). */
+  /**
+   * Итог битвы закрывает её участник; зритель боя ботов только снимает окно. Исключение — единственный
+   * аккаунт-человек в партии против ботов: он закрывает бой любым своим местом (m-п.2).
+   */
   const canCloseBattle = () => awaitingCloseMine.value;
 
   const dismiss = () => {
@@ -887,11 +947,10 @@ export const useBattleView = () => {
     finished,
     replayActive: computed(() => Boolean(replay.value)),
     live: computed(() => Boolean(live.value)),
-    // «Закрыть» есть у участника битвы и у единственного живого игрока в партии против ботов: он
-    // закрывает и бой двух компьютеров (m-п.2); зритель в hotseat окно только снимает
-    canClose: computed(
-      () => battleSideOfMine() || frozenSoleCloser() || soleCloser(),
-    ),
+    // «Закрыть» есть у участника битвы и у единственного аккаунта-человека в партии против ботов: он
+    // закрывает и бой двух компьютеров (m-п.2), сколько бы героев ни взял; зритель в hotseat окно
+    // только снимает
+    canClose: computed(() => battleSideOfMine() || frozenSoleCloser() || soleCloser()),
     dismiss,
     skip: () => {
       if (!replay.value) return;

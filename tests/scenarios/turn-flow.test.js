@@ -34,10 +34,11 @@ describe('scenario: ход через publicApi.runAction', () => {
   it('перемещение → атака → защита → передача хода', () => {
     let state = turnState();
 
-    // 1. Клик по колоде: объявлено перемещение, −1 действие, добор 1.
+    // 1. Клик по колоде: объявлено перемещение (действие идёт, единица спишется его концом), добор 1.
     state = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
     expect(state.hook).toBe(PHASES.turn);
-    expect(ap(state)).toBe(1);
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'movement', number: 1 });
+    expect(ap(state)).toBe(2);
     expect(state.movement).toEqual({
       playerId: '0',
       origins: {},
@@ -76,14 +77,15 @@ describe('scenario: ход через publicApi.runAction', () => {
     expect(state.movement).toBeNull();
     expect(runUi(state, '0').phase).toBe('choose');
 
-    // 4. Карта атаки: объявлен бой, −1 действие, ход держится моментом.
+    // 4. Карта атаки: бой объявлен (единица уйдёт по его концу), ход держится моментом.
     state = runAction(state, {
       type: 'PICK',
       kind: 'card',
       id: 'atk_0',
       playerId: '0',
     });
-    expect(ap(state)).toBe(0);
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'attack', number: 2 });
+    expect(ap(state)).toBe(1);
     expect(state.hook).toBe(PHASES.turn);
     // враг один: движок сразу берёт его в цель, бой ждёт защиту
     expect(state.combat.stage).toBe('defense');
@@ -120,7 +122,7 @@ describe('scenario: ход через publicApi.runAction', () => {
     // итог битвы ещё не закрыт окном: действие не закончено, ход остаётся за атакующим
     expect(state.awaitingBattleClose.attackerPlayerId).toBe('0');
     expect(state.turn.playerId).toBe('0');
-    expect(ap(state)).toBe(0);
+    expect(ap(state)).toBe(1);
 
     state = runAction(state, { type: 'UI_CLOSE_BATTLE', playerId: '0' });
 
@@ -156,8 +158,8 @@ describe('scenario: ход через publicApi.runAction', () => {
     expect(state.lastCombat.combatDamage).toBe(4);
     expect(state.lastCombat.defendedWithCard).toBe(false);
     expect(fighterOf(state, '1', 'beta').currentHp).toBe(9);
-    // защитник ответил, но окно итога открыто: ход ещё не перешёл, действия не начислены
-    expect(ap(state)).toBe(0);
+    // защитник ответил, но окно итога открыто: ход ещё не перешёл, действие не списано
+    expect(ap(state)).toBe(1);
 
     state = runAction(state, { type: 'UI_CLOSE_BATTLE', playerId: '0' });
     expect(ap(state)).toBe(2);

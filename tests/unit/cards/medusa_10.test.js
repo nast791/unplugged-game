@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction, runUi } from '#shared/publicApi.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import { view } from '../../../server/party.js';
 import medusaCards from '../../../server/content/heroes/medusa/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
@@ -92,7 +93,7 @@ describe('карта medusa_10 «Роковая встреча»', () => {
 
     const played = playCard(start);
 
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(player(played, '0').hand.cards).toHaveLength(0);
     expect(player(played, '0').discard.cards.map(entry => entry.id)).toEqual(['medusa_10']);
     // окно обязательное: объявить другое действие нельзя
@@ -138,7 +139,7 @@ describe('карта medusa_10 «Роковая встреча»', () => {
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(11);
     expect(after.targeting).toBeNull();
     expect(after.effect).toBeNull();
-    expect(after.turn.actionsLeft).toBe(1);
+    expect(remainingActions(after)).toBe(1);
   });
 
   it('бойца вне зоны Медузы выбрать нельзя', () => {

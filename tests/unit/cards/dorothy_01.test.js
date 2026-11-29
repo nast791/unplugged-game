@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SET_HEALTH } from '#shared/actions/health.js';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction } from '#shared/publicApi.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import dorothyCards from '../../../server/content/heroes/dorothy/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
@@ -139,7 +140,7 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(1);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(3);
     // карта стоила действие и вернула его
-    expect(after.turn.actionsLeft).toBe(2);
+    expect(remainingActions(after)).toBe(2);
   });
 
   it('собака стоит далеко — обмен всё равно работает', () => {
@@ -147,7 +148,7 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(5);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(3);
-    expect(after.turn.actionsLeft).toBe(2);
+    expect(remainingActions(after)).toBe(2);
   });
 
   it('Тото заморожен — обмена нет и краха нет, карта даёт 2 действия', () => {
@@ -155,7 +156,7 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(after.turn.actionsLeft).toBe(3);
+    expect(remainingActions(after)).toBe(3);
   });
 
   it('боец противника заморожен — тоже без обмена и без краха', () => {
@@ -163,7 +164,7 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(after.turn.actionsLeft).toBe(3);
+    expect(remainingActions(after)).toBe(3);
   });
 
   it('Тото убит — обмена нет, но карта даёт 2 действия вместо 1', () => {
@@ -175,7 +176,7 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
     // карта стоила действие и вернула два: 2 − 1 + 2
-    expect(after.turn.actionsLeft).toBe(3);
+    expect(remainingActions(after)).toBe(3);
   });
 
   it('боец противника погиб в бою — обмена нет, тоже 2 действия', () => {
@@ -184,6 +185,6 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
     // помощник в 1 hp не пережил бой (атака 4), меняться не с кем
     expect(fighterOf(after, '1', 'harpies_1')).toBeUndefined();
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(after.turn.actionsLeft).toBe(3);
+    expect(remainingActions(after)).toBe(3);
   });
 });

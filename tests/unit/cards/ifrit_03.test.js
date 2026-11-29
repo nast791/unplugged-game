@@ -63,7 +63,7 @@ const buildState = ({ terrain = 'lava' } = {}) =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Ифрит бьёт Бету «Вечным огнём»; Бета пасует. */
+/** Ифрит бьёт Бету «Вечным огнём»; Бета пасует, итог боя закрывают — так действие и кончается. */
 const battle = state => {
   const opened = runAction(state, {
     type: 'PICK',
@@ -71,7 +71,10 @@ const battle = state => {
     id: 'ifrit_03_1',
     playerId: '0',
   });
-  return runAction(opened, { type: 'UI_OK', playerId: '1' });
+  return runAction(runAction(opened, { type: 'UI_OK', playerId: '1' }), {
+    type: 'UI_CLOSE_BATTLE',
+    playerId: '0',
+  });
 };
 
 /** Следующий удар в том же ходу: карта уже в руке со своим значением, действия не кончились. */

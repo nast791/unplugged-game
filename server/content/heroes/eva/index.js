@@ -41,6 +41,8 @@ export default {
   // (`images.back` не объявлен — клиент рисует общую рубашку, как у Анубиса, Ифрита и Снежной королевы)
   images: {
     hero: 'hero.webp',
+    // отдельный кадр для гекса на странице героев: только сетка, в партии остаётся avatar-eva.webp
+    hex: 'avatar-eva-hex.webp',
   },
   skill: {
     id: 'eva_skill',

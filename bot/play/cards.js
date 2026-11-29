@@ -1,6 +1,7 @@
 import { rules } from '#shared/constants/rules.js';
 import { runConditions } from '#shared/facts/run.js';
 import { fighterMatchesCard } from '#shared/helpers/cards.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import { resolveVars } from '#shared/helpers/vars.js';
 import { bonusOutcomes, expectedBonus, expectedRuleShare } from './counting.js';
 import { blockedDistances, cellDistances } from './actionFeatures.js';
@@ -101,7 +102,9 @@ export const handContext = (state, playerId) => {
     exhaust: Number(rules.exhaustionDamage) || 0,
     // остаток действий активного игрока и мой ли он: «закончить чужой ход» (`SET_ACTIONS { to }`) —
     // польза только в чужой ход, в свой это цена
-    actionsLeft: Number(state?.turn?.actionsLeft) || 0,
+    // остаток действий после идущего (`remainingActions`): обещание «закончить чужой ход» считается
+    // так же, как до появления жизненного цикла действия
+    actionsLeft: remainingActions(state),
     turnMine: mine != null && String(state?.turn?.playerId) === key,
     // стол: обещание карты читает цель (`SET_STATUS` по дальнику, `statusOnPass` у перемещения)
     board: players.flatMap(player =>
@@ -652,10 +655,10 @@ const ownFightersFor = (state, playerId, card) =>
  * оцениваются по своим исходам и взвешиваются их вероятностями. `BOT_GENE_ESTIMATE=0` возвращает прежнее
  * «не обещаем».
  *
- * **Номер действия** (`AP { spentMin }`) читается с поправкой на само объявление: карта — это и есть
- * действие, и к моменту её правил (`immediately`, `duringCombat`, `effect`) ход уже списал за неё
- * действие. Поэтому окно, которое открывается **этим** действием, считается наступившим; окно впереди
- * помечает правило `pending` (обещание не сейчас), а пройденное окно правило убивает.
+ * **Номер действия** (`AP { action }`) читается с поправкой на само объявление: карта — это и есть
+ * действие, и к моменту её правил (`immediately`, `duringCombat`, `effect`) её маркер уже стоит
+ * (`state.action.number`). Поэтому окно, которое открывается **этим** действием, считается наступившим;
+ * окно впереди помечает правило `pending` (обещание не сейчас), а пройденное окно правило убивает.
  */
 const withinBounds = (params, value, vars) => {
   const bounds = ['min', 'max', 'over', 'under'].filter(
@@ -710,18 +713,17 @@ const conditionsFor = (
   const strip = list => {
     const kept = [];
     for (const fact of list ?? []) {
-      // номер действия: объявляемая карта — уже действие, поэтому к её правилам счётчик сдвинут на один
+      // номер действия: объявляемая карта — уже действие, поэтому `now` — это её номер в ходу
       if (String(fact?.fact) === 'AP') {
         const turn = state?.turn ?? {};
         const total = Number(turn.actionsTotal) || 0;
         const spent = Math.max(0, total - (Number(turn.actionsLeft) || 0));
         const now = spent + (String(turn.playerId ?? '') === String(playerId) ? 1 : 0);
-        const spentMin = fact.params?.spentMin == null ? null : Number(fact.params.spentMin);
-        const spentMax = fact.params?.spentMax == null ? null : Number(fact.params.spentMax);
-        if (spentMax != null && now > spentMax) {
+        const action = fact.params?.action == null ? null : Number(fact.params.action);
+        if (action != null && now > action) {
           usable = false;
-        } else if (spentMin != null && now < spentMin) {
-          if (spentMin > total) usable = false;
+        } else if (action != null && now < action) {
+          if (action > total) usable = false;
           else pending = true;
         }
         continue;
@@ -1149,7 +1151,7 @@ export const effectWorth = (card, state, playerId, { target = null, context = nu
  * Возвращает `{ strength, worth, deferred }`: `strength` — **эффективное число** карты (замена `value`,
  * а не добавка к ней), `worth` — прочая польза в единицах этого модуля (сброс чужой карты, добор,
  * лечение), `deferred` — обещание, которое наступит **позже** в этом же ходу (номер действия ещё не
- * тот, `AP { spentMin }`): объявить карту сейчас — потерять его (`policy.js: attackWeight`).
+ * тот, `AP { action }`): объявить карту сейчас — потерять его (`policy.js: attackWeight`).
  */
 export const cardPromise = (
   card,

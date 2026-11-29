@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction, runLifecycle, runUi } from '#shared/publicApi.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, fighter, hand, PHASES, player } from '../../fixtures/state.js';
 
@@ -123,7 +124,7 @@ describe('карта ifrit_11 «Три обещания»', () => {
   it('окно обязательное: три варианта, отказ невозможен', () => {
     const played = play(buildState());
 
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(played.targeting).toMatchObject({ playerId: '0', kind: 'options', required: true });
     expect(played.targeting.candidates.map(entry => entry.optionId)).toEqual([
       'heal',

@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, watch } from 'vue';
-import { soleHumanPlayerId } from '#shared/helpers/combat.js';
+import { soleHumanPlayerIds } from '#shared/helpers/combat.js';
 import { LIMITS, TIMEOUTS } from '#shared/constants/tuning.js';
 import { ANIMATION_DURATIONS } from '~/constants/animation.js';
 import { useGameView } from '~/composables/game/useGameView.js';
@@ -106,12 +106,13 @@ export const battleSidesOf = pending => {
  * пропадало само, не давая прочитать карты и свойства, а счётчик действий обнулялся у игрока за спиной
  * (просьба владельца). Место компьютера в проекции подписано `control: 'ai'` — по нему и отличаем.
  *
- * В партии «один человек против ботов» человек закрывает и бой двух компьютеров: ждать его «Закрыть»
- * честнее, чем показывать окно, которое снимет таймер бота (просьба владельца, m-п.2).
+ * В партии «один человек против ботов» человек закрывает и бой двух компьютеров: у единственного
+ * аккаунта-человека может быть несколько мест (героев) — считаем владельцев, а не места
+ * (просьба владельца, m-п.2).
  */
 export const battleClosesByHuman = (pending, players = []) => {
   if (pending == null) return false;
-  if (soleHumanPlayerId(players) != null) return true;
+  if (soleHumanPlayerIds(players).length > 0) return true;
 
   const seats = battleSidesOf(pending);
   if (seats.length === 0) return false;

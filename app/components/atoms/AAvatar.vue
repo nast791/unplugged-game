@@ -13,6 +13,7 @@
 
 <script setup>
 import { AvatarFallback, AvatarImage, AvatarRoot } from 'reka-ui';
+import { useInitials } from '~/composables/ui/useInitials.js';
 import { useUI } from '~/composables/ui/useUI';
 import { cn } from '~/ui/cn.js';
 
@@ -34,14 +35,7 @@ const { styles } = useUI(
   () => props.ui,
 );
 
-const initials = computed(() =>
-  props.alt
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(word => word[0]?.toUpperCase() ?? '')
-    .join(''),
-);
+const initials = useInitials(() => props.alt);
 
 const avatarClass = computed(() => cn(styles.value.avatar_root, attrs.class));
 

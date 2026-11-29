@@ -64,6 +64,7 @@
   --color-violet: #8b5cf6;
   --color-pink: #d946ef;
   --color-gold: #f2c14e;
+  --color-gold-soft: #d8b47c;
   --color-danger: #df301c;
   --color-success: #349948;
   --font-display: 'Manrope Variable', 'sans-serif';
@@ -125,6 +126,10 @@
 
 @utility hex-side-clip {
   clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+}
+
+@utility hex-point-clip {
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
 }
 
 @utility text-* {

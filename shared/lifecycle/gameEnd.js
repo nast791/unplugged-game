@@ -12,6 +12,8 @@ export default {
       movement: null,
       combat: null,
       targeting: null,
+      // партия кончилась посреди действия: списывать его некому, маркер снимаем
+      action: null,
       turn: { ...partyState.turn, actionsLeft: 0 },
       _enteredHooks: { ...(partyState._enteredHooks ?? {}), gameEnd: true },
     };

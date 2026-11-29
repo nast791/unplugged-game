@@ -2,7 +2,7 @@
   <div class="rounded-8 relative h-295 w-200 shrink-0 bg-white p-4" :data-card-mode="props.mode">
     <div class="rounded-6 bg-app flex h-full w-full flex-col overflow-hidden">
       <div
-        class="relative w-full shrink-0 transition-[height] duration-300 ease-out"
+        class="relative w-full shrink-0 transition-[height] ease-out"
         :class="hiddenArt ? 'h-0' : 'h-[48%]'"
         data-card-art
       >
@@ -69,7 +69,7 @@
       </div>
 
       <div
-        class="flex min-h-0 flex-1 flex-col gap-6 px-8 pb-8 transition-[padding-top] duration-300 ease-out"
+        class="flex min-h-0 flex-1 flex-col gap-6 px-8 pb-8 transition-[padding-top] ease-out"
         :class="hiddenArt ? 'pt-36' : 'pt-8'"
       >
         <p
@@ -106,7 +106,7 @@
       </div>
     </div>
 
-    <Transition enter-active-class="transition-opacity duration-300" enter-from-class="opacity-0">
+    <Transition enter-active-class="transition-opacity" enter-from-class="opacity-0">
       <div
         v-if="hiddenArt"
         class="absolute top-8 left-12 z-30 flex h-26 items-center gap-12"

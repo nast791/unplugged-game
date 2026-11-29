@@ -2,6 +2,7 @@ import { runSkillMoment } from '#shared/skills/run.js';
 import { releaseStatuses } from '#shared/constants/statuses.js';
 import choose from '#shared/phases/choose.js';
 import { clearTemporaryTerrains } from '#shared/actions/terrain.js';
+import { isPlayerAlive } from '#shared/helpers/base.js';
 import { hasMoment, isHandOverLimit } from '#shared/helpers/turn.js';
 
 export default {
@@ -24,13 +25,20 @@ export default {
 
     // сроки статусов: `turnEnd` снимается здесь, `ownerTurnEnd` — только в конце хода владельца бойца,
     // `sourceTurnEnd` — в конце следующего хода того, кто наложил (`shared/constants/statuses.js:
-    // releaseStatuses`); `turnIndex` не даёт снять такой статус в том же ходу, где его поставили
+    // releaseStatuses`); `turnIndex` не даёт снять такой статус в том же ходу, где его поставили,
+    // а `sourceAliveIds` снимает его сразу, если наложивший выбыл и своего хода уже не получит
+    const sourceAliveIds = new Set(
+      (state.players ?? [])
+        .filter(player => isPlayerAlive(state, player))
+        .map(player => String(player.id)),
+    );
     for (const player of state.players ?? []) {
       for (const fighter of player.fighters ?? []) {
         releaseStatuses(fighter, {
           playerId: state.turn?.playerId,
           ownerId: player.id,
           turnIndex: state.turn?.index,
+          sourceAliveIds,
         });
       }
     }

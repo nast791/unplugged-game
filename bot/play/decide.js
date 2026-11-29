@@ -2,6 +2,7 @@ import { runAction, runUi } from '#shared/publicApi.js';
 import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { nodeAllTerrains, playerFightersPlaced } from '#shared/helpers/placement.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import {
   windowComplete as targetingComplete,
   windowPicked as targetingPicked,
@@ -45,6 +46,7 @@ import {
   banishWeight,
   gene,
   holdWeight,
+  KEEP_DEFENSE,
   keepPrice,
   movementWeight,
   optionWeight,
@@ -497,6 +499,13 @@ const PLACE_FAR = 0.5;
 const PLACE_NEAR_STEPS = 2;
 /** Штраф за постановку тела вплотную к уже стоящему своему: область соперника снимет пачку за один ход. */
 const PLACE_CROWD = 4;
+/**
+ * Тото — **якорь обмена**, а не просто тело: в конце хода Дороти встаёт на его клетку, поэтому дальняя
+ * клетка коридора даёт ей больше, чем ближняя. Перекрытие пути у обеих клеток одного коридора одинаково
+ * (`placementGuardValue` упирается в потолок 3), и без этой надбавки ближняя клетка выигрывала штрафом
+ * `PLACE_FAR` — Тото останавливался за шаг до узкого места (партия `game_mx0fkuc1_44w11w`).
+ */
+const TOTO_ANCHOR = 3;
 
 /** Герой этого игрока: по нему политика берёт профиль пака (`bot/play/hero-profiles.js`). */
 const heroIdOfState = (state, playerId) => String(playerOf(state, playerId)?.heroId ?? '');
@@ -535,8 +544,19 @@ export const placementWeight = (state, playerId, fighter, cellId, weights) => {
   const spread = Math.max(0, Number(weights?.spread) || 0);
   const crowd = spread > 0 ? PLACE_CROWD * clusterAt(state, playerId, cellId, fighter.id) : 0;
   const guard = PLACE_GUARD * placementGuardValue(state, playerId, cellId);
+  // Тото у Дороти — трамплин для обмена: чем дальше он стоит, тем дальше прыгнет героиня. Надбавка
+  // не отменяет перекрытие пути, а выбирает **дальний** конец того же коридора.
+  const anchorSteps =
+    hero == null
+      ? 0
+      : Math.max(0, Number(distanceBetween(state, hero.currentPosition, cellId)) || 0);
+  const anchor =
+    String(heroIdOfState(state, playerId)) === 'dorothy' &&
+    String(fighter.id ?? fighter.group ?? '') === 'toto'
+      ? TOTO_ANCHOR * Math.min(6, anchorSteps)
+      : 0;
 
-  return Math.max(0.2, 1 + power * (guard - PLACE_FAR * far - crowd));
+  return Math.max(0.2, 1 + power * (guard - PLACE_FAR * far - crowd) + anchor);
 };
 
 /** Действия на расстановке: поставить бойца на подсветку — и по весу клетки, — либо подтвердить. */ const placementActions =
@@ -787,7 +807,7 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
   // «Опасная дистанция» (п. 7) включается по часам партии: своя колода не тоньше чужой — спешить некуда, и
   // шаг в контакт без удара — потеря темпа; тоньше — наоборот, давить выгоднее, и штраф не нужен
   const clockOk = deckSize(state, playerId) >= rivalDeckSize(state, playerId);
-  const lastAction = (Number(state.turn?.actionsLeft) || 0) <= 1;
+  const lastAction = remainingActions(state) <= 1;
   let usefulStep = false;
   let holdHere = false;
 
@@ -1088,6 +1108,58 @@ const forcedDraw = (state, playerId, options) => {
   return draw == null ? null : [{ ...draw, weight: 1 }];
 };
 
+/**
+ * Ценность карты **на сброс**: чем она больше, тем меньше её хочется отдать. Раньше фаза `handLimit`
+ * перечислялась общим ходом, и бот выкидывал **сильнейшую** карту: вес атаки тем выше, чем сильнее
+ * карта, — обратный порядок (замечание владельца: «скидывает карты атаки, которыми надо бить»,
+ * `game_mx0fkuc1_44w11w`).
+ */
+const discardKeepScore = (card, { promise, effect, defenseStock }) => {
+  const type = String(card?.type ?? '');
+  const value = Math.max(0, Number(card?.value) || 0);
+  const bonus = Math.max(0, Number(card?.bonus) || 0);
+  // карта боя — это удар или защита; эффект без текущей пользы дешевле любой карты боя того же числа
+  let keep = value + bonus * 0.5;
+  if (type === 'defense') keep += 3;
+  if (type === 'attack') keep += 1;
+  if (type === 'hybrid') keep += 1.5;
+  keep += Math.max(0, Number(promise?.worth) || 0);
+  keep += Math.max(0, Number(effect?.value) || 0);
+  // последний щит не выбрасывают: без него герой ловит весь урон следующего хода
+  if ((type === 'defense' || type === 'hybrid') && Number(defenseStock) <= 1) keep += KEEP_DEFENSE;
+  return keep;
+};
+
+/**
+ * Сброс руки: предлагаем **самые дешёвые** карты, остальные получают вес 0 и в поиск не попадают.
+ * Так бот не выкидывает козырь ради того, чтобы влезть в лимит, и не остаётся без атаки на следующем
+ * ходу (из-за этого Дороти «ходила» добором и обменом вместо удара по воронам).
+ */
+const handLimitActions = (state, playerId, economy) => {
+  const cards = playerCards(state, playerId);
+  const scored = (runUi(state, playerId).playableCardIds ?? [])
+    .map(id => {
+      const card = cards.find(entry => String(entry.instanceId ?? entry.id) === String(id));
+      if (!card) return null;
+      return {
+        id,
+        keep: discardKeepScore(card, {
+          promise: cardPromise(card, state, playerId, { context: economy }),
+          effect: effectWorth(card, state, playerId, { context: economy }),
+          defenseStock: Number(economy.defenses) + Number(economy.deckDefenses),
+        }),
+      };
+    })
+    .filter(Boolean);
+  if (scored.length === 0) return [];
+
+  const cheapest = Math.min(...scored.map(entry => entry.keep));
+  return scored.map(entry => ({
+    weight: entry.keep <= cheapest + 1e-9 ? 1 : 0,
+    action: { type: 'PICK', kind: 'card', id: entry.id },
+  }));
+};
+
 export const actionsFor = (
   state,
   playerId,
@@ -1244,7 +1316,7 @@ const enumerateActions = (
     round: Number(state.turn?.index) || 0,
     // действий осталось в этом ходу: первое и последнее действие стоят по-разному (`lastAction`, §43).
     // Движок умеет и больше двух (карты добавляют действия), поэтому берём число, а не флаг
-    actionsLeft: Number(state.turn?.actionsLeft) || 0,
+    actionsLeft: remainingActions(state),
     // бой уже был в этой партии? `lastCombat` заполняется при закрытии боя — по нему видно, тянется ли
     // партия без боя (`deal`, §43)
     inFight: state.lastCombat != null,
@@ -1255,6 +1327,11 @@ const enumerateActions = (
   const economy = handContext(state, playerId);
   // запас защит кладём в ситуацию: от него зависит вес атаки гибридом (`policy.js: stockFactor`)
   situation.defenseStock = economy.defenses + economy.deckDefenses;
+  // Конец хода, рука сверх лимита: сбрасываем дешёвое, а не то, что сильнее бьёт. Общий перебор
+  // давал обратный порядок — атака сильной карты тем выше, чем больше её число.
+  if (ui.phase === 'handLimit') {
+    return handLimitActions(state, playerId, economy);
+  }
   const pickWeight = () => weightsFor(policy, situation).pick;
   /**
    * Вес клика по бойцу: чужой — оценка цели, свой — равно (`pick`). `attacker` включает выбор **своего**
@@ -1376,6 +1453,8 @@ const enumerateActions = (
     // обмен местами (умение Дороти, «Тото отвлекает»): цена одна на оба клика, решает «меняться ли»
     const swap =
       targeting.kind === 'fighters' ? swapPairOf(state, playerId, targeting, null) : null;
+    // прирост позиции считается один раз на окно: у обмена фиксированная пара, а не «какой боец выбран»
+    const swapWorth = swap ? swapDelta(state, playerId, weights, swap) : 0;
     /** Отметка кандидата ключом окна: у клеток cellId, у вариантов optionId, иначе fighterId. */
     const candidateId = candidate =>
       String(
@@ -1395,7 +1474,7 @@ const enumerateActions = (
         weight:
           targeting.kind === 'fighters'
             ? swap
-              ? swapWeight(weights, { delta: swapDelta(state, playerId, weights, swap) })
+              ? swapWeight(weights, { delta: swapWorth })
               : skillPickWeight(weights, targeting, candidate.fighterId) *
                 sacrificeFactor(state, playerId, targeting, candidate.fighterId, weights)
             : targeting.kind === 'options'
@@ -1418,7 +1497,10 @@ const enumerateActions = (
     // эффект» у карты), а не «осторожный прогон»: без него бот не мог не обменяться и менял Дороти с
     // Тото каждый ход наугад — на этом её винрейт падал до нуля (m02680)
     if (targeting.required !== true) {
-      options.push({ weight: weights.pick, action: { type: 'UI_OK' } });
+      // обмен без прироста позиции не делаем: у бесплатного обмена база равна весу отказа, и на нулевом
+      // приросте бот менялся «наугад» каждый ход (Дороти с Тото топталась на месте вместо удара)
+      const refuse = swap && swapWorth <= 0 ? weights.pick * 2 : weights.pick;
+      options.push({ weight: refuse, action: { type: 'UI_OK' } });
     }
     // «Пламя преисподней»: дух — плата за действие, и при двух духах один лишний — умение будет и
     // следующим ходом, а ход без лишнего действия уже потерян (правило владельца, m00010 п.5). Пропуск
@@ -1435,7 +1517,7 @@ const enumerateActions = (
   if (state.movement && String(state.movement.playerId) === String(playerId)) {
     // `afterCard` — этот ход уже потратил действие на карту: тогда сближение дешевле (ген `actionSecond`)
     const total = Number(state.turn?.actionsTotal) || 0;
-    const left = Number(state.turn?.actionsLeft) || 0;
+    const left = remainingActions(state);
     return movementActions(state, playerId, state.movement, weightsFor(policy, situation), {
       afterCard: total > 0 && left < total,
     });
@@ -1667,6 +1749,26 @@ const enumerateActions = (
       weight: drawWeight(weights, situation),
       action: { type: 'PICK', kind: 'deck' },
     });
+  }
+  // Добивание блокера важнее добора: если хоть одна карта в руке бьёт ровно на остаток reachable-цели,
+  // добор не предлагаем. Иначе бот «набирал 9 карт» и сбрасывал атаки, стоя перед вороной с 2 hp
+  // (замечание владельца, `game_mx0fkuc1_44w11w`). Считается только достижимая цель: на пустом столе
+  // добор остаётся добором.
+  const killReady =
+    weakness > 0 &&
+    playable.some(cardId => {
+      const card = cards.find(
+        entry => String(entry.instanceId ?? entry.id) === String(cardId),
+      );
+      if (!card || (card.type !== 'attack' && card.type !== 'hybrid')) return false;
+      // Печатное число, без `cardPromise`: проверка идёт на каждом узле поиска, а обещание карты
+      // считается по правилам и стоит дорого; условные прибавки здесь не нужны — их видит `attackWeight`.
+      return Math.max(0, Number(card.value) || 0) >= weakness;
+    });
+  if (killReady) {
+    for (const option of options) {
+      if (option.action.type === 'PICK' && option.action.kind === 'deck') option.weight = 0;
+    }
   }
   // Последняя карта не уходит на последнее действие, пока в колоде есть доборы: иначе ход кончается
   // пустой рукой, которую видно всем, и любой чужой удар проходит без ответа (правило владельца,

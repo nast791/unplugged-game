@@ -69,7 +69,8 @@ export const closeTargetingWindow = (partyState, playerId) =>
 export const promotePendingTargeting = partyState => {
   const pending = partyState.pendingTargeting;
   if (!Array.isArray(pending) || pending.length === 0) return partyState;
-  // действие ещё идёт — ждём его конца
+  // действие ещё идёт — ждём его конца (`shared/helpers/turn.js: settleAction` снимет маркер)
+  if (partyState.action) return partyState;
   if (partyState.combat || partyState.movement || partyState.effect) return partyState;
   if (partyState.awaitingBattleClose) return partyState;
   // окно уже открыто: чужой выбор не перебиваем

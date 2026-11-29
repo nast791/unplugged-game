@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction } from '#shared/publicApi.js';
-import { movementDestinations, movementRejection } from '#shared/helpers/turn.js';
+import { movementDestinations, movementRejection, remainingActions } from '#shared/helpers/turn.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { createState, discard, fighter, PHASES, player } from '../../fixtures/state.js';
 
@@ -125,7 +125,7 @@ describe('карта ifrit_10 «Пепельный ветер»', () => {
   it('три живых духа — мёртвых нет, бюджет перемещения 2', () => {
     const played = play(buildState({ spirits: [1, 2, 3] }));
 
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(played.movement).toMatchObject({
       playerId: '0',
       budget: 2,
@@ -184,7 +184,7 @@ describe('карта ifrit_10 «Пепельный ветер»', () => {
     const onto = step(played, '2');
     expect(String(fighterOf(onto, '0', 'ifrit').currentPosition)).toBe('2');
     expect(movementDestinations(onto, '0', 'ifrit')).toEqual(['1', '3']);
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['ifrit_10']);
   });
 

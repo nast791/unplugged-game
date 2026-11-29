@@ -1,6 +1,7 @@
 import { assistantImportance, heroIds } from './pool.js';
 import { effectiveAttackRange, fighterStatuses, hasStatus } from '#shared/constants/statuses.js';
 import { nodeExtraTerrains } from '#shared/helpers/placement.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import {
   resourceOf,
   resourceProgress,
@@ -614,7 +615,7 @@ export const featuresOf = (state, viewerId) => {
     diff(handBonus) / 10,
     diff(handTagged) / 5,
     diff(player => Number(player.handLimit ?? limit)) / limit,
-    Number(state.turn?.actionsLeft ?? 0) / Math.max(1, Number(state.turn?.actionsTotal ?? 1)),
+    remainingActions(state) / Math.max(1, Number(state.turn?.actionsTotal ?? 1)),
     // сроки: временная стихия и статусы считаются отдельно от постоянных — они «на ход», а не позиция
     diff(player => onTemporaryTerrain(state, player)) / 2,
     -sum(others, player => onTemporaryTerrain(state, player)) / 2,

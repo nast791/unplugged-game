@@ -174,7 +174,8 @@ describe('scenario: сдача партии (RESIGN)', () => {
   it('сдача защитника в бою закрывает бой без урона, ход продолжается', () => {
     let state = openBattle();
     expect(state.combat.stage).toBe('defense');
-    expect(ap(state)).toBe(1);
+    // атака объявлена: действие ещё идёт, остаток не списан
+    expect(ap(state)).toBe(2);
 
     state = runAction(state, { type: 'RESIGN', playerId: '1' });
 

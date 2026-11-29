@@ -49,9 +49,10 @@
   применяется и внутри других атомов), `AModal` (по имени: `openModal(name, payload)`,
   `closeAllModals()`), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
   `ATooltip`, `ASwitch`, `ALoader`, `ACheckbox`, `ACheckboxGroup`, `ADropdown`, `ATabs`, `AHexagon`
-  (гексагон: слой-рамка и слой-тело режутся одним `clip-path` из пресета `app/ui/hexagon.js`;
-  входы только `preset` и `ui`, размер и цвет задаёт вызывающая сторона — классом на атоме
-  (склеивает его Vue) и правкой слотов через `ui`). **Атомы не удаляем даже без вызовов**
+  (гексагон: слой-рамка и слой-тело режутся одним `clip-path`; базовый пресет `app/ui/hexagon.js` —
+  плоский верх и низ (`hex-side-clip`), `app/ui/hexagon-point.js` — вершина вверх (`hex-point-clip`)
+  для страницы героев; входы только `preset` и `ui`, размер и цвет задаёт вызывающая сторона — классом
+  на атоме (склеивает его Vue) и правкой слотов через `ui`). **Атомы не удаляем даже без вызовов**
   (правило владельца, m00511): набор атомов — это библиотека кирпичиков, а не только то, что
   пригодилось сегодня; чистить имеет смысл логику, а не атомы и их пресеты.
 - **Прокрутка — только атомом `AScroll`, нативных `overflow-y-auto` в разметке нет** (правило владельца,
@@ -63,7 +64,8 @@
 - **Композаблы разложены по папкам: `ui/` — интерфейс, `game/` — игровая логика, `animations/` — анимация**
   (`ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
   `useLobbyBoot`, `useSeoTitle`, `useSettings`, `useCardDrag`, `useDraggable`, `useSortable`,
-  `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`; `game/`: `useGameView`,
+  `useDragScroll`, `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`,
+  `useInitials`/`useHero`; `game/`: `useGameView`,
   `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `animations/`:
   `useCardFlights`, а её словарь — `app/constants/animation.js`). **Правило: рисует и слушает — в `ui/`,
   состояние партии и правила — в `game/`, движение — в `animations/`**; композабла вне этих папок нет.

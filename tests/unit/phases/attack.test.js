@@ -44,11 +44,13 @@ describe('phase choose: объявление атаки', () => {
     expect(ui.disabledCardIds).toEqual(['atk_0', 'def_0', 'fx_0']);
   });
 
-  it('клик по карте атаки: −1 действие, карта уходит в закрытую', () => {
+  it('клик по карте атаки: действие объявлено, карта уходит в закрытую', () => {
     const state = attackState();
     choose.moves.PICK(state, { kind: 'card', id: 'atk_0', playerId: '0' });
 
-    expect(ap(state)).toBe(1);
+    // остаток списывает конец действия (`shared/helpers/turn.js`), а не объявление
+    expect(state.action).toMatchObject({ playerId: '0', kind: 'attack', number: 1 });
+    expect(ap(state)).toBe(2);
     expect(hand(player(state, '0')).map(card => card.instanceId)).toEqual(['def_0', 'fx_0']);
     // цель одна: движок выбирает её сам, бой сразу ждёт защиту
     expect(state.combat.stage).toBe('defense');

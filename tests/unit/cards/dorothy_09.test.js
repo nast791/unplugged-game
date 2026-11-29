@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction } from '#shared/publicApi.js';
+import { remainingActions } from '#shared/helpers/turn.js';
 import dorothyCards from '../../../server/content/heroes/dorothy/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
@@ -89,7 +90,7 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
 
     const after = play(state);
 
-    expect(after.turn.actionsLeft).toBe(1);
+    expect(remainingActions(after)).toBe(1);
     expect(player(after, '0').discard.cards.map(entry => entry.id)).toEqual(['dorothy_09']);
     // верх колоды — конец массива: сначала deck_2, за ней deck_1
     expect(player(after, '0').hand.cards.map(entry => entry.id)).toEqual([

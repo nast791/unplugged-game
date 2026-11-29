@@ -128,7 +128,8 @@ describe('phase defense', () => {
     expect(player(state, '1').fighters).toHaveLength(0);
     expect(state.hook).toBe('gameEnd');
     expect(state.winner).toBe('0');
-    // Действия и моменты нормализует gameEnd.enter в runLifecycle, фаза только помечает финал.
-    expect(ap(state)).toBe(1);
+    // Действия и моменты нормализует gameEnd.enter в runLifecycle, фаза только помечает финал:
+    // до этого остаток ещё полный — идущее действие не списано
+    expect(ap(state)).toBe(2);
   });
 });

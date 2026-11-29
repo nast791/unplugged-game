@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction, runUi } from '#shared/publicApi.js';
-import { movementDestinations, movementRejection } from '#shared/helpers/turn.js';
+import { movementDestinations, movementRejection, remainingActions } from '#shared/helpers/turn.js';
 import medusaCards from '../../../server/content/heroes/medusa/cards.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
@@ -110,7 +110,7 @@ describe('карта medusa_11 «Возрождение стаи»', () => {
   it('сначала двигает всех своих бойцов с проходом сквозь врагов', () => {
     const played = playCard();
 
-    expect(played.turn.actionsLeft).toBe(1);
+    expect(remainingActions(played)).toBe(1);
     expect(played.movement.budget).toBe(3);
     expect(played.movement.throughEnemies).toBe(true);
     expect(played.movement.fighters.sort()).toEqual(['harpies_1', 'medusa']);

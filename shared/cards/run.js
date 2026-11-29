@@ -475,6 +475,9 @@ export const runCombatPicked = partyState => {
 export const openEffect = (partyState, { playerId, card } = {}) => {
   partyState.effect = {
     playerId: String(playerId),
+    // карта разыграна в этом ходу; цель могут выбрать позже, уже после передачи хода, — срок статуса
+    // считается от розыгрыша, а не от клика (иначе «до конца следующего хода» съезжает на ход вперёд)
+    openedTurn: Number(partyState.turn?.index) || 0,
     source: cardKey(card),
     card,
     picked: [],
@@ -579,6 +582,28 @@ export const advanceCombat = partyState => {
   }
 
   throw new Error(`cards: бой не завершился за ${MAX_COMBAT_STEPS} шагов`);
+};
+
+/**
+ * Довести слот эффекта до конца. Окно эффекта может закрыться **само**: шаги перемещения исчерпаны
+ * (`closeExhaustedMovement` в `shared/actions/movement.js`), и тогда слот остаётся висеть с шагом
+ * `waiting`, а очередь не доиграна. Пока слот висит, действие не может закончиться (жизненный цикл
+ * действия, `shared/helpers/turn.js`), поэтому каждый шаг движка сначала доигрывает эффект, а слот
+ * снимает, когда шагов больше нет.
+ */
+export const flushEffect = partyState => {
+  let state = partyState;
+  if (!state?.effect) return state;
+  if (state.combat || state.movement || state.targeting) return state;
+
+  const openSteps = () =>
+    (state.effect?.steps ?? []).some(
+      step => step?.status === 'pending' || step?.status === 'waiting',
+    );
+
+  if (openSteps()) state = runEffectMoment(state, 'effect');
+  if (!state.targeting && !state.movement && !openSteps()) state.effect = null;
+  return state;
 };
 
 export default advanceCombat;

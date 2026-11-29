@@ -4,6 +4,7 @@ import checkbox from '~/ui/checkbox.js';
 import checkboxGroup from '~/ui/checkbox-group.js';
 import dropdown from '~/ui/dropdown.js';
 import hexagon from '~/ui/hexagon.js';
+import hexagonPoint from '~/ui/hexagon-point.js';
 import hintsWindow from '~/ui/hints-window.js';
 import input from '~/ui/input.js';
 import loader from '~/ui/loader.js';
@@ -25,6 +26,7 @@ export default defineAppConfig({
     checkboxGroup,
     dropdown,
     hexagon,
+    hexagonPoint,
     hintsWindow,
     input,
     loader,

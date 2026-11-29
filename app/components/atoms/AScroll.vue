@@ -5,17 +5,21 @@
     :type="props.type"
     :scroll-hide-delay="props.scrollHideDelay"
   >
-    <ScrollAreaViewport :class="styles.scroll_viewport">
+    <ScrollAreaViewport ref="viewport" :class="styles.scroll_viewport" @scroll="onScroll">
       <slot />
     </ScrollAreaViewport>
 
-    <ScrollAreaScrollbar v-if="props.vertical" :class="styles.scrollbar_y" orientation="vertical">
+    <ScrollAreaScrollbar
+      v-if="props.vertical"
+      :class="[styles.scrollbar_y, !props.scrollbar && 'pointer-events-none opacity-0']"
+      orientation="vertical"
+    >
       <ScrollAreaThumb :class="styles.thumb_y" />
     </ScrollAreaScrollbar>
 
     <ScrollAreaScrollbar
       v-if="props.horizontal"
-      :class="styles.scrollbar_x"
+      :class="[styles.scrollbar_x, !props.scrollbar && 'pointer-events-none opacity-0']"
       orientation="horizontal"
     >
       <ScrollAreaThumb :class="styles.thumb_x" />
@@ -38,12 +42,15 @@ import { cn } from '~/ui/cn.js';
 
 defineOptions({ inheritAttrs: false });
 
+const emit = defineEmits(['scroll']);
+
 const props = defineProps({
   preset: { type: String, default: 'scroll' },
   type: { type: String, default: 'hover' },
   scrollHideDelay: { type: Number, default: 600 },
   vertical: { type: Boolean, default: true },
   horizontal: { type: Boolean, default: false },
+  scrollbar: { type: Boolean, default: true },
   ui: { type: Object, default: () => ({}) },
 });
 
@@ -53,9 +60,46 @@ const { styles } = useUI(
   () => props.ui,
 );
 
+const viewport = ref(null);
+const viewportElement = computed(() => {
+  const exposed = viewport.value?.viewportElement;
+  return exposed?.value ?? exposed ?? null;
+});
+
 const rootClass = computed(() => cn(styles.value.scroll_root, attrs.class));
 const restAttrs = computed(() => {
   const { class: className, ...rest } = attrs;
   return rest;
 });
+
+const measure = element => {
+  if (!element) return;
+  const top = Number(element.scrollTop) || 0;
+  const height = Number(element.clientHeight) || 0;
+  const total = Number(element.scrollHeight) || 0;
+  emit('scroll', {
+    top,
+    atTop: top <= 1,
+    atBottom: top + height >= total - 1,
+  });
+};
+
+const onScroll = event => measure(event.currentTarget);
+
+let resizeObserver = null;
+
+onMounted(async () => {
+  await nextTick();
+  measure(viewportElement.value);
+
+  if (typeof ResizeObserver === 'undefined' || !viewportElement.value) return;
+  resizeObserver = new ResizeObserver(() => measure(viewportElement.value));
+  resizeObserver.observe(viewportElement.value);
+  const content = viewportElement.value.firstElementChild;
+  if (content) resizeObserver.observe(content);
+});
+
+onBeforeUnmount(() => resizeObserver?.disconnect());
+
+defineExpose({ viewportElement });
 </script>

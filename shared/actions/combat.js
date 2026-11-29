@@ -216,6 +216,28 @@ const setDefense = (partyState, action) => {
 };
 
 /**
+ * Ключ шага, который выполняется **сейчас**: первый ожидающий шаг карты атакующего. Замена защиты
+ * пересобирает очередь под новую карту, и без этой отметки тот же шаг «Амат разрывает» остался бы
+ * `pending` — `advanceCombat` разыграл бы его второй раз, получил «уже заменено» и записал свойство
+ * в «не сработало», хотя защита уже сброшена (замечание владельца, партия `game_mx0fkuc1_44w11w`).
+ */
+const runningEffectKey = (effects, cardId) => {
+  const pending = (effects ?? []).find(
+    entry => entry.status === 'pending' && String(entry.cardId) === String(cardId),
+  );
+  if (!pending) return null;
+
+  const same = (effects ?? []).filter(
+    entry =>
+      entry.side === pending.side &&
+      entry.moment === pending.moment &&
+      String(entry.cardId) === String(pending.cardId),
+  );
+
+  return `${pending.side}|${pending.moment}|${pending.cardId}|${same.indexOf(pending)}`;
+};
+
+/**
  * Замена защиты («Амат разрывает»): защитник сбрасывает выложенную карту и защищается другой.
  * Экшен делает всё сам, чтобы правило карты осталось одной строкой: старую защиту — в сброс,
  * число обнулить, посмотреть, есть ли у защитника чем меняться.
@@ -236,6 +258,11 @@ const replaceDefense = (partyState, action) => {
 
   const previousEffects = combat.effects ?? [];
   const replacedCard = combat.defenseCard;
+  // шаг «во время битвы», который и вызвал замену, уже выполняется: в пересобранной очереди он
+  // отработавший, иначе `advanceCombat` разыграет его второй раз и запишет в «не сработало»
+  const consumed = consumedEffectKeys(previousEffects);
+  const running = runningEffectKey(previousEffects, cardKey(combat.attackCard));
+  if (running) consumed.add(running);
 
   // выложенная карта уходит в сброс владельца (не в руку): её уже видели, второй раз она не сыграет
   if (replacedCard) {
@@ -262,10 +289,7 @@ const replaceDefense = (partyState, action) => {
   const canReplace = defenseCardIds(partyState, combat.defenderPlayerId).length > 0;
   combat.defenseRequired = canReplace;
   combat.stage = canReplace ? 'defense' : 'reveal';
-  combat.effects = restoreConsumedEffects(
-    buildCombatEffects(combat),
-    consumedEffectKeys(previousEffects),
-  );
+  combat.effects = restoreConsumedEffects(buildCombatEffects(combat), consumed);
 
   return partyState;
 };

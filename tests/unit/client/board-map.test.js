@@ -162,7 +162,9 @@ describe('useBoardMap: статусы бойца', () => {
     const tip = board.statusTipTextConfig(badge);
     const anchor = board.statusTipAnchorConfig(badge.anchor);
 
-    expect(tip.text).toBe('Заморозка\nНе может перемещаться и телепортироваться.');
+    expect(tip.text).toBe(
+      'Заморозка\nНе может перемещаться и телепортироваться. до конца текущего хода',
+    );
     expect(tip.listening).toBe(false);
     // подсказка встаёт выше плашки и левее её центра, чтобы не лезть на сердце
     expect(anchor.y).toBeLessThan(badge.anchor.y);

@@ -23,28 +23,37 @@ export const ACTIVE_PLAYER = (ctx, params = {}) => {
 };
 
 /**
- * AP — действия в ходу. `min`/`max` считают остаток (по умолчанию min = 1), `spentMin`/`spentMax` —
- * сколько действий уже потрачено, то есть какое по счёту действие объявляют сейчас: свойство
- * «сыграна вторым действием хода» — это `spentMin: 1, spentMax: 1`. Счёт идёт от `actionsTotal`,
- * поэтому лишнее действие от умения («Пламя преисподней») сдвигает нумерацию, а не ломает её.
+ * AP — действия в ходу. `min`/`max` считают остаток (по умолчанию min = 1); `action` — какое по счёту
+ * действие хода идёт сейчас, с единицы: «первым действием» — это `action: 1`. Номер берётся из маркера
+ * действия (`shared/helpers/turn.js: openAction`), поэтому сдвигать его в правиле не нужно и опасно —
+ * так молча умерло свойство карты Евы. Счёт идёт от `actionsTotal`, поэтому лишнее действие от умения
+ * («Пламя преисподней») сдвигает нумерацию, а не ломает её.
+ *
+ * Старой формы `spentMin`/`spentMax` больше нет: ошибка на единицу делала свойство мёртвым молча
+ * (карта Евы «Шерсть в твоём чае» написала `spentMax: 0`), поэтому такая запись теперь падает.
  */
 export const AP = (ctx, params = {}) => {
+  if (params.spentMin != null || params.spentMax != null) {
+    throw new Error('fact AP: spentMin/spentMax убраны — номер действия пишется как action: N');
+  }
+
   const turn = ctx.state?.turn ?? {};
   const left = Number(turn.actionsLeft) || 0;
   const total = Number(turn.actionsTotal) || 0;
-  const spent = Math.max(0, total - left);
+  // идёт объявленное действие — его номер записан в маркере; иначе это номер следующего действия
+  const open = ctx.state?.action ?? null;
+  const current = open?.number ?? Math.max(0, total - left) + 1;
+  const number = params.action == null ? null : Number(params.action);
+  if (number != null && (!Number.isInteger(number) || number < 1)) {
+    throw new Error(`fact AP: неверный action "${params.action}" (нужно целое от 1)`);
+  }
 
-  const min = params.min ?? 1;
+  // номер действия снимает нижнюю границу остатка: последним действием в ходу остаётся 0
+  const min = params.min ?? (number == null ? 1 : 0);
   const max = params.max == null ? Infinity : Number(params.max);
-  const spentMin = params.spentMin == null ? null : Number(params.spentMin);
-  const spentMax = params.spentMax == null ? null : Number(params.spentMax);
 
   return {
-    ok:
-      left >= min &&
-      left <= max &&
-      (spentMin == null || spent >= spentMin) &&
-      (spentMax == null || spent <= spentMax),
+    ok: left >= min && left <= max && (number == null || current === number),
     value: left,
   };
 };

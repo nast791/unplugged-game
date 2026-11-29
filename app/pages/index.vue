@@ -62,6 +62,10 @@ const onSelect = item => {
     openModal('table');
     return;
   }
+  if (item.id === 'heroes') {
+    navigateTo('/heroes');
+    return;
+  }
   if (item.id === 'settings') {
     openModal('settings');
     return;
