@@ -15,7 +15,7 @@ export const findNode = (partyState, cellId) => {
 };
 
 /**
- * Стихии клетки. Обычно одна, но у двух- и трёхцветных клеток их несколько: такая клетка
+ * Земли клетки. Обычно одна, но у двух- и трёхцветных клеток их несколько: такая клетка
  * принадлежит сразу всем своим областям (стык зон, см. `.docs/terrain.md`).
  */
 export const nodeTerrains = node => {
@@ -24,14 +24,14 @@ export const nodeTerrains = node => {
   return list.filter(terrain => terrain != null && terrain !== '').map(terrain => String(terrain));
 };
 
-/** Временные стихии клетки: дополнительный кусок, который живёт до конца хода. */
+/** Временные земли клетки: дополнительный кусок, который живёт до конца хода. */
 export const nodeExtraTerrains = node => {
   const raw = node?.extraTerrain;
   const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
   return list.filter(terrain => terrain != null && terrain !== '').map(terrain => String(terrain));
 };
 
-/** Все стихии клетки: постоянные, затем временные без повторов. Основная стихия остаётся первой. */
+/** Все земли клетки: постоянные, затем временные без повторов. Основная земля остаётся первой. */
 export const nodeAllTerrains = node => {
   const out = [];
   for (const terrain of [...nodeTerrains(node), ...nodeExtraTerrains(node)]) {
@@ -40,7 +40,7 @@ export const nodeAllTerrains = node => {
   return out;
 };
 
-/** Основная стихия клетки — она и задаёт цвет заливки. */
+/** Основная земля клетки — она и задаёт цвет заливки. */
 export const nodeTerrain = node => nodeTerrains(node)[0] ?? null;
 
 export const cellTerrains = (partyState, cellId) => {
@@ -50,7 +50,7 @@ export const cellTerrains = (partyState, cellId) => {
 
 export const cellTerrain = (partyState, cellId) => cellTerrains(partyState, cellId)[0] ?? null;
 
-/** Общая область у двух клеток: у них есть хотя бы одна общая стихия. */
+/** Общая область у двух клеток: у них есть хотя бы одна общая земля. */
 export const sharesArea = (partyState, leftCellId, rightCellId) => {
   const left = cellTerrains(partyState, leftCellId);
   if (left.length === 0) return false;
@@ -89,7 +89,7 @@ export const playerPlacementTerrains = (partyState, playerId) =>
   cellTerrains(partyState, numberedCellId(partyState, playerId));
 
 /**
- * Клетки расстановки игрока: все клетки, у которых есть общая стихия с номерной клеткой героя.
+ * Клетки расстановки игрока: все клетки, у которых есть общая земля с номерной клеткой героя.
  * Герой стоит на номерной клетке, помощники — в той же области (двухцветные клетки считаются
  * сразу в обеих своих областях).
  */

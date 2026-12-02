@@ -46,7 +46,13 @@ export const useGameOver = () => {
 
   const players = computed(() => view.value?.players ?? []);
   const mine = computed(() => mySeatsOf(players.value, nick.value));
-  const outOfGame = computed(() => outOfGameOf(mine.value));
+  // окна выбора моего места: открытое (клетка возврата Евы) или отложенное до конца действия
+  const pickWait = computed(() => [
+    ...(view.value?.targeting == null ? [] : [view.value.targeting]),
+    ...(view.value?.pendingTargeting ?? []),
+  ]);
+  // партия ждёт моего ответа — поражение объявлять нечего: оверлей закрыл бы доску и сам выбор
+  const outOfGame = computed(() => outOfGameOf(mine.value, pickWait.value));
   const gameFinished = computed(
     () => view.value?.winner != null || view.value?.phase === 'gameEnd',
   );

@@ -150,7 +150,7 @@ describe('facts хода', () => {
     expect(runFact(state, 'FIGHTERS', { areaOf: 'alpha' }).value).toEqual([]);
   });
 
-  it('CELLS: стихия одной строкой или списком, свободные клетки по умолчанию', () => {
+  it('CELLS: земля одной строкой или списком, свободные клетки по умолчанию', () => {
     const state = createState();
     state.map.nodes = [
       { id: 8, neighbors: [9], terrain: 'lava' },
@@ -164,7 +164,7 @@ describe('facts хода', () => {
 
     expect(runFact(state, 'CELLS', { terrain: 'lava' }).value).toEqual([]);
     expect(runFact(state, 'CELLS', { terrain: ['lava', 'desert'] }).value).toEqual(['11']);
-    // free: false возвращает и занятые клетки: двухцветная 10 попадает в обе стихии
+    // free: false возвращает и занятые клетки: двухцветная 10 попадает в обе земли
     expect(runFact(state, 'CELLS', { terrain: 'desert', free: false }).value).toEqual(['10', '11']);
     expect(runFact(state, 'CELLS', { terrain: 'lava', free: false }).value).toEqual(['8', '10']);
     expect(runFact(state, 'CELLS', { terrain: ['lava', 'desert'], min: 2 }).ok).toBe(false);

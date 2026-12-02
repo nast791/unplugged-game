@@ -1,12 +1,13 @@
 <template>
-  <div class="bg-app text-ink relative flex h-full min-h-0 flex-col">
+  <div
+    class="bg-table bg-cover bg-center text-ink relative flex h-full min-h-0 flex-col"
+    :style="{ backgroundImage: `url(${SCREEN_BG.url})` }"
+  >
     <main class="relative min-h-0 flex-1 overflow-hidden">
       <GameBoard
         class="absolute inset-0"
         :interactive="props.boardInteractive"
         hp-badges
-        map-frame
-        table-bg
         :fit-units="64"
         @select-node="onCellClick"
         @select-fighter="onFighterClick"
@@ -161,6 +162,7 @@ import { useGameSession } from '~/composables/game/useGameSession.js';
 import { railShown } from '~/composables/game/useGameHelpers.js';
 import { WINDOWS, useGameOver } from '~/composables/game/useGameOver.js';
 import BrandLogo from '~/svg/brand/logo.svg';
+import { SCREEN_BG } from '#shared/constants/tuning.js';
 
 const props = defineProps({
   hintText: { type: String, default: '' },

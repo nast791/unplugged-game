@@ -6,6 +6,7 @@ import {
   heroAliveOf,
   mySeatsOf,
   outOfGameOf,
+  waitingMyPickOf,
   windowModeOf,
 } from '../../../app/composables/game/useGameOverState.js';
 
@@ -30,6 +31,7 @@ const seat = (id, overrides = {}) => ({
 });
 
 const fallen = (id, outSeq, overrides = {}) => ({
+  id: String(id),
   playerId: String(id),
   heroId: id,
   control: 'human',
@@ -122,6 +124,73 @@ describe('какое окно показывать', () => {
     expect(windowModeOf({ outOfGame: false, gameFinished: true, defeatSeen: false })).toBe(
       WINDOWS.final,
     );
+  });
+});
+
+describe('окно выбора держит моё место в партии', () => {
+  /** Открытое окно выбора: у Евы — клетка возврата («Девять жизней»). */
+  const window = overrides => ({
+    playerId: '1',
+    source: 'eva_skill',
+    kind: 'cells',
+    required: true,
+    picked: null,
+    ...overrides,
+  });
+
+  it('бойцов нет, но окно моего места ждёт ответа — место ещё не выбыло', () => {
+    // `outOfGameOf` получает только мои места, как и в `useGameOver` (чужое место сюда не попадает)
+    const mine = [fallen('1', 1)];
+
+    // «мои герои пали» без окна — поражение
+    expect(outOfGameOf(mine)).toBe(true);
+    expect(waitingMyPickOf(mine, window())).toBe(true);
+    // а с открытым окном возврата место ещё в партии: движок ждёт клик по клетке
+    expect(outOfGameOf(mine, window())).toBe(false);
+    expect(
+      windowModeOf({
+        outOfGame: outOfGameOf(mine, window()),
+        gameFinished: false,
+        defeatSeen: false,
+      }),
+    ).toBe(null);
+  });
+
+  it('чужое окно выбывания моего места не отменяет', () => {
+    const mine = [fallen('1', 1)];
+
+    expect(waitingMyPickOf(mine, window({ playerId: '2' }))).toBe(false);
+    expect(outOfGameOf(mine, window({ playerId: '2' }))).toBe(true);
+  });
+
+  it('сдавшееся место окно не держит: из партии оно уже ушло', () => {
+    const mine = [fallen('1', 1, { resigned: true })];
+
+    expect(waitingMyPickOf(mine, window())).toBe(false);
+    expect(outOfGameOf(mine, window())).toBe(true);
+  });
+
+  it('отложенное окно моего места держит его так же, как открытое', () => {
+    const mine = [fallen('1', 1)];
+    // окно ждёт конца действия (гибель во время чужого шага): кандидатов ещё нет, но ответ нужен
+    const pending = [{ playerId: '1', source: 'eva_skill', required: true }];
+
+    expect(waitingMyPickOf(mine, [])).toBe(false);
+    expect(waitingMyPickOf(mine, pending)).toBe(true);
+    expect(outOfGameOf(mine, pending)).toBe(false);
+  });
+
+  it('окно закрыли — место выбыло и показывается поражение', () => {
+    const mine = [fallen('1', 1)];
+
+    expect(outOfGameOf(mine, null)).toBe(true);
+    expect(
+      windowModeOf({
+        outOfGame: outOfGameOf(mine, null),
+        gameFinished: false,
+        defeatSeen: false,
+      }),
+    ).toBe(WINDOWS.defeat);
   });
 });
 

@@ -53,18 +53,41 @@ const showBottomFog = ref(false);
 const packsData = computed(() => packs.data.value ?? {});
 const loading = computed(() => !ready.value || packs.isPending.value);
 
+/**
+ * Порядок гексов задаёт сам герой: поле `num` в его `server/content/heroes/<id>/index.js`.
+ * Герой без номера уходит в конец сетки и встаёт там по алфавиту.
+ */
+const orderByNum = (left, right) => {
+  const leftNum = Number.isFinite(left.num) ? left.num : null;
+  const rightNum = Number.isFinite(right.num) ? right.num : null;
+  if (leftNum !== null && rightNum !== null && leftNum !== rightNum) return leftNum - rightNum;
+  if (leftNum !== null && rightNum === null) return -1;
+  if (leftNum === null && rightNum !== null) return 1;
+  return String(left.name).localeCompare(String(right.name), 'ru');
+};
+
 const baseHeroes = computed(() =>
-  (content.value?.heroes ?? []).map(hero => {
-    const pack = packsData.value[hero.id];
-    const face = (pack?.fighters ?? []).find(fighter => fighter.type === 'hero');
-    return {
-      id: hero.id,
-      name: pack?.name ?? hero.name,
-      portrait: face?.image ?? pack?.portrait ?? '',
-      hexPortrait: pack?.hexPortrait ?? '',
-      locked: false,
-    };
-  }),
+  (content.value?.heroes ?? [])
+    .map(hero => {
+      const pack = packsData.value[hero.id];
+      const face = (pack?.fighters ?? []).find(fighter => fighter.type === 'hero');
+      return {
+        id: hero.id,
+        name: pack?.name ?? hero.name,
+        lore: pack?.lore ?? '',
+        num: pack?.num ?? null,
+        portrait: face?.image ?? pack?.portrait ?? '',
+        heroPortrait: pack?.portrait ?? '',
+        hexPortrait: pack?.hexPortrait ?? '',
+        fighters: pack?.fighters ?? [],
+        skill: pack?.skill ?? null,
+        items: pack?.items ?? [],
+        terrainAffinity: pack?.terrainAffinity ?? [],
+        statuses: pack?.statuses ?? [],
+        locked: false,
+      };
+    })
+    .sort(orderByNum),
 );
 
 const heroes = computed(() => {

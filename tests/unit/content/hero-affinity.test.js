@@ -5,15 +5,15 @@ import { load } from '../../../server/party.js';
 import { createGame } from '../../../server/create.js';
 
 /**
- * `terrainAffinity` — данные героя: какие стихии ему «свои». Генератор включает их в набор земель
+ * `terrainAffinity` — данные героя: какие земли ему «свои». Генератор включает их в набор земель
  * карты, но старт к ним не привязывает и площади не увеличивает (`.docs/terrain.md`). Значит опечатка
- * в id стихии не падала бы — тест её ловит.
+ * в id земли не падала бы — тест её ловит.
  */
-describe('стихии героя: terrainAffinity объявлен известными id', () => {
-  it('каждая стихия героя существует в палитре', () => {
+describe('земли героя: terrainAffinity объявлен известными id', () => {
+  it('каждая земля героя существует в палитре', () => {
     for (const hero of Object.values(heroes)) {
       for (const terrain of hero.terrainAffinity ?? []) {
-        expect(isTerrainId(terrain), `${hero.id}: неизвестная стихия «${terrain}»`).toBe(true);
+        expect(isTerrainId(terrain), `${hero.id}: неизвестная земля «${terrain}»`).toBe(true);
       }
     }
   });

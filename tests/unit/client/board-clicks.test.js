@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   computed,
   defineComponent,
@@ -43,6 +43,7 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
 });
 
 const { session } = await import('~/composables/game/useGameSession.js');
+const { useSettings } = await import('~/composables/ui/useSettings.js');
 const { default: Board } = await import('../../../app/components/organisms/game/Board.vue');
 
 /** Пропускает слот дальше: в тесте ClientOnly и слои конвы ничего не рисуют, но и не мешают. */
@@ -76,6 +77,9 @@ const StageStub = defineComponent({
   setup(_props, { slots, expose }) {
     const listeners = new Map();
     const node = {
+      // курсор в координатах поля: подсказку о землях доска берёт у стадии (`getPointerPosition`)
+      pointer: null,
+      getPointerPosition: () => node.pointer,
       on: (events, handler) =>
         String(events)
           .split(' ')
@@ -272,6 +276,46 @@ describe('доска: клики доходят до движка', () => {
     const wrapper = await mountBoard({ interactive: false });
     stageOf(wrapper).fire('click', konvaNode({ cellName: 'cell', cellId: 2 }));
     expect(wrapper.emitted('select-node')).toBeUndefined();
+  });
+});
+
+/**
+ * Подсказка о землях — настройка: по умолчанию она выключена, и наведение на клетку ничего не рисует.
+ * Включённая показывает над свободной клеткой название её земли.
+ */
+describe('доска: подсказка о землях клетки', () => {
+  const tipText = wrapper =>
+    wrapper
+      .findAllComponents({ name: 'VText' })
+      .map(node => node.props('config')?.text)
+      .filter(Boolean)
+      .join('|');
+
+  afterEach(() => useSettings().reset());
+
+  it('по умолчанию выключена: наведение названия земли не показывает', async () => {
+    const wrapper = await mountBoard();
+    const stage = stageOf(wrapper);
+    stage.pointer = { x: 200, y: 100 };
+
+    stage.fire('mousemove');
+    await nextTick();
+
+    expect(useSettings().landHints.value).toBe(false);
+    expect(wrapper.findComponent({ name: 'VLabel' }).exists()).toBe(false);
+    expect(tipText(wrapper)).not.toContain('Пустыня');
+  });
+
+  it('включённая настройка показывает земли клетки без бойца', async () => {
+    useSettings().setLandHints(true);
+    const wrapper = await mountBoard();
+    const stage = stageOf(wrapper);
+    stage.pointer = { x: 200, y: 100 };
+
+    stage.fire('mousemove');
+    await nextTick();
+
+    expect(tipText(wrapper)).toContain('Пустыня');
   });
 });
 

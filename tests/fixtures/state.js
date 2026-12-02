@@ -185,7 +185,7 @@ export const player = (state, id = '0') => state.players.find(p => String(p.id) 
  * остаток (`turn.actionsLeft`) ещё не списан — его уменьшит только конец действия
  * (`shared/helpers/turn.js: finishAction`). Правило карты, собранное без маркера, читает состояние
  * «между действиями», которого в бою не бывает: на этом молча умерло свойство карты Евы
- * «Шерсть в твоём чае».
+ * «Шерсть в твоём стакане».
  */
 export const declareAction = (state, number = 1) => {
   const total = Number(state.turn?.actionsTotal) || 2;

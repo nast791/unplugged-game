@@ -9,7 +9,7 @@
       :class="[
         props.out || props.pulse ? 'translate-y-8' : '',
         props.out
-          ? 'border-accent bg-surface text-ink'
+          ? 'border-gold-soft bg-surface text-ink'
           : props.disabled
             ? 'border-line bg-surface-2 text-dim'
             : props.pulse
@@ -20,13 +20,13 @@
     >
       <span
         v-if="props.pulse"
-        class="rounded-8 border-accent pointer-events-none absolute -inset-2 animate-pulse border-2"
+        class="rounded-8 border-gold-soft pointer-events-none absolute -inset-2 animate-pulse border-2"
         aria-hidden="true"
       />
 
       <span
         class="flex shrink-0 items-center justify-center [&>svg]:size-24"
-        :class="props.pulse && 'text-accent'"
+        :class="props.pulse && 'text-gold-soft'"
       >
         <slot />
       </span>

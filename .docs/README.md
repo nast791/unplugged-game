@@ -22,7 +22,7 @@
 | `rules/code-style.mdc` | стиль кода, Vue, Tailwind, именование, комментарии |
 | `rules/audit.mdc` | чек-лист полного аудита перед сдачей |
 | `engine.md` | что умеет движок: хуки, фазы, факты, действия, бой, окна, флаги |
-| `board.md` | доска: геометрия, слои конвы, стихии на поле, зум |
+| `board.md` | доска: геометрия, слои конвы, земли на поле, зум |
 | `game-screen.md` | экран партии: шапка, панели, меню, окно битвы |
 | `cards-ui.md` | карты и окна выбора в интерфейсе |
 | `ui.md` | клиент: компоненты, пресеты, вёрстка |
@@ -60,7 +60,7 @@
 2. **Правишь движок** — `engine.md`, `rules/internal-logic.mdc`, `.docs/skills/engine-change/SKILL.md`.
 3. **Правишь клиент** — `ui.md`, `rules/code-style.mdc`, `board.md`/`game-screen.md`/`cards-ui.md`.
 4. **Делаешь героя или карту** — `hero-algorithm.md`, `content-ip.md`, скилы `new-hero`/`new-card`.
-5. **Трогаешь поле** — `terrain.md` (стихии, старты, генератор).
+5. **Трогаешь поле** — `terrain.md` (земли, старты, генератор).
 6. **Гоняешь бота** — `bot/README.md`, `hero-bot-axes.md`, `hero-balance.md`, скилы `bot-measure`,
    `bot-balance`.
 7. **Сдаёшь работу** — `testing.md`, `workflow.md`, скил `audit`.

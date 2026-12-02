@@ -55,10 +55,10 @@ describe('SlotCard: скин', () => {
     expect(skinOf(wrapper)).not.toContain('bg-danger');
   });
 
-  it('обводит выдвинутую стопку акцентом', () => {
+  it('обводит выдвинутую стопку золотом', () => {
     const wrapper = mountCard({ out: true, outClass: '-translate-y-10' });
 
-    expect(skinOf(wrapper)).toContain('border-accent');
+    expect(skinOf(wrapper)).toContain('border-gold-soft');
     expect(skinOf(wrapper)).toContain('-translate-y-10');
   });
 

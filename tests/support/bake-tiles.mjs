@@ -4,14 +4,17 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 
 /**
- * Растровые плитки текстур для стихий, которые владелец выбрал картинками (лава, пустыня, горы,
- * вода):
- * собираются из свободных SVG-референсов в `.refs/patterns`. Плитка — квадрат со стороной `CELLS`,
- * доска кладёт её на клетку и обрезает сектором стихии.
+ * Растровые плитки текстур для земель, которые владелец выбрал картинками: пустыня, вода,
+ * лес, лава — собираются из свободных SVG-референсов в `.refs/patterns`. Плитка —
+ * квадрат со стороной `CELLS`, доска кладёт её на клетку и обрезает сектором земли.
+ *
+ * Лёд, горы, кристаллы, болото, грибная поросль, маковые поля, мёртвые земли и джунгли пекарь **не
+ * собирает**: это цельные кадры 1024, они лежат в `public/patterns` как есть (у сцен `fit: 'square'`
+ * в `PATTERN_TILES`). В пробу они всё равно попадают — чтобы видны были все двенадцать.
  *
  * Лава — кинцуги: фон уводим в коричневый, жилы остаются золотыми.
  *
- * Формат — WebP: на фотографичной осыпи и акварельном песке он в разы легче PNG при том же виде,
+ * Формат — WebP: акварельный песок и мрамор воды в нём в разы легче PNG при том же виде,
  * прозрачность лавы он тоже держит. Сторона плитки 512 — вдвое больше, чем нужно клетке на экране
  * (радиус до 64 при diameter 1.05 даёт ~134 px): запас на экраны с двойной плотностью и на зум доски.
  * Эталон вида — сами плитки в `public/patterns`; скрипт пишет пробу для просмотра глазами.
@@ -24,29 +27,18 @@ const OUT = 'public/patterns';
 // проба для просмотра глазами: проект не мусорим, кладём её в системный temp
 const PROBE = join(tmpdir(), 'unplugged-tiles-probe.png');
 const CELLS = 512;
-// у каменной осыпи плитка меньше: исходник — «векторизованное» фото, и при 512 его щели между
-// камнями смазываются в серую массу
-const CELLS_STONES = 256;
 
 const SOURCES = {
   sand: '.refs/patterns/sand-texture.svg',
-  stones: '.refs/patterns/mountain-texture.svg',
   water: '.refs/patterns/water-texture.svg',
   forest: '.refs/patterns/forest-branches.webp',
-  ice: '.refs/patterns/ice-snowflakes.jpg',
   kintsugi: '.refs/patterns/lava-kintsugi.jpg',
-  cracked: '.refs/patterns/26933757_grunge_style_cracked_texture_2501 (1).svg',
-  botanical: '.refs/patterns/vecteezy_luxury-botanical-art-background_20478570.svg',
-  pastel:
-    '.refs/patterns/vecteezy_colorful-pastel-drawing-paper-texture-vector-bright-banner_7740962.svg',
 };
 
 // качество WebP: акварельному песку и мрамору воды хватает 80 (на клетке это 134 px из 512),
-// лаве и каменной осыпи — выше: у первой тонкие линии, у второй мелкая фактура
+// лаве — выше: у неё тонкие линии
 const WEBP = { quality: 80, alphaQuality: 100, effort: 6 };
 const WEBP_DETAIL = { quality: 88, alphaQuality: 100, effort: 6 };
-// мелкая фактура камней сжимается хуже, зато их плитка вчетверо легче — качество берём с запасом
-const WEBP_STONES = { quality: 92, alphaQuality: 100, effort: 6 };
 
 const clamp = value => Math.max(0, Math.min(255, Math.round(value)));
 
@@ -67,7 +59,7 @@ const duotone = (data, dark, light) => {
 
 /**
  * Непрозрачная плитка из фотографичной фактуры: квадратный кроп по центру (доска кладёт плитку
- * на квадрат, вытянутый исходник на ней сплющился бы), затем дуотон в цвета стихии.
+ * на квадрат, вытянутый исходник на ней сплющился бы), затем дуотон в цвета земли.
  */
 const toneTile = async ({ file, crop, dark, light, brightness = 1, density = null }) => {
   const source = sharp(file, density ? { density } : {});
@@ -86,7 +78,7 @@ const toneTile = async ({ file, crop, dark, light, brightness = 1, density = nul
 
 /**
  * Плитка из чёрного рисунка с прозрачностью: цвет ветвей задаём сами, альфу берём из исходника
- * (можно усилить). Такая плитка ложится поверх заливки стихии, и просветы остаются цветом стихии.
+ * (можно усилить). Такая плитка ложится поверх заливки земли, и просветы остаются цветом земли.
  */
 const branchTile = async ({ file, crop, size = CELLS, color, boost = 1 }) => {
   const source = sharp(file);
@@ -104,37 +96,6 @@ const branchTile = async ({ file, crop, size = CELLS, color, boost = 1 }) => {
     rgba[index * 4 + 3] = Math.max(0, Math.min(255, Math.round(data[index * 4 + 3] * boost)));
   }
   return sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } })
-    .png()
-    .toBuffer();
-};
-
-/**
- * Плитка из картинки с неровным светом: делим на сильно размытую копию и приводим к целевому
- * среднему цвету. Так уходит радиальный блик исходника, а фактура (снежинки) остаётся.
- */
-const flatTile = async ({ file, crop, size = CELLS, target, sigma = 35 }) => {
-  const base = await sharp(file)
-    .extract(crop)
-    .resize(size, size, { fit: 'fill' })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const blur = await sharp(file)
-    .extract(crop)
-    .resize(size, size, { fit: 'fill' })
-    .blur(sigma)
-    .removeAlpha()
-    .raw()
-    .toBuffer();
-  const rgb = Buffer.alloc(size * size * 3);
-  for (let index = 0; index < size * size; index += 1) {
-    for (let channel = 0; channel < 3; channel += 1) {
-      const value =
-        (base.data[index * 3 + channel] / Math.max(1, blur[index * 3 + channel])) * target[channel];
-      rgb[index * 3 + channel] = Math.max(0, Math.min(255, Math.round(value)));
-    }
-  }
-  return sharp(rgb, { raw: { width: size, height: size, channels: 3 } })
     .png()
     .toBuffer();
 };
@@ -163,89 +124,6 @@ const veinTile = async ({ file, ground, vein, size = CELLS }) => {
     .toBuffer();
 };
 
-/**
- * Споры поверх готовой плитки: круги и кольца считаются от индекса, поэтому рисунок повторяем.
- * Нужны грибнице: акварельный фон сам по себе читается как облако, а не как грибная земля.
- */
-const sporeTile = async ({ base, size = CELLS, color, count = 240 }) => {
-  const png = await sharp(base).png().toBuffer();
-  const href = `data:image/png;base64,${png.toString('base64')}`;
-  const dots = Array.from({ length: count }, (_, index) => {
-    const cx = (index * 89) % size;
-    const cy = (index * 151) % size;
-    const radius = 1 + ((index * 7) % 6);
-    const opacity = (0.15 + ((index * 31) % 60) / 100).toFixed(2);
-    const ring = index % 11 === 0;
-    return ring
-      ? `<circle cx="${cx}" cy="${cy}" r="${radius + 4}" fill="none" stroke="rgb(${color.join(',')})" stroke-width="1.5" opacity="${opacity}"/>`
-      : `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="rgb(${color.join(',')})" opacity="${opacity}"/>`;
-  }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image xlink:href="${href}" width="${size}" height="${size}"/>${dots}</svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-};
-
-/**
- * Непрозрачная плитка «маковое поле»: трава с алыми цветами. Цветок — четыре лепестка и тёмная
- * сердцевина; положение и размер считаются от индекса, поэтому плитка повторяема.
- */
-const poppyTile = async ({
-  size = CELLS,
-  ground,
-  blade,
-  petal,
-  core,
-  grass = 300,
-  count = 230,
-}) => {
-  const blades = Array.from({ length: grass }, (_, index) => {
-    const x = (index * 71) % size;
-    const height = size * (0.06 + ((index * 31) % 100) / 320);
-    const bend = (((index * 43) % 60) - 30) * 0.4;
-    return `<path d="M ${x} ${size} Q ${x + bend} ${size - height * 0.6} ${x + bend * 2} ${size - height}" stroke="rgb(${blade.join(',')})" stroke-width="1" fill="none" opacity="0.35"/>`;
-  }).join('');
-  const flowers = Array.from({ length: count }, (_, index) => {
-    const cx = (index * 97 + ((index * 29) % 23)) % size;
-    const cy = (index * 149 + ((index * 53) % 31)) % size;
-    const radius = 3 + ((index * 17) % 5);
-    const petals = Array.from({ length: 4 }, (_, petalIndex) => {
-      const angle = (petalIndex * Math.PI) / 2 + (((index * 11) % 17) / 17) * 0.6;
-      const px = cx + Math.cos(angle) * radius * 0.85;
-      const py = cy + Math.sin(angle) * radius * 0.85;
-      const degrees = (angle * 180) / Math.PI;
-      return `<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${(radius * 0.85).toFixed(1)}" ry="${(radius * 0.6).toFixed(1)}" fill="rgb(${petal.join(',')})" transform="rotate(${degrees.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})" opacity="0.92"/>`;
-    }).join('');
-    return `${petals}<circle cx="${cx}" cy="${cy}" r="${(radius * 0.32).toFixed(1)}" fill="rgb(${core.join(',')})"/>`;
-  }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" fill="rgb(${ground.join(',')})"/>${blades}${flowers}</svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-};
-
-/**
- * Непрозрачная плитка «мёртвая земля»: сухая серая почва, редкие трещины и крупинки пепла.
- * Ни травы, ни огня — только выжженный грунт, поэтому рисунок строится на трещинах.
- */
-const ashTile = async ({ size = CELLS, ground, crack, grit, count = 120 }) => {
-  const cracks = Array.from({ length: count }, (_, index) => {
-    const x = (index * 131) % size;
-    const y = (index * 173) % size;
-    const dx = (((index * 53) % 140) - 70) * 0.9;
-    const dy = (((index * 89) % 140) - 70) * 0.9;
-    const mx = x + dx * 0.55 + (((index * 37) % 24) - 12);
-    const my = y + dy * 0.55 + (((index * 61) % 24) - 12);
-    const width = 1 + ((index * 7) % 3);
-    const opacity = (0.35 + ((index * 23) % 45) / 100).toFixed(2);
-    return `<path d="M ${x} ${y} Q ${mx.toFixed(0)} ${my.toFixed(0)} ${(x + dx).toFixed(0)} ${(y + dy).toFixed(0)}" stroke="rgb(${crack.join(',')})" stroke-width="${width}" fill="none" opacity="${opacity}"/>`;
-  }).join('');
-  const specks = Array.from({ length: 260 }, (_, index) => {
-    const cx = (index * 61) % size;
-    const cy = (index * 113) % size;
-    const radius = 1 + ((index * 5) % 3);
-    return `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="rgb(${grit.join(',')})" opacity="${(0.12 + ((index * 19) % 35) / 100).toFixed(2)}"/>`;
-  }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" fill="rgb(${ground.join(',')})"/>${specks}${cracks}</svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-};
-
 const main = async () => {
   mkdirSync(OUT, { recursive: true });
 
@@ -257,15 +135,6 @@ const main = async () => {
     .webp(WEBP)
     .toFile(`${OUT}/desert-sand.webp`);
 
-  // горы: каменная осыпь исходника. Рендерим вектор крупно и уменьшаем до 256 — так щели между
-  // камнями остаются на клетке видимыми (при 512 они размывались в серую массу)
-  await sharp(SOURCES.stones, { density: 288 })
-    .resize(CELLS_STONES, CELLS_STONES, { fit: 'fill' })
-    .greyscale()
-    .modulate({ brightness: 1.22 })
-    .webp(WEBP_STONES)
-    .toFile(`${OUT}/mountain-stones.webp`);
-
   // лава: кинцуги — фон уводим в коричневый, жилы остаются золотыми
   const veins = await veinTile({
     file: SOURCES.kintsugi,
@@ -274,16 +143,8 @@ const main = async () => {
   });
   await sharp(veins).webp(WEBP_DETAIL).toFile(`${OUT}/lava-veins.webp`);
 
-  // лёд: снежинки исходника; блик по центру картинки убираем выравниванием света
-  const ice = await flatTile({
-    file: SOURCES.ice,
-    crop: { left: 0, top: 0, width: 300, height: 300 },
-    target: [200, 230, 246],
-  });
-  await sharp(ice).webp(WEBP_DETAIL).toFile(`${OUT}/ice-snowflakes.webp`);
-
   // лес: силуэты ветвей из исходника — чёрная тушь с прозрачностью, поэтому кладём их
-  // поверх заливки стихии: цвет задаём сами, сквозь просветы видно зелёный
+  // поверх заливки земли: цвет задаём сами, сквозь просветы видно зелёный
   await sharp(
     await branchTile({
       file: SOURCES.forest,
@@ -305,63 +166,21 @@ const main = async () => {
   });
   await sharp(water).webp(WEBP).toFile(`${OUT}/water-marble.webp`);
 
-  // кристаллы: белая плитка с чёрными трещинами; трещины уводим в тёмно-лиловый
-  const crystal = await toneTile({
-    file: SOURCES.cracked,
-    dark: [96, 72, 136],
-    light: [204, 186, 238],
-  });
-  await sharp(crystal).webp(WEBP_DETAIL).toFile(`${OUT}/crystal-shards.webp`);
-
-  // болото: тёмная ботаника с золотыми линиями; листья — глубокий мох, просветы — олива
-  const swamp = await toneTile({
-    file: SOURCES.botanical,
-    dark: [50, 62, 28],
-    light: [170, 192, 96],
-    brightness: 1.05,
-  });
-  await sharp(swamp).webp(WEBP_DETAIL).toFile(`${OUT}/swamp-moss.webp`);
-
-  // грибница: акварельная пастель в лилово-розовых спорах, сверху — круги и кольца спор
-  const fungusBase = await toneTile({
-    file: SOURCES.pastel,
-    dark: [104, 54, 80],
-    light: [214, 168, 196],
-    brightness: 1.02,
-  });
-  const fungus = await sporeTile({ base: fungusBase, color: [118, 66, 94] });
-  await sharp(fungus).webp(WEBP_DETAIL).toFile(`${OUT}/fungus-spores.webp`);
-
-  // маковые поля: траву и цветы рисуем сами — в исходниках мака нет
-  const poppy = await poppyTile({
-    ground: [104, 136, 68],
-    blade: [64, 96, 44],
-    petal: [196, 54, 44],
-    core: [46, 34, 30],
-  });
-  await sharp(poppy).webp(WEBP_DETAIL).toFile(`${OUT}/poppy-field.webp`);
-
-  // мёртвые земли: выжженный грунт с трещинами и пеплом — тоже рисуем сами
-  const dead = await ashTile({
-    ground: [92, 88, 80],
-    crack: [42, 40, 36],
-    grit: [176, 168, 152],
-  });
-  await sharp(dead).webp(WEBP_DETAIL).toFile(`${OUT}/dead-ground.webp`);
-
-  // проба: те же клетки, что рисует доска, — чтобы смотреть результат глазами
+  // в пробу идут все двенадцать плиток, в том числе те, что пекарь не собирает (лёд, горы,
+  // кристаллы, болото, грибная поросль, мёртвые земли, маки и джунгли лежат в `public/patterns`)
   const probe = [
-    { label: 'лёд', fill: '#CFE9F7', tile: 'ice-snowflakes.webp' },
+    { label: 'лёд', fill: '#CFE9F7', tile: 'ice-plates.webp' },
     { label: 'лава', fill: '#DF301C', tile: 'lava-veins.webp' },
     { label: 'лес', fill: '#349948', tile: 'forest-canopy.webp' },
     { label: 'пустыня', fill: '#F0DFA8', tile: 'desert-sand.webp' },
-    { label: 'горы', fill: '#C2CBD8', tile: 'mountain-stones.webp' },
+    { label: 'горы', fill: '#C2CBD8', tile: 'mountain-ridges.webp' },
     { label: 'вода', fill: '#2E9FB8', tile: 'water-marble.webp' },
-    { label: 'кристаллы', fill: '#B9A6E8', tile: 'crystal-shards.webp' },
-    { label: 'болото', fill: '#8FA83E', tile: 'swamp-moss.webp' },
-    { label: 'грибница', fill: '#C77BA6', tile: 'fungus-spores.webp' },
-    { label: 'маковые поля', fill: '#B8393F', tile: 'poppy-field.webp' },
-    { label: 'мёртвые земли', fill: '#5E5A50', tile: 'dead-ground.webp' },
+    { label: 'кристаллы', fill: '#B9A6E8', tile: 'crystal-druse.webp', square: true },
+    { label: 'болото', fill: '#8FA83E', tile: 'swamp-fen.webp', square: true },
+    { label: 'грибная поросль', fill: '#4E8FA0', tile: 'fungus-scene.webp', square: true },
+    { label: 'маковые поля', fill: '#E2544A', tile: 'poppy-meadow.webp' },
+    { label: 'мёртвые земли', fill: '#8C8478', tile: 'dead-lands.webp', square: true },
+    { label: 'джунгли', fill: '#40946E', tile: 'jungle-canopy.webp', square: true },
   ];
   const radius = 100;
   const box = 246;
@@ -375,7 +194,8 @@ const main = async () => {
         const cy = 110;
         const png = await sharp(`${OUT}/${cell.tile}`).png().toBuffer();
         const href = `data:image/png;base64,${png.toString('base64')}`;
-        const side = radius * 2 * 1.05;
+        // цельная сцена кладётся квадратом по клетке, повторяемая плитка — с запасом 1,05
+        const side = cell.square ? radius * 2 : radius * 2 * 1.05;
         return [
           `<clipPath id="clip-${index}"><circle cx="${cx}" cy="${cy}" r="${radius}"/></clipPath>`,
           `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${cell.fill}"/>`,

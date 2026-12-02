@@ -179,6 +179,11 @@ export const useGameSession = () => {
     return view.value?.ui ?? null;
   });
 
+  // Фаза `handLimit`: рука сверх лимита держит ход, пока игрок не сбросит лишние карты. Окно руки
+  // открывается по этому признаку само, а клик по карте сразу отправляет её в сброс —
+  // подтверждать нечего, сброс обязателен (`shared/phases/handLimit.js`).
+  const handLimitPick = computed(() => String(ui.value?.phase ?? '') === 'handLimit');
+
   const hint = computed(() => {
     if (battleResultShown().value) {
       return HINTS.client.battleResult({ summary: battleResultSummary().value });
@@ -790,6 +795,7 @@ export const useGameSession = () => {
     error: message,
     hint,
     ui,
+    handLimitPick,
     isPlacement,
     combat,
     movement,

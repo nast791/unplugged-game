@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SET_HEALTH } from '#shared/actions/health.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
 import { runAction, runFact, runUi } from '#shared/core.js';
+import { rules } from '#shared/constants/rules.js';
 import { promotePendingTargeting } from '#shared/helpers/targeting.js';
 import { runSkillMoment } from '#shared/skills/run.js';
 import eva from '../../../server/content/heroes/eva/index.js';
@@ -10,7 +11,7 @@ import { createState, player } from '../../fixtures/state.js';
 /**
  * «Девять жизней» Евы: гибель открывает окно возврата, а возврат ограничен **областью клетки гибели**.
  * Движок отдаёт клетку гибели фактом `DEATH` (поле `cellId` служебного `_death`), а `CELLS { areaOfCell }`
- * переводит её в список свободных клеток тех же стихий. Клетку выбирает владелец, поэтому возврат идёт
+ * переводит её в список свободных клеток тех же земель. Клетку выбирает владелец, поэтому возврат идёт
  * окном, а не сразу; пока окно открыто, партия не завершается (иначе итог объявили бы до ответа игрока).
  */
 
@@ -67,7 +68,7 @@ const kill = state => {
 const cellsFact = (state, params) => runFact(state, 'CELLS', params, { playerId: '0' });
 
 describe('CELLS { areaOfCell } — клетки области указанной клетки', () => {
-  it('принимает id клетки и оставляет только её стихии', () => {
+  it('принимает id клетки и оставляет только её земли', () => {
     const state = evaState();
 
     // `free: false` — проверяем сам фильтр областей: Ева стоит на 9, бета на 10
@@ -193,7 +194,7 @@ describe('«Девять жизней»: гибель и возврат', () => 
     expect(lostIds(state)).toContain('eva');
   });
 
-  it('смерть на клетке с двумя стихиями открывает обе области', () => {
+  it('смерть на клетке с двумя землями открывает обе области', () => {
     const state = evaState({
       terrains: ['water', ['desert', 'forest'], 'water', 'forest'],
       evaCell: 9,
@@ -201,7 +202,7 @@ describe('«Девять жизней»: гибель и возврат', () => 
 
     kill(state);
 
-    // 9 — стык пустыни и леса: свободные клетки обеих стихий — сама 9 и 11 (10 занят бетой)
+    // 9 — стык пустыни и леса: свободные клетки обеих земель — сама 9 и 11 (10 занят бетой)
     expect(state.targeting.candidates.map(entry => entry.cellId)).toEqual(['9', '11']);
   });
 
@@ -271,6 +272,22 @@ describe('«Девять жизней»: гибель и возврат', () => 
     const next = runAction(state, { type: 'PICK', kind: 'cell', id: '9', playerId: '0' });
     expect(evaFighter(next)?.currentHp).toBe(9);
     expect(next.targeting).toBeFalsy();
+  });
+
+  it('ответ в чужой ход передаёт ход владельцу окна: партия не стоит после возврата', () => {
+    const state = evaState();
+    // ход у противника, а его действия кончились: окно возврата держит ход до ответа Евы
+    state.turn.playerId = '1';
+    state.turn.actionsLeft = 0;
+    kill(state);
+
+    const next = runAction(state, { type: 'PICK', kind: 'cell', id: '9', playerId: '0' });
+
+    expect(evaFighter(next)?.currentHp).toBe(9);
+    expect(next.targeting).toBeFalsy();
+    // следующее действие движка передаёт ход дальше: Ева возвращается и снова ходит
+    expect(next.turn.playerId).toBe('0');
+    expect(next.turn.actionsLeft).toBe(rules.actionsPerTurn);
   });
 
   it('жетон ушёл, пока окно ждало: возврата нет, но и падения нет', () => {

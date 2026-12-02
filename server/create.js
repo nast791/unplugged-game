@@ -27,11 +27,11 @@ const badRequest = message => {
 };
 
 /**
- * Клетка без стихии или с чужой стихией — ошибка контента, а не повод что-то подставить: такая клетка
+ * Клетка без земли или с чужой землёй — ошибка контента, а не повод что-то подставить: такая клетка
  * не входит ни в одну область, и рисовать её нечем. Проверяем здесь, в единственной точке сборки поля,
- * поэтому дальше и правила, и отрисовка работают с заведомо валидными стихиями.
+ * поэтому дальше и правила, и отрисовка работают с заведомо валидными землями.
  *
- * Вторая проверка — номерная клетка: она обязана быть **одноцветной** (правило владельца). По стихии
+ * Вторая проверка — номерная клетка: она обязана быть **одноцветной** (правило владельца). По земле
  * номерной клетки считается область расстановки (`startAreaCellIds`), поэтому цветная клетка на стыке зон
  * дала бы игроку сразу две-три области вместо одной.
  */
@@ -39,10 +39,10 @@ const mapTerrainError = (nodes, mapId) => {
   for (const node of nodes) {
     const raw = node?.terrain;
     const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
-    if (!list.length) return `карта "${mapId}": у клетки ${node?.id} нет стихии`;
+    if (!list.length) return `карта "${mapId}": у клетки ${node?.id} нет земли`;
     for (const terrain of list) {
       if (!isTerrainId(terrain)) {
-        return `карта "${mapId}": у клетки ${node?.id} неизвестная стихия "${String(terrain)}"`;
+        return `карта "${mapId}": у клетки ${node?.id} неизвестная земля "${String(terrain)}"`;
       }
     }
     if (node?.heroStart === true && list.length > 1) {
@@ -96,7 +96,7 @@ export const createGame = (body, { testId, testSeed } = {}) => {
   const actionLimit = optionalInteger(body.actionLimit) ?? 0;
   const placementLimit = optionalInteger(body.placementLimit) ?? 0;
   const rng = createRng(seed);
-  // «generated» — поле, собранное генератором по сиду партии: клетки, зоны стихий и стартовые области
+  // «generated» — поле, собранное генератором по сиду партии: клетки, зоны земель и стартовые области
   const mapPack =
     mapId === 'generated'
       ? generateMap({

@@ -58,7 +58,7 @@ git commit -m "docs: описать уровни проверок и рабоч�
 | Композабл клиента (`app/composables/`)   | unit-тест затронутого файла (`tests/unit/client/`)                                                  |
 | Экран партии и панели                    | `tests/scenarios/hotseat-ui.test.js` с `$env:UI_SEEDS='10'`; канва — `hotseat-browser.mjs`          |
 | Движок (`shared/`)                       | его unit-тесты + `tests/unit/core/immutability.test.js` + `node bot/tools/run.js --seeds=200`       |
-| Генератор, стихии, старты                | `tests/unit/content/generator.test.js` + `tests/scenarios/hotseat.test.js`                          |
+| Генератор, земли, старты                | `tests/unit/content/generator.test.js` + `tests/scenarios/hotseat.test.js`                          |
 | Контент героя или колоды                 | `tests/unit/cards/`, `tests/unit/content/`, `tests/unit/skills/` + `pnpm test:matrix -- --games=20` |
 | Бот (`bot/`)                             | `tests/unit/bot/` + `bot/tools/stall.js`, `waste.js`, `matrix.js`                                   |
 | `nuxt.config.ts`, зависимости            | полный набор + сборка `node node_modules\nuxt\bin\nuxt.mjs build`                                   |

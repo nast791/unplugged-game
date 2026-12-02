@@ -1,19 +1,19 @@
 /**
- * Стихии поля. У клетки основная стихия (`node.terrain`) задаёт цвет заливки; у клеток
- * на стыке зон стихий две-три (тогда рисуем сектора). Палитра и правила показа — `.docs/terrain.md`.
+ * Земли поля. У клетки основная земля (`node.terrain`) задаёт цвет заливки; у клеток
+ * на стыке зон земель две-три (тогда рисуем сектора). Палитра и правила показа — `.docs/terrain.md`.
  *
- * Цвета яркие и контрастные: на доске стихии должны различаться с первого взгляда, как на референсах.
+ * Цвета яркие и контрастные: на доске земли должны различаться с первого взгляда, как на референсах.
  * `pattern` — обязательный узор-подсказка, чтобы цвет не был единственным различием;
  * `patternColor` (необязательно) — свой цвет текстуры: у лавы золото, у льда почти белый.
  *
- * Клетки без стихии не бывает: стихию задаёт карта или генератор, а `server/create.js` проверяет
- * это при создании партии. Поэтому запасной стихии здесь нет, а неизвестный id — ошибка, а не повод
- * что-то подставить: молча нарисованная «какая-то» стихия врёт игроку про области поля.
+ * Клетки без земли не бывает: землю задаёт карта или генератор, а `server/create.js` проверяет
+ * это при создании партии. Поэтому запасной земли здесь нет, а неизвестный id — ошибка, а не повод
+ * что-то подставить: молча нарисованная «какая-то» земля врёт игроку про области поля.
  */
 export const TERRAIN = {
   ice: { id: 'ice', name: 'Лёд', color: '#CFE9F7', pattern: 'frost', patternColor: '#F4FBFF' },
   forest: { id: 'forest', name: 'Лес', color: '#349948', pattern: 'dots' },
-  mountains: { id: 'mountains', name: 'Горы', color: '#C2CBD8', pattern: 'triangles' },
+  mountains: { id: 'mountains', name: 'Горы', color: '#C2CBD8', pattern: 'ridges' },
   lava: {
     id: 'lava',
     name: 'Лава',
@@ -24,10 +24,28 @@ export const TERRAIN = {
   desert: { id: 'desert', name: 'Пустыня', color: '#F0DFA8', pattern: 'dunes' },
   water: { id: 'water', name: 'Вода', color: '#2E9FB8', pattern: 'waves' },
   crystal: { id: 'crystal', name: 'Кристаллы', color: '#B9A6E8', pattern: 'shards' },
-  swamp: { id: 'swamp', name: 'Болото', color: '#8FA83E', pattern: 'moss' },
-  fungus: { id: 'fungus', name: 'Грибница', color: '#C77BA6', pattern: 'spores' },
-  poppy: { id: 'poppy', name: 'Маковые поля', color: '#6E9A4E', pattern: 'petals', patternColor: '#C0392B' },
-  dead: { id: 'dead', name: 'Мёртвые земли', color: '#8C8478', pattern: 'ash', patternColor: '#4A443C' },
+  swamp: { id: 'swamp', name: 'Болото', color: '#8FA83E', pattern: 'lilies' },
+  fungus: { id: 'fungus', name: 'Грибная поросль', color: '#4E8FA0', pattern: 'spores' },
+  poppy: {
+    id: 'poppy',
+    name: 'Маковые поля',
+    color: '#E2544A',
+    pattern: 'petals',
+    patternColor: '#C0392B',
+  },
+  dead: {
+    id: 'dead',
+    name: 'Мёртвые земли',
+    color: '#8C8478',
+    pattern: 'wasteland',
+    patternColor: '#4A443C',
+  },
+  jungle: {
+    id: 'jungle',
+    name: 'Джунгли',
+    color: '#40946E',
+    pattern: 'leaves',
+  },
 };
 
 export const TERRAIN_IDS = Object.keys(TERRAIN);
@@ -35,9 +53,9 @@ export const TERRAIN_IDS = Object.keys(TERRAIN);
 /**
  * Земли, которые генератор кладёт на поле. Тип, выключенный здесь, остаётся в палитре и в текстурах
  * (правила, разметка, доска его знают), но на новых картах не появляется — решение владельца.
- * Маковые поля убраны из генерации, пока не готов вид поля.
+ * Список пуст: на карты идут все двенадцать земель.
  */
-export const MAP_TERRAIN_EXCLUDED = ['poppy'];
+export const MAP_TERRAIN_EXCLUDED = [];
 
 export const MAP_TERRAIN_IDS = TERRAIN_IDS.filter(id => !MAP_TERRAIN_EXCLUDED.includes(id));
 
@@ -45,12 +63,12 @@ export const isTerrainId = id => Object.prototype.hasOwnProperty.call(TERRAIN, S
 
 export const terrainInfo = id => (isTerrainId(id) ? TERRAIN[String(id)] : null);
 
-/** Имя стихии для сообщений: у неизвестного id показываем сам id, чтобы было понятно, что чинить. */
+/** Имя земли для сообщений: у неизвестного id показываем сам id, чтобы было понятно, что чинить. */
 export const terrainName = id => terrainInfo(id)?.name ?? String(id ?? '');
 
 const requireTerrain = id => {
   const info = terrainInfo(id);
-  if (!info) throw new Error(`Неизвестная стихия "${String(id ?? '')}"`);
+  if (!info) throw new Error(`Неизвестная земля "${String(id ?? '')}"`);
   return info;
 };
 
@@ -69,16 +87,8 @@ export const colorLuminance = color => {
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 };
 
-/** Цвет подписи на заливке: берём тот, у которого выше контраст с цветом клетки. */
-export const terrainLabelColor = id => {
-  const luminance = colorLuminance(terrainColor(id));
-  const withWhite = 1.05 / (luminance + 0.05);
-  const withDark = (luminance + 0.05) / 0.05;
-  return withWhite >= withDark ? '#F8FAFC' : '#111827';
-};
-
 /**
- * Цвет текстуры стихии: **плотный** — силу рисует слой своей прозрачностью, иначе два множителя
+ * Цвет текстуры земли: **плотный** — силу рисует слой своей прозрачностью, иначе два множителя
  * гасят друг друга и текстуру не видно. Свой цвет задаётся в палитре (`patternColor`: у лавы золото,
  * у льда почти белый), остальным он выбирается по контрасту с заливкой тем же сравнением, что и
  * подпись: у светлых заливок текстура тёмная, у по-настоящему тёмных — светлая.

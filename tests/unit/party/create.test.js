@@ -136,7 +136,7 @@ describe('POST /api/game/create', () => {
     expect(() => createGame({ mapId: 'unknown', heroes: [] })).toThrow();
   });
 
-  it('карта с клеткой без стихии или с чужой стихией не берётся в партию', () => {
+  it('карта с клеткой без земли или с чужой землёй не берётся в партию', () => {
     maps.broken_missing = {
       id: 'broken_missing',
       name: 'Битая карта',
@@ -148,7 +148,7 @@ describe('POST /api/game/create', () => {
     };
     maps.broken_unknown = {
       id: 'broken_unknown',
-      name: 'Карта с чужой стихией',
+      name: 'Карта с чужой землёй',
       nodes: [
         { id: 1, neighbors: [2], terrain: 'ice', heroStart: true, position: 1 },
         { id: 2, neighbors: [1], terrain: ['ice', 'нет-такой'] },
@@ -156,9 +156,9 @@ describe('POST /api/game/create', () => {
       settings: { nodeSize: 120 },
     };
     try {
-      expect(() => createGame({ ...validBody, mapId: 'broken_missing' })).toThrow(/нет стихии/);
+      expect(() => createGame({ ...validBody, mapId: 'broken_missing' })).toThrow(/нет земли/);
       expect(() => createGame({ ...validBody, mapId: 'broken_unknown' })).toThrow(
-        /неизвестная стихия/,
+        /неизвестная земля/,
       );
     } finally {
       delete maps.broken_missing;

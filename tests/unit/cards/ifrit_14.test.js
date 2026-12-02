@@ -6,7 +6,7 @@ import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 const card = ifritCards.find(entry => entry.id === 'ifrit_14');
 
-/** Линия 1—2—3: Бета бьёт Ифрита с 3, Ифрит стоит на 2 (стихию задаёт тест). */
+/** Линия 1—2—3: Бета бьёт Ифрита с 3, Ифрит стоит на 2 (землю задаёт тест). */
 const lineMap = terrain => ({
   id: 'line',
   nodes: [
@@ -98,7 +98,7 @@ describe('карта ifrit_14 «Мстительный джинн»', () => {
       quantity: 2,
       fighter: 'ifrit',
     });
-    // сила искр зависит от стихии под Ифритом, а не от дальности атаки
+    // сила искр зависит от земли под Ифритом, а не от дальности атаки
     expect(card.rules[0].when[0]).toMatchObject({
       fact: 'FIGHTERS',
       params: { fighterIds: ['ifrit'], terrain: 'lava' },

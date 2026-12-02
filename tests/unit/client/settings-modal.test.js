@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, ref, watch } from 'vue';
 
 /**
- * Окно настроек: пока в нём одна группа — **скорость анимации** (быстро / средне / медленно).
- * Выбор применяется сразу (окно ничего не «сохраняет» кнопкой), «Готово» просто закрывает окно.
+ * Окно настроек: группа **скорость анимации** (быстро / средне / медленно) и переключатель
+ * **названия земель при наведении** (по умолчанию выключен). Выбор применяется сразу (окно ничего
+ * не «сохраняет» кнопкой), «Готово» просто закрывает окно.
  *
  * `SettingsModal.vue` — SFC приложения: `computed`/`ref`/`watch` приходят автоимпортами Nuxt, в тесте
  * кладём их в `globalThis` до импорта компонента (так же, как `table-setup-loading.test.js`).
@@ -107,6 +108,40 @@ describe('окно настроек: скорость анимации', () => {
     expect(isModalOpen('settings')).toBe(false);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(useSettings().animation.value).toBe('fast');
+
+    wrapper.unmount();
+  });
+});
+
+describe('окно настроек: подсказка о землях', () => {
+  const landSwitch = () => document.querySelector('[role="switch"]');
+
+  it('показывает переключатель выключенным', async () => {
+    const wrapper = mountModal();
+    openModal('settings');
+    await nextTick();
+
+    expect(dialogText()).toContain('Названия земель при наведении');
+    expect(landSwitch().getAttribute('aria-checked')).toBe('false');
+    expect(useSettings().landHints.value).toBe(false);
+
+    wrapper.unmount();
+  });
+
+  it('включение сразу пишет настройку, выключение — снимает', async () => {
+    const wrapper = mountModal();
+    openModal('settings');
+    await nextTick();
+
+    landSwitch().click();
+    await nextTick();
+    expect(useSettings().landHints.value).toBe(true);
+    expect(landSwitch().getAttribute('aria-checked')).toBe('true');
+
+    landSwitch().click();
+    await nextTick();
+    expect(useSettings().landHints.value).toBe(false);
+    expect(landSwitch().getAttribute('aria-checked')).toBe('false');
 
     wrapper.unmount();
   });

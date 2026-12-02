@@ -159,6 +159,21 @@ const projectTargeting = (targeting, you) => {
   };
 };
 
+/**
+ * Отложенное окно выбора (`defer: 'actionEnd'`) — только его владельцу и только признаком «партия ждёт
+ * моего ответа». Кандидатов у него ещё нет: они пересчитываются в момент открытия (`promotePendingTargeting`).
+ * Признак нужен клиенту, чтобы не показывать поражение игроку, чей боец ушёл с поля, но по окну может
+ * вернуться («Девять жизней» Евы). Чужие отложенные окна наружу не идут: до открытия это ещё не случилось.
+ */
+const projectPendingTargeting = (pending, you) =>
+  (pending ?? [])
+    .filter(entry => String(entry?.playerId) === String(you.id))
+    .map(entry => ({
+      playerId: String(entry.playerId),
+      source: entry.source ?? null,
+      required: entry.required === true,
+    }));
+
 const projectState = (state, you) => {
   const out = {};
   for (const [key, visibility] of Object.entries(stateFields)) {
@@ -169,6 +184,8 @@ const projectState = (state, you) => {
       out.movement = projectMovement(state.movement, you);
     } else if (key === 'targeting') {
       out.targeting = projectTargeting(state.targeting, you);
+    } else if (key === 'pendingTargeting') {
+      out.pendingTargeting = projectPendingTargeting(state.pendingTargeting, you);
     } else if (key === 'settings') {
       const settings = structuredClone(state.settings ?? {});
       delete settings.seed;

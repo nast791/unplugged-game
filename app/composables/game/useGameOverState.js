@@ -44,9 +44,32 @@ export const heroAliveOf = player =>
     fighter => fighter.type === 'hero' && Number(fighter.currentHp) > 0,
   );
 
-/** Все мои герои выбыли: партия за меня больше не играет. */
-export const outOfGameOf = (players = []) =>
-  (players ?? []).length > 0 && players.every(entry => !heroAliveOf(entry));
+/**
+ * Окно выбора (или их список) ждёт ответа моего места: открытое (`view.targeting`) или отложенное
+ * (`view.pendingTargeting`). По такому окну герой может вернуться на поле («Девять жизней» Евы —
+ * клетка возврата), поэтому место ещё не выбыло, хотя бойцов на поле у него нет. Сдавшееся место
+ * окна не держит: оно из партии уже ушло.
+ */
+export const waitingMyPickOf = (players = [], windows = []) => {
+  const list = Array.isArray(windows) ? windows : [windows];
+  return list.some(window => {
+    const owner = window?.playerId;
+    if (owner == null) return false;
+    return (players ?? []).some(
+      player => String(player?.id) === String(owner) && player?.resigned !== true,
+    );
+  });
+};
+
+/**
+ * Все мои герои выбыли: партия за меня больше не играет. Окно выбора моего места (открытое или
+ * отложенное) — ответ, который ещё не дан: пока его не закрыли, «Вы проиграли» не показываем — окно
+ * поражения закрыло бы доску и сам выбор, и возврат («Девять жизней» Евы) стал бы недоступен.
+ */
+export const outOfGameOf = (players = [], windows = []) =>
+  (players ?? []).length > 0 &&
+  !waitingMyPickOf(players, windows) &&
+  players.every(entry => !heroAliveOf(entry));
 
 /**
  * Герой для грустного аватара окна поражения: тот, кто продержался дольше всех (последний выбывший).

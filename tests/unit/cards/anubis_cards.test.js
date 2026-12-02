@@ -86,7 +86,7 @@ const betaAttack = (id = 'batk', value = 6, bonus = 2) => ({
   fighter: 'beta',
 });
 
-/** Анубис (игрок 0) с картой в руке, Бета (игрок 1) с рукой `foeHand`; `map` задаёт стихии. */
+/** Анубис (игрок 0) с картой в руке, Бета (игрок 1) с рукой `foeHand`; `map` задаёт земли. */
 const buildState = ({
   map = lineMap,
   anubisCell = 2,

@@ -12,7 +12,7 @@ export default defineEventHandler(() => ({
       id: map.id,
       name: map.name ?? map.id,
     })),
-    // поле, которое генератор собирает по сиду партии: клетки, зоны стихий и стартовые области
+    // поле, которое генератор собирает по сиду партии: клетки, зоны земель и стартовые области
     { id: 'generated', name: 'Случайное поле (по сиду партии)' },
   ],
   heroes: Object.values(selectableHeroes).map(hero => ({

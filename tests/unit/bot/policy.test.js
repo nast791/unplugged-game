@@ -174,7 +174,7 @@ describe('политики: выбор действия', () => {
 
   /**
    * Линия 8—9—10—11—12: alpha (достаёт на 3) стоит вплотную к beta (достаёт на 1), поэтому у него
-   * есть куда отойти. Клетка 12 — своя стихия Анубиса (пустыня).
+   * есть куда отойти. Клетка 12 — своя земля Анубиса (пустыня).
    */
   const kiteMap = {
     id: 'kite',
@@ -220,15 +220,15 @@ describe('политики: выбор действия', () => {
     expect(weights).not.toContain(7);
   });
 
-  it('позиция: дальнобойный боец отходит из-под удара и встаёт на свою стихию', () => {
+  it('позиция: дальнобойный боец отходит из-под удара и встаёт на свою землю', () => {
     const greedy = actionsFor(kiteWindow('anubis'), '0', { policy: 'greedy' });
 
     // шаг из-под удара: beta достаёт на 1, а мы бьём и с 11, и с 12
     expect(cellWeight(greedy, 11)).toBeGreaterThan(0);
-    // своя стихия (пустыня у Анубиса) добавляет премию к тому же шагу
+    // своя земля (пустыня у Анубиса) добавляет премию к тому же шагу
     expect(cellWeight(greedy, 12)).toBeGreaterThan(cellWeight(greedy, 11));
 
-    // эталон позицию не оценивает: отходить «в никуда» он не станет, стихия ему тоже не подсказка
+    // эталон позицию не оценивает: отходить «в никуда» он не станет, земля ему тоже не подсказка
     const cards = actionsFor(kiteWindow('anubis'), '0', { policy: 'cards' });
     expect(cellWeight(cards, 11)).toBe(0);
     expect(cellWeight(cards, 12)).toBe(0);
@@ -443,7 +443,7 @@ describe('политики: выбор действия', () => {
     expect(weightsFor('greedy', { hand: 3 }).option).toBeGreaterThan(0);
   });
 
-  it('шаг: кайтить может тот, кто достаёт дальше, а шаг на свою стихию получает премию', () => {
+  it('шаг: кайтить может тот, кто достаёт дальше, а шаг на свою землю получает премию', () => {
     const greedy = weightsFor('greedy', { hand: 3, canDraw: true });
     const cards = weightsFor('cards', { hand: 3, canDraw: true });
 
@@ -454,14 +454,14 @@ describe('политики: выбор действия', () => {
     );
     // эталон позицию не оценивает: шаг из-под удара остаётся «в никуда» — не предлагается
     expect(movementWeight(cards, { kind: 'away' })).toBe(0);
-    // своя стихия добавляет премию поверх любого вида шага
+    // своя земля добавляет премию поверх любого вида шага
     expect(movementWeight(greedy, { kind: 'closer', affinity: true })).toBeGreaterThan(
       movementWeight(greedy, { kind: 'closer' }),
     );
     expect(movementWeight(cards, { kind: 'closer', affinity: true })).toBe(
       movementWeight(cards, { kind: 'closer' }),
     );
-    // встать на свою стихию — не топтание: у паков на ней играют карты, поэтому «шаг в никуда» на свою
+    // встать на свою землю — не топтание: у паков на ней играют карты, поэтому «шаг в никуда» на свою
     // клетку стоит как удержание своей (`hold`), а не ноль (m00354)
     expect(movementWeight(greedy, { kind: 'idle', affinity: true })).toBeGreaterThan(
       movementWeight(greedy, { kind: 'idle' }),
@@ -690,7 +690,7 @@ describe('окно на несколько целей: ядро решений �
  *   станет добором на пустой колоде (2 урона всем его бойцам), поэтому бой дешевеет, а отход дорожает.
  */
 describe('рука: сушка перебора и бомба истощения', () => {
-  it('позиционные гены у живой политики не нулевые: кайт, удержание, стихия и усталость включены', () => {
+  it('позиционные гены у живой политики не нулевые: кайт, удержание, земля и усталость включены', () => {
     const trade = weightsFor('trade', { hand: 3, canDraw: true, fuel: 10, rivalFuel: 10 });
     for (const gene of ['stepAway', 'hold', 'terrain', 'fatigue'])
       expect(trade[gene], gene).toBeGreaterThan(0);
@@ -889,7 +889,7 @@ describe('порог перевеса по здоровью', () => {
 
 /**
  * Пункты 5–8 очереди (`.docs/bot-strategies.md`) и хвост «б»: позиция в **симуляции** поиска, опасная
- * дистанция, отмены по остатку колоды, чужая стихия, перекрытие пути чужого героя и теснота вокруг него.
+ * дистанция, отмены по остатку колоды, чужая земля, перекрытие пути чужого героя и теснота вокруг него.
  */
 describe('позиция в роллауте: кайт и бомба истощения (п. 5)', () => {
   const situation = { fuel: 10, rivalFuel: 14, hand: 4 };
@@ -942,7 +942,7 @@ describe('опасная дистанция без атаки (п. 7)', () => {
 describe('чужая земля, путь и теснота (хвост «б», п. 8)', () => {
   const weights = weightsFor('trade', {});
 
-  it('клетка чужой стихии, путь чужого героя и закрытый выход дают премию', () => {
+  it('клетка чужой земли, путь чужого героя и закрытый выход дают премию', () => {
     const plain = movementWeight(weights, { kind: 'closer' });
 
     expect(movementWeight(weights, { kind: 'closer', foeTerrain: true })).toBeGreaterThan(plain);

@@ -45,7 +45,7 @@ pnpm clean                                    # = nuxt cleanup, затем по�
    - доска на konva — `.docs/board.md`;
    - экран партии — `.docs/game-screen.md`;
    - карты в интерфейсе — `.docs/cards-ui.md`;
-   - контракт плитки и стихии — `.docs/terrain.md`;
+   - контракт плитки и земли — `.docs/terrain.md`;
    - алгоритм героя — `.docs/hero-algorithm.md`.
 
 ## 3. Первый дифф

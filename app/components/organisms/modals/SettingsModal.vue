@@ -9,6 +9,21 @@
       />
 
       <p class="text-14 text-dim leading-[1.2]">{{ hint }}</p>
+
+      <div class="border-line flex items-start justify-between gap-16 border-t-2 pt-20">
+        <div class="flex flex-col gap-4">
+          <span class="text-18">Названия земель при наведении</span>
+          <span class="text-16 text-dim"
+            >Наведите курсор на клетку без бойца — над ней появится название земли. У цветной клетки
+            перечислены все её земли.</span
+          >
+        </div>
+        <ASwitch
+          :model-value="landHints"
+          aria-label="Названия земель при наведении"
+          @update:model-value="setLandHints"
+        />
+      </div>
     </div>
 
     <template #footer>
@@ -21,13 +36,14 @@
 import AButton from '~/components/atoms/AButton.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import ARadioGroup from '~/components/atoms/ARadioGroup.vue';
+import ASwitch from '~/components/atoms/ASwitch.vue';
 import { ANIMATION_SPEED_OPTIONS } from '~/constants/animation.js';
 import { closeModal } from '~/composables/ui/useModal.js';
 import { useSettings } from '~/composables/ui/useSettings.js';
 
 const SETTINGS_GROUP_TITLE = 'Скорость анимации';
 
-const { animation, setAnimation } = useSettings();
+const { animation, setAnimation, landHints, setLandHints } = useSettings();
 
 const draft = ref(animation.value);
 const hint = computed(() => {

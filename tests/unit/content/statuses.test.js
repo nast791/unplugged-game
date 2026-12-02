@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
 import { CLEAR_STATUSES, FIGHTER_STATUSES, SET_STATUS } from '#shared/actions/status.js';
@@ -33,9 +34,13 @@ describe('реестр статусов', () => {
       // статус либо что-то запрещает, либо меняет число: «Заморозка» не даёт ходить,
       // «Ослепление» сводит дальность атаки к 1
       expect((status.forbids ?? []).length > 0 || status.attackRange != null, id).toBe(true);
-      // на доске у каждого свои значок и цвет: два статуса не должны выглядеть одинаково
-      expect(status.glyph, id).toMatch(/^(snowflake|cross|eye-off)$/);
+      // на доске у каждого свой цвет списка и своя картинка плашки: два статуса не должны выглядеть одинаково
       expect(status.color, id).toMatch(/^#[0-9a-f]{6}$/);
+      // плашка рисуется только картинкой — файл обязан лежать в `public`
+      expect(status.art, id).toMatch(/^\/images\/statuses\/[a-z-]+\.webp$/);
+      expect(existsSync(`public${status.art}`), status.art).toBe(true);
+      // своего векторного вида у плашки больше нет: `glyph` не должен вернуться в реестр
+      expect(status.glyph, id).toBeUndefined();
       // тон нужен `CLEAR_STATUSES`: без него статус не попадёт ни в снимаемые, ни в неснимаемые
       expect(STATUS_TONES, id).toContain(status.tone);
     }

@@ -42,8 +42,10 @@ const choiceHand = ref(null);
 const choicePicked = ref([]);
 const choiceRequired = ref(false);
 const choiceConfirmEnabled = ref(false);
+const handLimitPick = ref(false);
 const pickChoiceCard = vi.fn();
 const onChoiceClick = vi.fn();
+const onCardClick = vi.fn();
 const onFinishAction = vi.fn();
 const openModal = vi.fn();
 const closeModal = vi.fn();
@@ -58,8 +60,10 @@ vi.mock('~/composables/game/useGameSession.js', () => ({
     choicePicked,
     choiceRequired,
     choiceConfirmEnabled,
+    handLimitPick,
     pickChoiceCard,
     onChoiceClick,
+    onCardClick,
     onFinishAction,
   }),
 }));
@@ -167,8 +171,10 @@ beforeEach(() => {
   choicePicked.value = [];
   choiceRequired.value = false;
   choiceConfirmEnabled.value = false;
+  handLimitPick.value = false;
   pickChoiceCard.mockClear();
   onChoiceClick.mockClear();
+  onCardClick.mockClear();
   onFinishAction.mockClear();
   openModal.mockClear();
   closeModal.mockClear();
@@ -383,5 +389,63 @@ describe('окно руки выбирает карту из руки', () => {
     );
     expect(wrapper.text()).toContain('Ифрит выбирает карту из колоды');
     expect(wrapper.text()).toContain('— она уйдёт в руку выбравшего');
+  });
+});
+
+/**
+ * Переполненная рука держит конец хода (`shared/phases/handLimit.js`): окно руки открывается само,
+ * а клик по карте сразу сбрасывает её — подтверждать нечего, внизу только строка «кто и что».
+ */
+describe('окно руки при переполненной руке', () => {
+  it('открывается само, подписывает сброс героем и сбрасывает карту кликом', async () => {
+    handLimitPick.value = true;
+    const wrapper = mount(HandWindow);
+
+    expect(openModal).toHaveBeenCalledWith('hand', { playerId: 'dorothy', picking: true });
+    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Дороти');
+    expect(wrapper.text()).toContain('Дороти выбирает карту из руки');
+    expect(wrapper.text()).toContain('она уйдёт в свой сброс');
+    // кнопки нет: сброс обязателен, клик по карте и есть сброс
+    expect(wrapper.find('[data-hand-choice-ok]').exists()).toBe(false);
+
+    await wrapper.findAll('[data-hand-choice]')[0].trigger('click');
+
+    expect(onCardClick).toHaveBeenCalledTimes(1);
+    expect(onCardClick.mock.calls[0][0].instanceId).toBe('c1');
+    // карта не отмечается рамкой и не ждёт «Подтвердить» — она уже ушла
+    expect(pickChoiceCard).not.toHaveBeenCalled();
+  });
+
+  it('закрывается, когда рука влезла в лимит', async () => {
+    handLimitPick.value = true;
+    mount(HandWindow);
+    expect(openModal).toHaveBeenCalled();
+
+    handLimitPick.value = false;
+    await nextTick();
+
+    expect(closeModal).toHaveBeenCalledWith('hand');
+  });
+
+  it('чужую стопку, открытую вручную в это время, сброс не трогает', async () => {
+    players.value = [
+      ...players.value,
+      {
+        id: 'medusa',
+        order: 2,
+        name: 'Игрок 2',
+        hand: [],
+        fighters: [{ id: 'medusa-hero', type: 'hero', name: 'Медуза' }],
+        lost: [],
+      },
+    ];
+    handLimitPick.value = true;
+    payload.value = { playerId: 'medusa' };
+    const wrapper = mount(HandWindow);
+
+    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Медуза');
+    // это просмотр чужой руки, а не сброс: ни строки внизу, ни клика по картам
+    expect(wrapper.find('[data-hand-choice]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('она уйдёт в свой сброс');
   });
 });

@@ -16,6 +16,7 @@ describe('buildHeroSummary', () => {
       const summary = buildHeroSummary(heroes[id]);
       expect(summary.id).toBe(id);
       expect(summary.name).toBeTruthy();
+      expect(summary.lore).toBeTruthy();
       expect(summary.fighters.some(fighter => fighter.type === 'hero')).toBe(true);
       expect(summary.cards.length).toBeGreaterThan(0);
       // колода героя — ровно 30 копий (AGENTS §6), страница показывает это число игроку
@@ -31,11 +32,29 @@ describe('buildHeroSummary', () => {
     }
   });
 
-  it('умение и стихии переносятся, если они есть в паке', () => {
+  it('умение и земли переносятся, если они есть в паке', () => {
     const anubis = buildHeroSummary(heroes.anubis);
     expect(anubis.skill?.title).toBeTruthy();
     expect(anubis.skill?.text).toBeTruthy();
     expect(anubis.terrainAffinity).toContain('desert');
+  });
+
+  it('статусы, которые герой накладывает, собираются из правил карт и умения', () => {
+    expect(buildHeroSummary(heroes.eva).statuses).toContain('blinded');
+    expect(buildHeroSummary(heroes['snow-queen']).statuses).toContain('frozen');
+    expect(buildHeroSummary(heroes.anubis).statuses).toEqual([]);
+  });
+
+  it('предметы отдают счётчик, состояния и условие', () => {
+    const shard = buildHeroSummary(heroes['snow-queen']).items.find(item => item.id === 'shard');
+    expect(shard.display).toBe('counter');
+    expect(shard.count).toBe(12);
+    expect(shard.states?.collected).toBeTruthy();
+    expect(shard.condition).toBeTruthy();
+
+    const shroud = buildHeroSummary(heroes.anubis).items.find(item => item.id === 'shroud');
+    expect(shroud.display).toBe(null);
+    expect(shroud.states?.active).toBeTruthy();
   });
 
   it('рубашка колоды отдаётся адресом, когда объявлена в паке', () => {
@@ -44,6 +63,13 @@ describe('buildHeroSummary', () => {
 
     const anubis = buildHeroSummary(heroes.anubis);
     expect(anubis.cardBack).toBe(null);
+  });
+
+  it('отдаёт номер героя: по нему сетка страницы героев расставляет гексы', () => {
+    expect(buildHeroSummary(heroes.dorothy).num).toBe(1);
+    expect(buildHeroSummary(heroes.anubis).num).toBe(4);
+    // у эталона номера нет — такой герой в сетке встаёт в конец по алфавиту
+    expect(buildHeroSummary(heroes.medusa).num).toBe(null);
   });
 
   it('неизвестный пак — null, а не пустая карточка', () => {

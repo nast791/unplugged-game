@@ -1,11 +1,15 @@
 <template>
   <section
-    class="from-info/25 to-pink/25 rounded-6 relative z-20 my-24 flex min-h-0 min-w-0 flex-1 bg-gradient-to-br via-white/10 p-2 shadow-2xl"
+    :class="[panel.panel_frame, 'relative z-20 my-24 flex min-h-0 min-w-0 flex-1 shadow-2xl']"
   >
-    <div class="bg-app/55 rounded-5 backdrop-blur-16 flex min-h-0 flex-1 flex-col overflow-hidden">
-      <HeroCardHeader :hero="props.hero" />
+    <div
+      :class="[panel.panel_body, 'backdrop-blur-16 flex min-h-0 flex-1 flex-col overflow-hidden']"
+    >
+      <HeroCardHeader v-model="activeTab" :hero="props.hero" />
 
-      <div class="min-h-0 flex-1 p-24" />
+      <div class="min-h-0 flex-1 p-24">
+        <HeroOverviewTab v-if="activeTab === 'overview'" :hero="props.hero" />
+      </div>
     </div>
   </section>
 </template>
@@ -13,8 +17,13 @@
 <script setup>
 // Карточка героя
 import HeroCardHeader from '~/components/molecules/heroes/HeroCardHeader.vue';
+import HeroOverviewTab from '~/components/molecules/heroes/HeroOverviewTab.vue';
+import { useUI } from '~/composables/ui/useUI';
 
 const props = defineProps({
   hero: { type: Object, required: true },
 });
+
+const activeTab = ref('overview');
+const { styles: panel } = useUI('heroPanel');
 </script>

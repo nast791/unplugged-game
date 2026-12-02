@@ -10,7 +10,7 @@ const STORAGE_KEY = 'unplugged.settings.v1';
 
 const settings = ref(null);
 
-const emptySettings = () => ({ animation: DEFAULT_ANIMATION_SPEED });
+const emptySettings = () => ({ animation: DEFAULT_ANIMATION_SPEED, landHints: false });
 
 const storage = () => (typeof localStorage === 'undefined' ? null : localStorage);
 
@@ -37,6 +37,8 @@ const load = () => {
     ...emptySettings(),
     ...(stored ?? {}),
     animation: animationSpeed(stored?.animation).id,
+    // подсказка о землях выключена по умолчанию: в старых настройках её ещё нет
+    landHints: stored?.landHints === true,
   };
   if (!stored) persist();
   return settings.value;
@@ -49,6 +51,9 @@ const patch = values => {
 };
 
 const animation = computed(() => settings.value?.animation ?? DEFAULT_ANIMATION_SPEED);
+
+/** Подсказка о землях клетки при наведении: по умолчанию выключена (`emptySettings`). */
+const landHints = computed(() => settings.value?.landHints === true);
 
 const scale = computed(() => animationScale(animation.value));
 
@@ -65,6 +70,7 @@ export const useSettings = () => {
   return {
     settings,
     animation,
+    landHints,
     scale,
     duration,
     load,
@@ -72,6 +78,9 @@ export const useSettings = () => {
     setAnimation: id => {
       patch({ animation: animationSpeed(id).id });
       applyAnimationScale();
+    },
+    setLandHints: value => {
+      patch({ landHints: value === true });
     },
     reset: () => {
       settings.value = emptySettings();

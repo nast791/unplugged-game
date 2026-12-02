@@ -62,7 +62,7 @@ export default [
   },
   {
     id: 'eva_03',
-    title: 'Шерсть в твоём чае',
+    title: 'Шерсть в твоём стакане',
     type: 'attack',
     value: 4,
     bonus: 1,

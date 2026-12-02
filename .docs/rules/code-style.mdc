@@ -72,7 +72,7 @@ alwaysApply: true
 - **Композаблы ui — в `app/composables/ui/`** (`useUI`, `useModal`): то, что относится к атомам и пресетам,
   лежит отдельно от логики приложения (`useProfile`, `useLobbyBoot`).
 - **Общая логика одного героя — `useHero`** (`app/composables/ui/useHero.js`): из объекта героя отдаёт
-  `hero`, `name`, `portrait`, `hexPortrait`, `initials`, `locked`. В геройных компонентах (`HeroHex`, `HeroFrame`, `HeroCardHeader`) имя,
+  `hero`, `name`, `portrait`, `heroPortrait`, `hexPortrait`, `initials`, `locked`. В геройных компонентах (`HeroHex`, `HeroFrame`, `HeroCardHeader`, `HeroOverviewTab`) имя,
   портрет и инициалы берутся оттуда, а не собираются заново. Инициалы — `initialsOf`/`useInitials`
   (`useInitials.js`); им же пользуются `AAvatar` и `HeroInfo`.
 - **Гекс на странице героев красится фиксированно:** рамка и свечение — золото (`--color-gold-soft`),
@@ -87,6 +87,10 @@ alwaysApply: true
 ## Preset/ui (безстилевые атомы)
 
 - **Классов в разметке атома нет** — только слоты пресета: `cn(styles.button, styles.button_primary)`.
+- **Пресет живёт только в `app/ui/*.js`.** Объект со слотами (`tabs_root`, `tabs_trigger`, …),
+  собранный в `.vue` или в константе рядом с компонентом, — это тот же пресет, только спрятанный:
+  выносим его в `app/ui/<name>.js`, регистрируем в `app/app.config.js`, компонент получает `preset`.
+  Локальный `ui` — только точечная правка поверх пресета, не замена ему.
 - Пресеты — `app/ui/*.js` (`button.js`, `modal.js`, `picture.js`, …), собираются в `app/app.config.js`;
   читает их `useUI(key)` из `app/composables/ui/useUI.js` (`appConfig.ui[key]`), локальные правки на
   месте — проп `ui` компонента.
@@ -190,7 +194,7 @@ alwaysApply: true
 
 - Запрос упал — показываем понятное состояние и fallback, а не белый экран; загрузка — скелет или `ALoader`.
 - Пустой список — это пустой список, а не 404 и не ошибка.
-- Пустые и неполные данные проверяем руками: клетка без стихии, колода без карт, партия без героя —
+- Пустые и неполные данные проверяем руками: клетка без земли, колода без карт, партия без героя —
   ошибка контента (`createGame` её ловит), а не повод нарисовать «как-нибудь».
 
 ## Зависимости

@@ -250,7 +250,7 @@ describe('окно информации о герое', () => {
     expect(wrapper.text()).toContain('Серебряные башмачки');
   });
 
-  it('показывает родные земли героя одной короткой строкой с цветом каждой стихии', () => {
+  it('показывает родные земли героя одной короткой строкой с цветом каждой земли', () => {
     const wrapper = mountInfo('hero', {
       catalog: { ...catalog, terrainAffinity: ['lava', 'desert'] },
     });
@@ -267,7 +267,7 @@ describe('окно информации о герое', () => {
     expect(row.html()).toContain('#e8453a');
   });
 
-  it('не заводит строку земель герою без родных стихий', () => {
+  it('не заводит строку земель герою без родных земель', () => {
     const wrapper = mountInfo('hero');
 
     expect(wrapper.find('[data-terrain-affinity]').exists()).toBe(false);
@@ -288,7 +288,7 @@ describe('окно информации о герое', () => {
 
     expect(wrapper.text()).toContain('Пелена');
     expect(labels).toEqual(['активна', 'не активна']);
-    // неактивный предмет — серая иконка, цвет стихии/героя остаётся только у активного
+    // неактивный предмет — серая иконка, цвет земли/героя остаётся только у активного
     expect(wrapper.findAll('[data-item-inactive]')).toHaveLength(1);
   });
 

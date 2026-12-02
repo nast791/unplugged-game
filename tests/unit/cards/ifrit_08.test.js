@@ -141,7 +141,7 @@ describe('карта ifrit_08 «Выжженная земля»', () => {
     });
     expect(card.text).toContain('Доберите 1 карту');
     expect(card.text).toContain('до конца вашего хода');
-    expect(card.text).toMatch(/меньше 3 стихий/);
+    expect(card.text).toMatch(/меньше 3 земель/);
     expect(card.rules[0].then[0]).toMatchObject({ action: 'SET_CARDS', op: 'draw', count: 1 });
     expect(card.rules[1].when[0]).toMatchObject({ fact: 'COMBAT', params: { winner: 'self' } });
     expect(card.rules[1].when[1]).toMatchObject({
@@ -157,7 +157,7 @@ describe('карта ifrit_08 «Выжженная земля»', () => {
     });
   });
 
-  it('после победы в атаке клетка Ифрита получает лаву, стихия клетки остаётся', () => {
+  it('после победы в атаке клетка Ифрита получает лаву, земля клетки остаётся', () => {
     const after = openBattle(buildState());
 
     expect(after.lastCombat.winner).toBe('attacker');
@@ -201,7 +201,7 @@ describe('карта ifrit_08 «Выжженная земля»', () => {
     expect(after.movement ?? null).toBeNull();
   });
 
-  it('на клетке уже три стихии — лавы не появляется', () => {
+  it('на клетке уже три земли — лавы не появляется', () => {
     const fullMap = {
       ...lineMap,
       nodes: lineMap.nodes.map(node =>
@@ -234,7 +234,7 @@ describe('карта ifrit_08 «Выжженная земля»', () => {
 
     expect(nodeOf(enemiesTurnOver, 2).extraTerrain).toEqual(['lava']);
 
-    // ход Ифрита кончился — огонь снят, базовая стихия клетки на месте
+    // ход Ифрита кончился — огонь снят, базовая земля клетки на месте
     enemiesTurnOver.turn = { ...enemiesTurnOver.turn, playerId: '0' };
     const ownTurnOver = endTurn(enemiesTurnOver);
 

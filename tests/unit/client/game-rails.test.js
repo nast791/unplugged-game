@@ -694,7 +694,7 @@ describe('верхний рельс', () => {
     expect(onFinishAction).toHaveBeenCalled();
   });
 
-  it('мигает акцентной рамкой галки, как только её можно нажать', async () => {
+  it('мигает золотой рамкой галки, как только её можно нажать', async () => {
     const wrapper = mountTop();
     const ok = () => topButtons(wrapper)[0];
 
@@ -703,9 +703,9 @@ describe('верхний рельс', () => {
 
     const frame = ok().find('span.animate-pulse');
     expect(frame.classes()).toEqual(
-      expect.arrayContaining(['absolute', '-inset-2', 'border-accent']),
+      expect.arrayContaining(['absolute', '-inset-2', 'border-gold-soft']),
     );
-    expect(ok().find('span.text-accent').exists()).toBe(true);
+    expect(ok().find('span.text-gold-soft').exists()).toBe(true);
     expect(ok().classes()).toContain('border-line');
     expect(ok().classes()).toContain('translate-y-8');
   });

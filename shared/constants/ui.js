@@ -14,6 +14,16 @@ export const MENU_ITEMS = [
   { id: 'exit', title: 'Выход' },
 ];
 
+/** Вкладки карточки героя: порядок и подписи — статика интерфейса, не контент героя. */
+export const HERO_CARD_TABS = [
+  { id: 'overview', label: 'Обзор' },
+  { id: 'tactics', label: 'Тактика' },
+  { id: 'deck', label: 'Колода' },
+];
+
+/** Лорное описание героя под артом: текст появится с контентом, показываем честную заглушку. */
+export const HERO_LORE_PLACEHOLDER = 'Здесь появится лорное описание героя.';
+
 /** Советы — только правда движка (`AGENTS.md` §3), строки короткие: в панели строка не переносится. */
 export const TIPS = [
   'За ход два действия',
@@ -23,4 +33,4 @@ export const TIPS = [
   'У героя 30 карт в колоде',
 ];
 
-export default { MENU_ITEMS, TIPS };
+export default { HERO_CARD_TABS, HERO_LORE_PLACEHOLDER, MENU_ITEMS, TIPS };

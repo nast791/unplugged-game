@@ -173,7 +173,11 @@ export const buildHeroSummary = pack => {
   return {
     id: pack.id,
     name: pack.name ?? pack.id,
+    lore: pack.lore ?? '',
     color: pack.color ?? null,
+    // номер героя в сетке гексов страницы героев (порядок задаёт пак, `num` в его `index.js`);
+    // у пака без номера — null, и сетка уводит такого героя в конец по алфавиту
+    num: Number.isFinite(pack.num) ? pack.num : null,
     // Арт объявлен в паке (`images`), файлы лежат рядом с контентом; нет арта — страница и модалка
     // показывают аватар-заглушку в цвете героя.
     portrait: heroImageUrl(pack.id, portraitFile(pack)),
@@ -203,9 +207,11 @@ export const buildHeroSummary = pack => {
       count: Number(item.count) || 1,
       icon: item.icon ?? null,
       color: item.color ?? null,
+      display: item.display ?? null,
       states: item.states ?? null,
       condition: item.condition ?? '',
     })),
+    statuses: (pack.statuses ?? []).map(String),
     cards,
     deckSize: cards.reduce((sum, card) => sum + card.quantity, 0),
   };

@@ -101,7 +101,7 @@ describe('способность Анубиса (Суд Осириса)', () => 
     }
   });
 
-  it('герой, помощник, пелена и поле стихии описаны по паспорту', () => {
+  it('герой, помощник, пелена и поле земли описаны по паспорту', () => {
     expect(anubis.skill.type).toBe('skill');
     expect(anubis.skill.fighter).toBe('anubis');
     expect(anubis.skill.title).toBe('Суд Осириса');
@@ -114,9 +114,9 @@ describe('способность Анубиса (Суд Осириса)', () => 
     expect(anubis.skill.rules[0].moment).toBe('turnStart');
     expect(anubis.heroes[0]).toMatchObject({ hp: 15, move: 2, attackRange: 2 });
     expect(anubis.assistants[0]).toMatchObject({ id: 'amat', hp: 8, move: 2, attackRange: 1 });
-    // пелена активна с начала партии: предмет — индикатор суда, подпись состояния даёт клиент
+    // пелена активна с начала партии: предмет — индикатор суда, подписи состояний лежат в паке
     expect(anubis.items[0]).toMatchObject({ id: 'shroud', state: 'active', count: 1 });
-    expect(anubis.items[0].states).toBeUndefined();
+    expect(anubis.items[0].states).toEqual({ active: 'активна', inactive: 'не активна' });
     expect(anubis.items[0].condition).toContain('Амат');
     expect(anubis.items[0].condition).toContain('навсегда');
     expect(anubis.tags).toEqual(['scales']);
@@ -130,7 +130,11 @@ describe('способность Анубиса (Суд Осириса)', () => 
   });
 
   it('Амат мертва — начало хода пелену рвёт навсегда', () => {
-    const state = runSkillMoment(buildState({ shroudState: 'active', amatLost: true }), '0', 'turnStart');
+    const state = runSkillMoment(
+      buildState({ shroudState: 'active', amatLost: true }),
+      '0',
+      'turnStart',
+    );
 
     expect(itemState(state)).toBe('inactive');
   });

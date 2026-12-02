@@ -2,11 +2,15 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { PATTERN_TILES, cellPatterns, nodeRadius } from '../../app/composables/ui/useBoardGeometry.js';
+import {
+  PATTERN_TILES,
+  cellPatterns,
+  nodeRadius,
+} from '../../app/composables/ui/useBoardGeometry.js';
 import { TERRAIN_IDS, terrainColor, terrainName } from '#shared/constants/terrain.js';
 
 /**
- * Превью узоров стихий: те же пути, что рисует доска, только средствами SVG — чтобы смотреть
+ * Превью узоров земель: те же пути, что рисует доска, только средствами SVG — чтобы смотреть
  * на свою работу глазами, а не догадываться. PNG кладётся в системный temp, проект не мусорим.
  *
  * Запуск: `node tests/support/pattern-preview.mjs` (нужен `sharp` из зависимостей Nuxt).
@@ -26,7 +30,7 @@ const CELLS = [
 ];
 
 /**
- * Растровые плитки стихий в base64: превью показывает то же, что и доска. Плитки лежат в WebP,
+ * Растровые плитки земель в base64: превью показывает то же, что и доска. Плитки лежат в WebP,
  * а просмотрщик SVG внутри sharp читает его не всегда — поэтому переводим во встроенный PNG.
  */
 const TILE_DATA = Object.fromEntries(
@@ -91,10 +95,6 @@ const cellSvg = (terrains, cx, cy) => {
     );
   }
 
-  // номер клетки: тот же ободок цветом заливки, что и на доске
-  parts.push(
-    `<text x="${cx}" y="${cy + 5}" font-family="Arial" font-size="15" text-anchor="middle" fill="#111827" stroke="${terrainColor(terrains[0])}" stroke-width="3" paint-order="stroke">12</text>`,
-  );
   return parts.join('\n');
 };
 

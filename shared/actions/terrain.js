@@ -26,14 +26,14 @@ const resolveNode = (partyState, cellId) => {
 };
 
 /**
- * Добавить клетке временную стихию: она лежит отдельно от `terrain`, а правила читают её через
+ * Добавить клетке временную землю: она лежит отдельно от `terrain`, а правила читают её через
  * `nodeAllTerrains`. Владелец добавки — чьё правило её поставило, его конец хода её и снимает.
  */
 export const addTemporaryTerrain = (partyState, cellId, terrain, ownerId) => {
   if (cellId == null || terrain == null || terrain === '') return partyState;
   const key = String(terrain);
   if (!isTerrainId(key)) {
-    throw new Error(`SET_CELL_TERRAIN: неизвестная стихия "${key}"`);
+    throw new Error(`SET_CELL_TERRAIN: неизвестная земля "${key}"`);
   }
   const node = resolveNode(partyState, cellId);
   if (!node) throw new Error(`SET_CELL_TERRAIN: клетка или боец ${cellId} не найдены`);
@@ -49,7 +49,7 @@ export const addTemporaryTerrain = (partyState, cellId, terrain, ownerId) => {
 };
 
 /**
- * Снять временные стихии по владельцу: `ownerId` — чей ход кончился, без него снимаются все.
+ * Снять временные земли по владельцу: `ownerId` — чей ход кончился, без него снимаются все.
  * Добавку без владельца движок не создаёт, поэтому её снимает любой конец хода.
  */
 export const clearTemporaryTerrains = (partyState, ownerId) => {
@@ -75,7 +75,7 @@ export const clearTemporaryTerrains = (partyState, ownerId) => {
 };
 
 /**
- * SET_CELL_TERRAIN — временная стихия клетки. params: { op?: 'add' | 'clear', cellId?, terrain? }.
+ * SET_CELL_TERRAIN — временная земля клетки. params: { op?: 'add' | 'clear', cellId?, terrain? }.
  * `cellId` — клетка или боец на ней; `clear` без `cellId` снимает добавки ставящего правила.
  */
 export const SET_CELL_TERRAIN = (partyState, action = {}) => {

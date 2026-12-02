@@ -14,6 +14,9 @@ export const stateFields = {
   reveal: ['self', 'team', 'enemy'],
   movement: ['self', 'team', 'enemy'],
   targeting: ['self', 'team', 'enemy'],
+  // отложенное окно выбора (`defer: 'actionEnd'`): только своё и только признаком «ответа ждут» —
+  // чужие до открытия наружу не идут, кандидатов у окна ещё нет (`projectPendingTargeting` в `server/party.js`)
+  pendingTargeting: ['self'],
   lastCombat: ['self', 'team', 'enemy'],
   // итог битвы ещё не закрыт окном: пока он есть, ход остаётся за атакующим (`UI_CLOSE_BATTLE`)
   awaitingBattleClose: ['self', 'team', 'enemy'],

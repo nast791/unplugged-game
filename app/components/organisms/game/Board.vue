@@ -4,7 +4,6 @@
     data-board
     :data-gap="fitPad"
     class="relative h-full min-h-96 w-full overflow-hidden"
-    :class="props.tableBg ? 'bg-table bg-[url(/images/table.webp)] bg-cover bg-center' : 'bg-white'"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
@@ -13,58 +12,9 @@
     <ClientOnly>
       <v-stage v-if="stageReady" ref="stageRef" :config="stageConfig">
         <v-layer ref="boardRef">
-          <v-rect v-if="mapFrame" :config="paperConfig" />
-
           <v-line v-for="(line, index) in edgeLines" :key="`e-${index}`" :config="line" />
 
-          <v-group
-            v-for="node in nodes"
-            :key="`n-${node.id}`"
-            :config="{
-              x: node.x,
-              y: node.y,
-              listening: true,
-              cellName: 'cell',
-              cellId: node.id,
-            }"
-          >
-            <v-circle :config="cellHitConfig()" />
-            <v-circle :config="nodeCircleConfig(node)" />
-
-            <v-wedge
-              v-for="(sector, index) in sectorsOf(node)"
-              :key="`w-${index}`"
-              :config="sectorConfig(sector)"
-            />
-
-            <template v-for="(pattern, index) in patternsOf(node)" :key="`p-${index}`">
-              <v-group :config="{ clipFunc: pattern.clipFunc, listening: false }">
-                <v-rect v-if="pattern.tile" :config="pattern.tile" />
-              </v-group>
-            </template>
-
-            <template v-if="sectorsOf(node).length">
-              <v-line
-                v-for="(divider, index) in dividersOf(node)"
-                :key="`d-${index}`"
-                :config="divider"
-              />
-              <v-circle :config="nodeOutlineConfig(node)" />
-            </template>
-
-            <v-arc
-              v-for="(mark, index) in temporaryMarksOf(node)"
-              :key="`t-${index}`"
-              :config="mark"
-            />
-
-            <v-text v-if="showCellIds" :config="cellLabelConfig(node)" />
-          </v-group>
-
-          <template v-if="mapFrame">
-            <v-rect :config="vignetteConfig" />
-            <v-line :config="frameConfig" />
-          </template>
+          <BoardCell v-for="node in nodes" :key="`n-${node.id}`" :cell="cellConfigsOf(node)" />
         </v-layer>
 
         <v-layer :config="{ listening: false }">
@@ -132,28 +82,15 @@
             </v-group>
             <v-text v-else :config="fighterLabelConfig(token)" />
 
-            <template v-if="hpBadges">
-              <v-path :config="fighterHpHeartConfig(token)" />
-              <v-path :config="fighterHpGlossConfig(token)" />
-              <v-text :config="fighterHpLabelConfig(token)" />
-            </template>
+            <HealthHeart v-if="hpBadges" :heart="fighterHpHeart(token)" />
 
-            <v-group
+            <StatusBadge
               v-for="badge in fighterStatusBadges(token)"
               :key="`s-${badge.id}`"
-              :config="{
-                listening: true,
-                onMouseenter: () => hoverStatus(badge),
-                onMouseleave: clearHoveredStatus,
-              }"
-            >
-              <v-rect :config="badge.rect" />
-              <template v-if="badge.eye">
-                <v-ellipse :config="badge.eye.outline" />
-                <v-circle :config="badge.eye.pupil" />
-              </template>
-              <v-line v-for="(arm, armIndex) in badge.arms" :key="`a-${armIndex}`" :config="arm" />
-            </v-group>
+              :badge="badge"
+              @hover="hoverStatus"
+              @leave="clearHoveredStatus"
+            />
           </v-group>
         </v-layer>
 
@@ -166,6 +103,10 @@
             <v-tag :config="fighterTipTagConfig()" />
             <v-text :config="fighterTipTextConfig(hoveredFighter)" />
           </v-label>
+          <v-label v-else-if="hoveredCell" :config="cellTipAnchorConfig(hoveredCell)">
+            <v-tag :config="fighterTipTagConfig()" />
+            <v-text :config="cellTipTextConfig(hoveredCell)" />
+          </v-label>
         </v-layer>
       </v-stage>
 
@@ -177,18 +118,20 @@
 </template>
 
 <script setup>
+import StatusBadge from '~/components/molecules/game/StatusBadge.vue';
+import BoardCell from '~/components/molecules/game/BoardCell.vue';
+import HealthHeart from '~/components/molecules/game/HealthHeart.vue';
 import { avatarDrawBox, tokenFaceRadius, tokenRadius } from '~/composables/ui/useBoardGeometry.js';
 import { useBoardMap } from '~/composables/ui/useBoardMap.js';
 import { useBoardView } from '~/composables/ui/useBoardView.js';
 import { useFitPad } from '~/composables/ui/useFitPad.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
+import { useSettings } from '~/composables/ui/useSettings.js';
 
 const props = defineProps({
   interactive: { type: Boolean, default: true },
   hpBadges: { type: Boolean, default: false },
-  mapFrame: { type: Boolean, default: false },
   fitUnits: { type: Number, default: 0 },
-  tableBg: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['select-node', 'select-fighter']);
@@ -222,26 +165,17 @@ const {
   nodes,
   bounds,
   radius,
-  showCellIds,
   boardKey,
-  sectorsOf,
-  sectorConfig,
-  temporaryMarksOf,
-  dividersOf,
-  patternsOf,
-  nodeCircleConfig,
-  nodeOutlineConfig,
+  cellConfigsOf,
   isActiveCell,
   isPulsingCell,
   isPulsingFighter,
   isDropCell,
   cellGlowConfig,
-  cellHitConfig,
   cellPulseConfig,
   cellRingConfig,
   pulse,
   pulseActive,
-  cellLabelConfig,
   edgeLines,
   startMarkersOf,
   placedFighters,
@@ -254,18 +188,16 @@ const {
   fighterFaceEdgeConfig,
   fighterShineConfig,
   fighterLabelConfig,
-  fighterHpHeartConfig,
-  fighterHpGlossConfig,
-  fighterHpLabelConfig,
+  fighterHpHeart,
   fighterTipAnchorConfig,
   fighterTipTagConfig,
   fighterTipTextConfig,
+  cellTipAnchorConfig,
+  cellTipTextConfig,
+  cellTipNodeAt,
   fighterStatusBadges,
   statusTipAnchorConfig,
   statusTipTextConfig,
-  frameConfig,
-  paperConfig,
-  vignetteConfig,
   clickTargetOf,
   cellAt,
   dropCellId,
@@ -384,6 +316,32 @@ const clearHoveredStatus = () => {
   hoveredStatus.value = null;
 };
 
+/**
+ * Подсказка клетки — земли под курсором. Наведение читает **стадия**, а не фигуры клеток: клетки лежат
+ * в кэшированном слое, и слушатель на каждой из них — лишний вес. Под видимой фишкой подсказки нет
+ * (`cellTipNodeAt`), там своя подсказка бойца. Сама подсказка — настройка (`useSettings().landHints`),
+ * по умолчанию выключена.
+ */
+const { landHints } = useSettings();
+
+const hoveredCell = ref(null);
+
+const onStageMouseMove = () => {
+  if (!landHints.value) return;
+  // координаты курсора берём у стадии: событие Konva — не DOM-событие, у него нет `clientX`
+  const point = stageRef.value?.getNode?.()?.getPointerPosition?.() ?? null;
+  hoveredCell.value = cellTipNodeAt(point, stageTransform());
+};
+
+const clearHoveredCell = () => {
+  hoveredCell.value = null;
+};
+
+// Выключили в настройках прямо во время партии — висящая подсказка должна исчезнуть сразу.
+watch(landHints, enabled => {
+  if (!enabled) clearHoveredCell();
+});
+
 const fitPadUnits = computed(() => {
   const units = Number(props.fitUnits) || 0;
   const width = Number(size.value.width) || 0;
@@ -397,8 +355,21 @@ const { stageConfig, zoomIn, zoomOut, onDragMove } = useBoardView({
   fitPad: computed(() => (Number(props.fitUnits) > 0 ? fitPadUnits.value : fitPad.value)),
 });
 
-const CACHE_DPR_MAX = 2;
+// Пока поле тянут, подсказка о землях устарела бы: курсор над клеткой, которой там больше нет.
+const onStageDragMove = event => {
+  clearHoveredCell();
+  onDragMove(event);
+};
+
+// Разрешение кэша. Без зума предел 2 (битмап квадратичен по площади: 17 МБ на 2×, 39 на 3×, 69 на 4×),
+// при зуме — до 3, иначе доска растягивает старый битмап и клетки мылятся. Значения **ступенчатые**:
+// непрерывное разрешение заставляло кэш пересобираться по ходу жеста, и зум шёл рывками.
+const CACHE_RATIO_STEPS = [1, 1.5, 2, 2.5, 3];
+const CACHE_ZOOM_FROM = 1.2;
 const CACHE_DPR_MIN = 0.5;
+// Пересборка кэша во время жеста — это остановка кадра на 10–25 мс плюс аллокация десятков мегабайт
+// (сцена и hit-холст), поэтому ждём, пока зум устоится, и делаем это в простое браузера.
+const CACHE_ZOOM_SETTLE = 800;
 const cachedRatio = ref(0);
 
 const boardNode = () => boardRef.value?.getNode?.() ?? null;
@@ -406,24 +377,46 @@ const boardNode = () => boardRef.value?.getNode?.() ?? null;
 const cachePixelRatio = () => {
   const scale = Number(stageConfig.value?.scaleX) || 1;
   const dpr = Number(globalThis.devicePixelRatio) || 1;
-  return Math.min(CACHE_DPR_MAX, Math.max(CACHE_DPR_MIN, dpr * scale));
+  const wanted = Math.max(CACHE_DPR_MIN, dpr * scale);
+  const cap = scale > CACHE_ZOOM_FROM ? CACHE_RATIO_STEPS.at(-1) : 2;
+
+  // ближайшая ступень сверху, но не выше предела: разрешений конечное число, и кэш не дёргается
+  return CACHE_RATIO_STEPS.find(step => step >= Math.min(wanted, cap)) ?? cap;
 };
 
 const syncBoardCache = () => {
   const layer = boardNode();
   if (typeof layer?.cache !== 'function') return;
   const ratio = cachePixelRatio();
-  if (cachedRatio.value && ratio <= cachedRatio.value * 1.2) return;
+  // пересобираем, только если разрешение заметно выросло (стало мыльно) или заметно упало
+  // (битмап держит лишнюю память); мелкие шаги зума не трогают кэш
+  const stale =
+    !cachedRatio.value || ratio > cachedRatio.value * 1.2 || ratio < cachedRatio.value * 0.7;
+  if (!stale) return;
   layer.cache({ pixelRatio: ratio });
   cachedRatio.value = ratio;
   layer.batchDraw();
 };
 
 let cacheTimer = null;
+let zoomCacheTimer = null;
 
+/** Пересборка по изменению карты: быстрая, зум тут ни при чём. */
 const scheduleBoardCache = () => {
   clearTimeout(cacheTimer);
   cacheTimer = setTimeout(syncBoardCache, 160);
+};
+
+/** Пересборка по зуму: ждём, пока жест закончится, и уходим в простой — иначе зум идёт рывками. */
+const scheduleZoomCache = () => {
+  clearTimeout(zoomCacheTimer);
+  zoomCacheTimer = setTimeout(() => {
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      globalThis.requestIdleCallback(() => syncBoardCache(), { timeout: 400 });
+      return;
+    }
+    syncBoardCache();
+  }, CACHE_ZOOM_SETTLE);
 };
 
 const dropBoardCache = () => {
@@ -432,8 +425,8 @@ const dropBoardCache = () => {
   scheduleBoardCache();
 };
 
-watch([boardKey, () => props.mapFrame], dropBoardCache, { flush: 'post' });
-watch(() => Number(stageConfig.value?.scaleX) || 1, scheduleBoardCache);
+watch(boardKey, dropBoardCache, { flush: 'post' });
+watch(() => Number(stageConfig.value?.scaleX) || 1, scheduleZoomCache);
 
 const containerPoint = event => {
   const rect = wrapRef.value?.getBoundingClientRect?.();
@@ -454,6 +447,7 @@ const stageTransform = () => {
 const cellAtEvent = event => cellAt(containerPoint(event), stageTransform());
 
 const onWheel = event => {
+  clearHoveredCell();
   const point = containerPoint(event);
   if (!point) return;
   if (Number(event.deltaY) < 0) zoomIn(point);
@@ -491,6 +485,8 @@ const dropTargetOf = event => {
 const onDragOver = event => {
   event.preventDefault();
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  // при перетаскивании карты `mousemove` не приходит — иначе подсказка о землях застыла бы на экране
+  clearHoveredCell();
   if (!props.interactive) return;
   const next = dropTargetOf(event);
   if (String(dropCellId.value ?? '') !== String(next ?? '')) setDropCell(next);
@@ -498,6 +494,7 @@ const onDragOver = event => {
 
 const onDragLeave = () => {
   setDropCell(null);
+  clearHoveredCell();
 };
 
 const clearDropCell = () => {
@@ -544,6 +541,7 @@ const applyPulse = () => {
 
 const onDrop = event => {
   event.preventDefault();
+  clearHoveredCell();
   const id = dropCellId.value ?? (props.interactive ? dropTargetOf(event) : null);
   setDropCell(null);
   if (id == null) return;
@@ -555,9 +553,15 @@ watch(
   stageRef,
   (stage, previous) => {
     previous?.getNode?.()?.off('click tap', onStageClick);
-    previous?.getNode?.()?.off('dragmove', onDragMove);
+    previous?.getNode?.()?.off('dragmove', onStageDragMove);
+    previous?.getNode?.()?.off('mousemove', onStageMouseMove);
+    previous?.getNode?.()?.off('mouseleave', clearHoveredCell);
     stage?.getNode?.()?.on('click tap', onStageClick);
-    stage?.getNode?.()?.on('dragmove', onDragMove);
+    stage?.getNode?.()?.on('dragmove', onStageDragMove);
+    stage?.getNode?.()?.on('mousemove', onStageMouseMove);
+    // `mouseleave` у стадии — уход курсора с доски целиком; `mouseout` здесь не годится: он приходит
+    // и при переходе между фигурами и гасил бы подсказку на каждом движении
+    stage?.getNode?.()?.on('mouseleave', clearHoveredCell);
     if (stage) scheduleBoardCache();
   },
   { flush: 'post' },
@@ -589,7 +593,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stageRef.value?.getNode?.()?.off('click tap', onStageClick);
-  stageRef.value?.getNode?.()?.off('dragmove', onDragMove);
+  stageRef.value?.getNode?.()?.off('dragmove', onStageDragMove);
+  stageRef.value?.getNode?.()?.off('mousemove', onStageMouseMove);
+  stageRef.value?.getNode?.()?.off('mouseleave', clearHoveredCell);
   document.removeEventListener('dragend', clearDropCell);
   clearTimeout(cacheTimer);
   resizeObserver?.disconnect();

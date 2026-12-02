@@ -77,6 +77,18 @@ describe('счётчики партии (сдача)', () => {
     expect(player(state, '1').outSeq).toBe(1);
     expect(player(state, '1').resigned).toBe(true);
   });
+
+  it('сдавшийся до расстановки: герой остаётся в сводке по heroId, а не прочерком', () => {
+    const state = createState({ phase: PHASES.turn });
+    player(state, '1').heroId = 'beta';
+    SET_RESIGNED(state, { playerId: '1', reason: 'menu' });
+
+    const loser = matchResults(state).players.find(entry => entry.playerId === '1');
+    expect(loser.resigned).toBe(true);
+    // фигур на поле нет, но паспорт героя остался: имя и арт клиент достаёт из пака по heroId
+    expect(loser.heroId).toBe('beta');
+    expect(loser.hp).toBe(0);
+  });
 });
 
 describe('правило победителя, когда живых не осталось', () => {

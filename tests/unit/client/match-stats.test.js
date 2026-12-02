@@ -27,7 +27,8 @@ vi.mock('~/composables/ui/useUI.js', async importOriginal => {
 });
 
 vi.mock('~/composables/api/heroes.js', async () => {
-  const nameOf = id => ({ anubis: 'Анубис', dorothy: 'Дороти' })[String(id)] ?? null;
+  const nameOf = id =>
+    ({ anubis: 'Анубис', dorothy: 'Дороти', eva: 'Ева (Евлентий)' })[String(id)] ?? null;
   return {
     useHeroArt: () => ({ nameOf, imageOf: () => null, artOf: () => null }),
   };
@@ -213,5 +214,30 @@ describe('сводка партии: вкладки', () => {
     });
 
     expect(wrapper.text()).toContain('Выбыл: время вышло');
+  });
+
+  it('сдавшееся место с известным только heroId подписано именем героя, а не прочерком', () => {
+    const resigned = {
+      ...RESULTS.players[1],
+      playerId: 'eva',
+      heroId: 'eva',
+      heroName: null,
+      portrait: null,
+      alive: false,
+      hp: 0,
+      resigned: true,
+      resignReason: 'menu',
+      outSeq: 3,
+      diedRound: null,
+      diedBy: null,
+    };
+    const wrapper = mount(MatchStats, {
+      props: {
+        results: { ...RESULTS, players: [RESULTS.players[0], resigned] },
+        ids: ['total', 'anubis', 'eva'],
+      },
+    });
+
+    expect(tabLabels(wrapper)).toEqual(['Общее', 'Анубис', 'Ева (Евлентий)']);
   });
 });

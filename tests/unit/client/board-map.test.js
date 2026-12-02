@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { existsSync } from 'node:fs';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue';
@@ -15,7 +16,7 @@ globalThis.ref = ref;
 globalThis.onMounted = onMounted;
 
 const { useBoardMap } = await import('~/composables/ui/useBoardMap.js');
-const { PLACEMENT, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
+const { PLACEMENT, STROKE, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
   await import('~/composables/ui/useBoardGeometry.js');
 const { HERO_INFO_TONE } = await import('~/constants/colors.js');
 const { terrainColor } = await import('#shared/constants/terrain.js');
@@ -101,6 +102,57 @@ describe('useBoardMap: подсказка бойца', () => {
   });
 });
 
+describe('useBoardMap: подсказка о землях клетки', () => {
+  const transform = { x: 0, y: 0, scaleX: 1, scaleY: 1 };
+
+  it('клетка называет свою землю, а подсказка встаёт над ней', () => {
+    const { board } = mountMap();
+    const [cell] = value(board.nodes);
+    const tip = board.cellTipTextConfig(cell);
+    const anchor = board.cellTipAnchorConfig(cell);
+
+    expect(tip.text).toBe('Лёд');
+    expect(tip.listening).toBe(false);
+    expect(anchor.x).toBe(cell.x);
+    // остриё почти касается кружка: подсказка стоит над клеткой, а не висит в отдалении
+    expect(cell.y - anchor.y).toBeCloseTo(value(board.radius) + 4, 6);
+    expect(board.fighterTipTagConfig().pointerDirection).toBe('down');
+  });
+
+  it('цветная клетка перечисляет все свои земли', () => {
+    const { board } = mountMap();
+    const [, cell] = value(board.nodes);
+
+    expect(board.cellTipTextConfig(cell).text).toBe('Пустыня · Вода');
+  });
+
+  it('временная земля подписана: она уйдёт в конце хода', () => {
+    const extraMap = {
+      id: 'extra',
+      settings: { nodeSize: 72 },
+      nodes: [{ id: 1, x: 100, y: 100, terrain: 'ice', extraTerrain: ['lava'], neighbors: [] }],
+    };
+    const { board } = mountMap({ map: extraMap });
+    const [cell] = value(board.nodes);
+
+    expect(board.cellTipTextConfig(cell).text).toBe('Лёд · Лава (до конца хода)');
+  });
+
+  it('под видимой фишкой подсказки нет: там своя подсказка бойца', () => {
+    const { board } = mountMap();
+
+    expect(board.cellTipNodeAt({ x: 100, y: 100 }, transform)).toBeNull();
+    expect(board.cellTipNodeAt({ x: 200, y: 100 }, transform)).toMatchObject({ id: 2 });
+  });
+
+  it('пустая точка поля подсказки не даёт', () => {
+    const { board } = mountMap();
+
+    expect(board.cellTipNodeAt({ x: 900, y: 900 }, transform)).toBeNull();
+    expect(board.cellTipNodeAt(null, transform)).toBeNull();
+  });
+});
+
 describe('useBoardMap: статусы бойца', () => {
   const tokenWith = fighter => ({ x: 120, y: 340, fighter });
 
@@ -113,26 +165,30 @@ describe('useBoardMap: статусы бойца', () => {
     ).toEqual([]);
   });
 
-  it('«Заморозка» — плашка слева-снизу от фишки, кликам доступна', () => {
+  it('«Заморозка» — картинка-плашка выше сердца, справа от фишки, без нарисованных слоёв', () => {
     const { board } = mountMap();
-    const [badge] = board.fighterStatusBadges(
-      tokenWith({ id: 'amat', name: 'Амат', frozen: true }),
-    );
+    const token = tokenWith({ id: 'amat', name: 'Амат', frozen: true });
+    const [badge] = board.fighterStatusBadges(token);
 
     expect(badge.id).toBe('frozen');
     expect(badge.title).toBe('Заморозка');
-    // слева от центра и ниже центра: сердце торчит справа-снизу, место зеркально ему
-    expect(badge.rect.x).toBeLessThan(0);
-    expect(badge.rect.y).toBeGreaterThan(0);
-    // плашка ловит наведение — подсказку показывает именно она
-    expect(badge.rect.listening).toBe(true);
-    // снежинка — три луча, они не мешают кликам
-    expect(badge.arms).toHaveLength(3);
-    expect(badge.arms.every(arm => arm.listening === false)).toBe(true);
-    expect(badge.anchor.size).toBeGreaterThan(0);
+    // сердце торчит справа-снизу (45°): плашка встаёт на правую дугу выше него, значит y < 0 < x
+    expect(badge.anchor.x - token.x).toBeGreaterThan(0);
+    expect(badge.anchor.y - token.y).toBeLessThan(0);
+    // плашка не залезает на портрет: её внешний край не ближе радиуса лица
+    const face = tokenFaceRadius(nodeRadius(72));
+    const distance = Math.hypot(badge.anchor.x - token.x, badge.anchor.y - token.y);
+    expect(distance - badge.anchor.outer).toBeGreaterThanOrEqual(face);
+    expect(badge.anchor.size).toBeLessThan(face * 0.8);
+    // своего векторного вида у статуса больше нет: только картинка (в тестах файл не грузится, поэтому null)
+    expect(badge.bezel).toBeUndefined();
+    expect(badge.rect).toBeUndefined();
+    expect(badge.arms).toBeUndefined();
+    expect(badge.eye).toBeUndefined();
+    expect(badge.image).toBeNull();
   });
 
-  it('«Ослепление» — зачёркнутый глаз, а подсказка плашки встаёт у фишки, а не в углу поля', () => {
+  it('«Ослепление» — тоже картинка, а подсказка плашки встаёт у фишки, а не в углу поля', () => {
     const { board } = mountMap();
     const token = tokenWith({
       id: 'anubis',
@@ -142,10 +198,8 @@ describe('useBoardMap: статусы бойца', () => {
     const [badge] = board.fighterStatusBadges(token);
 
     expect(badge.id).toBe('blinded');
-    // глаз — овал и зрачок, а косая черта приходит одной линией
-    expect(badge.eye.outline.radiusX).toBeGreaterThan(0);
-    expect(badge.eye.pupil.radius).toBeGreaterThan(0);
-    expect(badge.arms).toHaveLength(1);
+    expect(badge.rect).toBeUndefined();
+    expect(badge.eye).toBeUndefined();
 
     // плашка рисуется от центра фишки, а подсказка живёт в слое полотна — якорь обязан быть
     // абсолютным: иначе подсказка уезжала в левый верхний угол (замечание владельца: «нет подсказки»)
@@ -166,9 +220,10 @@ describe('useBoardMap: статусы бойца', () => {
       'Заморозка\nНе может перемещаться и телепортироваться. до конца текущего хода',
     );
     expect(tip.listening).toBe(false);
-    // подсказка встаёт выше плашки и левее её центра, чтобы не лезть на сердце
+    // подсказка встаёт **над плашкой по её центру**: остриё смотрит в плашку, а не висит сбоку
+    expect(anchor.x).toBe(badge.anchor.x);
     expect(anchor.y).toBeLessThan(badge.anchor.y);
-    expect(anchor.x).toBeLessThan(badge.anchor.x);
+    expect(anchor.y).toBeLessThan(badge.anchor.y - badge.anchor.size / 2);
   });
 });
 
@@ -178,7 +233,6 @@ describe('useBoardMap: что рисуется', () => {
 
     expect(value(board.nodes)).toHaveLength(2);
     expect(value(board.radius)).toBeCloseTo(nodeRadius(72));
-    expect(value(board.showCellIds)).toBe(false);
   });
 
   it('у пары соседей одна линия, и она не ловит клики', () => {
@@ -190,7 +244,7 @@ describe('useBoardMap: что рисуется', () => {
     expect(lines[0].points.length).toBeGreaterThan(2);
   });
 
-  it('цветная клетка получает сектор на каждую стихию, одноцветная — ни одного', () => {
+  it('цветная клетка получает сектор на каждую землю, одноцветная — ни одного', () => {
     const { board } = mountMap();
     const [first, second] = value(board.nodes);
 
@@ -200,13 +254,57 @@ describe('useBoardMap: что рисуется', () => {
   });
 
   /**
-   * Поле под клетками — глухая бумага, а не рисунок-подложка (правило владельца): снимок фона читался
-   * сквозь поле и мешал стихиям, поэтому у бумаги нет альфы, а самого фона в геометрии больше нет.
+   * Клетка отдаётся одной пачкой слоёв для молекулы `BoardCell`: доска не решает, что поверх чего,
+   * поэтому порядок и наличие необязательных слоёв заданы здесь.
    */
-  it('поле закрывает стол непрозрачной бумагой, без рисунка на фоне', async () => {
+  it('клетка отдаётся одной пачкой слоёв: без секторов нет разделителей и обводки', () => {
+    const { board } = mountMap();
+    const [first, second] = value(board.nodes);
+
+    const single = board.cellConfigsOf(first);
+    expect(single).toMatchObject({ id: 1, x: 100, y: 100 });
+    expect(single.circle.radius).toBeGreaterThan(0);
+    expect(single.rim.angle).toBe(180);
+    expect(single.sectors).toEqual([]);
+    expect(single.dividers).toEqual([]);
+    expect(single.outline).toBeNull();
+    // внутри клетки подписей нет вовсе: клетку называют земля, текстура и подсветка
+    expect(single.label).toBeUndefined();
+
+    const multi = board.cellConfigsOf(second);
+    expect(multi.sectors).toHaveLength(2);
+    expect(multi.sectors[0].radius).toBeGreaterThan(0);
+    expect(multi.dividers.length).toBeGreaterThan(0);
+    expect(multi.outline).not.toBeNull();
+  });
+
+  /**
+   * Объём клетки (правка владельца): на тёмном столе тень почти не видна, поэтому диск поднимает
+   * светлая дуга по верхней кромке — верхняя половина, узкая полоса, клики не ловит.
+   */
+  it('клетка получает светлый блик по верхней кромке, и он не ловит клики', () => {
+    const { board } = mountMap();
+    const rim = board.nodeRimConfig();
+
+    expect(rim.angle).toBe(180);
+    expect(rim.rotation).toBe(180);
+    expect(rim.innerRadius).toBeLessThan(rim.outerRadius);
+    expect(rim.outerRadius).toBeLessThanOrEqual(value(board.radius));
+    expect(rim.listening).toBe(false);
+    expect(rim.fill).toMatch(/rgba\(255, 255, 255/);
+  });
+
+  /**
+   * Под полем ничего не рисуется (правка владельца): канва прозрачна и лежит на едином фоне экрана,
+   * поэтому ни бумаги, ни рамки, ни виньетки в геометрии больше нет — иначе вокруг карты появлялась
+   * своя подложка, отдельная от фона экрана.
+   */
+  it('не рисует под полем ни бумаги, ни рамки — канва прозрачна', async () => {
     const { board } = mountMap();
 
-    expect(value(board.paperConfig).fill).toBe('#efece6');
+    expect('paperConfig' in board).toBe(false);
+    expect('frameConfig' in board).toBe(false);
+    expect('vignetteConfig' in board).toBe(false);
     expect('FIELD_BACKDROP' in (await import('~/composables/ui/useBoardGeometry.js'))).toBe(false);
   });
 
@@ -228,7 +326,7 @@ describe('useBoardMap: что рисуется', () => {
     const cell = value(board.nodes)[1];
 
     expect(board.nodeCircleConfig(cell).stroke).not.toBe('#0284c7');
-    expect(board.nodeCircleConfig(cell).stroke).toBe('#1E293B');
+    expect(board.nodeCircleConfig(cell).stroke).toBe(STROKE.edgeColor);
     expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
     expect(board.cellGlowConfig(cell).shadowBlur).toBeGreaterThan(0);
 
@@ -446,7 +544,7 @@ describe('useBoardMap: окно умения', () => {
     // кольцо остаётся внешним: граница клетки родная, обводка живёт снаружи
     expect(ring.radius).toBe(nodeRadius(map.settings.nodeSize) + PLACEMENT.stroke);
     expect(board.cellPulseConfig(cell).stroke).toBe(HERO_INFO_TONE);
-    expect(board.nodeCircleConfig(cell).stroke).toBe('#1E293B');
+    expect(board.nodeCircleConfig(cell).stroke).toBe(STROKE.edgeColor);
   });
 
   it('без умения клетки остаются голубыми: запасной тон — только для способности героя', () => {
@@ -722,7 +820,7 @@ describe('useBoardMap: реактивность', () => {
   });
 });
 
-describe('useBoardMap: временная стихия клетки', () => {
+describe('useBoardMap: временная земля клетки', () => {
   const extraMap = {
     id: 'extra',
     settings: { nodeSize: 72 },
@@ -738,12 +836,12 @@ describe('useBoardMap: временная стихия клетки', () => {
     ],
   };
 
-  it('добавка рисуется отдельным сектором с золотой каймой, а стихия клетки не меняется', () => {
+  it('добавка рисуется отдельным сектором с золотой каймой, а земля клетки не меняется', () => {
     const { board } = mountMap({ map: extraMap });
     const [cell] = value(board.nodes);
     const sectors = board.sectorsOf(cell);
 
-    // цвет кружка по-прежнему цвет основной стихии, а не лавы
+    // цвет кружка по-прежнему цвет основной земли, а не лавы
     expect(board.nodeCircleConfig(cell).fill).toBe(terrainColor('ice'));
     expect(sectors).toHaveLength(2);
     expect(sectors[0].temporary).toBe(false);
@@ -754,7 +852,7 @@ describe('useBoardMap: временная стихия клетки', () => {
     });
   });
 
-  it('у добавки есть пунктирный обод: видно, что стихия исчезнет в конце хода', () => {
+  it('у добавки есть пунктирный обод: видно, что земля исчезнет в конце хода', () => {
     const { board } = mountMap({ map: extraMap });
     const [cell] = value(board.nodes);
     const marks = board.temporaryMarksOf(cell);
@@ -764,7 +862,7 @@ describe('useBoardMap: временная стихия клетки', () => {
     expect(marks[0].stroke).toBe('#F7C846');
   });
 
-  it('текстура добавки тоже ложится: у клетки две плитки стихий', () => {
+  it('текстура добавки тоже ложится: у клетки две плитки земель', () => {
     const { board } = mountMap({ map: extraMap });
     const [cell] = value(board.nodes);
     const patterns = board.patternsOf(cell);
@@ -871,50 +969,33 @@ describe('useBoardMap: объёмная фишка в цвете героя', ()
   });
 });
 
-describe('useBoardMap: здоровье бойца — сердце, а не карта', () => {
+describe('useBoardMap: здоровье бойца — сердце-картинка', () => {
   const tokenOf = (board, id) =>
     value(board.placedFighters).find(token => String(token.fighter.id) === id);
 
-  it('сердце объёмное, без рамки и без карты: градиент, блик и цифры внутри', async () => {
-    const { HEART } = await import('~/constants/heart.js');
+  it('сердце — картинка с тенью и числом поверх, вправо-вниз от фишки', async () => {
+    const { HEART_ART, HEART_PLACE } = await import('~/constants/heart.js');
     const { board } = mountMap();
     const token = tokenOf(board, 'anubis');
-    const heart = board.fighterHpHeartConfig(token);
-    const gloss = board.fighterHpGlossConfig(token);
-    const label = board.fighterHpLabelConfig(token);
+    const heart = board.fighterHpHeart(token);
     const body = board.fighterBodyConfig(token);
-    const size = heart.scaleX * HEART.width;
 
-    expect(heart.data).toBe(HEART.path);
-    expect(heart.fillPriority).toBe('linear-gradient');
-    expect(heart.fillLinearGradientColorStops).toEqual([
-      0,
-      '#ff8d7c',
-      0.42,
-      '#e2322b',
-      1,
-      '#8d0f14',
-    ]);
-    expect(heart.stroke).toBeUndefined();
-    expect(heart.cornerRadius).toBeUndefined();
-    expect(heart.listening).toBe(false);
-    expect(heart.offsetX).toBe(HEART.centerX);
-    expect(heart.offsetY).toBe(HEART.centerY);
+    // файл на диске есть, а в тестах картинки не грузятся: рисуется только число
+    expect(existsSync(`public${HEART_ART}`)).toBe(true);
+    expect(heart.image).toBeNull();
 
-    expect(gloss.fillPriority).toBe('radial-gradient');
-    expect(gloss.fillRadialGradientColorStops[1]).toMatch(/^rgba\(255, 255, 255/);
-    expect(gloss.fillRadialGradientEndRadius).toBe(HEART.glossRadius);
+    // место: вправо-вниз под 45°, по размеру меньше самой фишки
+    expect(heart.anchor.x).toBeCloseTo(body.radius * HEART_PLACE.reach, 6);
+    expect(heart.anchor.y).toBeCloseTo(heart.anchor.x, 6);
+    expect(heart.anchor.size).toBeLessThan(body.radius * 1.2);
+    expect(heart.anchor.size).toBeGreaterThanOrEqual(13);
 
-    // сердце торчит из-под фишки вправо-вниз, по размеру меньше самой фишки
-    expect(heart.x).toBeGreaterThan(body.radius * 0.6);
-    expect(heart.y).toBeCloseTo(heart.x, 6);
-    expect(size).toBeLessThan(body.radius * 1.2);
-
-    // цифры стоят по центру сердца
-    expect(label.text).toBe(String(Number(token.fighter.currentHp ?? 0)));
-    expect(label.fill).toBe('#ffffff');
-    expect(label.fontStyle).toBe('bold');
-    expect(label.x + label.width / 2).toBeCloseTo(heart.x, 6);
+    // число стоит по центру сердца, чуть выше геометрической середины
+    expect(heart.label.text).toBe(String(Number(token.fighter.currentHp ?? 0)));
+    expect(heart.label.fill).toBe('#ffffff');
+    expect(heart.label.fontStyle).toBe('bold');
+    expect(heart.label.x + heart.label.width / 2).toBeCloseTo(heart.anchor.x, 6);
+    expect(heart.label.listening).toBe(false);
   });
 });
 
@@ -945,7 +1026,7 @@ describe('useBoardMap: ключ кэша статики доски', () => {
     expect(value(board.boardKey)).toBe(before);
   });
 
-  it('сбрасывается сменой стихии клетки: временный сектор — уже другая картинка', async () => {
+  it('сбрасывается сменой земли клетки: временный сектор — уже другая картинка', async () => {
     const [before, after] = await shift(async ({ wrapper, map }) => {
       const next = { ...map, nodes: map.nodes.map(node => ({ ...node })) };
       next.nodes[1].terrain = ['desert', 'water'];

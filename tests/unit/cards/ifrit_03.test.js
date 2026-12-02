@@ -34,7 +34,7 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-/** Линия 1—2—3: Ифрит на 2 (стихия `terrain`), Бета на 3 (40 hp — на три удара). */
+/** Линия 1—2—3: Ифрит на 2 (земля `terrain`), Бета на 3 (40 hp — на три удара). */
 const lineMap = terrain => ({
   id: 'line',
   nodes: [

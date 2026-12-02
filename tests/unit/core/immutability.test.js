@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runAction } from '#shared/publicApi.js';
 import { forkState } from '#shared/helpers/fork.js';
+import { releaseStatuses } from '#shared/constants/statuses.js';
 import { actionsFor, actorOf, createDuel } from '../../../bot/play/duel.js';
 
 /**
@@ -109,4 +110,23 @@ describe('неизменяемость: ход не трогает состоя�
       }
     }
   }, 300000);
+
+  /**
+   * `statuses` — отдельная ветка: `forkState` копирует её у бойцов, потому что движок правит её
+   * **на месте** (`delete fighter.statuses[id]`). Без копии снятие статуса на форке опустошало
+   * входное состояние, и «Ослепление» пропадало раньше срока (оставалось `statuses: {}`).
+   */
+  it('снятие статуса на форке не трогает статусы входного состояния', () => {
+    const entry = { until: 'sourceTurnEnd', by: 'eva', atTurn: 3 };
+    const state = {
+      players: [{ id: '1', fighters: [{ id: 'f1', statuses: { blinded: { ...entry } } }] }],
+    };
+    const forked = forkState(state);
+
+    releaseStatuses(forked.players[0].fighters[0], { playerId: 'eva', turnIndex: 7 });
+
+    // на форке статус снят вместе с пустым объектом, во входном — цел
+    expect(forked.players[0].fighters[0].statuses).toBeUndefined();
+    expect(state.players[0].fighters[0].statuses).toEqual({ blinded: entry });
+  });
 });

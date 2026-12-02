@@ -160,8 +160,10 @@ export default defineNuxtConfig({
        */
       icons: [
         'arcticons:mistplay',
+        'material-symbols:ac-unit',
         'material-symbols:arrow-left',
         'material-symbols:arrow-right',
+        'game-icons:frozen-orb',
         'game-icons:magic-palm',
         'lucide:ban',
         'lucide:bird',
@@ -180,6 +182,7 @@ export default defineNuxtConfig({
         'lucide:footprints',
         'lucide:ghost',
         'lucide:hand',
+        'lucide:heart',
         'lucide:hourglass',
         'lucide:layers',
         'lucide:lightbulb',

@@ -135,7 +135,7 @@ describe('карта ifrit_11 «Три обещания»', () => {
     expect(played.targeting.candidates.map(entry => entry.title)).toEqual([
       'Восстановите Ифриту 2 здоровья.',
       'Возьмите 2 карты.',
-      'Сдвиньте Ифрита на расстояние до 2 клеток. Каждая клетка, по которой он прошёл, до конца вашего хода получает дополнительную стихию лавы, если на ней меньше 3 стихий.',
+      'Сдвиньте Ифрита на расстояние до 2 клеток. Каждая клетка, по которой он прошёл, до конца вашего хода получает дополнительную землю лавы, если на ней меньше 3 земель.',
     ]);
     // у обязательного окна общей кнопки отказа нет: ui её не показывает
     expect(runUi(played, '0').controls.ok).toMatchObject({ visible: false, enabled: false });
@@ -244,7 +244,7 @@ describe('карта ifrit_11 «Три обещания»', () => {
     expect(nodeOf(stepped, 2).extraTerrain).toBeUndefined();
   });
 
-  it('каждая клетка под шагом получает временную лаву, стихия клетки остаётся', () => {
+  it('каждая клетка под шагом получает временную лаву, земля клетки остаётся', () => {
     const stepped = runAction(pick(play(buildState()), 'step'), {
       type: 'PICK',
       kind: 'cell',
@@ -260,7 +260,7 @@ describe('карта ifrit_11 «Три обещания»', () => {
       playerId: '0',
     });
 
-    // добавка лежит отдельно от `terrain`: цвет и основная стихия клетки не меняются
+    // добавка лежит отдельно от `terrain`: цвет и основная земля клетки не меняются
     expect(nodeOf(twice, 3)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
     expect(nodeOf(twice, 4)).toMatchObject({ terrain: 'ice', extraTerrain: ['lava'] });
     // клетка, с которой Ифрит начал, не получает ничего: на неё он не ступал
@@ -284,7 +284,7 @@ describe('карта ifrit_11 «Три обещания»', () => {
     expect(nodeOf(stepped, 3).extraTerrain).toBeUndefined();
   });
 
-  it('три стихии — предел: четвёртая на клетку не добавляется', () => {
+  it('три земли — предел: четвёртая на клетку не добавляется', () => {
     const fullLine = {
       ...lineMap,
       nodes: lineMap.nodes.map(node =>

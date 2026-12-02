@@ -18,9 +18,20 @@ describe('useHero', () => {
 
     expect(view.name.value).toBe('Снежная королева');
     expect(view.portrait.value).toBe('/snow.webp');
+    expect(view.heroPortrait.value).toBe('/snow.webp');
     expect(view.hexPortrait.value).toBe('/snow.webp');
     expect(view.initials.value).toBe('СК');
     expect(view.locked.value).toBe(false);
+  });
+
+  it('большой арт героя перекрывает обычный портрет', () => {
+    const view = useHero(() => ({
+      name: 'Ева (Евлентий)',
+      portrait: '/eva.webp',
+      heroPortrait: '/hero.webp',
+    }));
+
+    expect(view.heroPortrait.value).toBe('/hero.webp');
   });
 
   it('отдельный кадр гекса перекрывает обычный портрет', () => {

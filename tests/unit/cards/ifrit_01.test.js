@@ -5,7 +5,7 @@ import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 const card = ifritCards.find(entry => entry.id === 'ifrit_01');
 
-/** Линия 1—2—3—4—5: весь лёд, чтобы стихия в бою не участвовала. */
+/** Линия 1—2—3—4—5: весь лёд, чтобы земля в бою не участвовала. */
 const lineMap = {
   id: 'line',
   nodes: [
@@ -101,7 +101,7 @@ describe('карта ifrit_01 «Чистое пламя»', () => {
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(7);
   });
 
-  it('свойств нет — стихия и духи на число не влияют', () => {
+  it('свойств нет — земля и духи на число не влияют', () => {
     // на лаве тех же правил нет: разница была бы видна у «Жара из-под земли»
     const state = buildState({ heroCell: 2 });
     state.map.nodes[1].terrain = 'lava';

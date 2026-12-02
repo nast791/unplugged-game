@@ -120,7 +120,7 @@ describe('расстановка: тело на подходе, а не в пу�
     const state = placeState();
     const weights = { place: 1 };
 
-    // 7 — два шага от героя (ещё не «далеко»), 8 — три (но у 8 нет моей стихии и она чужая)
+    // 7 — два шага от героя (ещё не «далеко»), 8 — три (но у 8 нет моей земли и она чужая)
     expect(placementWeight(state, '0', ash(state), 7, weights)).toBe(1);
     expect(placementGuardValue(state, '0', 7)).toBe(0);
   });

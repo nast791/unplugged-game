@@ -1,5 +1,9 @@
 <template>
-  <div class="rounded-8 relative h-295 w-200 shrink-0 bg-white p-4" :data-card-mode="props.mode">
+  <div
+    class="rounded-8 relative h-295 w-200 shrink-0 bg-white p-4"
+    :class="!props.disabled && 'shadow-[0_0_calc(var(--spacing)*10)_0_rgba(255,255,255,0.42)]'"
+    :data-card-mode="props.mode"
+  >
     <div class="rounded-6 bg-app flex h-full w-full flex-col overflow-hidden">
       <div
         class="relative w-full shrink-0 transition-[height] ease-out"
@@ -167,7 +171,7 @@
 
     <div
       v-if="props.disabled && props.mode !== 'detail'"
-      class="rounded-8 bg-app/45 pointer-events-none absolute inset-0 z-20"
+      class="rounded-8 bg-app/30 pointer-events-none absolute inset-0 z-20"
       aria-hidden="true"
     />
   </div>

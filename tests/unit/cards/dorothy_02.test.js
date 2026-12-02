@@ -19,7 +19,7 @@ const lineMap = {
   ],
 };
 
-/** Клетка 3 сразу в двух стихиях: +1 должно прийти один раз, а не дважды. */
+/** Клетка 3 сразу в двух землях: +1 должно прийти один раз, а не дважды. */
 const dualMap = {
   id: 'dual',
   nodes: [
@@ -96,11 +96,11 @@ describe('карта dorothy_02 «Ведро воды»', () => {
     expect(isMoment(card.rules[0].moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({ type: 'attack', value: 4, bonus: 1, fighter: 'any' });
-    // две стихии описаны ветками «или», а не двумя правилами
+    // две земли описаны ветками «или», а не двумя правилами
     expect(card.rules[0].any).toHaveLength(2);
   });
 
-  it('цель на обычной стихии — бонуса нет, атака 4', () => {
+  it('цель на обычной земли — бонуса нет, атака 4', () => {
     const after = battle(buildState({ heroCell: 1, foeCell: 2 }));
 
     expect(after.lastCombat.attackValue).toBe(4);
@@ -128,7 +128,7 @@ describe('карта dorothy_02 «Ведро воды»', () => {
       ok: true,
       value: '1',
     });
-    // по этой цели стихия клетки уже читается: $foe для условия карты есть
+    // по этой цели земля клетки уже читается: $foe для условия карты есть
     expect(
       runFact(opened, 'FIGHTERS', { fighterIds: ['beta'], terrain: 'lava' }, { playerId: '0' }).ok,
     ).toBe(true);

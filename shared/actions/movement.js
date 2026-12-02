@@ -178,7 +178,7 @@ const canExtendMovement = (partyState, playerId) => bonusCardIds(partyState, pla
  * `throughEnemies` (разрешить проход сквозь врагов — «Возрождение стаи»), `damageOnPass`
  * (урон бойцам противника на клетках маршрута — «Метель из осколков») и `healOnPass`
  * (идущий забирает столько же здоровья себе — «Пепельный ветер» Ифрита: «крадёт здоровье»),
- * `terrainOnStep` (клетка, на которую шагнули, получает временную стихию — «Три обещания» Ифрита).
+ * `terrainOnStep` (клетка, на которую шагнули, получает временную землю — «Три обещания» Ифрита).
  * Внутри боя такое перемещение ещё и ставит бой на паузу — эффект ждёт, пока игрок подвигал.
  *
  * **Пустое перемещение не открывается** (решение владельца): если ни один боец не может шагнуть ни на
@@ -213,13 +213,13 @@ const openMovement = (partyState, action) => {
   // «крадёт здоровье»: за каждого пройденного бойца противника идущий получает столько же себе
   const passHeal = Number(action.healOnPass);
   const healOnPass = Number.isFinite(passHeal) && passHeal > 0 ? passHeal : null;
-  // временная стихия под шагнувшим: пустая строка — «стихии нет», неизвестная — ошибка контента
+  // временная земля под шагнувшим: пустая строка — «земли нет», неизвестная — ошибка контента
   const stepTerrain =
     action.terrainOnStep == null || action.terrainOnStep === ''
       ? null
       : String(action.terrainOnStep);
   if (stepTerrain != null && !isTerrainId(stepTerrain)) {
-    throw new Error(`SET_MOVEMENT: неизвестная стихия "${stepTerrain}"`);
+    throw new Error(`SET_MOVEMENT: неизвестная земля "${stepTerrain}"`);
   }
 
   // статус на проходе: неизвестный статус — ошибка контента, а не тихий пропуск
@@ -356,7 +356,7 @@ const stepMovement = (partyState, action) => {
       fighterId: action.fighterId,
       cellId: action.cellId,
     });
-    // маршрут пишем только там, где он что-то значит: урон, лечение, статус или временная стихия
+    // маршрут пишем только там, где он что-то значит: урон, лечение, статус или временная земля
     movement.moves.push({
       fighterId,
       from,
@@ -391,7 +391,7 @@ const stepMovement = (partyState, action) => {
     ...(movement.teleport === true ? { teleport: true } : {}),
   });
 
-  // временная стихия ложится на весь пройденный путь, а не только на клетку прихода: телепорт — не шаг
+  // временная земля ложится на весь пройденный путь, а не только на клетку прихода: телепорт — не шаг
   if (placesTerrain) {
     for (const cellId of route?.length ? route : [action.cellId]) {
       state = addTemporaryTerrain(state, cellId, movement.terrainOnStep, playerId);

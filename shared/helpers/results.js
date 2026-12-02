@@ -72,7 +72,10 @@ const playerResults = (partyState, player) => {
     control: String(player.control ?? 'human'),
     team: player.team ?? null,
     name: player.name ?? null,
-    heroId: hero == null ? null : String(hero.id),
+    // героя опознаём и без бойца на поле: сдача уводит фигуры из `fighters`, и имени с артом взять
+    // больше негде. Паспорт героя (`heroId`) остаётся на месте, а имя и портрет клиент достаёт из пака
+    // (`useHeroArt`) — иначе вкладка сдавшегося места подписана прочерком.
+    heroId: hero == null ? (player.heroId == null ? null : String(player.heroId)) : String(hero.id),
     heroName: hero == null ? null : String(hero.name ?? hero.id),
     portrait: hero?.image == null ? null : String(hero.image),
     hp: hero == null ? 0 : Number(hero.currentHp) || 0,

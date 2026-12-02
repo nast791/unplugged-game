@@ -1,7 +1,9 @@
 export default {
   id: 'snow-queen',
   name: 'Снежная королева',
+  lore: 'Снежная королева была зимой раньше, чем у зимы появилось лицо. Она пришла из края, где лёд лежит толще земли, а вьюга поёт вместо колыбельных, и её сердце никогда не знало тепла. Когда она впервые остановила переход, Межа стала её зеркалом — и зима перестала кончаться.',
   color: '#7DD3FC',
+  num: 5,
   heroes: [
     {
       id: 'snow-queen',
@@ -37,12 +39,14 @@ export default {
       state: 'ice',
       hiddenStates: ['ice'],
       display: 'counter',
-      states: { ice: 'во льду', collected: 'собраны' },
+      states: { ice: 'отсутствуют', collected: 'собраны' },
+      condition: 'Осколки собираются с карт, на которых есть такая метка, в сбросе героя.',
       icon: 'lucide:snowflake',
     },
   ],
   tags: ['shard'],
   terrainAffinity: ['ice'],
+  statuses: ['frozen'],
   skill: {
     id: 'snow-queen_skill',
     type: 'skill',
@@ -83,5 +87,8 @@ export default {
   // `/api/content/heroes/snow-queen/images/{файл}` — путь собирает `server/utils.js: heroImageUrl`.
   images: {
     hero: 'hero.webp',
+    // отдельный кадр для гекса (страница героев и ряд мест в партии): корона и воротник,
+    // на доске остаётся avatar-snow-queen.webp
+    hex: 'avatar-snow-queen-hex.webp',
   },
 };

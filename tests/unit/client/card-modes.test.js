@@ -167,7 +167,7 @@ describe('Card: режимы карты и глазик', () => {
     await eye(wrapper).trigger('click');
 
     expect(detailValue(wrapper).find('[data-icon="lucide:lock"]').exists()).toBe(true);
-    expect(wrapper.html()).not.toContain('bg-app/45');
+    expect(wrapper.html()).not.toContain('bg-app/30');
   });
 
   it('в подробном виде текст на карте мельче, чем в веере', () => {

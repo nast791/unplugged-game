@@ -14,7 +14,7 @@
     >
       <span
         v-if="props.pulse"
-        class="rounded-6 border-accent pointer-events-none absolute -inset-2 animate-pulse border-2"
+        class="rounded-6 border-gold-soft pointer-events-none absolute -inset-2 animate-pulse border-2"
         aria-hidden="true"
       />
 
@@ -105,7 +105,7 @@ const active = computed(() => props.out || props.pulse);
 const skin = computed(() => {
   if (props.empty) return 'border-danger bg-danger text-ink';
   if (props.disabled) return 'border-line bg-surface-3 text-dim';
-  if (active.value) return 'border-accent bg-surface text-ink';
+  if (active.value) return 'border-gold-soft bg-surface text-ink';
   return 'border-line bg-surface text-ink hover:border-dim';
 });
 </script>

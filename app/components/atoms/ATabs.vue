@@ -1,9 +1,17 @@
 <template>
   <TabsRoot v-model="model" :class="rootClass" :orientation="props.orientation">
-    <TabsList :class="styles.tabs_list">
+    <TabsList ref="list" :class="[styles.tabs_list, props.indicator && 'relative']">
+      <span
+        v-if="props.indicator"
+        :class="styles.tabs_indicator"
+        :style="indicatorStyle"
+        aria-hidden="true"
+      />
+
       <TabsTrigger
-        v-for="item in props.items"
+        v-for="(item, index) in props.items"
         :key="item.id"
+        :ref="value => setTrigger(index, value)"
         :class="styles.tabs_trigger"
         :value="item.id"
         :disabled="item.disabled"
@@ -33,6 +41,7 @@ defineOptions({ inheritAttrs: false });
 const props = defineProps({
   items: { type: Array, default: () => [] },
   orientation: { type: String, default: 'horizontal' },
+  indicator: { type: Boolean, default: false },
   preset: { type: String, default: 'tabs' },
   ui: { type: Object, default: () => ({}) },
 });
@@ -46,4 +55,48 @@ const { styles } = useUI(
 );
 
 const rootClass = computed(() => cn(styles.value.tabs_root, attrs.class));
+
+const list = ref(null);
+const triggerElements = [];
+const indicatorStyle = ref({});
+let resizeObserver = null;
+
+const setTrigger = (index, value) => {
+  triggerElements[index] = value?.$el ?? value ?? null;
+};
+
+const listElement = () => list.value?.$el ?? list.value ?? null;
+
+const activeIndex = computed(() => props.items.findIndex(item => item.id === model.value));
+
+const updateIndicator = () => {
+  if (!props.indicator) return;
+  const trigger = triggerElements[activeIndex.value];
+  if (!trigger) return;
+  indicatorStyle.value = {
+    left: `${trigger.offsetLeft}px`,
+    width: `${trigger.offsetWidth}px`,
+  };
+};
+
+watch([() => model.value, () => props.items, () => props.indicator], async () => {
+  await nextTick();
+  updateIndicator();
+});
+
+onMounted(async () => {
+  await nextTick();
+  updateIndicator();
+
+  if (props.indicator && typeof ResizeObserver !== 'undefined' && listElement()) {
+    resizeObserver = new ResizeObserver(updateIndicator);
+    resizeObserver.observe(listElement());
+  }
+  if (props.indicator) window.addEventListener('resize', updateIndicator);
+});
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  if (props.indicator) window.removeEventListener('resize', updateIndicator);
+});
 </script>

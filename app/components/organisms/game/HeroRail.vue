@@ -53,7 +53,7 @@
         :action-total="hexActionPair(player)?.total"
         :active="isCurrent(player)"
         :dead="isDead(heroOf(player))"
-        :tone="plateToneOf(player)"
+        :group-color="groupColorOf(player)"
         :silent="Boolean(panelOf(player))"
         :label="hexLabel(player)"
         :effects="effectsOf(player)"
@@ -65,7 +65,7 @@
 
 <script setup>
 import HeroHex from '~/components/molecules/game/HeroHex.vue';
-import { HEX_PLATE_COLORS } from '#shared/constants/tuning.js';
+import { SEAT_GROUP_COLORS } from '#shared/constants/tuning.js';
 import { persistentEffectsOf } from '#shared/constants/effects.js';
 import HeroInfo from '~/components/molecules/game/HeroInfo.vue';
 import PilesInfo from '~/components/molecules/game/PilesInfo.vue';
@@ -75,7 +75,7 @@ import {
   hpLabel,
   playerLabel,
   seatOwnerOf,
-  seatPlateTones,
+  seatGroupColors,
 } from '~/composables/game/useGameHelpers.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { useHeroPacks } from '~/composables/api/heroes.js';
@@ -138,11 +138,11 @@ const hpOf = player => {
   return hero ? Number(hero.currentHp ?? 0) : null;
 };
 
-// Фон гекса — тон владельца места: места одного аккаунта красятся одним тоном, каждый новый владелец
-// (другой аккаунт или компьютер) берёт следующий по порядку (`seatPlateTones`, `shared/constants/tuning.js`)
-const plateTones = computed(() => seatPlateTones(players.value));
+// Цвет группы — подсветка нижней грани гекса: места одного аккаунта красятся одним цветом, каждый новый
+// владелец (другой аккаунт или компьютер) берёт следующий по порядку (`seatGroupColors`, `tuning.js`)
+const groupColors = computed(() => seatGroupColors(players.value));
 
-const plateToneOf = player => plateTones.value.get(seatOwnerOf(player)) ?? HEX_PLATE_COLORS[0];
+const groupColorOf = player => groupColors.value.get(seatOwnerOf(player)) ?? SEAT_GROUP_COLORS[0];
 
 const hexLabel = player =>
   TOOLTIPS.rail.heroHex({

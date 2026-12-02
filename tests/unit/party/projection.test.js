@@ -123,6 +123,29 @@ describe('party.view: приватность хода', () => {
     expect('complete' in view(state, '0').targeting).toBe(false);
   });
 
+  it('отложенное окно выбора: признак видит только тот, чьего ответа ждут, кандидатов нет', () => {
+    const state = createState();
+    state.pendingTargeting = [
+      {
+        playerId: '0',
+        source: 'eva_skill',
+        kind: 'cells',
+        count: 1,
+        required: true,
+        candidates: [{ cellId: '9' }],
+        picked: null,
+        refresh: { fact: 'CELLS', params: { areaOfCell: '9' } },
+      },
+    ];
+
+    // владельцу — только «партия ждёт моего выбора»: до открытия кандидатов ещё нет
+    expect(view(state, '0').pendingTargeting).toEqual([
+      { playerId: '0', source: 'eva_skill', required: true },
+    ]);
+    // чужое отложенное окно наружу не идёт: до открытия это ещё не случившееся событие
+    expect(view(state, '1').pendingTargeting).toEqual([]);
+  });
+
   it('окно эффекта боя: карты для усиления видит только владелец окна', () => {
     const state = createState();
     state.combat = {

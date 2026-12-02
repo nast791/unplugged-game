@@ -28,7 +28,7 @@ const state = () => {
 const nodeOf = (partyState, cellId) =>
   partyState.map.nodes.find(node => String(node.id) === String(cellId));
 
-describe('временная стихия клетки: владелец и адрес', () => {
+describe('временная земля клетки: владелец и адрес', () => {
   it('клетку можно назвать бойцом: ставится на его клетку, а не по id бойца', () => {
     const after = SET_CELL_TERRAIN(state(), { cellId: 'pawn', terrain: 'lava', playerId: '0' });
 
@@ -67,7 +67,7 @@ describe('временная стихия клетки: владелец и ад
     expect(cleared.map.nodes.every(node => node.extraTerrain == null)).toBe(true);
   });
 
-  it('три стихии — предел: четвёртая не добавляется', () => {
+  it('три земли — предел: четвёртая не добавляется', () => {
     const partyState = state();
     nodeOf(partyState, 2).terrain = ['ice', 'forest', 'desert'];
 

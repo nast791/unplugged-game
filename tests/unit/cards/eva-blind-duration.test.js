@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
 import { runEffectMoment } from '#shared/cards/run.js';
+import { SET_STATUS } from '#shared/actions/status.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
 import evaCards from '../../../server/content/heroes/eva/cards.js';
 import { createState, fighter, player } from '../../fixtures/state.js';
@@ -29,7 +30,9 @@ const seat = (id, heroId, order, cell) => ({
   deck: zone([]),
   hand: zone([]),
   discard: zone([]),
-  fighters: [fighter({ id: heroId, name: heroId, type: 'hero', currentPosition: cell, currentHp: 15 })],
+  fighters: [
+    fighter({ id: heroId, name: heroId, type: 'hero', currentPosition: cell, currentHp: 15 }),
+  ],
 });
 
 const state = () => {
@@ -97,5 +100,36 @@ describe('Ослепление «Сюрпризом в тапках»: срок 
       by: 'eva',
       atTurn: 4,
     });
+  });
+
+  it('«Шерсть в твоём стакане»: статус переживает ход жертвы, даже если бой доиграли в чужой ход', () => {
+    // боевая карта (не эффект) вешает Ослепление в `afterCombat`: окно итога боя закрывают уже после
+    // передачи хода, поэтому статус пишется при `turn.index` на единицу больше, чем ход Евы
+    let s = state();
+    s.turn = { ...s.turn, playerId: 'anubis', index: 5, actionsLeft: 1, actionsTotal: 2 };
+    SET_STATUS(s, {
+      playerId: 'eva',
+      fighterIds: ['anubis'],
+      status: 'blinded',
+      value: true,
+      until: 'sourceTurnEnd',
+    });
+    expect(player(s, 'anubis').fighters[0].statuses.blinded).toMatchObject({
+      until: 'sourceTurnEnd',
+      by: 'eva',
+      atTurn: 5,
+    });
+
+    // конец хода Анубиса не снимает: наложила Ева, а не он
+    s = endTurn(s);
+    expect(s.turn.playerId).toBe('snow-queen');
+    expect(player(s, 'anubis').fighters[0].statuses?.blinded).toBeDefined();
+
+    // доходим до конца следующего хода Евы — только там статус и снимается
+    for (const next of ['dorothy', 'eva', 'anubis']) {
+      s = endTurn(s);
+      expect(s.turn.playerId).toBe(next);
+    }
+    expect(player(s, 'anubis').fighters[0].statuses?.blinded).toBeUndefined();
   });
 });

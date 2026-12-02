@@ -4,23 +4,24 @@
       <div
         v-for="card in cards"
         :key="keyOf(card)"
-        :data-hand-choice="picking ? keyOf(card) : undefined"
+        :data-hand-choice="selectable ? keyOf(card) : undefined"
         :class="[
-          picking ? 'cursor-pointer' : null,
+          selectable ? 'cursor-pointer' : null,
           pickedOf(card) ? 'rounded-8 ring-accent ring-4' : null,
         ]"
         @click="pick(card)"
       >
-        <Card :card="card" mode="window" :disabled="picking ? card.disabled === true : true" />
+        <Card :card="card" mode="window" :disabled="selectable ? card.disabled === true : true" />
       </div>
     </div>
 
     <p v-else class="text-dim text-15">{{ emptyText }}</p>
 
-    <template v-if="picking" #footer>
+    <template v-if="selectable" #footer>
       <span class="text-16 text-dim mr-auto">{{ status }}</span>
 
-      <AButton data-hand-choice-ok :disabled="!confirmEnabled" @click="onConfirm()">
+      <!-- сброс по лимиту руки применяет сам клик по карте: подтверждать нечего, кнопки нет -->
+      <AButton v-if="picking" data-hand-choice-ok :disabled="!confirmEnabled" @click="onConfirm()">
         {{ confirmLabel }}
       </AButton>
     </template>
@@ -48,7 +49,9 @@ const {
   choicePicked,
   choiceRequired,
   choiceConfirmEnabled,
+  handLimitPick,
   pickChoiceCard,
+  onCardClick,
   onFinishAction,
 } = useGameSession();
 
@@ -67,6 +70,14 @@ const player = computed(
   () => (players.value ?? []).find(item => String(item.id) === playerId.value) ?? null,
 );
 
+// Сброс по лимиту руки: фаза держит ход, пока карт больше лимита, поэтому окно открывается само и
+// показывает свою руку. Чужую стопку, открытую вручную в это время, это не трогает — она остаётся просмотром.
+const limitPick = computed(
+  () => handLimitPick.value && String(playerId.value) === String(you.value ?? ''),
+);
+
+const selectable = computed(() => picking.value || limitPick.value);
+
 const cards = computed(() =>
   picking.value
     ? choiceHand.value.cards
@@ -81,6 +92,11 @@ const pickedOf = card =>
   choicePicked.value.includes(String(card?.optionId ?? '')) || stagedKey.value === keyOf(card);
 
 const pick = card => {
+  // лимит руки: клик по карте и есть сброс — карта уходит в сброс сразу, кнопки в окне нет
+  if (limitPick.value) {
+    onCardClick(card);
+    return;
+  }
   if (!picking.value) return;
   // выбор из руки всегда подтверждают кнопкой: клик только обводит карту рамкой
   staged.value = stagedKey.value === keyOf(card) ? null : card;
@@ -119,6 +135,8 @@ const ownZone = computed(
 );
 
 const reason = computed(() => {
+  // сброс по лимиту руки: та же судьба карты, что у свойства «сбросьте карту из своей руки»
+  if (limitPick.value) return 'она уйдёт в свой сброс';
   const effect = combat.value?.choice?.effect;
   const own = String(chooserId.value) === String(you.value ?? '');
   if (effect === 'bonus') {
@@ -151,12 +169,12 @@ const title = computed(() => {
   return name ? `${label}: ${name}` : label;
 });
 
-const closeLabel = computed(() => (picking.value ? 'Свернуть окно' : 'Закрыть руку'));
+const closeLabel = computed(() => (selectable.value ? 'Свернуть окно' : 'Закрыть руку'));
 
 const status = computed(() =>
   handChoiceStatus({
     picked: marked.value,
-    required: choiceRequired.value,
+    required: choiceRequired.value || limitPick.value,
     who: who.value,
     reason: reason.value,
     place: PLACE_NAMES[zone.value] ?? 'руки',
@@ -192,8 +210,17 @@ const emptyText = computed(() =>
     : 'Эти карты сейчас скрыты от вас — видно только их число',
 );
 
+// Кто открывает окно: выбор карты из руки в окне эффекта (`choiceHand`) или сброс по лимиту руки
+// (`handLimitPick`). Пустая строка — повода нет.
+const autoId = computed(() => {
+  if (choiceHand.value?.playerId != null) return String(choiceHand.value.playerId);
+  return handLimitPick.value ? String(you.value ?? '') : '';
+});
+
+// Окно открывает сам движок: пока выбор карты или сброс по лимиту идут, окно открыто; кончились —
+// закрылось (второй элемент — просто повод перечитать: у одного игрока бывает несколько окон подряд).
 watch(
-  () => [choiceHand.value?.playerId ?? '', combat.value?.choice?.source ?? ''],
+  () => [autoId.value, combat.value?.choice?.source ?? ''],
   ([id]) => {
     staged.value = null;
     if (id) {

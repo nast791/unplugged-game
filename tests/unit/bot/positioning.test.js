@@ -237,7 +237,7 @@ describe('позиция: за кого платить картой', () => {
     expect(doomed).toBeLessThan(survivable);
   });
 
-  it('карта в руке подсказывает землю: стихии из её правил идут в «свою землю» шага', () => {
+  it('карта в руке подсказывает землю: земли из её правил идут в «свою землю» шага', () => {
     const cards = [
       { id: 'x_01', rules: [{ when: [{ fact: 'CELLS', params: { terrain: ['ice'] } }] }] },
       { id: 'x_02', rules: [{ then: [{ action: 'SET_CELL_TERRAIN', terrain: 'lava' }] }] },

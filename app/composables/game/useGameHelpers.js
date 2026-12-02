@@ -6,7 +6,7 @@ import {
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
-import { HEX_PLATE_COLORS } from '#shared/constants/tuning.js';
+import { SEAT_GROUP_COLORS } from '#shared/constants/tuning.js';
 import { formatElapsed } from '~/composables/ui/useClock.js';
 import { battleResultShown } from './useBattleGate.js';
 import { useGameView } from './useGameView.js';
@@ -242,8 +242,8 @@ export const railShown = ({ compact = false, modalOpen = false } = {}) => !modal
 /**
  * Владелец места за столом: аккаунт называет свои места одним именем из настройки стола, поэтому места
  * с одним именем — один владелец. **Все места компьютера — тоже один владелец** (решение владельца:
- * боты — одна группа, и фон у их гексов общий; раньше каждый бот считался своим владельцем и получал
- * свой тон, поэтому два бота в партии выглядели как два разных аккаунта).
+ * боты — одна группа, и линия группы у их гексов общего цвета; раньше каждый бот считался своим
+ * владельцем и получал свой тон, поэтому два бота в партии выглядели как два разных аккаунта).
  */
 export const seatOwnerOf = player => {
   if (String(player?.control ?? 'human') === 'ai') return 'bot';
@@ -252,21 +252,21 @@ export const seatOwnerOf = player => {
 };
 
 /**
- * Фон гекса на владельца места: первый владелец за столом берёт `HEX_PLATE_COLORS[0]`, второй — следующий
- * тон, и так по кругу (`shared/constants/tuning.js`). Порядок — по `order` мест, поэтому места одного
- * аккаунта красятся одним тоном, сколько бы их ни было.
+ * Цвет группы на владельца места: первый владелец за столом берёт `SEAT_GROUP_COLORS[0]`, второй —
+ * следующий, и так по кругу (`shared/constants/tuning.js`). Порядок — по `order` мест, поэтому места
+ * одного аккаунта красятся одним цветом, сколько бы их ни было.
  */
-export const seatPlateTones = (players = []) => {
-  const tones = new Map();
+export const seatGroupColors = (players = []) => {
+  const colors = new Map();
   const byOrder = [...(players ?? [])].sort(
     (left, right) => Number(left?.order ?? 0) - Number(right?.order ?? 0),
   );
   for (const player of byOrder) {
     const owner = seatOwnerOf(player);
-    if (tones.has(owner)) continue;
-    tones.set(owner, HEX_PLATE_COLORS[tones.size % HEX_PLATE_COLORS.length]);
+    if (colors.has(owner)) continue;
+    colors.set(owner, SEAT_GROUP_COLORS[colors.size % SEAT_GROUP_COLORS.length]);
   }
-  return tones;
+  return colors;
 };
 
 /**

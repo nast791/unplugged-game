@@ -19,9 +19,22 @@
  */
 const isObject = value => typeof value === 'object' && value !== null;
 
+/**
+ * Копия записи. `statuses` копируется отдельно: движок правит её **на месте** (`delete
+ * fighter.statuses[id]` в `releaseStatuses` и `CLEAR_STATUSES`), а поверхностная копия бойца делит
+ * объект с входным состоянием — и снятие статуса на форке опустошало бы исходник. Именно так
+ * «Ослепление» пропадало раньше срока: форк удалял ключ, а сохранялось состояние, где объект остался
+ * пустым (`statuses: {}`).
+ */
+const forkFighter = entry => {
+  if (!isObject(entry)) return entry;
+  const copy = { ...entry };
+  if (isObject(entry.statuses)) copy.statuses = { ...entry.statuses };
+  return copy;
+};
+
 /** Копия списка: элементы-объекты копируются, примитивы остаются собой, `null` остаётся `null`. */
-const forkList = list =>
-  Array.isArray(list) ? list.map(entry => (isObject(entry) ? { ...entry } : entry)) : list;
+const forkList = list => (Array.isArray(list) ? list.map(forkFighter) : list);
 
 /** Копия записи (`origins`, `bonus`, `cancelled`). */
 const forkMap = record => (isObject(record) ? { ...record } : record);

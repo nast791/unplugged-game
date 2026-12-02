@@ -15,7 +15,7 @@ import {
 import { createState } from '../../fixtures/state.js';
 
 /**
- * Миникарта со стихиями (герой встаёт на номерную клетку, помощники — в его области):
+ * Миникарта со землями (герой встаёт на номерную клетку, помощники — в его области):
  *   1(forest, номерная игрока 0) — 2(forest+water, двухцветная) — 3(water) — 4(water)
  *   5(lava, номерная игрока 1)
  */
@@ -40,8 +40,8 @@ const terrainState = () => {
   return state;
 };
 
-describe('стихии: палитра', () => {
-  it('одиннадцать стихий, у каждой свой цвет и свой узор', () => {
+describe('земли: палитра', () => {
+  it('двенадцать земель, у каждой свой цвет и свой узор', () => {
     expect(TERRAIN_IDS).toEqual([
       'ice',
       'forest',
@@ -54,22 +54,23 @@ describe('стихии: палитра', () => {
       'fungus',
       'poppy',
       'dead',
+      'jungle',
     ]);
     const colors = new Set(TERRAIN_IDS.map(terrainColor));
     expect(colors.size).toBe(TERRAIN_IDS.length);
     for (const id of TERRAIN_IDS) expect(terrainPattern(id), id).toBeTruthy();
-    expect(Object.keys(TERRAIN)).toHaveLength(11);
+    expect(Object.keys(TERRAIN)).toHaveLength(12);
   });
 
-  it('неизвестной стихии не существует: это ошибка, а не повод что-то подставить', () => {
-    expect(() => terrainColor('нет-такой')).toThrow(/Неизвестная стихия/);
-    expect(() => terrainColor(undefined)).toThrow(/Неизвестная стихия/);
-    expect(() => terrainPattern('нет-такой')).toThrow(/Неизвестная стихия/);
+  it('неизвестной земли не существует: это ошибка, а не повод что-то подставить', () => {
+    expect(() => terrainColor('нет-такой')).toThrow(/Неизвестная земля/);
+    expect(() => terrainColor(undefined)).toThrow(/Неизвестная земля/);
+    expect(() => terrainPattern('нет-такой')).toThrow(/Неизвестная земля/);
   });
 });
 
-describe('стихии: данные клеток', () => {
-  it('у обычной клетки одна стихия, у цветной — две, первая задаёт заливку', () => {
+describe('земли: данные клеток', () => {
+  it('у обычной клетки одна земля, у цветной — две, первая задаёт заливку', () => {
     const state = terrainState();
     expect(nodeTerrains(terrainMap.nodes[0])).toEqual(['forest']);
     expect(nodeTerrains(terrainMap.nodes[1])).toEqual(['forest', 'water']);
@@ -91,8 +92,8 @@ describe('стихии: данные клеток', () => {
   });
 });
 
-describe('стихии: расстановка в области героя', () => {
-  it('номерная клетка ищется по месту игрока, область — по её стихиям', () => {
+describe('земли: расстановка в области героя', () => {
+  it('номерная клетка ищется по месту игрока, область — по её землям', () => {
     const state = terrainState();
     expect(numberedCellId(state, '0')).toBe(1);
     expect(numberedCellId(state, '1')).toBe(5);
@@ -100,7 +101,7 @@ describe('стихии: расстановка в области героя', ()
     expect(playerPlacementTerrains(state, '1')).toEqual(['lava']);
   });
 
-  it('клетки расстановки — все клетки с общей стихией у номерной клетки', () => {
+  it('клетки расстановки — все клетки с общей землёй у номерной клетки', () => {
     const state = terrainState();
     expect(startAreaCellIds(state, '0')).toEqual(['1', '2']);
     expect(startAreaCellIds(state, '1')).toEqual(['5']);
@@ -117,8 +118,8 @@ describe('стихии: расстановка в области героя', ()
   });
 });
 
-describe('стихии: факты CELLS и FIGHTERS', () => {
-  it('CELLS: фильтр по стихии видит и двухцветные клетки', () => {
+describe('земли: факты CELLS и FIGHTERS', () => {
+  it('CELLS: фильтр по земле видит и двухцветные клетки', () => {
     const state = terrainState();
     expect(runFact(state, 'CELLS', { terrain: 'water', free: false }).value).toEqual([
       '2',
@@ -128,7 +129,7 @@ describe('стихии: факты CELLS и FIGHTERS', () => {
     expect(runFact(state, 'CELLS', { terrain: 'forest', free: false }).value).toEqual(['1', '2']);
   });
 
-  it('FIGHTERS: фильтр по стихии и поле terrain в ответе', () => {
+  it('FIGHTERS: фильтр по земле и поле terrain в ответе', () => {
     const state = terrainState();
     const water = runFact(state, 'FIGHTERS', { terrain: 'water' });
     expect(water.value.map(entry => entry.fighterId)).toEqual(['pawn']);

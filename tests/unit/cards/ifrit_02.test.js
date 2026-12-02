@@ -33,7 +33,7 @@ const slot = (id, name, order, fighters, hand = []) => ({
   fighters,
 });
 
-/** Линия 1—2—3: стихию клетки 2 задаёт тест — на ней стоит Ифрит. */
+/** Линия 1—2—3: землю клетки 2 задаёт тест — на ней стоит Ифрит. */
 const lineMap = terrain => ({
   id: 'line',
   nodes: [
@@ -43,7 +43,7 @@ const lineMap = terrain => ({
   ],
 });
 
-/** Ифрит на 2 (стихия `terrain`), Бета на 3 вплотную с картой в руке. */
+/** Ифрит на 2 (земля `terrain`), Бета на 3 вплотную с картой в руке. */
 const buildState = ({ terrain = 'ice' } = {}) =>
   createState({
     phase: PHASES.turn,

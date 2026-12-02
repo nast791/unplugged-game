@@ -7,14 +7,14 @@ import {
   ref,
   watch as vueWatch,
 } from 'vue';
-import { fighterStatuses } from '#shared/constants/statuses.js';
-import { terrainColor } from '#shared/constants/terrain.js';
+import { STATUS_IDS, fighterStatuses, statusOf } from '#shared/constants/statuses.js';
+import { terrainColor, terrainName } from '#shared/constants/terrain.js';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
+import { DEMO_STATUSES, DEMO_STATUSES_ON } from '~/constants/demo.js';
 import {
   PATTERN_TILES,
   PLACEMENT,
   SHADOW,
-  SHOW_CELL_IDS,
   STROKE,
   bendFor,
   cellAtPoint,
@@ -22,7 +22,6 @@ import {
   clickTarget,
   curvePoints,
   fieldBounds,
-  nodeLabelConfig,
   nodeRadius,
   patternTileConfig,
   placementMarkers,
@@ -36,9 +35,9 @@ import {
   tokenRadius,
 } from '~/composables/ui/useBoardGeometry.js';
 import { ACCENT_TONE, HERO_INFO_TONE } from '~/constants/colors.js';
-import { HEART } from '~/constants/heart.js';
+import { HEART_ART, HEART_PLACE } from '~/constants/heart.js';
 
-// стихии клетки: постоянные, затем временные (дополнительный кусок до конца хода)
+// земли клетки: постоянные, затем временные (дополнительный кусок до конца хода)
 const terrainsOf = node => nodeAllTerrains(node);
 const permanentCountOf = node => nodeTerrains(node).length;
 
@@ -47,8 +46,8 @@ const read = value => (isRef(value) ? value.value : value);
 // Сколько клетки может занять тень фишки: дальше начинается соседняя клетка, и пятно читается как чужая метка.
 const SHADOW_ROOM = 0.93;
 
-// Значок статуса к стороне круглой плашки: 0.78 оставляет вокруг него поле, и он не липнет к рамке.
-const STATUS_GLYPH_SCALE = 0.78;
+// Ширина оправы на картинке статуса — доля диаметра: по ней считаются диаметр вставки и её место на фишке.
+const STATUS_BEZEL_SCALE = 0.075;
 
 export const useBoardMap = source => {
   const nodes = computed(() => {
@@ -57,8 +56,11 @@ export const useBoardMap = source => {
   });
   const nodeSize = computed(() => Number(read(source.map)?.settings?.nodeSize) || 72);
   const radius = computed(() => nodeRadius(nodeSize.value));
-  const showCellIds = SHOW_CELL_IDS;
   const tileImages = ref({});
+  // картинки плашек статусов: грузятся один раз, как плитки земель
+  const statusImages = ref({});
+  // сердце здоровья — тоже картинка, грузится вместе с плитками
+  const heartImage = ref(null);
 
   const highlightedCells = computed(
     () => new Set((read(source.highlightedCellIds) || []).map(id => String(id))),
@@ -222,93 +224,6 @@ export const useBoardMap = source => {
     return `${radius.value}|${cells.join('|')}|${markers}|${Object.keys(tileImages.value).length}`;
   });
 
-  const FRAME = { pad: 28, cut: 22, alpha: 0.55 };
-
-  const frameBox = computed(() => {
-    const box = bounds.value ?? {};
-    return {
-      x0: Number(box.minX ?? 0) - FRAME.pad,
-      y0: Number(box.minY ?? 0) - FRAME.pad,
-      x1: Number(box.maxX ?? 0) + FRAME.pad,
-      y1: Number(box.maxY ?? 0) + FRAME.pad,
-    };
-  });
-
-  const paperConfig = computed(() => {
-    const { x0, y0, x1, y1 } = frameBox.value;
-
-    return {
-      x: x0,
-      y: y0,
-      width: x1 - x0,
-      height: y1 - y0,
-      fill: '#efece6',
-      listening: false,
-      shadowColor: 'rgba(0, 0, 0, 0.45)',
-      shadowBlur: 26,
-      shadowOffsetY: 6,
-      shadowForStrokeEnabled: false,
-    };
-  });
-
-  const frameConfig = computed(() => {
-    const { x0, y0, x1, y1 } = frameBox.value;
-    const cut = FRAME.cut;
-
-    return {
-      points: [
-        x0 + cut,
-        y0,
-        x1 - cut,
-        y0,
-        x1,
-        y0 + cut,
-        x1,
-        y1 - cut,
-        x1 - cut,
-        y1,
-        x0 + cut,
-        y1,
-        x0,
-        y1 - cut,
-        x0,
-        y0 + cut,
-      ],
-      closed: true,
-      stroke: `rgba(24, 31, 41, ${FRAME.alpha})`,
-      strokeWidth: 2,
-      strokeScaleEnabled: false,
-      listening: false,
-    };
-  });
-
-  const vignetteConfig = computed(() => {
-    const { x0, y0, x1, y1 } = frameBox.value;
-    const width = x1 - x0;
-    const height = y1 - y0;
-    const centre = { x: width / 2, y: height / 2 };
-
-    return {
-      x: x0,
-      y: y0,
-      width,
-      height,
-      fillRadialGradientStartPoint: centre,
-      fillRadialGradientStartRadius: 0,
-      fillRadialGradientEndPoint: centre,
-      fillRadialGradientEndRadius: Math.hypot(width, height) / 2,
-      fillRadialGradientColorStops: [
-        0,
-        'rgba(6, 10, 16, 0)',
-        0.55,
-        'rgba(6, 10, 16, 0)',
-        1,
-        'rgba(6, 10, 16, 0.42)',
-      ],
-      listening: false,
-    };
-  });
-
   const nodeStroke = () => ({ color: STROKE.edgeColor, width: STROKE.cell });
 
   const nodeCircleConfig = node => {
@@ -334,6 +249,19 @@ export const useBoardMap = source => {
       listening: false,
     };
   };
+
+  /**
+   * Блик по верхней кромке круга. На тёмном столе одной тени объём не даёт — её почти не видно,
+   * поэтому диск приподнимает светлая дуга сверху; она рисуется поверх текстуры и уходит под обводку.
+   */
+  const nodeRimConfig = () => ({
+    innerRadius: radius.value - 3,
+    outerRadius: radius.value - 1,
+    angle: 180,
+    rotation: 180,
+    fill: 'rgba(255, 255, 255, 0.16)',
+    listening: false,
+  });
 
   const cellGlowLevel = node => {
     if (isBusyCell(node)) return 0;
@@ -404,7 +332,7 @@ export const useBoardMap = source => {
     };
   };
 
-  // временная стихия — отдельный сектор с золотой каймой: видно, что это добавка, а не стихия клетки
+  // временная земля — отдельный сектор с золотой каймой: видно, что это добавка, а не земля клетки
   const sectorsOf = node => {
     const permanent = permanentCountOf(node);
     return sectorWedges(terrainsOf(node)).map((sector, index) => ({
@@ -430,7 +358,7 @@ export const useBoardMap = source => {
     listening: false,
   });
 
-  // дуга-метка поверх временного сектора: пунктирный обод показывает, что стихия исчезнет в конце хода
+  // дуга-метка поверх временного сектора: пунктирный обод показывает, что земля исчезнет в конце хода
   const temporaryMarksOf = node => {
     const cellRadius = radius.value;
     return sectorsOf(node)
@@ -459,6 +387,20 @@ export const useBoardMap = source => {
       };
       image.src = tile.src;
     }
+    for (const id of STATUS_IDS) {
+      const art = statusOf(id)?.art;
+      if (!art) continue;
+      const image = new Image();
+      image.onload = () => {
+        statusImages.value = { ...statusImages.value, [id]: image };
+      };
+      image.src = art;
+    }
+    const heart = new Image();
+    heart.onload = () => {
+      heartImage.value = heart;
+    };
+    heart.src = HEART_ART;
   });
 
   const patternsOf = node =>
@@ -473,7 +415,28 @@ export const useBoardMap = source => {
       };
     });
 
-  const cellLabelConfig = node => nodeLabelConfig(node, radius.value);
+  /**
+   * Клетка целиком — все её слои одной пачкой для молекулы `BoardCell`. Порядок отрисовки живёт здесь,
+   * а не в разметке доски: база → сектора → текстуры → блик → разделители → обводка → метки.
+   */
+  const cellConfigsOf = node => {
+    const sectors = sectorsOf(node);
+    const multiSector = sectors.length > 0;
+
+    return {
+      id: node.id,
+      x: Number(node.x) || 0,
+      y: Number(node.y) || 0,
+      hit: cellHitConfig(),
+      circle: nodeCircleConfig(node),
+      sectors: sectors.map(sector => sectorConfig(sector)),
+      patterns: patternsOf(node),
+      rim: nodeRimConfig(),
+      dividers: multiSector ? dividersOf(node) : [],
+      outline: multiSector ? nodeOutlineConfig(node) : null,
+      marks: temporaryMarksOf(node),
+    };
+  };
 
   const edgeLines = computed(() => {
     const seen = new Set();
@@ -490,7 +453,8 @@ export const useBoardMap = source => {
         lines.push({
           points: curvePoints(node, other, radius.value, bendFor(node, other)),
           bezier: true,
-          stroke: STROKE.edgeColor,
+          // переходы — без прозрачности: связь между клетками должна читаться, а не просвечивать
+          stroke: STROKE.edgeLineColor,
           strokeWidth: STROKE.edge,
           lineCap: 'round',
           ...SHADOW.edge,
@@ -647,11 +611,13 @@ export const useBoardMap = source => {
 
   // Фишка объёмная: кромка цвета героя со светом сверху, вдавленное поле под портрет и блик по кромке.
   // Внешней обводки нет — тонкая тёмная линия по контуру «сплющивала» фишку; край держит тень.
+  // Контраст кромки усилен (решение владельца, «по объёму и контрасту как на референсе»): светлее свет,
+  // глубже тень, иначе на тёмном столе кольцо читалось плоско.
   const fighterShades = color => ({
-    high: shadeColor(color, 0.5),
-    light: shadeColor(color, 0.16),
+    high: shadeColor(color, 0.62),
+    light: shadeColor(color, 0.12),
     base: color,
-    deep: shadeColor(color, -0.55),
+    deep: shadeColor(color, -0.68),
   });
 
   // Тень под фишкой: мягкое пятно снизу, чтобы фишка стояла на поле, а не лежала на нём.
@@ -706,9 +672,9 @@ export const useBoardMap = source => {
       fillRadialGradientColorStops: [
         0,
         shades.high,
-        0.36,
+        0.34,
         shades.light,
-        0.7,
+        0.66,
         shades.base,
         1,
         shades.deep,
@@ -729,10 +695,10 @@ export const useBoardMap = source => {
       fillRadialGradientColorStops: [
         0,
         'rgba(15, 23, 42, 0)',
-        0.72,
+        0.66,
         'rgba(15, 23, 42, 0)',
         1,
-        'rgba(15, 23, 42, 0.3)',
+        'rgba(15, 23, 42, 0.46)',
       ],
       fillPriority: 'radial-gradient',
       listening: false,
@@ -750,13 +716,13 @@ export const useBoardMap = source => {
       fillRadialGradientEndRadius: face * 1.5,
       fillRadialGradientColorStops: [
         0,
-        shadeColor(token.color, -0.05),
+        shadeColor(token.color, 0.02),
         1,
-        shadeColor(token.color, -0.62),
+        shadeColor(token.color, -0.78),
       ],
       fillPriority: 'radial-gradient',
-      stroke: 'rgba(15, 23, 42, 0.3)',
-      strokeWidth: Math.max(1.5, (body - face) * 0.34),
+      stroke: 'rgba(15, 23, 42, 0.45)',
+      strokeWidth: Math.max(2, (body - face) * 0.42),
       listening: false,
     };
   };
@@ -776,7 +742,7 @@ export const useBoardMap = source => {
         0,
         'rgba(255, 255, 255, 0)',
         0.5,
-        'rgba(255, 255, 255, 0.62)',
+        'rgba(255, 255, 255, 0.85)',
         1,
         'rgba(255, 255, 255, 0)',
       ],
@@ -816,74 +782,49 @@ export const useBoardMap = source => {
     };
   };
 
-  // Здоровье — объёмное сердце, как у гекса героя, торчащее из-под фишки вправо-вниз.
+  // Здоровье — объёмное сердце-камень, как у гекса героя, торчащее из-под фишки вправо-вниз.
   const hpHeartOf = () => {
     const body = tokenRadius(radius.value);
-    const reach = body * 0.84;
-    const size = Math.max(13, body * 0.72);
-    return { x: reach, y: reach, size, scale: size / HEART.width };
+    const reach = body * HEART_PLACE.reach;
+    const size = Math.max(13, body * HEART_PLACE.size);
+    return { x: reach, y: reach, size };
   };
 
-  const fighterHpHeartConfig = () => {
-    const { x, y, scale } = hpHeartOf();
-    return {
-      data: HEART.path,
-      x,
-      y,
-      scaleX: scale,
-      scaleY: scale,
-      offsetX: HEART.centerX,
-      offsetY: HEART.centerY,
-      fillPriority: 'linear-gradient',
-      fillLinearGradientStartPoint: { x: HEART.left, y: HEART.top },
-      fillLinearGradientEndPoint: {
-        x: HEART.left + HEART.width * 0.55,
-        y: HEART.top + HEART.height,
-      },
-      fillLinearGradientColorStops: [0, '#ff8d7c', 0.42, '#e2322b', 1, '#8d0f14'],
-      shadowColor: 'rgba(0, 0, 0, 0.45)',
-      shadowBlur: Math.max(2, scale * HEART.width * 0.22),
-      shadowOffsetY: 1,
-      listening: false,
-    };
-  };
+  /**
+   * Сердце здоровья: картинка с тенью (без неё камень читается наклейкой) и число поверх. Пока файл
+   * не загрузился, рисуется только число — подменять сердце другой фигурой нельзя.
+   */
+  const fighterHpHeart = token => {
+    const { x, y, size } = hpHeartOf();
+    const image = heartImage.value;
 
-  const fighterHpGlossConfig = () => {
-    const { x, y, scale } = hpHeartOf();
     return {
-      data: HEART.path,
-      x,
-      y,
-      scaleX: scale,
-      scaleY: scale,
-      offsetX: HEART.centerX,
-      offsetY: HEART.centerY,
-      fillPriority: 'radial-gradient',
-      fillRadialGradientStartPoint: { x: HEART.glossX, y: HEART.glossY },
-      fillRadialGradientEndPoint: { x: HEART.glossX, y: HEART.glossY },
-      fillRadialGradientStartRadius: 0,
-      fillRadialGradientEndRadius: HEART.glossRadius,
-      fillRadialGradientColorStops: [
-        0,
-        'rgba(255, 255, 255, 0.7)',
-        0.55,
-        'rgba(255, 255, 255, 0.12)',
-        1,
-        'rgba(255, 255, 255, 0)',
-      ],
-      listening: false,
+      anchor: { x, y, size },
+      image: image
+        ? {
+            x: x - size / 2,
+            y: y - size / 2,
+            width: size,
+            height: size,
+            image,
+            shadowColor: 'rgba(0, 0, 0, 0.55)',
+            shadowBlur: Math.max(2, size * 0.2),
+            shadowOffsetY: Math.max(1, size * 0.06),
+            listening: false,
+          }
+        : null,
+      label: fighterHpLabelConfig(token),
     };
   };
 
   const fighterHpLabelConfig = token => {
-    const { x, y, size, scale } = hpHeartOf();
+    const { x, y, size } = hpHeartOf();
     const fontSize = Math.max(7, Math.round(size * 0.5));
     const height = Math.round(fontSize * 1.6);
-    const dy = (HEART.top + HEART.height * 0.47 - HEART.centerY) * scale;
     return {
       text: String(Number(token.fighter.currentHp ?? 0)),
       x: x - size / 2,
-      y: y + dy - height / 2,
+      y: y + size * HEART_PLACE.labelOffsetY - height / 2,
       width: size,
       height,
       align: 'center',
@@ -931,114 +872,112 @@ export const useBoardMap = source => {
   };
 
   /**
-   * Статусы бойца — плашки **слева-снизу** от фишки, друг над другом: сердце торчит справа-снизу
-   * (`hpHeartOf`), поэтому свободное место зеркально ему, а не поверх фишки. Порядок реестра
-   * (`shared/constants/statuses.js`) — снизу вверх, значит первый статус ближе к сердцу.
+   * Статусы — **вставки по правой дуге фишки, выше сердца** (решение владельца, по референсу):
+   * сердце торчит справа-снизу (`hpHeartOf`, 45°), поэтому первая плашка встаёт на правую дугу с
+   * подъёмом вверх (−29°), следующие идут по кругу против часовой стрелки. Шаг — 1.25 диаметра плашки:
+   * кучно (просьба владельца «чуть поближе»), но ободки не касаются — ближе 1.25 они слипаются.
    *
-   * Значок и цвет берутся из реестра (`glyph`, `color`): «Заморозка» — снежинка из трёх лучей, на синей
-   * плашке; «Ослепление» — зачёркнутый глаз, на тёмно-фиолетовой. Геометрия, а не картинка: значок
-   * масштабируется вместе с полем и не требует ни шрифтов, ни SVG.
-   *
-   * Плашка — **круг** (`cornerRadius` = половина стороны): прямоугольник с закруглением на мелком
-   * размере читался как «квадрат с толстыми углами» (просьба владельца). Значок при этом меньше плашки
-   * (`STATUS_GLYPH_SCALE`) — он не липнет к рамке.
+   * Плашка рисуется картинкой из реестра (`art`), своя у каждого статуса.
    */
-  const statusBoxOf = index => {
-    const body = tokenRadius(radius.value);
-    const reach = body * 0.84;
-    const size = Math.max(11, body * 0.6);
+  /** Внешний радиус вставки: стекло плюс бронзовая оправа (тёмного контура под ней больше нет). */
+  const statusOuterOf = size => size / 2 + Math.max(1.5, size * STATUS_BEZEL_SCALE);
 
-    return { x: -reach, y: reach - index * size * 1.2, size };
+  /**
+   * Плашка-картинка (референс владельца): если у статуса есть `art` и файл уже загрузился, вставка
+   * рисуется картинкой целиком — фактуру янтаря геометрией не повторить. Тень вешает канва: без неё
+   * камень смотрится наклейкой, а не выпуклой вставкой на столе.
+   */
+  const statusArtConfig = (status, x, y, size) => {
+    const art = status?.art;
+    const image = statusImages.value[String(status?.id)];
+    if (!art || !image) return null;
+    const diameter = statusOuterOf(size) * 2;
+
+    return {
+      x: x - diameter / 2,
+      y: y - diameter / 2,
+      width: diameter,
+      height: diameter,
+      image,
+      shadowColor: 'rgba(0, 0, 0, 0.55)',
+      shadowBlur: Math.max(2, size * 0.28),
+      shadowOffsetX: 0,
+      shadowOffsetY: Math.max(1, size * 0.1),
+      listening: true,
+    };
   };
 
-  /** Глаз для «Ослепления»: овал и зрачок, а косая черта приходит линией (`statusGlyphArms`). */
-  const statusGlyphEye = (x, y, size) => ({
-    outline: {
-      x,
-      y,
-      radiusX: size * 0.3,
-      radiusY: size * 0.2,
-      stroke: '#ffffff',
-      strokeWidth: Math.max(1, size * 0.1),
-      listening: false,
-    },
-    pupil: {
-      x,
-      y,
-      radius: Math.max(1, size * 0.09),
-      fill: '#ffffff',
-      listening: false,
-    },
-  });
+  const statusBoxOf = index => {
+    const body = tokenRadius(radius.value);
+    const size = Math.max(12, body * 0.5);
+    // плашка сидит на ободке фишки и не залезает на портрет: место считается от радиуса лица,
+    // а не от тела фишки — иначе при любом размере край заходил на изображение
+    const ring = tokenFaceRadius(radius.value) + statusOuterOf(size) + Math.max(1, body * 0.02);
+    // шаг — 1.25 диаметра плашки: соседние вставки стоят кучно, но не касаются друг друга
+    // (1.5 было далеко, ближе 1.25 ободки начинают слипаться)
+    const step = (size * 1.25) / ring;
+    const angle = -Math.PI * 0.16 - index * step;
 
-  const statusGlyphArms = (x, y, size, glyph) => {
-    const ray = {
-      x,
-      y,
-      points: [-size * 0.32, 0, size * 0.32, 0],
-      stroke: '#ffffff',
-      strokeWidth: Math.max(1, size * 0.12),
-      lineCap: 'round',
-      listening: false,
-    };
+    return { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring, size };
+  };
 
-    // перечёркнутый глаз — одна косая черта поверх овала
-    if (glyph === 'eye-off') return [{ ...ray, rotation: -45 }];
-    // крест — две перечёркнутые линии (значок «отмены», оставлен реестру как запасной)
-    if (glyph === 'cross') return [45, -45].map(angle => ({ ...ray, rotation: angle }));
+  /**
+   * Временный демо-статус (просьба владельца): «Ослепление» и «Заморозка» на всех фишках, чтобы плашки
+   * было видно в каждой партии. Подменяется только вход рисования плашек — состояние партии и правила
+   * не тронуты. На расстановке плашек нет: демо включается, когда расстановка закончилась.
+   */
+  const demoFighter = fighter => {
+    if (!DEMO_STATUSES_ON) return fighter;
+    if (String(read(source.phase) ?? '') === 'gameStart') return fighter;
 
-    return [0, 60, 120].map(angle => ({ ...ray, rotation: angle }));
+    return { ...fighter, statuses: { ...(fighter?.statuses ?? {}), ...DEMO_STATUSES } };
   };
 
   const fighterStatusBadges = token =>
-    fighterStatuses(token?.fighter).map((status, index) => {
+    fighterStatuses(demoFighter(token?.fighter)).map((status, index) => {
       const { x, y, size } = statusBoxOf(index);
-      // значок рисуется по меньшей стороне, чем плашка: на круге углов нет, и прежний размер
-      // упирался в рамку (просьба владельца — «иконка поменьше»)
-      const icon = size * STATUS_GLYPH_SCALE;
-      const eye = status.glyph === 'eye-off' ? statusGlyphEye(x, y, icon) : null;
+      const anchor = {
+        x: Number(token?.x ?? 0) + x,
+        y: Number(token?.y ?? 0) + y,
+        size,
+        // внешний радиус вставки: по нему подсказка встаёт над плашкой, а не поверх её края
+        outer: statusOuterOf(size),
+      };
+      // срок — у экземпляра статуса, а не в реестре: без него игрок не знает, когда помеха снимется
+      const text = [status.text, status.untilText].filter(Boolean).join(' ');
 
+      // плашка рисуется **только картинкой**: своего векторного вида у статусов больше нет (решение
+      // владельца). Пока файл не загрузился, плашки просто нет — подменять её другим рисунком нельзя,
+      // иначе игрок увидит не тот статус
       return {
         id: status.id,
         title: status.title,
         // срок — у экземпляра статуса, а не в реестре: без него игрок не знает, когда помеха снимется
-        text: [status.text, status.untilText].filter(Boolean).join(' '),
+        text,
         // **координаты полотна**, а не фишки: плашка — ребёнок группы фишки и рисуется от её центра,
         // а подсказка живёт в отдельном слое, и без смещения на `token` она вставала в левый верхний
         // угол поля (из-за этого наведение на плашку не показывало ничего, замечание владельца)
-        anchor: { x: Number(token?.x ?? 0) + x, y: Number(token?.y ?? 0) + y, size },
-        rect: {
-          x,
-          y,
-          width: size,
-          height: size,
-          offsetX: size / 2,
-          offsetY: size / 2,
-          // половина стороны — это круг, а не скруглённый квадрат
-          cornerRadius: size / 2,
-          fill: status.color ?? '#1d4ed8',
-          // рамка тонкая и полупрозрачная: толстый белый кант съедал значок на мелкой плашке
-          stroke: 'rgba(255, 255, 255, 0.72)',
-          strokeWidth: Math.max(1, size * 0.04),
-          shadowColor: 'rgba(0, 0, 0, 0.45)',
-          shadowBlur: Math.max(2, size * 0.25),
-          shadowOffsetY: 1,
-          listening: true,
-        },
-        eye,
-        arms: statusGlyphArms(x, y, icon, status.glyph),
+        anchor,
+        image: statusArtConfig(status, x, y, size),
       };
     });
 
-  /** Подсказка статуса — над его плашкой, остриём вниз: та же форма, что у подсказки бойца. */
+  /**
+   * Подсказка статуса — **над его плашкой, остриём в неё**. Konva цепляет Label остриём к точке
+   * привязки, поэтому x — это центр плашки (раньше сдвигали на размер, и острие уходило в сторону,
+   * а подсказка висела сбоку), y — чуть выше внешнего края вставки.
+   */
   const statusTipAnchorConfig = anchor => ({
-    x: anchor.x - anchor.size,
-    y: anchor.y - anchor.size / 2 - 16,
+    x: anchor.x,
+    y: anchor.y - (anchor.outer ?? anchor.size / 2) - 8,
     listening: false,
   });
 
+  // Ширина задана: без неё Konva не переносит строки, и описание растягивалось в одну длинную полосу
   const statusTipTextConfig = badge => ({
     text: `${badge.title}\n${badge.text}`,
+    width: 280,
+    wrap: 'word',
     fontSize: 12,
     lineHeight: 1.35,
     padding: 9,
@@ -1051,11 +990,56 @@ export const useBoardMap = source => {
   const cellAt = (point, transform) =>
     point ? cellAtPoint(nodes.value, cellAreaRadius(), transform, point) : null;
 
+  /**
+   * Клетки с видимыми фишками: под фишкой подсказка о землях не нужна — там своя подсказка бойца.
+   * Читаем отрисованные токены, а не состояние игроков: скрытая чужая фишка на расстановке
+   * не должна отнимать у клетки её земли.
+   */
+  const cellsWithFighters = computed(() => {
+    const ids = new Set();
+    for (const token of placedFighters.value) {
+      const cellId = token.fighter?.currentPosition;
+      if (cellId != null) ids.add(String(cellId));
+    }
+    return ids;
+  });
+
+  const cellTipAnchorConfig = node => ({
+    x: Number(node?.x) || 0,
+    // остриё почти касается кружка: подсказка стоит над клеткой, а не висит в отдалении
+    y: (Number(node?.y) || 0) - radius.value - 4,
+    listening: false,
+  });
+
+  // временная земля — тоже земля клетки, но до конца хода: подсказка говорит это словами
+  const cellTipPartsOf = node => {
+    const permanent = new Set(nodeTerrains(node));
+    return nodeAllTerrains(node).map(terrain =>
+      permanent.has(terrain) ? terrainName(terrain) : `${terrainName(terrain)} (до конца хода)`,
+    );
+  };
+
+  const cellTipTextConfig = node => ({
+    text: cellTipPartsOf(node).join(' · '),
+    fontSize: 12,
+    lineHeight: 1.35,
+    padding: 9,
+    fill: '#f5f5f7',
+    listening: false,
+  });
+
+  /** Клетка под курсором, о которой есть что сказать: без видимой фишки и со землями. */
+  const cellTipNodeAt = (point, transform) => {
+    const id = cellAt(point, transform);
+    if (id == null || cellsWithFighters.value.has(String(id))) return null;
+    const node = nodeById.value.get(String(id)) ?? null;
+    return node && cellTipPartsOf(node).length ? node : null;
+  };
+
   return {
     nodes,
     radius,
     bounds,
-    showCellIds,
     boardKey,
     inPlacement,
     dropCellId,
@@ -1075,16 +1059,14 @@ export const useBoardMap = source => {
     patternsOf,
     nodeCircleConfig,
     nodeOutlineConfig,
+    nodeRimConfig,
     cellGlowConfig,
     cellHitConfig,
     cellPulseConfig,
     cellRingConfig,
-    cellLabelConfig,
+    cellConfigsOf,
     edgeLines,
     startMarkersOf,
-    frameConfig,
-    paperConfig,
-    vignetteConfig,
     placedFighters,
     fighterHaloConfig,
     fighterPulseConfig,
@@ -1095,12 +1077,13 @@ export const useBoardMap = source => {
     fighterFaceEdgeConfig,
     fighterShineConfig,
     fighterLabelConfig,
-    fighterHpHeartConfig,
-    fighterHpGlossConfig,
-    fighterHpLabelConfig,
+    fighterHpHeart,
     fighterTipAnchorConfig,
     fighterTipTagConfig,
     fighterTipTextConfig,
+    cellTipAnchorConfig,
+    cellTipTextConfig,
+    cellTipNodeAt,
     fighterStatusBadges,
     statusTipAnchorConfig,
     statusTipTextConfig,
