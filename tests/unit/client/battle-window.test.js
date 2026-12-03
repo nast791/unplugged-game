@@ -126,7 +126,7 @@ vi.mock('~/components/atoms/AAvatar.vue', async () => {
  * Карта боя — своя молекула с картинкой и скроллом: в тесте окна важно, что она получила карту,
  * подсвеченный момент и живое число, а не как она выглядит внутри.
  */
-vi.mock('~/components/molecules/game/Card.vue', async () => {
+vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({

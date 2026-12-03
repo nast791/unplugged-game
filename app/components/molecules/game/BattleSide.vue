@@ -83,7 +83,7 @@
 <script setup>
 import AAvatar from '~/components/atoms/AAvatar.vue';
 import APicture from '~/components/atoms/APicture.vue';
-import Card from '~/components/molecules/game/Card.vue';
+import Card from '~/components/molecules/game/cards/Card.vue';
 
 const props = defineProps({
   side: { type: Object, required: true },

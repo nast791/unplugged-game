@@ -126,7 +126,7 @@ import { terrainName } from '#shared/constants/terrain.js';
 import AAvatar from '~/components/atoms/AAvatar.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
-import CardText from '~/components/molecules/game/CardText.vue';
+import CardText from '~/components/molecules/game/cards/CardText.vue';
 import { cardType } from '~/constants/cards.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 

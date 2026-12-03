@@ -70,7 +70,7 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/Card.vue', async () => {
+vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({

@@ -211,7 +211,8 @@ export const PATTERN_TILES = {
   ice: { src: '/patterns/ice-plates.webp', diameter: 1.05, pixels: 1024 },
   lava: { src: '/patterns/lava-veins.webp', diameter: 1.05, pixels: 512 },
   forest: { src: '/patterns/forest-canopy.webp', diameter: 1.05, pixels: 512 },
-  desert: { src: '/patterns/desert-sand.webp', diameter: 1.05, pixels: 1024 },
+  // пустыня: дюны с ветровой рябью; цельная сцена, как у болота
+  desert: { src: '/patterns/desert-dunes.webp', pixels: 1024, fit: 'square' },
   // горы: хребты с гребнями и снегом в кулуарах; плитка 1024 кладётся одной на клетку
   mountains: { src: '/patterns/mountain-ridges.webp', diameter: 1.05, pixels: 1024 },
   water: { src: '/patterns/water-marble.webp', diameter: 1.05, pixels: 512 },

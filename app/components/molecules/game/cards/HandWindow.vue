@@ -1,5 +1,5 @@
 <template>
-  <PileWindow name="hand" :title="title" :close-label="closeLabel">
+  <CardsWindow name="hand" :title="title" :close-label="closeLabel">
     <div v-if="cards.length" class="flex flex-wrap gap-12">
       <div
         v-for="card in cards"
@@ -25,13 +25,14 @@
         {{ confirmLabel }}
       </AButton>
     </template>
-  </PileWindow>
+  </CardsWindow>
 </template>
 
 <script setup>
+// Окно карт руки
 import AButton from '~/components/atoms/AButton.vue';
-import Card from '~/components/molecules/game/Card.vue';
-import PileWindow from '~/components/molecules/game/PileWindow.vue';
+import CardsWindow from '~/components/molecules/game/cards/CardsWindow.vue';
+import Card from '~/components/molecules/game/cards/Card.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import {
   handChoiceConfirmLabel,

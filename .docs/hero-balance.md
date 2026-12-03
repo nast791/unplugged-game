@@ -2583,7 +2583,7 @@ clock = (мой запас − запас соперника) / 8      // +1 —
 | Границы `min` / `max` / `over` / `under` у `COMBAT { bonus }` | `shared/facts/combat.js` | весы: «его усиление не больше / строго больше моего». Без границ поведение прежнее; при пасе карты усиления нет — `ok: false`, весы не срабатывают |
 | `HAND { of, over }` — роль игрока и сравнение рук | `shared/facts/turn.js` | «Зал суда»: «если на руке оппонента после этого карт больше, чем у вас». `of` идёт через `playerByRole` (вне боя роль `opponent` — первый враг) |
 | `SET_MOVEMENT { areaOnly, once }` | `shared/helpers/turn.js`, `shared/actions/movement.js`, `shared/phases/movement.js` | «Зал суда»: постановка в **текущую область** вместо радиуса, `teleport: true` (не считается движением), `once` закрывает окно после первой постановки — ставится один боец, а не оба |
-| Тег карты как механика + значок | `server/content/heroes/anubis/index.js` (`tags`), `app/components/molecules/game/Card.vue`, `app/constants/tooltips.js` | пометка весов: `tags: ['scales']` на пяти картах, объявлен паком; карточка рисует значок весов с подсказкой |
+| Тег карты как механика + значок | `server/content/heroes/anubis/index.js` (`tags`), `app/components/molecules/game/cards/Card.vue`, `app/constants/tooltips.js` | пометка весов: `tags: ['scales']` на пяти картах, объявлен паком; карточка рисует значок весов с подсказкой |
 | Весы руки вместо весов усилений | `server/content/heroes/anubis/cards.js` («Зал суда») | на карту эффекта оппонент не отвечает картой — сравнивать усиления не с чем, поэтому приговор идёт по балансу рук (m01207) |
 
 **Тесты.** Полный прогон — **177 файлов, 1509 тестов, зелено**. Стерегут новую механику:

@@ -1,5 +1,5 @@
 <template>
-  <RailButton
+  <ActionButton
     data-ok-control
     :label="TOOLTIPS.rail.ok({ label })"
     :pulse="active"
@@ -7,11 +7,12 @@
     @click="click"
   >
     <Icon name="lucide:check" />
-  </RailButton>
+  </ActionButton>
 </template>
 
 <script setup>
-import RailButton from '~/components/molecules/game/RailButton.vue';
+// Кнопка подтверждения
+import ActionButton from '~/components/molecules/game/ActionButton.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { battleResultShown, dismissBattleResult } from '~/composables/game/useBattleGate.js';

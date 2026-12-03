@@ -6,11 +6,12 @@ import { computed } from 'vue';
 /**
  * Помилование и Наказание у Анубиса — опции свойства, а не выбор игрока: их строки начинаются с новой
  * строки и выделены подписью, но нажать их нельзя. Поэтому `CardText.vue` рисует их текстом с ярлыком,
- * а не `CardOptions` (у того — кнопки и отметки выбора).
+ * а не `CardOptions` (у того — настоящие варианты свойства, списком).
  */
 globalThis.computed = computed;
 
-const { default: CardText } = await import('../../../app/components/molecules/game/CardText.vue');
+const { default: CardText } =
+  await import('../../../app/components/molecules/game/cards/CardText.vue');
 
 const scalesText =
   'ПОСЛЕ БИТВЫ: Если вы победили, оппонент сбрасывает 1 случайную карту. ' +

@@ -22,6 +22,7 @@
 </template>
 
 <script setup>
+// Окно стопки карт
 import AButton from '~/components/atoms/AButton.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import { HERO_INFO_TONE } from '~/constants/colors.js';

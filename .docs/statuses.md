@@ -37,7 +37,7 @@ id писать в правиле карты).
 
 **Плашка на доске — картинка статуса** (`art` в реестре): `frozen` — ледяной камень со снежинкой
 (`public/images/statuses/frozen.webp`), `blinded` — янтарный камень с нарисованным глазом
-(`public/images/statuses/blinded.webp`). Плашка — **молекула `molecules/game/StatusBadge.vue`**: она рисует
+(`public/images/statuses/blinded.webp`). Плашка — **молекула `molecules/game/board/StatusBadge.vue`**: она рисует
 одну картинку и отдаёт наведение; место, размер и тень считает `fighterStatusBadges`
 (`app/composables/ui/useBoardMap.js`).
 

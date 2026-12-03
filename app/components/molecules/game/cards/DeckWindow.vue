@@ -1,5 +1,5 @@
 <template>
-  <PileWindow name="deck" :title="title" close-label="Закрыть колоду">
+  <CardsWindow name="deck" :title="title" close-label="Закрыть колоду">
     <div v-if="cards.length" class="flex flex-wrap gap-12">
       <Card
         v-for="card in cards"
@@ -13,12 +13,13 @@
     <p v-else class="text-dim text-15">Эти карты лежат в закрытой колоде — видно только их число</p>
 
     <p class="text-17 font-semibold lining-nums">Карт в колоде: {{ count }}</p>
-  </PileWindow>
+  </CardsWindow>
 </template>
 
 <script setup>
-import Card from '~/components/molecules/game/Card.vue';
-import PileWindow from '~/components/molecules/game/PileWindow.vue';
+// Окно карт колоды
+import Card from '~/components/molecules/game/cards/Card.vue';
+import CardsWindow from '~/components/molecules/game/cards/CardsWindow.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { useModalPayload } from '~/composables/ui/useModal.js';
 

@@ -116,7 +116,7 @@
 import { cardBonus } from '#shared/helpers/cards.js';
 import AButton from '~/components/atoms/AButton.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
-import Card from '~/components/molecules/game/Card.vue';
+import Card from '~/components/molecules/game/cards/Card.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useCardDrag } from '~/composables/ui/useCardDrag.js';
 import { sortHandCards } from '~/composables/game/useGameHelpers.js';

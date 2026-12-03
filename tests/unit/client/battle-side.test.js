@@ -28,7 +28,7 @@ vi.mock('~/components/atoms/APicture.vue', () => ({
   }),
 }));
 
-vi.mock('~/components/molecules/game/Card.vue', () => ({
+vi.mock('~/components/molecules/game/cards/Card.vue', () => ({
   default: defineComponent({
     name: 'Card',
     props: { card: { type: Object, default: null } },

@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+// Текст правил карты
 import { cardTextBlocks } from '~/composables/game/useGameHelpers.js';
 
 const props = defineProps({

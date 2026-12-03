@@ -20,9 +20,13 @@ const panel = name => defineComponent({ setup: () => () => h('i', { 'data-panel'
 
 vi.mock('~/svg/brand/logo.svg', () => ({ default: panel('logo') }));
 vi.mock('~/components/molecules/game/PlacementTray.vue', () => ({ default: panel('placement') }));
-vi.mock('~/components/molecules/game/DeckWindow.vue', () => ({ default: panel('deck') }));
-vi.mock('~/components/molecules/game/DiscardWindow.vue', () => ({ default: panel('discard') }));
-vi.mock('~/components/molecules/game/HandWindow.vue', () => ({ default: panel('hand-window') }));
+vi.mock('~/components/molecules/game/cards/DeckWindow.vue', () => ({ default: panel('deck') }));
+vi.mock('~/components/molecules/game/cards/DiscardWindow.vue', () => ({
+  default: panel('discard'),
+}));
+vi.mock('~/components/molecules/game/cards/HandWindow.vue', () => ({
+  default: panel('hand-window'),
+}));
 vi.mock('~/components/organisms/game/Board.vue', () => ({ default: panel('board') }));
 vi.mock('~/components/organisms/game/BattleWindow.vue', () => ({ default: panel('battle') }));
 vi.mock('~/components/organisms/game/CardDragLayer.vue', () => ({ default: panel('drag') }));
@@ -32,7 +36,7 @@ vi.mock('~/components/organisms/game/HintsWindow.vue', () => ({ default: panel('
 vi.mock('~/components/organisms/game/GameMenu.vue', () => ({ default: panel('menu') }));
 vi.mock('~/components/organisms/game/HandFan.vue', () => ({ default: panel('hand-fan') }));
 vi.mock('~/components/organisms/game/HeroRail.vue', () => ({ default: panel('hero-rail') }));
-vi.mock('~/components/organisms/game/TopRail.vue', () => ({ default: panel('top-rail') }));
+vi.mock('~/components/organisms/game/TopActions.vue', () => ({ default: panel('top-actions') }));
 vi.mock('~/components/organisms/modals/ConfirmModal.vue', () => ({ default: panel('confirm') }));
 vi.mock('~/components/organisms/modals/HeroDetailsModal.vue', () => ({
   default: panel('details'),

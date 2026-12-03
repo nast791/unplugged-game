@@ -25,7 +25,7 @@ const SHAPES = {
   'v-rect': passthrough('VRect'),
 };
 
-const { default: StatusBadge } = await import('~/components/molecules/game/StatusBadge.vue');
+const { default: StatusBadge } = await import('~/components/molecules/game/board/StatusBadge.vue');
 
 const badge = {
   id: 'blinded',

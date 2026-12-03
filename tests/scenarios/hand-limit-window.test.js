@@ -74,12 +74,12 @@ vi.mock('~/composables/ui/useUI', async importOriginal => {
   return { ...actual, useUI: () => ({ styles: vue.computed(() => ({})) }) };
 });
 
-// Окно-рамка: проверяем подпись окна и подвал, вид рамки рисует `PileWindow`.
-vi.mock('~/components/molecules/game/PileWindow.vue', async () => {
+// Окно-рамка: проверяем подпись окна и подвал, вид рамки рисует `CardsWindow`.
+vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
   const vue = await import('vue');
   return {
     default: vue.defineComponent({
-      name: 'PileWindow',
+      name: 'CardsWindow',
       props: { title: { type: String, default: '' } },
       setup(props, { slots }) {
         return () =>
@@ -89,7 +89,7 @@ vi.mock('~/components/molecules/game/PileWindow.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/Card.vue', async () => {
+vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   const vue = await import('vue');
   return {
     default: vue.defineComponent({
@@ -112,7 +112,7 @@ const { rules } = await import('#shared/constants/rules.js');
 const { getModalPayload, isModalOpen } = await import('~/composables/ui/useModal.js');
 const { useGameSession } = await import('~/composables/game/useGameSession.js');
 const { useGameView } = await import('~/composables/game/useGameView.js');
-const HandWindow = (await import('~/components/molecules/game/HandWindow.vue')).default;
+const HandWindow = (await import('~/components/molecules/game/cards/HandWindow.vue')).default;
 
 const PARTY = 'hand_limit_window';
 

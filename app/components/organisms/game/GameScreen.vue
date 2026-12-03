@@ -31,7 +31,7 @@
         <ChoicePanel class="pointer-events-auto" />
       </div>
 
-      <TopRail :compact="props.compact" @toggle-view="emit('toggle-view')" />
+      <TopActions :compact="props.compact" @toggle-view="emit('toggle-view')" />
 
       <div class="pointer-events-none absolute top-70 right-14 z-20 flex flex-col items-end gap-6">
         <p
@@ -138,9 +138,9 @@
 
 <script setup>
 import PlacementTray from '~/components/molecules/game/PlacementTray.vue';
-import DeckWindow from '~/components/molecules/game/DeckWindow.vue';
-import DiscardWindow from '~/components/molecules/game/DiscardWindow.vue';
-import HandWindow from '~/components/molecules/game/HandWindow.vue';
+import DeckWindow from '~/components/molecules/game/cards/DeckWindow.vue';
+import DiscardWindow from '~/components/molecules/game/cards/DiscardWindow.vue';
+import HandWindow from '~/components/molecules/game/cards/HandWindow.vue';
 import GameBoard from '~/components/organisms/game/Board.vue';
 import BattleWindow from '~/components/organisms/game/BattleWindow.vue';
 import CardDragLayer from '~/components/organisms/game/CardDragLayer.vue';
@@ -150,7 +150,7 @@ import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
 import GameMenu from '~/components/organisms/game/GameMenu.vue';
 import HandFan from '~/components/organisms/game/HandFan.vue';
 import HeroRail from '~/components/organisms/game/HeroRail.vue';
-import TopRail from '~/components/organisms/game/TopRail.vue';
+import TopActions from '~/components/organisms/game/TopActions.vue';
 import ConfirmModal from '~/components/organisms/modals/ConfirmModal.vue';
 import DefeatModal from '~/components/organisms/modals/DefeatModal.vue';
 import GameOverModal from '~/components/organisms/modals/GameOverModal.vue';

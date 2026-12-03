@@ -4,6 +4,7 @@ import {
   isRef,
   onBeforeUnmount as onBoardUnmount,
   onMounted,
+  reactive,
   ref,
   watch as vueWatch,
 } from 'vue';
@@ -16,6 +17,7 @@ import {
   PLACEMENT,
   SHADOW,
   STROKE,
+  avatarDrawBox,
   bendFor,
   cellAtPoint,
   cellPatterns,
@@ -214,6 +216,11 @@ export const useBoardMap = source => {
     placementMarkers(nodes.value, radius.value, read(source.players)),
   );
 
+  const startMarkerOf = node =>
+    startMarkersOf.value.find(marker => marker.id === String(node.id)) ?? null;
+
+  const startMarkerNodes = computed(() => nodes.value.filter(node => startMarkerOf(node)));
+
   // Ключ статики: по нему доска заново собирает кэш слоя. Подсветка, выбор и фишки сюда не входят —
   // они живут в своих слоях, иначе кэш сбрасывался бы на каждый клик.
   const boardKey = computed(() => {
@@ -331,6 +338,22 @@ export const useBoardMap = source => {
       listening: false,
     };
   };
+
+  /** Подсветка одной клетки: гало и кольцо активной плюс волна под курсором или ожидания клика. */
+  const highlightOf = node => {
+    const active = isActiveCell(node);
+    const pulse = isDropCell(node) || isPulsingCell(node);
+    if (!active && !pulse) return null;
+    return {
+      glow: active ? cellGlowConfig(node) : null,
+      ring: active ? cellRingConfig(node) : null,
+      pulse: pulse ? cellPulseConfig(node) : null,
+    };
+  };
+
+  const highlightNodes = computed(() =>
+    nodes.value.filter(node => isActiveCell(node) || isDropCell(node) || isPulsingCell(node)),
+  );
 
   // временная земля — отдельный сектор с золотой каймой: видно, что это добавка, а не земля клетки
   const sectorsOf = node => {
@@ -523,6 +546,78 @@ export const useBoardMap = source => {
     }
     return placed;
   });
+
+  // Портрет фишки грузится один раз на URL и режется по непрозрачному краю: в кружок влезает только фигура.
+  const avatars = reactive(new Map());
+
+  const avatarOf = token => avatars.get(String(token.fighter.image || '')) || null;
+
+  const contentOf = picture => {
+    const side = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = side;
+    canvas.height = side;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(picture, 0, 0, side, side);
+    const { data } = ctx.getImageData(0, 0, side, side);
+    let left = side;
+    let top = side;
+    let right = -1;
+    let bottom = -1;
+    for (let y = 0; y < side; y += 1) {
+      for (let x = 0; x < side; x += 1) {
+        if (data[(y * side + x) * 4 + 3] <= 16) continue;
+        if (x < left) left = x;
+        if (y < top) top = y;
+        if (x > right) right = x;
+        if (y > bottom) bottom = y;
+      }
+    }
+    if (right < left || bottom < top) return null;
+    const k = (picture.naturalWidth || side) / side;
+    return {
+      x: left * k,
+      y: top * k,
+      width: (right - left + 1) * k,
+      height: (bottom - top + 1) * k,
+    };
+  };
+
+  const loadAvatars = () => {
+    const urls = new Set(placedFighters.value.map(token => token.fighter.image).filter(Boolean));
+    for (const url of urls) {
+      if (avatars.has(url)) continue;
+      const picture = new Image();
+      picture.onload = () => avatars.set(url, { picture, content: contentOf(picture) });
+      picture.src = url;
+    }
+  };
+
+  vueWatch(
+    () => placedFighters.value.map(token => token.fighter.image || '').join('|'),
+    loadAvatars,
+    {
+      immediate: true,
+    },
+  );
+
+  const fighterAvatarClip = () => {
+    const edgeR = tokenRadius(radius.value);
+    return ctx => {
+      ctx.beginPath();
+      ctx.arc(0, 0, edgeR, 0, Math.PI * 2, false);
+      ctx.closePath();
+    };
+  };
+
+  const fighterAvatarConfig = token => {
+    const avatar = avatarOf(token);
+    return {
+      image: avatar?.picture || null,
+      ...avatarDrawBox(tokenFaceRadius(radius.value), avatar?.picture, avatar?.content),
+      listening: false,
+    };
+  };
 
   // Кольцо битвы и умения стоит на границе клетки — там же, где кольцо доступных клеток: фишка обведена снаружи.
   const FIGHTER_RING = { width: 5, picked: 7 };
@@ -963,6 +1058,29 @@ export const useBoardMap = source => {
     });
 
   /**
+   * Фишка целиком — все слои одной пачкой для молекулы `FighterToken`: тень → кольца состояния → объём →
+   * лицо → портрет или буква → сердце → плашки статусов. Порядок отрисовки живёт здесь, а не в разметке
+   * доски; наведение и клик остаются за молекулой.
+   */
+  const tokenConfigsOf = token => {
+    const avatar = avatarOf(token);
+    return {
+      pulse: isPulsingFighter(token) ? fighterPulseConfig(token) : null,
+      shadow: fighterShadowConfig(token),
+      halo: fighterHaloConfig(token),
+      body: fighterBodyConfig(token),
+      rimShade: fighterRimShadeConfig(),
+      shine: fighterShineConfig(token),
+      face: fighterFaceConfig(token),
+      faceEdge: fighterFaceEdgeConfig(token),
+      avatar: avatar ? { clipFunc: fighterAvatarClip(), image: fighterAvatarConfig(token) } : null,
+      label: avatar ? null : fighterLabelConfig(token),
+      heart: read(source.hpBadges) ? fighterHpHeart(token) : null,
+      badges: fighterStatusBadges(token),
+    };
+  };
+
+  /**
    * Подсказка статуса — **над его плашкой, остриём в неё**. Konva цепляет Label остриём к точке
    * привязки, поэтому x — это центр плашки (раньше сдвигали на размер, и острие уходило в сторону,
    * а подсказка висела сбоку), y — чуть выше внешнего края вставки.
@@ -1028,6 +1146,68 @@ export const useBoardMap = source => {
     listening: false,
   });
 
+  /**
+   * Одна подсказка над доской — что сейчас под курсором и как её поставить для молекулы `BoardTips`:
+   * плашка статуса важнее фишки, фишка важнее клетки; одновременно рисуется только одна.
+   */
+  const tipConfigOf = ({ status = null, fighter = null, cell = null } = {}) => {
+    const tag = fighterTipTagConfig();
+    if (status) {
+      return {
+        anchor: statusTipAnchorConfig(status.anchor),
+        tag,
+        text: statusTipTextConfig(status),
+      };
+    }
+    if (fighter) {
+      return {
+        anchor: fighterTipAnchorConfig(fighter),
+        tag,
+        text: fighterTipTextConfig(fighter),
+      };
+    }
+    if (cell) {
+      return {
+        anchor: cellTipAnchorConfig(cell),
+        tag,
+        text: cellTipTextConfig(cell),
+      };
+    }
+    return null;
+  };
+
+  // Наведение живёт здесь, а не в разметке доски: молекулы фишки и подсказки читают его напрямую.
+  const hoveredFighter = ref(null);
+  const hoveredStatus = ref(null);
+  const hoveredCell = ref(null);
+
+  const hoverFighter = token => {
+    hoveredFighter.value = token;
+  };
+  const clearHoveredFighter = () => {
+    hoveredFighter.value = null;
+  };
+  const hoverStatus = badge => {
+    hoveredStatus.value = badge;
+  };
+  const clearHoveredStatus = () => {
+    hoveredStatus.value = null;
+  };
+  const hoverCell = node => {
+    hoveredCell.value = node;
+  };
+  const clearHoveredCell = () => {
+    hoveredCell.value = null;
+  };
+
+  const tipOf = computed(() =>
+    tipConfigOf({
+      status: hoveredStatus.value,
+      fighter: hoveredFighter.value,
+      cell: hoveredCell.value,
+    }),
+  );
+
   /** Клетка под курсором, о которой есть что сказать: без видимой фишки и со землями. */
   const cellTipNodeAt = (point, transform) => {
     const id = cellAt(point, transform);
@@ -1065,8 +1245,12 @@ export const useBoardMap = source => {
     cellPulseConfig,
     cellRingConfig,
     cellConfigsOf,
+    highlightOf,
+    highlightNodes,
     edgeLines,
     startMarkersOf,
+    startMarkerOf,
+    startMarkerNodes,
     placedFighters,
     fighterHaloConfig,
     fighterPulseConfig,
@@ -1085,6 +1269,15 @@ export const useBoardMap = source => {
     cellTipTextConfig,
     cellTipNodeAt,
     fighterStatusBadges,
+    tokenConfigsOf,
+    tipConfigOf,
+    tipOf,
+    hoverFighter,
+    clearHoveredFighter,
+    hoverStatus,
+    clearHoveredStatus,
+    hoverCell,
+    clearHoveredCell,
     statusTipAnchorConfig,
     statusTipTextConfig,
     clickTargetOf,

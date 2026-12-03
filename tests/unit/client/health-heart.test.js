@@ -22,7 +22,7 @@ const SHAPES = {
   'v-text': passthrough('VText'),
 };
 
-const { default: HealthHeart } = await import('~/components/molecules/game/HealthHeart.vue');
+const { default: HealthHeart } = await import('~/components/molecules/game/board/HealthHeart.vue');
 
 const heart = {
   anchor: { x: 20, y: 20, size: 18 },

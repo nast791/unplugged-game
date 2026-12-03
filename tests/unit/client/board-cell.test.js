@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 
 /**
- * Молекула клетки поля: раскладывает слои, которые собрал `cellConfigsOf`. Проверяем порядок и то,
- * что необязательные слои (текстура-картинка, разделители, номер) появляются только когда есть данные.
+ * Молекула клетки поля: берёт карту доски из контекста и раскладывает слои, которые собрал `cellConfigsOf`.
+ * Проверяем порядок и то, что необязательные слои (текстура-картинка, разделители, номер) появляются
+ * только когда есть данные.
  */
 const passthrough = name =>
   defineComponent({
@@ -27,7 +28,8 @@ const SHAPES = {
   'v-text': passthrough('VText'),
 };
 
-const { default: BoardCell } = await import('~/components/molecules/game/BoardCell.vue');
+const { BOARD_MAP_KEY } = await import('~/composables/ui/useBoardMapContext.js');
+const { default: BoardCell } = await import('~/components/molecules/game/board/BoardCell.vue');
 
 const flat = {
   id: 7,
@@ -45,8 +47,11 @@ const flat = {
 
 const mountCell = props =>
   mount(BoardCell, {
-    props: { cell: { ...flat, ...props } },
-    global: { components: SHAPES },
+    props: { node: { id: flat.id } },
+    global: {
+      components: SHAPES,
+      provide: { [BOARD_MAP_KEY]: { cellConfigsOf: () => ({ ...flat, ...props }) } },
+    },
   });
 
 describe('молекула BoardCell', () => {

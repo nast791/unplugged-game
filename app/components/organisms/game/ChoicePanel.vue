@@ -8,13 +8,30 @@
 
       <div class="flex min-w-0 flex-1 flex-col gap-10">
         <template v-if="options.length">
-          <CardOptions
-            interactive
-            :single="choiceCount <= 1"
-            :options="options"
-            :picked="picked"
-            @select="onChoiceClick"
-          />
+          <ul class="flex flex-col gap-2">
+            <li v-for="option in options" :key="option.id">
+              <button
+                type="button"
+                class="flex w-full items-start gap-6 text-left disabled:cursor-not-allowed"
+                :class="
+                  option.disabled
+                    ? 'text-dim'
+                    : 'text-ink hover:text-accent cursor-pointer transition-colors'
+                "
+                :disabled="option.disabled"
+                @click="onChoiceClick(option.id)"
+              >
+                <Icon
+                  :name="markIcon(option)"
+                  class="mt-[-1px] size-16 shrink-0"
+                  :class="pickedSet.has(String(option.id)) && 'text-success'"
+                  aria-hidden="true"
+                />
+
+                <span class="text-13 leading-1.1">{{ option.text }}</span>
+              </button>
+            </li>
+          </ul>
         </template>
 
         <div v-if="hand" class="flex items-center justify-between gap-12">
@@ -29,7 +46,6 @@
 
 <script setup>
 import AButton from '~/components/atoms/AButton.vue';
-import CardOptions from '~/components/molecules/game/CardOptions.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { handChoiceStatus } from '~/composables/game/useGameHelpers.js';
 import { openModal } from '~/composables/ui/useModal.js';
@@ -52,6 +68,13 @@ const options = computed(() =>
     })),
 );
 const picked = choicePicked;
+const pickedSet = computed(() => new Set((picked.value ?? []).map(String)));
+
+const markIcon = option => {
+  if (pickedSet.value.has(String(option.id))) return 'lucide:check';
+  return choiceCount.value <= 1 ? 'lucide:circle' : 'lucide:square';
+};
+
 const hand = choiceHand;
 const zone = computed(() => String(hand.value?.zone ?? 'hand'));
 const openLabel = computed(() => `Открыть ${PLACE_LABELS[zone.value] ?? 'руку'}`);

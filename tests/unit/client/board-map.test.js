@@ -1052,3 +1052,28 @@ describe('useBoardMap: ключ кэша статики доски', () => {
     expect(value(board.boardKey)).not.toBe(before);
   });
 });
+
+describe('useBoardMap: одна подсказка над доской', () => {
+  const tokenWith = fighter => ({ x: 120, y: 340, fighter });
+  const status = {
+    title: 'Ослепление',
+    text: 'Дальность атаки снижена до 1.',
+    anchor: { x: 120, y: 80, size: 20, outer: 11 },
+  };
+
+  it('выбирает статус, затем фишку, затем клетку', () => {
+    const { board } = mountMap();
+    const [cell] = value(board.nodes);
+    const fighter = tokenWith({ id: 'amat', name: 'Амат' });
+
+    expect(board.tipConfigOf({ status, fighter, cell }).text.text).toContain('Ослепление');
+    expect(board.tipConfigOf({ fighter, cell }).text.text).toContain('Амат');
+    expect(board.tipConfigOf({ cell }).text.text).toBe('Лёд');
+  });
+
+  it('без наведения подсказки нет', () => {
+    const { board } = mountMap();
+
+    expect(board.tipConfigOf({})).toBeNull();
+  });
+});

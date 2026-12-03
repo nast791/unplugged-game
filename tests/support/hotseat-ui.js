@@ -34,7 +34,7 @@ const PANELS = [
   ['PlacementTray', '../../app/components/molecules/game/PlacementTray.vue'],
   ['HeroRail', '../../app/components/organisms/game/HeroRail.vue'],
   ['HandFan', '../../app/components/organisms/game/HandFan.vue'],
-  ['TopRail', '../../app/components/organisms/game/TopRail.vue'],
+  ['TopActions', '../../app/components/organisms/game/TopActions.vue'],
 ];
 
 const messageOf = error => (error instanceof Error ? error.message : String(error));

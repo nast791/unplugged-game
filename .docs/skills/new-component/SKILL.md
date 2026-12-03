@@ -19,12 +19,14 @@ description: Новый компонент, молекула, организм �
 2. **Определить уровень по месту, а не по вкусу:**
    - атом — `app/components/atoms/`, на `reka-ui`, имя всегда с `A` (`AButton.vue`, `AScroll.vue`);
      классов в разметке атома нет — только слоты пресета через `cn`;
-   - молекула — `app/components/molecules/<раздел>/Name.vue`, без префикса;
+   - молекула — `app/components/molecules/<раздел>/Name.vue`, без префикса; молекулы поля-канвы экрана
+     партии — только в `molecules/game/board/`;
    - организм — `app/components/organisms/<раздел>/Name.vue`, корневой тег `<section>` первым.
 3. **Имя = имя файла** (`GameScreen.vue` → `<GameScreen>`); префикс есть только у атомов и у доски
    (`Game` → `<GameBoard>`).
 4. **Структура файла:** `<template>` первым, `<script setup>` вторым, блока `<style>` нет; классы Tailwind —
-   прямо в разметке; комментариев в шаблоне нет.
+   прямо в разметке; комментариев в шаблоне нет; первая строка `<script setup>` — название компонента
+   по-русски (`// Клетка поля на канве`).
 5. **Проверить, есть ли уже кирпичик.** Атомы: `AButton`, `ASelect`, `ADropdown`, `ARadio`,
    `ARadioGroup`, `ACheckbox`, `ACheckboxGroup`, `AAvatar`, `APicture`, `ATabs`, `ATooltip`, `ASwitch`,
    `ALoader`, `AInput`, `AModal`, `AScroll`, `AHexagon`. Свой `<input>`, селект, модалка и скролл руками

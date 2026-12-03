@@ -2,36 +2,37 @@
   <section class="absolute top-0 right-12 z-30 flex -translate-y-15 flex-row items-start gap-6">
     <FinishButton />
 
-    <RailButton
+    <ActionButton
       :label="TOOLTIPS.rail.move()"
       :disabled="!deckClickable"
       :out="Boolean(movement)"
       @click="onDeckClick()"
     >
       <MoveIcon />
-    </RailButton>
+    </ActionButton>
 
-    <RailButton
+    <ActionButton
       :label="props.compact ? TOOLTIPS.rail.viewOn() : TOOLTIPS.rail.viewOff()"
       :out="props.compact"
       @click="emit('toggle-view')"
     >
       <Icon :name="props.compact ? 'lucide:minimize-2' : 'lucide:maximize-2'" />
-    </RailButton>
+    </ActionButton>
 
-    <RailButton :label="TOOLTIPS.rail.log()" disabled>
+    <ActionButton :label="TOOLTIPS.rail.log()" disabled>
       <Icon name="lucide:scroll-text" />
-    </RailButton>
+    </ActionButton>
 
-    <RailButton :label="TOOLTIPS.rail.menu()" @click="openGameMenu()">
+    <ActionButton :label="TOOLTIPS.rail.menu()" @click="openGameMenu()">
       <Icon name="lucide:settings" />
-    </RailButton>
+    </ActionButton>
   </section>
 </template>
 
 <script setup>
+// Панель кнопок действий вверху
 import FinishButton from '~/components/molecules/game/FinishButton.vue';
-import RailButton from '~/components/molecules/game/RailButton.vue';
+import ActionButton from '~/components/molecules/game/ActionButton.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { openGameMenu } from '~/composables/ui/useGameMenu.js';

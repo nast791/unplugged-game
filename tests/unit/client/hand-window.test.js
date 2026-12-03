@@ -81,12 +81,12 @@ vi.mock('~/composables/ui/useUI', async importOriginal => {
   return { ...actual, useUI: () => ({ styles: computed(() => ({})) }) };
 });
 
-// Окно-рамка: проверяем только карты, вид рамки рисует `PileWindow`.
-vi.mock('~/components/molecules/game/PileWindow.vue', async () => {
+// Окно-рамка: проверяем только карты, вид рамки рисует `CardsWindow`.
+vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
-      name: 'PileWindow',
+      name: 'CardsWindow',
       props: { title: { type: String, default: '' } },
       setup(props, { slots }) {
         return () =>
@@ -96,7 +96,7 @@ vi.mock('~/components/molecules/game/PileWindow.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/Card.vue', async () => {
+vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -119,7 +119,7 @@ vi.mock('~/components/molecules/game/Card.vue', async () => {
 });
 
 const { sortHandCards } = await import('~/composables/game/useGameHelpers.js');
-const HandWindow = (await import('~/components/molecules/game/HandWindow.vue')).default;
+const HandWindow = (await import('~/components/molecules/game/cards/HandWindow.vue')).default;
 
 const keysOf = wrapper => wrapper.findAll('[data-card]').map(node => node.attributes('data-card'));
 const titlesOf = wrapper =>

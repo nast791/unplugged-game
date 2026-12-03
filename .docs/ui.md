@@ -8,10 +8,11 @@
 Конвенция владельца, соблюдаем без исключений (полностью — `.docs/rules/code-style.mdc`):
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
-  `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); `organisms/` — секции страницы, внутри
+  `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Footer`, `ProfileBar`),
   `organisms/game/` (`GameScreen` — экран партии, `Board` — поле на конве, `HeroRail`, `HandFan`,
-  `TopRail`, `HintsWindow`, `BattleWindow`, `ChoicePanel`, `GameMenu`),
+  `TopActions`, `HintsWindow`, `BattleWindow`, `ChoicePanel`, `GameMenu`),
   `organisms/modals/` (`ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
   режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
   `shared/constants/modes.js`). **Имя компонента = имя файла** (задано `components`
@@ -117,7 +118,8 @@
   появления файла, его в автоимпортах не знает и падает в рантайме (`useProfile is not defined`), при этом
   сборка остаётся зелёной.
 - **Комментариев в разметке нет** (правило владельца): в `.vue` комментарии живут только в `<script>`
-  и в композаблах, `<template>` — чистая разметка.
+  и в композаблах, `<template>` — чистая разметка; первая строка `<script setup>` — название компонента
+  по-русски (`// Клетка поля на канве`).
 - **Очевидное не комментируем** (правило владельца): комментарий — только неочевидное (готча библиотеки,
   решение владельца, ссылка на § документа). Пересказ кода — «собираем массив», «передаём проп»,
   «организм — секция» — шум, его не пишем.

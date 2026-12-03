@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+// Кнопка действия вверху
 import ATooltip from '~/components/atoms/ATooltip.vue';
 
 const props = defineProps({

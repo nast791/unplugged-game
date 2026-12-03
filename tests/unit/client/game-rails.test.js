@@ -22,7 +22,7 @@ import {
  *    окна стопок открываются по одной) — нажатость у каждой своя;
  * 3) **гекс несёт аватар героя** — портрет берётся из вида партии, а не из пака героя.
  *
- * `HeroRail.vue`/`TopRail.vue`/`HandFan.vue` — SFC приложения: `ref`/`computed`/`watch`/`onMounted`
+ * `HeroRail.vue`/`TopActions.vue`/`HandFan.vue` — SFC приложения: `ref`/`computed`/`watch`/`onMounted`
  * приходят автоимпортами Nuxt, в тесте кладём их в `globalThis` до импорта компонентов (как
  * `board-clicks.test.js`).
  */
@@ -294,7 +294,7 @@ vi.mock('~/components/molecules/game/PilesInfo.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/Card.vue', async () => {
+vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -312,7 +312,8 @@ vi.mock('~/components/molecules/game/Card.vue', async () => {
 });
 
 const { default: HeroRail } = await import('../../../app/components/organisms/game/HeroRail.vue');
-const { default: TopRail } = await import('../../../app/components/organisms/game/TopRail.vue');
+const { default: TopActions } =
+  await import('../../../app/components/organisms/game/TopActions.vue');
 const { default: HandFan } = await import('../../../app/components/organisms/game/HandFan.vue');
 const { session } = await import('~/composables/game/useGameSession.js');
 const IconStub = defineComponent({
@@ -648,9 +649,9 @@ describe('стопки героя', () => {
   });
 });
 
-describe('верхний рельс', () => {
+describe('верхние действия', () => {
   const mountTop = (props = {}) => {
-    const wrapper = mount(TopRail, {
+    const wrapper = mount(TopActions, {
       props,
       global: { stubs: { NuxtIcon: IconStub }, components: { Icon: IconStub } },
     });
