@@ -70,7 +70,7 @@
                 >
                   <div
                     class="border-line/70 size-10 shrink-0 rounded-full border"
-                    :style="{ background: terrainColor(terrain) }"
+                    :style="{ background: colorOf(terrain) }"
                     aria-hidden="true"
                   />
                   <span class="text-17 font-semibold">{{ terrainLabel(terrain) }}</span>
@@ -206,11 +206,11 @@
 </template>
 
 <script setup>
-import { terrainColor, terrainName } from '#shared/constants/terrain.js';
 import { fighterStatuses } from '#shared/constants/statuses.js';
 import APicture from '~/components/atoms/APicture.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
+import { useTerrains } from '~/composables/api/terrains.js';
 import { HERO_INFO_TONE } from '~/constants/colors.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
@@ -229,6 +229,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['switch']);
+
+const { colorOf, nameOf } = useTerrains();
 
 const index = ref(0);
 
@@ -386,7 +388,7 @@ const statusIds = list => list.map(status => status.id).join(',');
 
 const terrains = computed(() => (props.catalog?.terrainAffinity ?? []).map(String).filter(Boolean));
 
-const terrainLabel = terrain => terrainName(terrain);
+const terrainLabel = terrain => nameOf(terrain);
 
 const itemCatalog = computed(
   () => new Map((props.catalog?.items ?? []).map(entry => [String(entry.id), entry])),

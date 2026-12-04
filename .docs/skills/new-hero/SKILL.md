@@ -14,8 +14,8 @@ description: Новый герой целиком: роль и числа, ум�
 ## Порядок работы
 
 1. **Паспорт и роль.** `.docs/hero-algorithm.md` §1–§9, шаблон — §10. Права и имена — `.docs/content-ip.md`. Роль и **один** приём, вокруг которого строится колода (`.docs/hero-balance.md` §6, шаг 1).
-2. **Числа.** Здоровье, дальность, мобильность, помощники — по ориентирам `.docs/hero-balance.md` §2, бюджет — §3.
-3. **Земли.** `terrainAffinity` — идентификаторы из `shared/constants/terrain.js`; список проверяет `tests/unit/content/hero-affinity.test.js`.
+2. **Числа.** Здоровье, дальность, мобильность, помощники — по ориентирам `.docs/hero-balance.md` §2, бюджет — §3. **`limitHand` — обязательное поле пака** (`index.js`): лимит руки героя (сейчас 7 у всех). `buildPlayer` кладёт его в `player.limitHand`; панель карт над гексом показывает лимит оттуда, а эффект (`SET_HAND_LIMIT`) временно перебивает его через `player.handLimit`.
+3. **Земли.** `terrainAffinity` — идентификаторы из палитры контента (`server/content/terrains/index.js`); список проверяет `tests/unit/content/hero-affinity.test.js`.
 4. **Умение.** В `server/content/heroes/<id>/index.js` поле `skill`: `{ id, type: 'skill', fighter, title, text, rules }`, правила — `[{ moment, when, then }]`. Момент — только из `shared/constants/moments.js`; `when` — факты из `shared/facts/registry.js`; `then` — действия из `shared/actions/index.js`. Текст — с меткой момента, словарь — `.docs/hero-algorithm.md:491`.
 5. **Новое поле движка не заводить**, пока хватает существующих фактов и действий. Нужен новый факт или действие — через `engine-change`.
 6. **Колода** `cards.js`: 12–13 уникальных карт на 30 копий, каркас, копии и владельцы — `.docs/hero-balance.md` §6, шаги 3–6. Формат одной карты, её тип и текст — `.docs/skills/new-card/SKILL.md`; поле называется `title`, а не `name`.

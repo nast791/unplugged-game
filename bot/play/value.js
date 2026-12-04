@@ -162,7 +162,7 @@ const terrainsOfHero = (() => {
 /** Родные стихии героя: родная земля пака плюс всё, что читают его карты. */
 const affinityOf = player => terrainsOfHero(player?.heroId);
 
-/** Стихии клетки: `node.terrain` — строка или список (`shared/constants/terrain.js`). */
+/** Стихии клетки: `node.terrain` — строка или список (`.docs/terrain.md`). */
 const cellTerrainList = (state, cellId) => {
   const node = (state.map?.nodes ?? []).find(entry => String(entry.id) === String(cellId));
   if (node == null) return [];

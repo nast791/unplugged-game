@@ -35,7 +35,7 @@ const props = defineProps({
 });
 
 const ui = {
-  modal_content: 'w-92dvw max-w-1120 rounded-8',
+  modal_content: 'w-92dvw max-w-1085 rounded-8',
   modal_header:
     'flex items-center justify-between gap-12 border-b-2 border-line/70 py-10 pr-6 pl-16',
   modal_body: 'flex flex-col gap-12 p-16',

@@ -35,10 +35,10 @@
               >
                 <span
                   class="border-line/70 size-10 shrink-0 rounded-full border"
-                  :style="{ background: terrainColor(terrain) }"
+                  :style="{ background: colorOf(terrain) }"
                   aria-hidden="true"
                 />
-                <span class="text-14 text-ink">{{ terrainName(terrain) }}</span>
+                <span class="text-14 text-ink">{{ nameOf(terrain) }}</span>
               </span>
             </div>
 
@@ -78,13 +78,13 @@
 <script setup>
 // Карточка героя - вкладка Обзор
 import { statusOf } from '#shared/constants/statuses.js';
-import { terrainColor, terrainName } from '#shared/constants/terrain.js';
 import { HERO_LORE_PLACEHOLDER } from '#shared/constants/ui.js';
 import APicture from '~/components/atoms/APicture.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import HeroItemsList from '~/components/molecules/heroes/HeroItemsList.vue';
 import HeroStatsTable from '~/components/molecules/heroes/HeroStatsTable.vue';
+import { useTerrains } from '~/composables/api/terrains.js';
 import { useHero } from '~/composables/ui/useHero.js';
 import { useUI } from '~/composables/ui/useUI';
 
@@ -92,6 +92,7 @@ const props = defineProps({
   hero: { type: Object, required: true },
 });
 
+const { colorOf, nameOf } = useTerrains();
 const { name, heroPortrait } = useHero(() => props.hero);
 const { styles: panel } = useUI('heroPanel');
 

@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { colorLuminance } from '#shared/constants/terrain.js';
+import { colorLuminance } from '#shared/helpers/color.js';
 import { BOARD_STROKE } from '#shared/constants/tuning.js';
 
 /**
@@ -10,8 +10,8 @@ import { BOARD_STROKE } from '#shared/constants/tuning.js';
  * Запуск: `node tests/support/image-tone.mjs public/images/screen.webp` (нужен `sharp` из зависимостей).
  *
  * Меряется **медиана** яркости по сетке 16×16: средняя врёт, когда засветы стоят по углам, а поле —
- * в центре. Контраст — та же формула WCAG, что и у цвета подписи клетки (`colorLuminance` в
- * `shared/constants/terrain.js`).
+ * в центре. Контраст — та же формула WCAG, что и у цвета подписи на доске (`colorLuminance`
+ * в `shared/helpers/color.js`).
  */
 const FILE = process.argv[2] ?? 'public/images/screen.webp';
 const SIDE = 16;

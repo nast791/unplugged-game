@@ -63,10 +63,10 @@ export const TOOLTIPS = {
     ok: ({ label }) => String(label ?? 'Завершить действие'),
     heroHex: ({ name, hp }) => `${name}: здоровье ${hp}. Клик — карточка героя`,
     heroActions: ({ left, total }) => `Осталось действий: ${left} из ${total}`,
-    piles: ({ hand, deck, discard }) =>
-      `Карты: в руке ${hand}, в колоде ${deck}, в сбросе ${discard}. Клик — окно карт`,
+    hand: ({ count, limit }) => `В руке ${count} из ${limit}. Клик — окно руки`,
+    deck: ({ count }) => `В колоде ${count}. Клик — окно колоды`,
+    discard: ({ count }) => `В сбросе ${count}. Клик — окно сброса`,
 
-    info: () => 'Сведения о герое, помощниках и предметах',
     hero: () => 'О герое',
     fighters: () => 'О помощниках',
     items: () => 'О предметах',

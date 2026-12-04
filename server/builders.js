@@ -1,6 +1,7 @@
 import { rules } from '#shared/constants/rules.js';
 import { stacks } from '#shared/constants/deck.js';
-import { heroImageUrl, shuffle } from './utils.js';
+import { terrains } from './content/index.js';
+import { heroImageUrl, shuffle, terrainTileUrl } from './utils.js';
 
 export const buildConnections = nodes =>
   (nodes ?? []).reduce(
@@ -77,6 +78,9 @@ export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
     name: String(slot.name ?? '').trim(),
     team: slot.team,
     color: pack.color ?? null,
+    // лимит руки героя из пака (`limitHand`): обязательное поле, эффект может временно перебить его
+    // через `player.handLimit` (`SET_HAND_LIMIT`)
+    limitHand: Number(pack.limitHand) || null,
     skill: pack.skill ?? null,
     placementReady: false,
     numberedHeroCommitted: false,
@@ -216,3 +220,27 @@ export const buildHeroSummary = pack => {
     deckSize: cards.reduce((sum, card) => sum + card.quantity, 0),
   };
 };
+
+/**
+ * Палитра земель для клиента (`/api/content/terrains`): имя, заливка и адрес плитки. Текстуры
+ * клиент не хранит — URL плитки собирает сервер (`terrainTileUrl`), поэтому переезд картинок
+ * в CDN не требует правок фронта. Поле `tile` — то, что нужно доске, чтобы положить картинку
+ * на клетку: `pixels` и `diameter` для повтора, `fit: 'square'` для цельной сцены.
+ */
+export const buildTerrainPalette = () =>
+  Object.fromEntries(
+    Object.entries(terrains).map(([id, terrain]) => [
+      id,
+      {
+        id: terrain.id,
+        name: terrain.name,
+        color: terrain.color,
+        tile: {
+          url: terrainTileUrl(terrain.tile.file),
+          pixels: terrain.tile.pixels,
+          ...(terrain.tile.fit ? { fit: terrain.tile.fit } : {}),
+          ...(terrain.tile.diameter ? { diameter: terrain.tile.diameter } : {}),
+        },
+      },
+    ]),
+  );

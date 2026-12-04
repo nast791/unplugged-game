@@ -44,3 +44,6 @@ export const selectableHeroes = Object.fromEntries(
  * Реестр оставлен пустым объектом — на него смотрят валидация запроса и список карт в лобби.
  */
 export const maps = {};
+
+/** Палитра земель — тоже контент: клиент получает её с сервера (`/api/content/terrains`). */
+export { terrains } from './terrains/index.js';

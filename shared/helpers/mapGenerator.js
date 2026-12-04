@@ -1,5 +1,4 @@
 import { BOARD } from '#shared/constants/tuning.js';
-import { MAP_TERRAIN_IDS, isTerrainId } from '#shared/constants/terrain.js';
 import { seatSide } from '#shared/constants/seats.js';
 
 /**
@@ -11,6 +10,9 @@ import { seatSide } from '#shared/constants/seats.js';
  * размера самой крупной крупной земли. Земли героев (`terrainAffinity`) входят в набор, но старт к ним
  * не привязан: карта обязана их содержать, а не ставить героя на «его» землю.
  * Одна земля не занимает больше `MAX_TERRAIN_CELLS` клеток поля.
+ *
+ * Какие земли существуют, генератор не знает: список приходит снаружи (`terrainIds`), из контента
+ * (`server/content/terrains`, `MAP_TERRAIN_IDS`). Так новая земля не требует правки генератора.
  *
  * Честность старта (правило владельца, m00532): клетка, соседняя с номерной, не может принадлежать
  * чужой стартовой области — иначе помощник встаёт вплотную к чужому герою. Между номерами остаётся
@@ -1014,17 +1016,18 @@ const chooseStarts = (
 /**
  * Набор земель: земли героев входят обязательно, но ни одна из них не получает крупную землю по праву —
  * крупные выбираются случайно, а недостающая любимая земля добирается малой. Старт к земле не привязан.
+ * Список земель приходит снаружи (`terrainIds`): движок о землях не знает, их объявляет контент.
  */
-const pickTerrains = (playerCount, smallCount, affinities, rng) => {
+const pickTerrains = (playerCount, smallCount, affinities, rng, terrainIds) => {
   const required = [];
   for (const list of affinities) {
     for (const terrain of list ?? []) {
       // земля героя из выключенных в генерацию не попадает: иначе тип возвращался бы через способность
-      if (!MAP_TERRAIN_IDS.includes(terrain)) continue;
+      if (!terrainIds.includes(terrain)) continue;
       if (!required.includes(terrain)) required.push(terrain);
     }
   }
-  const pool = rng.shuffle(MAP_TERRAIN_IDS);
+  const pool = rng.shuffle(terrainIds);
   const core = pool.splice(0, playerCount);
   const missing = required.filter(terrain => !core.includes(terrain));
   while (missing.length > smallCount) {
@@ -1033,7 +1036,7 @@ const pickTerrains = (playerCount, smallCount, affinities, rng) => {
     core[index] = missing.shift();
   }
   const rest = rng.shuffle(
-    MAP_TERRAIN_IDS.filter(terrain => !core.includes(terrain) && !missing.includes(terrain)),
+    terrainIds.filter(terrain => !core.includes(terrain) && !missing.includes(terrain)),
   );
   const small = [...missing, ...rest].slice(0, smallCount);
   return [...rng.shuffle(core), ...rng.shuffle(small)];
@@ -1042,6 +1045,7 @@ const pickTerrains = (playerCount, smallCount, affinities, rng) => {
 /**
  * Сгенерировать поле.
  * @param {object} options
+ * @param {string[]} options.terrainIds земли контента: что вообще можно положить на поле
  * @param {number} options.players число игроков (2–4)
  * @param {number} options.seed сид партии
  * @param {number[]} [options.fightersPerPlayer] сколько бойцов у каждой стороны (для гарантии стартовой области)
@@ -1051,6 +1055,7 @@ const pickTerrains = (playerCount, smallCount, affinities, rng) => {
  * @param {string} [options.id] id карты
  */
 export const generateMap = ({
+  terrainIds = [],
   players = 2,
   seed = 1,
   fightersPerPlayer = null,
@@ -1059,13 +1064,17 @@ export const generateMap = ({
   zones = null,
   id = 'generated',
 } = {}) => {
+  const allowedTerrains = [...new Set(terrainIds.map(String))];
+  if (!allowedTerrains.length) {
+    throw new Error('generateMap: нет земель — список приходит из контента (MAP_TERRAIN_IDS)');
+  }
   const playerCount = Math.max(2, Math.min(4, Number(players) || 2));
   const preset = BOARD_PRESETS[playerCount];
 
   // Размер и форма выбираются по сиду один раз на карту: разные партии — разные поля.
   const shapeRng = makeRng(Number(seed));
   const targetCells = Number(cells) || pickRange(shapeRng, preset.cells);
-  const maxTerrains = Math.min(MAX_TERRAIN_COUNT, MAP_TERRAIN_IDS.length);
+  const maxTerrains = Math.min(MAX_TERRAIN_COUNT, allowedTerrains.length);
   const minTerrains = Math.min(MIN_TERRAIN_COUNT, maxTerrains);
   const terrainCount = Math.max(
     minTerrains,
@@ -1081,7 +1090,7 @@ export const generateMap = ({
   const required = Math.max(...fighters) + 1;
   const affinityList = Array.from({ length: playerCount }, (_, index) => {
     const raw = Array.isArray(affinities?.[index]) ? affinities[index] : [];
-    return raw.map(String).filter(isTerrainId);
+    return raw.map(String).filter(terrain => allowedTerrains.includes(terrain));
   });
 
   const reasons = [];
@@ -1173,7 +1182,13 @@ export const generateMap = ({
       continue;
     }
 
-    const regionTerrains = pickTerrains(playerCount, smallCount, affinityList, rng);
+    const regionTerrains = pickTerrains(
+      playerCount,
+      smallCount,
+      affinityList,
+      rng,
+      allowedTerrains,
+    );
     const nodesWithTerrain = limitTerrainFootprint(
       addMultiCells(layoutCells, owner, regionTerrains, rng, {
         regionSizes: sizes,
@@ -1277,7 +1292,7 @@ export const generateMap = ({
     // а рисовать её было бы нечем — поле не принимаем
     const broken = nodes.find(node => {
       const list = terrainList(node);
-      return list.length === 0 || list.some(id => !isTerrainId(id));
+      return list.length === 0 || list.some(id => !allowedTerrains.includes(id));
     });
     if (broken) {
       reasons.push(`клетка ${broken.id} без земли`);

@@ -19,7 +19,9 @@ globalThis.onBeforeUnmount = onBeforeUnmount;
 const panel = name => defineComponent({ setup: () => () => h('i', { 'data-panel': name }) });
 
 vi.mock('~/svg/brand/logo.svg', () => ({ default: panel('logo') }));
-vi.mock('~/components/molecules/game/PlacementTray.vue', () => ({ default: panel('placement') }));
+vi.mock('~/components/molecules/game/heroes/PlacementTray.vue', () => ({
+  default: panel('placement'),
+}));
 vi.mock('~/components/molecules/game/cards/DeckWindow.vue', () => ({ default: panel('deck') }));
 vi.mock('~/components/molecules/game/cards/DiscardWindow.vue', () => ({
   default: panel('discard'),

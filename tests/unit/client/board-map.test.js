@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { existsSync } from 'node:fs';
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue';
+
+/**
+ * Палитра земель — контент с сервера, а не клиентская константа. В пробе отдаём настоящую палитру
+ * контента: тест доски не должен зависеть от запроса, но и не должен придумывать цвета.
+ */
+vi.mock('~/composables/api/terrains.js', async () => {
+  const { useTerrainsMock } = await import('../../support/terrains-mock.js');
+  return { useTerrains: useTerrainsMock };
+});
 
 /**
  * Геометрия доски — композабл `useBoardMap`: он превращает карту и бойцов в то, что рисует конва
@@ -19,7 +28,7 @@ const { useBoardMap } = await import('~/composables/ui/useBoardMap.js');
 const { PLACEMENT, STROKE, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
   await import('~/composables/ui/useBoardGeometry.js');
 const { HERO_INFO_TONE } = await import('~/constants/colors.js');
-const { terrainColor } = await import('#shared/constants/terrain.js');
+const { terrainColor } = await import('../../../server/content/terrains/index.js');
 
 const Probe = defineComponent({
   props: {

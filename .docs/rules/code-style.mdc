@@ -61,6 +61,7 @@ alwaysApply: true
 | `molecules/` | небольшие блоки, собранные из атомов (карточка, логотип) | по смыслу: `Logo.vue` |
 | `molecules/game/board/` | молекулы поля-канвы экрана партии: клетка, подсветка, фишка, стартовый маркер, подсказки, сердце здоровья, плашка статуса | по смыслу |
 | `molecules/game/cards/` | молекулы карт: карта, её арт и данные, текст и опции, окна стопок (`CardsWindow`, `CardTabs`, `CardStacks`) | по смыслу |
+| `molecules/game/heroes/` | молекулы гексов героев и расстановки: гекс, слот, обзор стопок, полка фишек | по смыслу |
 | `organisms/lobby/` | секции лобби: `Menu`, `ExitScreen` | по смыслу |
 | `organisms/layout/` | каркас страницы: `Footer`, `ProfileBar` | по смыслу |
 | `organisms/modals/` | модалки: `ProfileModal`, `SetupModal` | по смыслу |
@@ -71,8 +72,9 @@ alwaysApply: true
   (`organisms/game/Board.vue`) импортирует их оттуда.
 - **Карточные молекулы — только в `molecules/game/cards/`** (правило владельца): `Card`, `CardArt`,
   `CardData`, `CardOptions`, `CardText`, окно стопки `CardsWindow`, табы `CardTabs`, стопки дублей
-  `CardStacks` и окна `HandWindow`/`DeckWindow`/`DiscardWindow` на них. `SlotCard` и `PilesInfo` — про
-  стопки у гекса героя, а `FinishButton` — про действие: они остаются в `molecules/game/`.
+  `CardStacks` и окна `HandWindow`/`DeckWindow`/`DiscardWindow` на них. `SlotCard`, `PilesPanel` и
+  `PlacementTray` — про гексы героев и расстановку: они живут в `molecules/game/heroes/`. `FinishButton` —
+  про действие, он остаётся в `molecules/game/`.
 - **Молекулы поля-канвы читают карту доски сами** (правило владельца): `Board` отдаёт её
   `provideBoardMap`, молекулы берут `useBoardMapContext()` и собирают конфиг из узла или токена; проп —
   только сама сущность, готовые слои через пропсы не гоняем.

@@ -16,10 +16,8 @@ import {
  * Экран партии держится на трёх правилах чтения партии, которые стерегутся здесь:
  * 1) **свой ход виден на гексе героя**, чужой — нет: акцентная рамка стоит только у того, чей ход, иначе
  *    за столом на четверых непонятно, кто сейчас играет;
- * 2) **у гекса две карты-кнопки над верхней гранью**: «i» (открывает панель `HeroInfo` вверх над
- *    гексом; разделы «герой / помощники / предметы» переключаются вкладками уже внутри панели) и карта
- *    стопок с числом карт в руке (открывает окно `PilesInfo` с рукой, колодой и сбросом, откуда большие
- *    окна стопок открываются по одной) — нажатость у каждой своя;
+ * 2) **у гекса панель карт над верхней гранью**: рука с лимитом, колода и сброс, клик по зоне
+ *    открывает её окно;
  * 3) **гекс несёт аватар героя** — портрет берётся из вида партии, а не из пака героя.
  *
  * `HeroRail.vue`/`TopActions.vue`/`HandFan.vue` — SFC приложения: `ref`/`computed`/`watch`/`onMounted`
@@ -160,7 +158,7 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
 });
 
 // Гекс героя: здесь проверяется только его состояние, гексагон и аватар рисует он сам.
-vi.mock('~/components/molecules/game/HeroHex.vue', async () => {
+vi.mock('~/components/molecules/game/heroes/HeroHex.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -197,85 +195,11 @@ vi.mock('~/components/molecules/game/HeroHex.vue', async () => {
   };
 });
 
-// Карта-кнопка: состояние наружу — атрибутами, вид рисует она сама.
-vi.mock('~/components/molecules/game/SlotCard.vue', async () => {
+vi.mock('~/components/molecules/game/heroes/PilesPanel.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
-      name: 'SlotCard',
-      props: {
-        icon: { type: String, default: '' },
-        iconClass: { type: String, default: '' },
-        countClass: { type: String, default: '' },
-        count: { type: [Number, String], default: null },
-        fraction: { type: Array, default: null },
-        label: { type: String, default: '' },
-        disabled: { type: Boolean, default: false },
-        empty: { type: Boolean, default: false },
-        out: { type: Boolean, default: false },
-      },
-      emits: ['click'],
-      setup(props, { emit }) {
-        return () =>
-          h('button', {
-            'type': 'button',
-            'data-slot': props.label,
-            'data-icon': props.icon,
-            'data-count': props.fraction
-              ? props.fraction.join('/')
-              : props.count == null
-                ? ''
-                : String(props.count),
-            'data-icon-class': props.iconClass,
-            'data-count-class': props.countClass,
-            'data-disabled': String(props.disabled),
-            'data-empty': String(props.empty),
-            'data-out': String(props.out),
-            'onClick': () => emit('click'),
-          });
-      },
-    }),
-  };
-});
-
-vi.mock('~/components/molecules/game/HeroInfo.vue', async () => {
-  const { defineComponent, h } = await import('vue');
-  return {
-    default: defineComponent({
-      name: 'HeroInfo',
-      props: {
-        mode: { type: String, default: '' },
-        player: { type: Object, default: () => ({}) },
-        moveBonus: { type: Number, default: 0 },
-      },
-      emits: ['switch'],
-      setup(props, { emit }) {
-        return () =>
-          h(
-            'div',
-            {
-              'data-info': props.mode,
-              'data-info-player': props.player?.id,
-              'data-move-bonus': String(props.moveBonus),
-            },
-            [
-              h('button', {
-                'type': 'button',
-                'data-info-switch': 'fighters',
-                'onClick': () => emit('switch', 'fighters'),
-              }),
-            ],
-          );
-      },
-    }),
-  };
-});
-
-vi.mock('~/components/molecules/game/PilesInfo.vue', async () => {
-  const { defineComponent, h } = await import('vue');
-  return {
-    default: defineComponent({
-      name: 'PilesInfo',
+      name: 'PilesPanel',
       props: { player: { type: Object, default: () => ({}) } },
       emits: ['open'],
       setup(props, { emit }) {
@@ -344,15 +268,6 @@ afterEach(() => {
   session.isPlacement.value = false;
   session.currentPlayerId.value = 'anubis';
 });
-
-const slotsOf = wrapper => wrapper.findAll('[data-slot]');
-const slotByLabel = (wrapper, label) =>
-  slotsOf(wrapper).find(node => node.attributes('data-slot') === label);
-
-const INFO = 'Сведения о герое, помощниках и предметах';
-
-const pilesLabel = player =>
-  `Карты: в руке ${player.handCount}, в колоде ${player.deckCount}, в сбросе ${player.discardCount}. Клик — окно карт`;
 
 describe('рельс героев', () => {
   it('рисует по гексу на каждого героя, активный — крайним справа', () => {
@@ -447,198 +362,48 @@ describe('рельс героев', () => {
     expect(rowsOf(wrapper)[1].attributes('data-dead')).toBe('true');
   });
 
-  it('держит над гексом две карты-кнопки: сведения и стопки', () => {
+  it('держит панель карт над гексом', () => {
     const wrapper = mountRail();
-    const top = wrapper.findAll('.-top-45');
+    const panels = wrapper.findAll('[data-piles]');
 
-    expect(top).toHaveLength(2);
+    expect(panels).toHaveLength(2);
+    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['medusa', 'anubis']);
+    expect(wrapper.findAll('[data-slot]')).toHaveLength(0);
     expect(wrapper.findAll('.-rotate-60')).toHaveLength(0);
-    expect(top[0].findAll('[data-slot]').map(node => node.attributes('data-slot'))).toEqual([
-      INFO,
-      pilesLabel(players[1]),
-    ]);
   });
 
-  it('держит карты-кнопки над гексом, а не на его грани', () => {
+  it('держит панель над гексом, а не на его грани', () => {
     const wrapper = mountRail();
-    const top = wrapper.findAll('.-top-45');
+    const panel = wrapper.find('[data-piles]');
 
-    expect(top[0].classes()).toEqual(expect.arrayContaining(['absolute', '-top-45', 'left-1/2']));
+    expect(panel.classes()).toEqual(expect.arrayContaining(['absolute', '-top-40', 'left-1/2']));
     expect(rowsOf(wrapper)[0].classes()).toContain('z-20');
-    expect(rowsOf(wrapper)[1].classes()).toContain('z-20');
-  });
-
-  it('не нажимает карту сведений, когда открыто окно стопок', async () => {
-    const wrapper = mountRail();
-
-    await slotByLabel(wrapper, pilesLabel(players[1])).trigger('click');
-
-    expect(wrapper.findAll('[data-piles]')).toHaveLength(1);
-    expect(slotByLabel(wrapper, pilesLabel(players[1])).attributes('data-out')).toBe('true');
-    expect(slotByLabel(wrapper, INFO).attributes('data-out')).toBe('false');
-  });
-
-  it('открывает сводку о герое вверх над гексом и закрывает её той же картой', async () => {
-    const wrapper = mountRail();
-
-    expect(wrapper.findAll('[data-info]')).toHaveLength(0);
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-
-    const opened = wrapper.findAll('[data-info]');
-    expect(opened).toHaveLength(1);
-    expect(opened[0].attributes('data-info')).toBe('hero');
-    expect(opened[0].attributes('data-info-player')).toBe('medusa');
-    expect(slotByLabel(wrapper, INFO).attributes('data-out')).toBe('true');
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-
-    expect(wrapper.findAll('[data-info]')).toHaveLength(0);
-    expect(slotByLabel(wrapper, INFO).attributes('data-out')).toBe('false');
-  });
-
-  it('переключает разделы сводки вкладкой внутри неё, не открывая второе окно', async () => {
-    const wrapper = mountRail();
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-    expect(wrapper.find('[data-info]').attributes('data-info')).toBe('hero');
-
-    await wrapper.find('[data-info-switch]').trigger('click');
-
-    const opened = wrapper.findAll('[data-info]');
-    expect(opened).toHaveLength(1);
-    expect(opened[0].attributes('data-info')).toBe('fighters');
-    expect(opened[0].attributes('data-info-player')).toBe('medusa');
-  });
-
-  it('молчит подсказкой, пока над гексом открыто окно', async () => {
-    const wrapper = mountRail();
-    const hexOf = () => wrapper.findAll('[data-hex]')[0].attributes('data-silent');
-
-    expect(hexOf()).toBe('false');
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-    expect(hexOf()).toBe('true');
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-    expect(hexOf()).toBe('false');
-  });
-
-  it('переносит открытое окно вместе с гексом, когда ход переходит дальше', async () => {
-    const wrapper = mountRail();
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-    session.currentPlayerId.value = 'medusa';
-    await nextTick();
-
-    const cells = wrapper.findAll('div.pointer-events-auto.relative');
-    expect(cells).toHaveLength(2);
-    expect(cells[1].find('[data-info-player]').attributes('data-info-player')).toBe('medusa');
-    expect(wrapper.findAll('[data-info]')).toHaveLength(1);
-  });
-
-  it('держит карту сведений нажатой у любого героя — пустые разделы гасятся вкладками', () => {
-    const wrapper = mountRail();
-    const anubis = slotsOf(wrapper).slice(2, 3);
-
-    expect(anubis.map(node => node.attributes('data-disabled'))).toEqual(['false']);
-    expect(anubis.map(node => node.attributes('data-icon'))).toEqual(['lucide:info']);
-  });
-
-  it('отдаёт бонус шага окну того гекса, чья карта сведений нажата', async () => {
-    session.movementBonus.value = 3;
-    const wrapper = mountRail();
-
-    await slotsOf(wrapper)[2].trigger('click');
-    expect(wrapper.find('[data-info-player="anubis"]').attributes('data-move-bonus')).toBe('3');
-
-    await slotsOf(wrapper)[0].trigger('click');
-    expect(wrapper.find('[data-info-player="medusa"]').attributes('data-move-bonus')).toBe('0');
   });
 });
 
-describe('стопки героя', () => {
-  it('держит карту-кнопку с числом карт в руке и в колоде', () => {
+describe('панель карт героя', () => {
+  it('стоит над каждым гексом, показывая зоны руки, колоды и сброса', () => {
     const wrapper = mountRail();
-    const piles = slotByLabel(wrapper, pilesLabel(players[0]));
+    const panels = wrapper.findAll('[data-piles]');
 
-    // «рука/колода» дробью: игрок видит, когда колода кончается
-    expect(piles.attributes('data-count')).toBe(`${players[0].handCount}/${players[0].deckCount}`);
-    expect(piles.attributes('data-count-class')).toBe('text-15');
+    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['medusa', 'anubis']);
+    expect(wrapper.findAll('[data-piles-open]')).toHaveLength(6);
   });
 
-  it('называет все три стопки в подсказке одной карты', () => {
-    const wrapper = mountRail();
-    const labels = slotsOf(wrapper).map(node => node.attributes('data-slot'));
-
-    expect(labels).toEqual([INFO, pilesLabel(players[1]), INFO, pilesLabel(players[0])]);
-  });
-
-  it('помечает карту пустой руки своей подложкой', () => {
-    session.players.value = players.map(player => ({ ...player, hand: [], handCount: 0 }));
-    const wrapper = mountRail();
-    const empties = slotsOf(wrapper)
-      .filter(node => node.attributes('data-slot').startsWith('Карты:'))
-      .map(node => node.attributes('data-empty'));
-
-    expect(empties).toEqual(['true', 'true']);
-  });
-
-  it('открывает окно стопок той же картой и закрывает его повторным кликом', async () => {
+  it('открывает окно руки', async () => {
     const wrapper = mountRail();
 
-    expect(wrapper.findAll('[data-piles]')).toHaveLength(0);
-
-    await slotByLabel(wrapper, pilesLabel(players[0])).trigger('click');
-
-    const opened = wrapper.findAll('[data-piles]');
-    expect(opened).toHaveLength(1);
-    expect(opened[0].attributes('data-piles')).toBe('anubis');
-    expect(slotByLabel(wrapper, pilesLabel(players[0])).attributes('data-out')).toBe('true');
-
-    await slotByLabel(wrapper, pilesLabel(players[0])).trigger('click');
-
-    expect(wrapper.findAll('[data-piles]')).toHaveLength(0);
-    expect(slotByLabel(wrapper, pilesLabel(players[0])).attributes('data-out')).toBe('false');
-  });
-
-  it('держит открытым одно окно над гексом: сведения и стопки сменяют друг друга', async () => {
-    const wrapper = mountRail();
-
-    await slotByLabel(wrapper, INFO).trigger('click');
-    await slotByLabel(wrapper, pilesLabel(players[0])).trigger('click');
-
-    expect(wrapper.findAll('[data-info]')).toHaveLength(0);
-    expect(wrapper.findAll('[data-piles]')).toHaveLength(1);
-    expect(slotByLabel(wrapper, INFO).attributes('data-out')).toBe('false');
-  });
-
-  it('открывает большую руку из окна стопок и закрывает само окно', async () => {
-    const wrapper = mountRail();
-
-    await slotByLabel(wrapper, pilesLabel(players[0])).trigger('click');
-    await wrapper.find('[data-piles-open="hand"]').trigger('click');
+    await wrapper.find('[data-piles="anubis"] [data-piles-open="hand"]').trigger('click');
 
     expect(openModal).toHaveBeenCalledWith('hand', { playerId: 'anubis' });
-    expect(wrapper.findAll('[data-piles]')).toHaveLength(0);
   });
 
-  it('открывает сброс того героя, чья карта стопок нажата', async () => {
+  it('открывает сброс того героя, чья панель нажата', async () => {
     const wrapper = mountRail();
 
-    await slotByLabel(wrapper, pilesLabel(players[1])).trigger('click');
-    await wrapper.find('[data-piles-open="discard"]').trigger('click');
+    await wrapper.find('[data-piles="medusa"] [data-piles-open="discard"]').trigger('click');
 
     expect(openModal).toHaveBeenCalledWith('discard', { playerId: 'medusa' });
-  });
-
-  it('молчит подсказкой под открытым окном стопок', async () => {
-    const wrapper = mountRail();
-    const hexOf = () => wrapper.findAll('[data-hex]')[0].attributes('data-silent');
-
-    await slotByLabel(wrapper, pilesLabel(players[1])).trigger('click');
-
-    expect(hexOf()).toBe('true');
   });
 
   it('открывает модалку героя по клику на гекс', async () => {

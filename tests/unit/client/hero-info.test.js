@@ -76,6 +76,12 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
   };
 });
 
+/** Палитра земель — контент с сервера: в тесте отдаём настоящую палитру без запроса. */
+vi.mock('~/composables/api/terrains.js', async () => {
+  const { useTerrainsMock } = await import('../../support/terrains-mock.js');
+  return { useTerrains: useTerrainsMock };
+});
+
 const { default: HeroInfo } = await import('../../../app/components/molecules/game/HeroInfo.vue');
 
 const catalog = {

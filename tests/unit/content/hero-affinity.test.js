@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { isTerrainId } from '#shared/constants/terrain.js';
+import { terrainInfo } from '../../../server/content/terrains/index.js';
 import { heroes } from '../../../server/content/index.js';
 import { load } from '../../../server/party.js';
 import { createGame } from '../../../server/create.js';
 
 /**
  * `terrainAffinity` — данные героя: какие земли ему «свои». Генератор включает их в набор земель
- * карты, но старт к ним не привязывает и площади не увеличивает (`.docs/terrain.md`). Значит опечатка
- * в id земли не падала бы — тест её ловит.
+ * карты, но старт к ним не привязывает и площади не увеличивает (`.docs/terrain.md`). Движок земель
+ * не знает, поэтому опечатка в id не падала бы нигде — тест её ловит по палитре контента.
  */
 describe('земли героя: terrainAffinity объявлен известными id', () => {
   it('каждая земля героя существует в палитре', () => {
     for (const hero of Object.values(heroes)) {
       for (const terrain of hero.terrainAffinity ?? []) {
-        expect(isTerrainId(terrain), `${hero.id}: неизвестная земля «${terrain}»`).toBe(true);
+        expect(terrainInfo(terrain), `${hero.id}: неизвестная земля «${terrain}»`).not.toBeNull();
       }
     }
   });

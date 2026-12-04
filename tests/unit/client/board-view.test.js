@@ -31,6 +31,12 @@ globalThis.watch = watch;
 globalThis.onMounted = onMounted;
 globalThis.onBeforeUnmount = onBeforeUnmount;
 
+/** Палитра земель — контент с сервера: в тесте отдаём настоящую палитру без запроса. */
+vi.mock('~/composables/api/terrains.js', async () => {
+  const { useTerrainsMock } = await import('../../support/terrains-mock.js');
+  return { useTerrains: useTerrainsMock };
+});
+
 vi.mock('~/composables/game/useGameSession.js', async () => {
   const { ref } = await import('vue');
   const session = {

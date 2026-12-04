@@ -122,13 +122,13 @@
 </template>
 
 <script setup>
-import { terrainName } from '#shared/constants/terrain.js';
 import AAvatar from '~/components/atoms/AAvatar.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import CardText from '~/components/molecules/game/cards/CardText.vue';
 import { cardType } from '~/constants/cards.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
+import { useTerrains } from '~/composables/api/terrains.js';
 
 const FACES = {
   'anubis': 'lucide:scale',
@@ -150,6 +150,8 @@ const props = defineProps({
   hero: { type: Object, required: true },
 });
 
+const { nameOf } = useTerrains();
+
 const healthLine = computed(() => {
   const heroFighter = props.hero.fighters.find(fighter => fighter.type === 'hero');
   return heroFighter ? `${heroFighter.hp} hp` : 'герой без числа здоровья';
@@ -158,6 +160,6 @@ const healthLine = computed(() => {
 const heroFace = computed(() => fighterFace({ id: props.hero.id }));
 const faceOfFighter = fighter => fighterFace(fighter);
 
-const terrainLabel = terrain => terrainName(terrain);
+const terrainLabel = terrain => nameOf(terrain);
 const fighterName = id => props.hero.fighters.find(fighter => fighter.id === id)?.name ?? id;
 </script>

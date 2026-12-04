@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h } from 'vue';
-import SlotCard from '~/components/molecules/game/SlotCard.vue';
+import SlotCard from '~/components/molecules/game/heroes/SlotCard.vue';
 
 /**
  * Карта-кнопка (`SlotCard`) — общий виджет стопок и панелей рельса. Проверяем скин: у пустой стопки

@@ -35,6 +35,7 @@ import HeroFog from '~/components/molecules/heroes/HeroFog.vue';
 import HeroCard from '~/components/organisms/heroes/HeroCard.vue';
 import HeroGrid from '~/components/organisms/heroes/HeroGrid.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
+import { useTerrains } from '~/composables/api/terrains.js';
 import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
 import { useSeoTitle } from '~/composables/ui/useSeoTitle';
 
@@ -43,6 +44,7 @@ useSeoTitle('Герои');
 const route = useRoute();
 const { ready, content, boot } = useLobbyBoot();
 const { packs, load } = useHeroPacks();
+const { palette: terrains } = useTerrains();
 
 // демо-повторы, пока героев мало: сетка должна прокручиваться
 const DEMO_REPEAT = 12;
@@ -51,7 +53,8 @@ const selectedKey = ref('');
 const showTopFog = ref(false);
 const showBottomFog = ref(false);
 const packsData = computed(() => packs.data.value ?? {});
-const loading = computed(() => !ready.value || packs.isPending.value);
+// земли и их цвета — тоже контент: без палитры плашки героя подписаны «Неизвестная земля»
+const loading = computed(() => !ready.value || packs.isPending.value || terrains.isPending.value);
 
 /**
  * Порядок гексов задаёт сам герой: поле `num` в его `server/content/heroes/<id>/index.js`.

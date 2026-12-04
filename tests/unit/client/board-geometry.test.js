@@ -7,7 +7,6 @@ import {
   PLACEMENT,
   SHADOW,
   STROKE,
-  PATTERN_TILES,
   TOKEN,
   avatarDrawBox,
   bendFor,
@@ -16,6 +15,7 @@ import {
   cellPatterns,
   clickTarget,
   curvePoints,
+  defaultCellColor,
   edgeColorOf,
   fieldBounds,
   heroMarker,
@@ -38,18 +38,19 @@ import {
   tokenRadius,
   trimSegment,
 } from '../../../app/composables/ui/useBoardGeometry.js';
-import {
-  TERRAIN,
-  TERRAIN_IDS,
-  colorLuminance,
-  terrainColor,
-  terrainPatternColor,
-} from '#shared/constants/terrain.js';
+import { terrains, TERRAIN_IDS } from '../../../server/content/terrains/index.js';
+import { colorLuminance } from '#shared/helpers/color.js';
 import generateMap from '#shared/helpers/mapGenerator.js';
 import { BOARD_STROKE, SCREEN_BG } from '#shared/constants/tuning.js';
 
 /** Настоящая карта для проверок: фиксированной карты в контенте нет — поле собирает генератор. */
-const realMap = generateMap({ players: 2, seed: 1, id: 'generated', fightersPerPlayer: [2, 2] });
+const realMap = generateMap({
+  terrainIds: TERRAIN_IDS,
+  players: 2,
+  seed: 1,
+  id: 'generated',
+  fightersPerPlayer: [2, 2],
+});
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -97,46 +98,6 @@ describe('геометрия доски: кружки и границы', () => 
     // и контраст: полупрозрачную линию считаем по её цвету, а не по альфе — фон под ней тёмный
     const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     expect(contrast(colorLuminance(tone.edge), SCREEN_BG.luminance)).toBeGreaterThan(2.4);
-  });
-});
-
-describe('геометрия доски: палитра яркая и контрастная', () => {
-  it('серая земля в разы светлее остальных', () => {
-    expect(colorLuminance(terrainColor('mountains'))).toBeGreaterThan(0.4);
-    expect(colorLuminance(terrainColor('mountains'))).toBeGreaterThan(
-      colorLuminance(terrainColor('forest')) * 2,
-    );
-    expect(colorLuminance(terrainColor('mountains'))).toBeGreaterThan(
-      colorLuminance(terrainColor('lava')) * 2,
-    );
-  });
-
-  it('на доске нет тёмных пятен, кроме лавы: она осознанный акцент', () => {
-    for (const terrain of TERRAIN_IDS) {
-      const luminance = colorLuminance(terrainColor(terrain));
-      if (terrain === 'lava') {
-        // лава — единственное тёмное пятно палитры: так она читается как «опасная» земля.
-        // Потолок не 0,2, а 0,25: текущая лава (0,217) темнее всех остальных земель, но в чёрное не
-        // проваливается — важна именно «самая тёмная», а не абсолютный порог
-        expect(luminance, terrain).toBeLessThan(0.25);
-        expect(luminance, terrain).toBeGreaterThan(0.12);
-        continue;
-      }
-      expect(luminance, terrain).toBeGreaterThan(0.2);
-    }
-
-    // и она действительно темнее каждой другой земли — иначе тёмных пятен стало бы два
-    const lava = colorLuminance(terrainColor('lava'));
-    for (const terrain of TERRAIN_IDS.filter(id => id !== 'lava')) {
-      expect(lava, terrain).toBeLessThan(colorLuminance(terrainColor(terrain)));
-    }
-  });
-
-  it('цвета различаются между собой, а не сливаются', () => {
-    const colors = TERRAIN_IDS.map(terrainColor);
-    expect(new Set(colors).size).toBe(colors.length);
-    const luminances = TERRAIN_IDS.map(id => colorLuminance(terrainColor(id)));
-    expect(Math.max(...luminances) - Math.min(...luminances)).toBeGreaterThan(0.3);
   });
 });
 
@@ -242,13 +203,11 @@ describe('геометрия доски: соединители', () => {
 
 describe('геометрия доски: цветные клетки', () => {
   it('два цвета делятся по вертикали: левая и правая половины', () => {
-    const two = sectorWedges(['forest', 'water']);
+    const colorOf = id => terrains[id]?.color ?? null;
+    const two = sectorWedges(['forest', 'water'], colorOf);
     expect(two.map(sector => sector.angle)).toEqual([180, 180]);
     expect(two.map(sector => sector.rotation)).toEqual([-90, 90]);
-    expect(two.map(sector => sector.color)).toEqual([
-      terrainColor('forest'),
-      terrainColor('water'),
-    ]);
+    expect(two.map(sector => sector.color)).toEqual([terrains.forest.color, terrains.water.color]);
   });
 
   it('три цвета — три равных сектора пирогом', () => {
@@ -456,15 +415,15 @@ describe('геометрия доски: номер героя', () => {
     expect(fieldBounds(null, 50)).toEqual({ minX: 0, minY: 0, maxX: 400, maxY: 300 });
   });
 
-  it('у каждой земли своя растровая плитка, и файл её лежит в public', () => {
-    expect(Object.keys(PATTERN_TILES).sort()).toEqual([...TERRAIN_IDS].sort());
+  it('у каждой земли своя растровая плитка, и файл её лежит в контенте', () => {
+    expect(Object.keys(terrains).sort()).toEqual([...TERRAIN_IDS].sort());
 
     const sources = new Set();
     for (const terrain of TERRAIN_IDS) {
-      const tile = PATTERN_TILES[terrain];
-      expect(tile.src.startsWith('/patterns/'), terrain).toBe(true);
-      expect(existsSync(`public${tile.src}`), `${terrain}: ${tile.src}`).toBe(true);
-      sources.add(tile.src);
+      const tile = terrains[terrain].tile;
+      expect(tile.file.endsWith('.webp'), terrain).toBe(true);
+      expect(existsSync(`server/content/terrains/images/${tile.file}`), terrain).toBe(true);
+      sources.add(tile.file);
     }
 
     // общих «запасных» плиток нет: земли не путаются друг с другом
@@ -475,8 +434,8 @@ describe('геометрия доски: номер героя', () => {
   });
 
   it('плитки земель не растягиваются: на клетке любого размера они уменьшаются', () => {
-    for (const [terrain, tile] of Object.entries(PATTERN_TILES)) {
-      expect(tile.src.endsWith('.webp'), terrain).toBe(true);
+    for (const [terrain, { tile }] of Object.entries(terrains)) {
+      expect(tile.file.endsWith('.webp'), terrain).toBe(true);
 
       if (tile.fit === 'square') {
         // цельная сцена — квадрат по размеру клетки: сторона равна диаметру круга, центр в центре
@@ -513,34 +472,29 @@ describe('геометрия доски: номер героя', () => {
     expect(() => tileClipFunc(0, Math.PI, MAX_RADIUS)(ctx)).not.toThrow();
   });
 
-  it('цвет текстуры контрастен заливке, у лавы и льда — свой', () => {
-    const dark = '#0F172A';
-    const light = '#FFFFFF';
+  it('без палитры клетка залита цветом линий-соединителей, с палитрой — своими цветами', () => {
+    expect(defaultCellColor).toBe(STROKE.edgeLineColor);
 
-    for (const terrain of TERRAIN_IDS) {
-      const luminance = colorLuminance(terrainColor(terrain));
-      const withWhite = 1.05 / (luminance + 0.05);
-      const withDark = (luminance + 0.05) / 0.05;
-      const own = TERRAIN[terrain].patternColor;
-      expect(terrainPatternColor(terrain), terrain).toBe(
-        own ?? (withDark >= withWhite ? dark : light),
-      );
-    }
-    // золото на лаве и почти белый лёд — часть образа, поэтому заданы в палитре
-    expect(TERRAIN.lava.patternColor).toBe('#F7C846');
-    expect(TERRAIN.ice.patternColor).toBe('#F4FBFF');
+    // палитра ещё не пришла: сектора цветной клетки — общий тон связей, дыры на доске нет
+    const bare = sectorWedges(['forest', 'water']);
+    expect(bare.map(sector => sector.color)).toEqual([defaultCellColor, defaultCellColor]);
+
+    // палитра пришла: у каждого сектора свой цвет земли
+    const palette = { forest: '#349948', water: '#2E9FB8' };
+    const colored = sectorWedges(['forest', 'water'], id => palette[id] ?? null);
+    expect(colored.map(sector => sector.color)).toEqual(['#349948', '#2E9FB8']);
   });
 
   it('узор лежит в своём секторе: у цветной клетки по пути на сектор с обрезкой', () => {
     const radius = 40;
     // одноцветная клетка — один путь на весь кружок, обрезка не нужна
-    const whole = patternSectors(['forest'], radius);
+    const whole = patternSectors(['forest']);
     expect(whole).toHaveLength(1);
     expect(whole[0].whole).toBe(true);
     expect(whole[0].end - whole[0].start).toBeCloseTo(Math.PI * 2, 6);
 
     // два цвета — две половины: правая и левая
-    const halves = patternSectors(['forest', 'water'], radius);
+    const halves = patternSectors(['forest', 'water']);
     expect(halves).toHaveLength(2);
     expect(halves.map(sector => sector.terrain)).toEqual(['forest', 'water']);
     for (const sector of halves) expect(sector.end - sector.start).toBeCloseTo(Math.PI, 6);
@@ -548,13 +502,13 @@ describe('геометрия доски: номер героя', () => {
     expect(halves[1].start).toBeCloseTo(Math.PI / 2, 6);
 
     // три цвета — три трети круга
-    const thirds = patternSectors(['forest', 'water', 'lava'], radius);
+    const thirds = patternSectors(['forest', 'water', 'lava']);
     expect(thirds).toHaveLength(3);
     for (const sector of thirds) {
       expect(sector.end - sector.start).toBeCloseTo((Math.PI * 2) / 3, 6);
       expect(sector.whole).toBe(false);
     }
-    expect(patternSectors([], radius)).toEqual([]);
+    expect(patternSectors([])).toEqual([]);
 
     // обрезка рисует «кусок пирога»: дуга нужного радиуса плюс возврат в центр
     const calls = [];
@@ -578,22 +532,22 @@ describe('геометрия доски: номер героя', () => {
     const ctx = { beginPath() {}, arc() {}, lineTo() {}, closePath() {} };
 
     for (const node of realMap.nodes) {
-      const terrains = (Array.isArray(node.terrain) ? node.terrain : [node.terrain]).filter(
+      const cellTerrains = (Array.isArray(node.terrain) ? node.terrain : [node.terrain]).filter(
         Boolean,
       );
-      const patterns = cellPatterns(terrains, radius);
+      const patterns = cellPatterns(cellTerrains, radius);
 
-      expect(patterns.length, `клетка ${node.id}`).toBe(terrains.length);
+      expect(patterns.length, `клетка ${node.id}`).toBe(cellTerrains.length);
       for (const pattern of patterns) {
-        expect(PATTERN_TILES[pattern.terrain], `клетка ${node.id}`).toBeTruthy();
+        expect(terrains[pattern.terrain], `клетка ${node.id}`).toBeTruthy();
         expect(typeof pattern.clipFunc).toBe('function');
         // обрезка вызывается холстом и рисует дугу по радиусу клетки
         expect(() => pattern.clipFunc(ctx)).not.toThrow();
       }
-      if (terrains.length > 1) {
+      if (cellTerrains.length > 1) {
         // у цветной клетки сектора разные: текстуры не накладываются друг на друга
-        const signatures = patterns.map(pattern => PATTERN_TILES[pattern.terrain].src);
-        expect(new Set(signatures).size).toBe(terrains.length);
+        const signatures = patterns.map(pattern => terrains[pattern.terrain].tile.file);
+        expect(new Set(signatures).size).toBe(cellTerrains.length);
       }
     }
   });

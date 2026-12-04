@@ -28,3 +28,10 @@ const HERO_ART_VERSION = 54;
  */
 export const heroImageUrl = (heroId, file) =>
   heroId && file ? `/api/content/heroes/${heroId}/images/${file}?v=${HERO_ART_VERSION}` : null;
+
+/**
+ * Адрес плитки земли: в палитре контента лежит только имя файла (`tile.file`), наружу уходит
+ * маршрут `/api/content/terrains/images/{файл}`. Одна точка правды: когда картинки уедут в CDN,
+ * здесь меняется только сборка пути.
+ */
+export const terrainTileUrl = file => (file ? `/api/content/terrains/images/${file}` : null);

@@ -9,11 +9,9 @@ import {
   watch as vueWatch,
 } from 'vue';
 import { STATUS_IDS, fighterStatuses, statusOf } from '#shared/constants/statuses.js';
-import { terrainColor, terrainName } from '#shared/constants/terrain.js';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
-import { DEMO_STATUSES, DEMO_STATUSES_ON } from '~/constants/demo.js';
+import { useTerrains } from '~/composables/api/terrains.js';
 import {
-  PATTERN_TILES,
   PLACEMENT,
   SHADOW,
   STROKE,
@@ -23,6 +21,7 @@ import {
   cellPatterns,
   clickTarget,
   curvePoints,
+  defaultCellColor,
   fieldBounds,
   nodeRadius,
   patternTileConfig,
@@ -52,6 +51,7 @@ const SHADOW_ROOM = 0.93;
 const STATUS_BEZEL_SCALE = 0.075;
 
 export const useBoardMap = source => {
+  const { colorOf, nameOf, tileOf, palette } = useTerrains();
   const nodes = computed(() => {
     const map = read(source.map);
     return Array.isArray(map?.nodes) ? map.nodes : [];
@@ -222,13 +222,14 @@ export const useBoardMap = source => {
   const startMarkerNodes = computed(() => nodes.value.filter(node => startMarkerOf(node)));
 
   // Ключ статики: по нему доска заново собирает кэш слоя. Подсветка, выбор и фишки сюда не входят —
-  // они живут в своих слоях, иначе кэш сбрасывался бы на каждый клик.
+  // они живут в своих слоях, иначе кэш сбрасывался бы на каждый клик. Палитра и загруженные плитки
+  // входят: картинки и цвета приходят с сервера уже после первого кадра, и без них кэш остался бы пустым.
   const boardKey = computed(() => {
     const cells = nodes.value.map(
       node => `${node.id}@${node.x},${node.y}:${terrainsOf(node).join('+')}`,
     );
     const markers = startMarkersOf.value.map(marker => marker.id).join(',');
-    return `${radius.value}|${cells.join('|')}|${markers}|${Object.keys(tileImages.value).length}`;
+    return `${radius.value}|${cells.join('|')}|${markers}|${Object.keys(tileImages.value).length}|${Object.keys(palette.data.value ?? {}).length}`;
   });
 
   const nodeStroke = () => ({ color: STROKE.edgeColor, width: STROKE.cell });
@@ -237,7 +238,8 @@ export const useBoardMap = source => {
     const stroke = nodeStroke(node);
     return {
       radius: radius.value,
-      fill: terrainColor(terrainsOf(node)[0]),
+      // палитра ещё не пришла — клетка залита тоном линий-соединителей, поле не пустует
+      fill: colorOf(terrainsOf(node)[0]) ?? defaultCellColor,
       opacity: 1,
       stroke: stroke.color,
       strokeWidth: stroke.width,
@@ -358,7 +360,7 @@ export const useBoardMap = source => {
   // временная земля — отдельный сектор с золотой каймой: видно, что это добавка, а не земля клетки
   const sectorsOf = node => {
     const permanent = permanentCountOf(node);
-    return sectorWedges(terrainsOf(node)).map((sector, index) => ({
+    return sectorWedges(terrainsOf(node), colorOf).map((sector, index) => ({
       ...sector,
       temporary: index >= permanent,
     }));
@@ -401,15 +403,36 @@ export const useBoardMap = source => {
       }));
   };
 
+  /**
+   * Земли, которые стоят на этом поле: плитки грузим только их, а не всю палитру. Земля может
+   * появиться и по ходу партии (лава Ифрита) — её картинка догружается тем же путём.
+   */
+  const boardTerrains = computed(() => {
+    const ids = new Set();
+    for (const node of nodes.value)
+      for (const terrain of terrainsOf(node)) ids.add(String(terrain));
+    return ids;
+  });
+
+  const loadTile = terrain => {
+    if (tileImages.value[terrain]) return;
+    const tile = tileOf(terrain);
+    if (!tile?.url) return;
+    const image = new Image();
+    image.onload = () => {
+      tileImages.value = { ...tileImages.value, [terrain]: image };
+    };
+    image.src = tile.url;
+  };
+
+  // палитра с сервера и карта приходят по отдельности: догружаем то, что появилось после первого кадра
+  vueWatch([boardTerrains, () => palette.data.value], () => {
+    for (const terrain of boardTerrains.value) loadTile(terrain);
+  });
+
   onMounted(() => {
     if (pulseActive.value) startPulse();
-    for (const [terrain, tile] of Object.entries(PATTERN_TILES)) {
-      const image = new Image();
-      image.onload = () => {
-        tileImages.value = { ...tileImages.value, [terrain]: image };
-      };
-      image.src = tile.src;
-    }
+    for (const terrain of boardTerrains.value) loadTile(terrain);
     for (const id of STATUS_IDS) {
       const art = statusOf(id)?.art;
       if (!art) continue;
@@ -428,8 +451,8 @@ export const useBoardMap = source => {
 
   const patternsOf = node =>
     cellPatterns(terrainsOf(node), radius.value).map(pattern => {
-      const spec = PATTERN_TILES[pattern.terrain];
-      const image = spec ? tileImages.value[pattern.terrain] : null;
+      const spec = tileOf(pattern.terrain);
+      const image = tileImages.value[pattern.terrain] ?? null;
       if (!spec || !image) return { ...pattern, tile: null };
       return {
         ...pattern,
@@ -1016,20 +1039,8 @@ export const useBoardMap = source => {
     return { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring, size };
   };
 
-  /**
-   * Временный демо-статус (просьба владельца): «Ослепление» и «Заморозка» на всех фишках, чтобы плашки
-   * было видно в каждой партии. Подменяется только вход рисования плашек — состояние партии и правила
-   * не тронуты. На расстановке плашек нет: демо включается, когда расстановка закончилась.
-   */
-  const demoFighter = fighter => {
-    if (!DEMO_STATUSES_ON) return fighter;
-    if (String(read(source.phase) ?? '') === 'gameStart') return fighter;
-
-    return { ...fighter, statuses: { ...(fighter?.statuses ?? {}), ...DEMO_STATUSES } };
-  };
-
   const fighterStatusBadges = token =>
-    fighterStatuses(demoFighter(token?.fighter)).map((status, index) => {
+    fighterStatuses(token?.fighter).map((status, index) => {
       const { x, y, size } = statusBoxOf(index);
       const anchor = {
         x: Number(token?.x ?? 0) + x,
@@ -1133,7 +1144,7 @@ export const useBoardMap = source => {
   const cellTipPartsOf = node => {
     const permanent = new Set(nodeTerrains(node));
     return nodeAllTerrains(node).map(terrain =>
-      permanent.has(terrain) ? terrainName(terrain) : `${terrainName(terrain)} (до конца хода)`,
+      permanent.has(terrain) ? nameOf(terrain) : `${nameOf(terrain)} (до конца хода)`,
     );
   };
 

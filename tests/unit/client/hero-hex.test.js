@@ -86,7 +86,8 @@ vi.mock('~/components/atoms/APicture.vue', async () => {
   };
 });
 
-const { default: HeroHex } = await import('../../../app/components/molecules/game/HeroHex.vue');
+const { default: HeroHex } =
+  await import('../../../app/components/molecules/game/heroes/HeroHex.vue');
 
 const RATIO = 2 / Math.sqrt(3);
 
@@ -214,7 +215,7 @@ describe('гекс героя', () => {
     expect(badge.text()).toBe('1/2');
     expect(badge.classes()).toContain('-left-2');
     expect(badge.classes()).toContain('-bottom-6');
-    expect(badge.classes()).toContain('size-54');
+    expect(badge.classes()).toContain('size-46');
   });
 
   it('не рисует счёт действий чужому герою и герою без счёта', () => {
@@ -268,7 +269,7 @@ describe('гекс героя', () => {
     expect(badge.exists()).toBe(true);
     // объёмный лиловый круг тем же приёмом, что сердце и счёт действий, и заметная иконка поверх:
     // белого круга с тонкой искрой больше нет (найдено владельцем)
-    expect(badge.classes()).toEqual(expect.arrayContaining(['size-54']));
+    expect(badge.classes()).toEqual(expect.arrayContaining(['size-46']));
     expect(badge.classes()).not.toContain('bg-white');
     expect(badge.find('[data-effect-circle]').exists()).toBe(true);
     expect(badge.find('[data-icon-name="lucide:zap"]').exists()).toBe(true);

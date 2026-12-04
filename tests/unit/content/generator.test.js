@@ -15,18 +15,24 @@ import {
   MIN_TERRAIN_COUNT,
   START_GAP_STEPS,
   areaCellIds,
-  generateMap,
+  generateMap as generateMapRaw,
   numberedCellOf,
   stepsBetween,
   terrainAreaCellIds,
 } from '#shared/helpers/mapGenerator.js';
-import { TERRAIN_IDS } from '#shared/constants/terrain.js';
+import { TERRAIN_IDS } from '../../../server/content/terrains/index.js';
 import { SEAT_SIDES } from '#shared/constants/seats.js';
 import { BOARD } from '#shared/constants/tuning.js';
 import { numberedCellId, placementRejection, startAreaCellIds } from '#shared/helpers/placement.js';
 import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 const SEEDS = Array.from({ length: 40 }, (_, index) => index + 1);
+
+/**
+ * Земли генератор не знает: список приходит из контента — ровно как в `server/create.js`.
+ * Обёртка держит пробы короткими, а сама передача списка проверяется отдельным тестом.
+ */
+const generateMap = options => generateMapRaw({ terrainIds: TERRAIN_IDS, ...options });
 
 const terrainList = node => {
   const raw = node?.terrain;
@@ -101,6 +107,10 @@ describe('генератор полей: детерминизм', () => {
     expect(MAX_TERRAIN_CELLS).toBe(BOARD.terrainCells);
     expect(MIN_TERRAIN_COUNT).toBe(BOARD.terrains.min);
     expect(MAX_TERRAIN_COUNT).toBe(BOARD.terrains.max);
+  });
+
+  it('без списка земель поле не собирается: земли приходят из контента', () => {
+    expect(() => generateMapRaw({ players: 2, seed: 11 })).toThrow(/нет земель/);
   });
 });
 

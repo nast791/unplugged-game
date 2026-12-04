@@ -2,16 +2,14 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import {
-  PATTERN_TILES,
-  cellPatterns,
-  nodeRadius,
-} from '../../app/composables/ui/useBoardGeometry.js';
-import { TERRAIN_IDS, terrainColor, terrainName } from '#shared/constants/terrain.js';
+import { cellPatterns, nodeRadius } from '../../app/composables/ui/useBoardGeometry.js';
+import { terrains, terrainColor, terrainName } from '../../server/content/terrains/index.js';
 
 /**
  * Превью узоров земель: те же пути, что рисует доска, только средствами SVG — чтобы смотреть
  * на свою работу глазами, а не догадываться. PNG кладётся в системный temp, проект не мусорим.
+ * Палитра и плитки — контент (`server/content/terrains`): превью читает их оттуда же, откуда
+ * их берёт сервер, а не из сборки клиента.
  *
  * Запуск: `node tests/support/pattern-preview.mjs` (нужен `sharp` из зависимостей Nuxt).
  */
@@ -24,7 +22,7 @@ const RADIUS = ZOOM > 1 ? CELL / 2 : nodeRadius(CELL);
 const BOX = 170 * ZOOM;
 const COLUMNS = 4;
 const CELLS = [
-  ...TERRAIN_IDS.map(terrain => ({ label: terrainName(terrain), terrains: [terrain] })),
+  ...Object.keys(terrains).map(terrain => ({ label: terrainName(terrain), terrains: [terrain] })),
   { label: 'лес + вода', terrains: ['forest', 'water'] },
   { label: 'лес + вода + лава', terrains: ['forest', 'water', 'lava'] },
 ];
@@ -35,9 +33,9 @@ const CELLS = [
  */
 const TILE_DATA = Object.fromEntries(
   await Promise.all(
-    Object.entries(PATTERN_TILES).map(async ([terrain, tile]) => [
+    Object.entries(terrains).map(async ([terrain, { tile }]) => [
       terrain,
-      `data:image/png;base64,${(await sharp(`public${tile.src}`).png().toBuffer()).toString('base64')}`,
+      `data:image/png;base64,${(await sharp(`server/content/terrains/images/${tile.file}`).png().toBuffer()).toString('base64')}`,
     ]),
   ),
 );
@@ -54,15 +52,15 @@ const sectorPath = (start, end, radius) => {
 
 const round = value => Math.round(value * 100) / 100;
 
-const cellSvg = (terrains, cx, cy) => {
-  const patterns = cellPatterns(terrains, RADIUS);
-  const sectors = terrains.length > 1 ? terrains.length : 0;
+const cellSvg = (cellTerrains, cx, cy) => {
+  const patterns = cellPatterns(cellTerrains, RADIUS);
+  const sectors = cellTerrains.length > 1 ? cellTerrains.length : 0;
   const step = 360 / (sectors || 1);
   const parts = [
-    `<circle cx="${cx}" cy="${cy}" r="${RADIUS}" fill="${terrainColor(terrains[0])}" stroke="#1E293B" stroke-width="3"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="${RADIUS}" fill="${terrainColor(cellTerrains[0])}" stroke="#1E293B" stroke-width="3"/>`,
   ];
 
-  terrains.slice(1).forEach((terrain, index) => {
+  cellTerrains.slice(1).forEach((terrain, index) => {
     const start = ((-90 + step * (index + 1)) * Math.PI) / 180;
     const end = ((-90 + step * (index + 2)) * Math.PI) / 180;
     parts.push(
@@ -78,7 +76,7 @@ const cellSvg = (terrains, cx, cy) => {
       ? sectorPath(start, end, RADIUS * 1.02)
       : `M ${-RADIUS} 0 A ${RADIUS} ${RADIUS} 0 1 1 ${RADIUS} 0 A ${RADIUS} ${RADIUS} 0 1 1 ${-RADIUS} 0 Z`;
     const tile = TILE_DATA[pattern.terrain];
-    const side = RADIUS * 2 * (PATTERN_TILES[pattern.terrain]?.diameter ?? 1);
+    const side = RADIUS * 2 * (terrains[pattern.terrain]?.tile.diameter ?? 1);
     const inside = tile
       ? `<image xlink:href="${tile}" x="${cx - side / 2}" y="${cy - side / 2}" width="${side}" height="${side}" preserveAspectRatio="xMidYMid slice"/>`
       : '';

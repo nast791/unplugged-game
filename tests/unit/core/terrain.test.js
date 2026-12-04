@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { TERRAIN, TERRAIN_IDS, terrainColor, terrainPattern } from '#shared/constants/terrain.js';
 import { runFact } from '#shared/facts/run.js';
 import {
   cellTerrain,
@@ -39,35 +38,6 @@ const terrainState = () => {
   state.players[1].fighters[0].currentPosition = 5;
   return state;
 };
-
-describe('земли: палитра', () => {
-  it('двенадцать земель, у каждой свой цвет и свой узор', () => {
-    expect(TERRAIN_IDS).toEqual([
-      'ice',
-      'forest',
-      'mountains',
-      'lava',
-      'desert',
-      'water',
-      'crystal',
-      'swamp',
-      'fungus',
-      'poppy',
-      'dead',
-      'jungle',
-    ]);
-    const colors = new Set(TERRAIN_IDS.map(terrainColor));
-    expect(colors.size).toBe(TERRAIN_IDS.length);
-    for (const id of TERRAIN_IDS) expect(terrainPattern(id), id).toBeTruthy();
-    expect(Object.keys(TERRAIN)).toHaveLength(12);
-  });
-
-  it('неизвестной земли не существует: это ошибка, а не повод что-то подставить', () => {
-    expect(() => terrainColor('нет-такой')).toThrow(/Неизвестная земля/);
-    expect(() => terrainColor(undefined)).toThrow(/Неизвестная земля/);
-    expect(() => terrainPattern('нет-такой')).toThrow(/Неизвестная земля/);
-  });
-});
 
 describe('земли: данные клеток', () => {
   it('у обычной клетки одна земля, у цветной — две, первая задаёт заливку', () => {

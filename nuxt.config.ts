@@ -155,7 +155,7 @@ export default defineNuxtConfig({
        * Шаблоны сканируются сами (`scan`), а значки из констант и вычисляемых имён — нет: без них клиент
        * ходит за каждой иконкой в API (`api.iconify.design`), и в консоли висят ошибки загрузки, а без сети
        * значок вообще пропадает. Список — по местам: `app/constants/cards.js`, `useBattleView.js`,
-       * `HeroDetails.vue`, `CardOptions.vue`, `PilesInfo.vue`, `HintsWindow.vue`, `ProfileModal.vue`,
+       * `HeroDetails.vue`, `CardOptions.vue`, `PilesPanel.vue`, `HintsWindow.vue`, `ProfileModal.vue`,
        * `ProfileBar.vue`, `Card.vue`, `TopActions.vue`, `BattleWindow.vue`, `error.vue`.
        */
       icons: [

@@ -137,7 +137,7 @@
 </template>
 
 <script setup>
-import PlacementTray from '~/components/molecules/game/PlacementTray.vue';
+import PlacementTray from '~/components/molecules/game/heroes/PlacementTray.vue';
 import DeckWindow from '~/components/molecules/game/cards/DeckWindow.vue';
 import DiscardWindow from '~/components/molecules/game/cards/DiscardWindow.vue';
 import HandWindow from '~/components/molecules/game/cards/HandWindow.vue';

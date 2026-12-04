@@ -23,6 +23,7 @@
 </template>
 
 <script setup>
+// Полка расстановки бойцов
 import AAvatar from '~/components/atoms/AAvatar.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';

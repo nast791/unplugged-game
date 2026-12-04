@@ -90,7 +90,7 @@ description: Гекс-аватар героя из присланного ква
 | Что                                           | Файл                                                                                                                                     |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Набор кадров героя, объявление и маршрут арта | `.docs/illustrations.md`, `server/content/heroes/<id>/index.js`                                                                          |
-| Где рисуется гекс                             | `app/components/molecules/heroes/HeroHex.vue`, `app/components/molecules/game/HeroHex.vue`, `app/components/organisms/game/HeroRail.vue` |
+| Где рисуется гекс                             | `app/components/molecules/heroes/HeroHex.vue`, `app/components/molecules/game/heroes/HeroHex.vue`, `app/components/organisms/game/HeroRail.vue` |
 | Форма гекса и поля                            | `.docs/ui.md`, `app/ui/hexagon.js`                                                                                                       |
 | Версия артов                                  | `server/utils.js`                                                                                                                        |
 

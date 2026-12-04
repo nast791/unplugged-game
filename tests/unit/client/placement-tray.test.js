@@ -56,7 +56,7 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
 
 const { session } = await import('~/composables/game/useGameSession.js');
 const { default: PlacementTray } =
-  await import('../../../app/components/molecules/game/PlacementTray.vue');
+  await import('../../../app/components/molecules/game/heroes/PlacementTray.vue');
 
 const fighter = (id, name, image = '') => ({
   id,

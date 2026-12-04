@@ -9,7 +9,7 @@
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
   `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); `organisms/` — секции страницы, внутри
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `SlotCard`, `PilesPanel`, `PlacementTray`); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Footer`, `ProfileBar`),
   `organisms/game/` (`GameScreen` — экран партии, `Board` — поле на конве, `HeroRail`, `HandFan`,
   `TopActions`, `HintsWindow`, `BattleWindow`, `ChoicePanel`, `GameMenu`),
@@ -68,8 +68,10 @@
   `useDragScroll`, `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`,
   `useInitials`/`useHero`; `game/`: `useGameView`,
   `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `animations/`:
-  `useCardFlights`, а её словарь — `app/constants/animation.js`). **Правило: рисует и слушает — в `ui/`,
-  состояние партии и правила — в `game/`, движение — в `animations/`**; композабла вне этих папок нет.
+  `useCardFlights`, а её словарь — `app/constants/animation.js`; `api/` — запросы контента:
+  паки героев `useHeroPacks`, палитра земель `useTerrains`). **Правило: рисует и слушает — в `ui/`,
+  состояние партии и правила — в `game/`, движение — в `animations/`, запросы — в `api/`**; композабла
+  вне этих папок нет.
   **Состояние у них модульное
   (`ref` в модуле), а не `useState`**: модалку, тост, экран выхода и меню партии открывает клиент, в
   SSR-рендере они пусты, а `useState` раздал бы одно состояние сразу всем запросам (первая версия

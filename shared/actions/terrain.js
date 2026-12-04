@@ -1,4 +1,3 @@
-import { isTerrainId } from '#shared/constants/terrain.js';
 import { findFighter } from '#shared/helpers/base.js';
 import { findNode, nodeAllTerrains } from '#shared/helpers/placement.js';
 
@@ -28,13 +27,12 @@ const resolveNode = (partyState, cellId) => {
 /**
  * Добавить клетке временную землю: она лежит отдельно от `terrain`, а правила читают её через
  * `nodeAllTerrains`. Владелец добавки — чьё правило её поставило, его конец хода её и снимает.
+ * Какие земли существуют, движок не знает: неизвестную нарисует доска дефолтным цветом
+ * и подпишет «Неизвестная земля» (`useTerrains`).
  */
 export const addTemporaryTerrain = (partyState, cellId, terrain, ownerId) => {
   if (cellId == null || terrain == null || terrain === '') return partyState;
   const key = String(terrain);
-  if (!isTerrainId(key)) {
-    throw new Error(`SET_CELL_TERRAIN: неизвестная земля "${key}"`);
-  }
   const node = resolveNode(partyState, cellId);
   if (!node) throw new Error(`SET_CELL_TERRAIN: клетка или боец ${cellId} не найдены`);
 

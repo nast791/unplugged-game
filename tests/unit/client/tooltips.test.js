@@ -75,7 +75,9 @@ describe('словарь подсказок интерфейса', () => {
       'rail.ok': { label: 'Завершить действие' },
       'rail.heroHex': { name: 'Медуза', hp: '15/16' },
       'rail.heroActions': { left: 2, total: 3 },
-      'rail.piles': { hand: 5, deck: 25, discard: 3 },
+      'rail.hand': { count: 5, limit: 7 },
+      'rail.deck': { count: 25 },
+      'rail.discard': { count: 3 },
     };
 
     const broken = [];
@@ -95,6 +97,6 @@ describe('словарь подсказок интерфейса', () => {
   it('подсказки с ветками не оставляют пустого хвоста', () => {
     // у кнопки без подписи остаётся действие по умолчанию
     expect(TOOLTIPS.rail.ok({ label: null })).toBe('Завершить действие');
-    expect(TOOLTIPS.rail.piles({ hand: 0, deck: 0, discard: 0 })).toContain('в руке 0');
+    expect(TOOLTIPS.rail.deck({ count: 0 })).toContain('0');
   });
 });

@@ -5,7 +5,6 @@ import { SET_STATUS } from '#shared/actions/status.js';
 import { openMovementChoice, finishMovementChoice } from '#shared/actions/combat.js';
 import { addTemporaryTerrain } from '#shared/actions/terrain.js';
 import { STATUS_UNTIL_DEFAULT, statusOf } from '#shared/constants/statuses.js';
-import { isTerrainId } from '#shared/constants/terrain.js';
 import { pathInRadius } from '#shared/helpers/board.js';
 import { findCardInHand, findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
 import {
@@ -213,14 +212,13 @@ const openMovement = (partyState, action) => {
   // «крадёт здоровье»: за каждого пройденного бойца противника идущий получает столько же себе
   const passHeal = Number(action.healOnPass);
   const healOnPass = Number.isFinite(passHeal) && passHeal > 0 ? passHeal : null;
-  // временная земля под шагнувшим: пустая строка — «земли нет», неизвестная — ошибка контента
+  // временная земля под шагнувшим: пустая строка — «земли нет». Какие земли существуют, движок
+  // не знает — это контент; неизвестная земля на доске рисуется дефолтным цветом и подписью
+  // «Неизвестная земля» (`useTerrains`)
   const stepTerrain =
     action.terrainOnStep == null || action.terrainOnStep === ''
       ? null
       : String(action.terrainOnStep);
-  if (stepTerrain != null && !isTerrainId(stepTerrain)) {
-    throw new Error(`SET_MOVEMENT: неизвестная земля "${stepTerrain}"`);
-  }
 
   // статус на проходе: неизвестный статус — ошибка контента, а не тихий пропуск
   let statusOnPass = null;

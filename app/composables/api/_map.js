@@ -9,6 +9,11 @@ export const API = {
     key: ['hero'],
     method: 'get',
   },
+  terrains: {
+    route: '/api/content/terrains',
+    key: ['terrain-palette'],
+    method: 'get',
+  },
 };
 
 export default API;

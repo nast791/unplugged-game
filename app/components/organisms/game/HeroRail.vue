@@ -1,46 +1,11 @@
-<template>
+﻿<template>
   <section class="pointer-events-none absolute bottom-14 left-14 z-20 flex items-end gap-10">
-    <div
-      v-for="player in ordered"
-      :key="player.id"
-      class="pointer-events-auto relative"
-      :class="panelOf(player) ? 'z-40' : 'z-0'"
-    >
-      <HeroInfo
-        v-if="tabOf(player)"
-        :mode="tabOf(player)"
+    <div v-for="player in ordered" :key="player.id" class="pointer-events-auto relative">
+      <PilesPanel
+        class="absolute -top-50 left-1/2 -translate-x-1/2"
         :player="player"
-        :hero="heroOf(player)"
-        :color="player.color"
-        :catalog="heroPack(player.id)"
-        :move-bonus="moveBonusOf(player)"
-        @switch="openInfoTab(player, $event)"
+        @open="openPile(player, $event)"
       />
-
-      <PilesInfo v-if="pilesOf(player)" :player="player" @open="openPile(player, $event)" />
-
-      <div class="absolute -top-45 left-1/2 flex -translate-x-1/2 items-end gap-4">
-        <SlotCard
-          icon="lucide:info"
-          size="md"
-          :label="TOOLTIPS.rail.info()"
-          :out="Boolean(tabOf(player))"
-          out-class="-translate-y-10"
-          @click="toggleInfo(player)"
-        />
-
-        <SlotCard
-          :fraction="[countOf(player, 'hand'), countOf(player, 'deck')]"
-          size="md"
-          count-class="text-15"
-          :label="pilesLabel(player)"
-          :empty="countOf(player, 'hand') <= 0 || countOf(player, 'deck') <= 0"
-          :out="Boolean(pilesOf(player))"
-          out-class="-translate-y-10"
-          drop="discard"
-          @click="togglePiles(player)"
-        />
-      </div>
 
       <HeroHex
         class="relative z-20"
@@ -54,7 +19,6 @@
         :active="isCurrent(player)"
         :dead="isDead(heroOf(player))"
         :group-color="groupColorOf(player)"
-        :silent="Boolean(panelOf(player))"
         :label="hexLabel(player)"
         :effects="effectsOf(player)"
         @click="openHero(player)"
@@ -64,12 +28,10 @@
 </template>
 
 <script setup>
-import HeroHex from '~/components/molecules/game/HeroHex.vue';
+import HeroHex from '~/components/molecules/game/heroes/HeroHex.vue';
 import { SEAT_GROUP_COLORS } from '#shared/constants/tuning.js';
 import { persistentEffectsOf } from '#shared/constants/effects.js';
-import HeroInfo from '~/components/molecules/game/HeroInfo.vue';
-import PilesInfo from '~/components/molecules/game/PilesInfo.vue';
-import SlotCard from '~/components/molecules/game/SlotCard.vue';
+import PilesPanel from '~/components/molecules/game/heroes/PilesPanel.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import {
   hpLabel,
@@ -81,30 +43,21 @@ import { useGameSession } from '~/composables/game/useGameSession.js';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { openModal } from '~/composables/ui/useModal.js';
 
-const { players, currentPlayerId, actionsLeft, actionsTotal, movementBonus } = useGameSession();
+const { players, currentPlayerId, actionsLeft, actionsTotal } = useGameSession();
 
 const { load, heroPack } = useHeroPacks();
 
 load();
 
-const panel = ref(null);
-
 const heroOf = player =>
   [...(player?.fighters ?? []), ...(player?.lost ?? [])].find(fighter => fighter.type === 'hero') ??
   null;
-
-const sidekicksOf = player =>
-  [...(player?.fighters ?? []), ...(player?.lost ?? [])].filter(fighter => fighter.type !== 'hero');
 
 const isDead = fighter => Number(fighter?.currentHp ?? 0) <= 0;
 
 // Постоянный эффект на героя (сниженный лимит руки, включённое умение): круг у гекса рисуется только
 // у того, на кого эффект действует, и только пока он действует (`shared/constants/effects.js`)
 const effectsOf = player => persistentEffectsOf(player);
-
-const countOf = (player, zone) => Number(player?.[`${zone}Count`] ?? player?.[zone]?.length ?? 0);
-
-// на кнопке карт — рука и колода дробью: игрок видит, когда колода кончилась и добор бьёт истощением
 
 const portraitOf = player => {
   const pack = heroPack(player.id);
@@ -162,47 +115,7 @@ const hexActions = player => {
   return pair ? TOOLTIPS.rail.heroActions({ left: pair.left, total: pair.total }) : '';
 };
 
-const moveBonusOf = player =>
-  isCurrent(player) ? Math.max(0, Number(movementBonus.value ?? 0)) : 0;
-
-const panelOf = player =>
-  panel.value && String(panel.value.playerId) === String(player?.id) ? panel.value : null;
-
-const tabOf = player => (panelOf(player)?.kind === 'info' ? panelOf(player).tab : '');
-
-const pilesOf = player => (panelOf(player)?.kind === 'piles' ? panelOf(player) : null);
-
-// Вкладок в панели три, но панель одна: открыть можно только её, а какую из вкладок показать
-// первой — диктует состав героя.
-const firstTab = player => {
-  if (heroOf(player)) return 'hero';
-  if (sidekicksOf(player).length) return 'fighters';
-  return 'items';
-};
-
-const toggleInfo = player => {
-  panel.value = tabOf(player)
-    ? null
-    : { playerId: String(player.id), kind: 'info', tab: firstTab(player) };
-};
-
-const togglePiles = player => {
-  panel.value = pilesOf(player) ? null : { playerId: String(player.id), kind: 'piles' };
-};
-
-const openInfoTab = (player, tab) => {
-  if (tabOf(player)) panel.value = { playerId: String(player.id), kind: 'info', tab };
-};
-
-const pilesLabel = player =>
-  TOOLTIPS.rail.piles({
-    hand: countOf(player, 'hand'),
-    deck: countOf(player, 'deck'),
-    discard: countOf(player, 'discard'),
-  });
-
 const openPile = (player, key) => {
-  panel.value = null;
   openModal(key, { playerId: String(player.id) });
 };
 

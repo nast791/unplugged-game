@@ -1,9 +1,9 @@
 import { modes } from '#shared/constants/modes.js';
 import { rules } from '#shared/constants/rules.js';
-import { isTerrainId } from '#shared/constants/terrain.js';
 import { runLifecycle } from '#shared/publicApi.js';
 import generateMap from '#shared/helpers/mapGenerator.js';
 import { heroes as HEROES, maps as MAPS } from './content/index.js';
+import { MAP_TERRAIN_IDS, terrainInfo } from './content/terrains/index.js';
 import { buildConnections, buildPlayer, sortPlayersByTeam } from './builders.js';
 import { load, save, view } from './party.js';
 import { createRng } from './utils.js';
@@ -29,7 +29,8 @@ const badRequest = message => {
 /**
  * Клетка без земли или с чужой землёй — ошибка контента, а не повод что-то подставить: такая клетка
  * не входит ни в одну область, и рисовать её нечем. Проверяем здесь, в единственной точке сборки поля,
- * поэтому дальше и правила, и отрисовка работают с заведомо валидными землями.
+ * поэтому дальше и правила, и отрисовка работают с заведомо валидными землями. Список земель — контент
+ * (`server/content/terrains`), движок о них не знает.
  *
  * Вторая проверка — номерная клетка: она обязана быть **одноцветной** (правило владельца). По земле
  * номерной клетки считается область расстановки (`startAreaCellIds`), поэтому цветная клетка на стыке зон
@@ -41,7 +42,7 @@ const mapTerrainError = (nodes, mapId) => {
     const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
     if (!list.length) return `карта "${mapId}": у клетки ${node?.id} нет земли`;
     for (const terrain of list) {
-      if (!isTerrainId(terrain)) {
+      if (!terrainInfo(terrain)) {
         return `карта "${mapId}": у клетки ${node?.id} неизвестная земля "${String(terrain)}"`;
       }
     }
@@ -100,6 +101,7 @@ export const createGame = (body, { testId, testSeed } = {}) => {
   const mapPack =
     mapId === 'generated'
       ? generateMap({
+          terrainIds: MAP_TERRAIN_IDS,
           players: playerSlots.length,
           seed,
           cells,

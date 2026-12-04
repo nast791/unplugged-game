@@ -1,5 +1,5 @@
 import { seatSide } from '#shared/constants/seats.js';
-import { colorLuminance, terrainColor } from '#shared/constants/terrain.js';
+import { colorLuminance } from '#shared/helpers/color.js';
 import { BOARD_STROKE, SCREEN_BG } from '#shared/constants/tuning.js';
 
 export const MIN_RADIUS = 24;
@@ -37,6 +37,13 @@ export const STROKE = {
   highlight: 3,
   divider: 1,
 };
+
+/**
+ * Заливка клетки, пока палитра земель не пришла: тот же тон, что у линий-соединителей.
+ * Доска не ждёт сеть — земля проявляется, как только ответил контент, и до этого клетка
+ * выглядит частью поля, а не дырой.
+ */
+export const defaultCellColor = STROKE.edgeLineColor;
 
 export const SHADOW = {
   cell: {
@@ -169,22 +176,32 @@ export const curvePoints = (from, to, radius, bend = 0) => {
   return [start.x, start.y, control1.x, control1.y, control2.x, control2.y, end.x, end.y];
 };
 
-export const sectorWedges = terrains => {
+/** Углы секторов клетки: у цветной клетки 2–3 цвета делят круг, у обычной сектор один. */
+const sectorAngles = terrains => {
   const list = Array.isArray(terrains) ? terrains.filter(Boolean) : [];
   if (list.length < 2) return [];
   const angle = 360 / list.length;
   return list.map((terrain, index) => ({
     terrain,
-    color: terrainColor(terrain),
     rotation: -90 + angle * index,
     angle,
   }));
 };
 
-export const patternSectors = (terrains, radius) => {
+/**
+ * Сектора цветной клетки с заливкой: цвет каждой земли спрашиваем у палитры (`colorOf`),
+ * пока её нет — заливка общая, тон линий-соединителей.
+ */
+export const sectorWedges = (terrains, colorOf = () => null) =>
+  sectorAngles(terrains).map(sector => ({
+    ...sector,
+    color: colorOf(sector.terrain) ?? defaultCellColor,
+  }));
+
+export const patternSectors = terrains => {
   const list = (Array.isArray(terrains) ? terrains : []).filter(Boolean);
   if (!list.length) return [];
-  const sectors = sectorWedges(list);
+  const sectors = sectorAngles(list);
   if (!sectors.length) return [{ terrain: list[0], whole: true, start: 0, end: Math.PI * 2 }];
   return sectors.map(sector => ({
     terrain: sector.terrain,
@@ -205,32 +222,6 @@ export const sectorClipFunc =
 
 export const tileClipFunc = (start, end, radius) =>
   sectorClipFunc({ start, end, radius: radius - STROKE.cell / 2 });
-
-export const PATTERN_TILES = {
-  // лёд — плиты замёрзшего озера: трещины, пузырьки, иней; плитка 1024 кладётся одной на клетку
-  ice: { src: '/patterns/ice-plates.webp', diameter: 1.05, pixels: 1024 },
-  lava: { src: '/patterns/lava-veins.webp', diameter: 1.05, pixels: 512 },
-  forest: { src: '/patterns/forest-canopy.webp', diameter: 1.05, pixels: 512 },
-  // пустыня: дюны с ветровой рябью; цельная сцена, как у болота
-  desert: { src: '/patterns/desert-dunes.webp', pixels: 1024, fit: 'square' },
-  // горы: хребты с гребнями и снегом в кулуарах; плитка 1024 кладётся одной на клетку
-  mountains: { src: '/patterns/mountain-ridges.webp', diameter: 1.05, pixels: 1024 },
-  water: { src: '/patterns/water-marble.webp', diameter: 1.05, pixels: 512 },
-  // кристаллы: крупная друза на тёмной земле; цельная сцена, как у болота
-  crystal: { src: '/patterns/crystal-druse.webp', pixels: 1024, fit: 'square' },
-  // болото — цельная сцена (мох и окна стоячей воды, коряга у края): `fit: 'square'` вписывает картинку
-  // **целиком**, квадрат по размеру клетки, углы срезает круг. Исходник 1024: клетку приближают зумом
-  swamp: { src: '/patterns/swamp-fen.webp', pixels: 1024, fit: 'square' },
-  // грибница — цельная сцена: поляна грибов на перегное, как у болота и мёртвых земель
-  fungus: { src: '/patterns/fungus-scene.webp', pixels: 1024, fit: 'square' },
-  // маковые поля — тоже цельная сцена: головастики маков на зелени, ничего не режется и не съезжает
-  poppy: { src: '/patterns/poppy-meadow.webp', pixels: 1024, fit: 'square' },
-  // мёртвые земли — тоже цельная сцена (трещины с углями, пепел, кости): одна картинка на клетку,
-  // как у болота, поэтому повтора и швов здесь нет
-  dead: { src: '/patterns/dead-lands.webp', pixels: 1024, fit: 'square' },
-  // джунгли — цельная сцена (тёмный полог с пальмовыми вайями), как у болота и мёртвых земель
-  jungle: { src: '/patterns/jungle-canopy.webp', pixels: 1024, fit: 'square' },
-};
 
 export const patternTileConfig = (radius, image, tile) => {
   const side = radius * 2;
@@ -266,7 +257,7 @@ export const patternTileConfig = (radius, image, tile) => {
 export const cellPatterns = (terrains, radius) => {
   if (!(radius > 0)) return [];
   const list = (Array.isArray(terrains) ? terrains : []).filter(Boolean).map(String);
-  return patternSectors(list, radius).map(sector => ({
+  return patternSectors(list).map(sector => ({
     terrain: sector.terrain,
     start: sector.start,
     end: sector.end,
@@ -275,7 +266,7 @@ export const cellPatterns = (terrains, radius) => {
 };
 
 export const sectorDividers = (terrains, radius) => {
-  const sectors = sectorWedges(terrains);
+  const sectors = sectorAngles(terrains);
   if (sectors.length < 2) return [];
   return sectors.map(sector => {
     const angle = (sector.rotation * Math.PI) / 180;

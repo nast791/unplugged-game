@@ -2,34 +2,34 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { terrains } from '../../server/content/terrains/index.js';
 
 /**
- * Растровые плитки текстур для земель, которые владелец выбрал картинками: пустыня, вода,
- * лес, лава — собираются из свободных SVG-референсов в `.refs/patterns`. Плитка —
- * квадрат со стороной `CELLS`, доска кладёт её на клетку и обрезает сектором земли.
+ * Растровые плитки текстур для земель, которые владелец выбрал картинками: вода, лес, лава —
+ * собираются из свободных SVG-референсов в `.refs/patterns`. Плитка — квадрат со стороной
+ * `CELLS`, доска кладёт её на клетку и обрезает сектором земли.
  *
- * Лёд, горы, кристаллы, болото, грибная поросль, маковые поля, мёртвые земли и джунгли пекарь **не
- * собирает**: это цельные кадры 1024, они лежат в `public/patterns` как есть (у сцен `fit: 'square'`
- * в `PATTERN_TILES`). В пробу они всё равно попадают — чтобы видны были все двенадцать.
+ * Лёд, горы, пустыня, кристаллы, болото, грибная поросль, маковые поля, мёртвые земли и джунгли
+ * пекарь **не собирает**: это цельные кадры 1024, они лежат в `server/content/terrains/images` как
+ * есть (у сцен `fit: 'square'` в палитре). В пробу они всё равно попадают — чтобы видны были все.
  *
  * Лава — кинцуги: фон уводим в коричневый, жилы остаются золотыми.
  *
- * Формат — WebP: акварельный песок и мрамор воды в нём в разы легче PNG при том же виде,
+ * Формат — WebP: акварельному песку и мрамору воды в нём в разы легче PNG при том же виде,
  * прозрачность лавы он тоже держит. Сторона плитки 512 — вдвое больше, чем нужно клетке на экране
  * (радиус до 64 при diameter 1.05 даёт ~134 px): запас на экраны с двойной плотностью и на зум доски.
- * Эталон вида — сами плитки в `public/patterns`; скрипт пишет пробу для просмотра глазами.
+ * Эталон вида — сами плитки в контенте; скрипт пишет пробу для просмотра глазами.
  *
  * Запуск: node tests/support/bake-tiles.mjs
  * Инструмент разработки: в сборку не входит.
  */
 
-const OUT = 'public/patterns';
+const OUT = 'server/content/terrains/images';
 // проба для просмотра глазами: проект не мусорим, кладём её в системный temp
 const PROBE = join(tmpdir(), 'unplugged-tiles-probe.png');
 const CELLS = 512;
 
 const SOURCES = {
-  sand: '.refs/patterns/sand-texture.svg',
   water: '.refs/patterns/water-texture.svg',
   forest: '.refs/patterns/forest-branches.webp',
   kintsugi: '.refs/patterns/lava-kintsugi.jpg',
@@ -127,14 +127,6 @@ const veinTile = async ({ file, ground, vein, size = CELLS }) => {
 const main = async () => {
   mkdirSync(OUT, { recursive: true });
 
-  // пустыня: кроп акварельного исходника сверху — нижняя светлая размывка в клетку не попадает
-  await sharp(SOURCES.sand)
-    .extract({ left: 100, top: 0, width: 560, height: 560 })
-    .resize(CELLS, CELLS, { fit: 'fill' })
-    .linear([1.08, 1.03, 0.88], [0, 0, 0])
-    .webp(WEBP)
-    .toFile(`${OUT}/desert-sand.webp`);
-
   // лава: кинцуги — фон уводим в коричневый, жилы остаются золотыми
   const veins = await veinTile({
     file: SOURCES.kintsugi,
@@ -166,22 +158,15 @@ const main = async () => {
   });
   await sharp(water).webp(WEBP).toFile(`${OUT}/water-marble.webp`);
 
-  // в пробу идут все двенадцать плиток, в том числе те, что пекарь не собирает (лёд, горы,
-  // кристаллы, болото, грибная поросль, мёртвые земли, маки и джунгли лежат в `public/patterns`)
-  const probe = [
-    { label: 'лёд', fill: '#CFE9F7', tile: 'ice-plates.webp' },
-    { label: 'лава', fill: '#DF301C', tile: 'lava-veins.webp' },
-    { label: 'лес', fill: '#349948', tile: 'forest-canopy.webp' },
-    { label: 'пустыня', fill: '#F0DFA8', tile: 'desert-sand.webp' },
-    { label: 'горы', fill: '#C2CBD8', tile: 'mountain-ridges.webp' },
-    { label: 'вода', fill: '#2E9FB8', tile: 'water-marble.webp' },
-    { label: 'кристаллы', fill: '#B9A6E8', tile: 'crystal-druse.webp', square: true },
-    { label: 'болото', fill: '#8FA83E', tile: 'swamp-fen.webp', square: true },
-    { label: 'грибная поросль', fill: '#4E8FA0', tile: 'fungus-scene.webp', square: true },
-    { label: 'маковые поля', fill: '#E2544A', tile: 'poppy-meadow.webp' },
-    { label: 'мёртвые земли', fill: '#8C8478', tile: 'dead-lands.webp', square: true },
-    { label: 'джунгли', fill: '#40946E', tile: 'jungle-canopy.webp', square: true },
-  ];
+  // в пробу идут все плитки палитры, включая те, что пекарь не собирает: список берём из контента,
+  // чтобы проба не расходилась с тем, что грузит доска
+  const probe = Object.values(terrains).map(terrain => ({
+    label: terrain.name,
+    fill: terrain.color,
+    tile: terrain.tile.file,
+    square: terrain.tile.fit === 'square',
+    diameter: terrain.tile.diameter ?? 1,
+  }));
   const radius = 100;
   const box = 246;
   const width = probe.length * box;
@@ -194,8 +179,8 @@ const main = async () => {
         const cy = 110;
         const png = await sharp(`${OUT}/${cell.tile}`).png().toBuffer();
         const href = `data:image/png;base64,${png.toString('base64')}`;
-        // цельная сцена кладётся квадратом по клетке, повторяемая плитка — с запасом 1,05
-        const side = cell.square ? radius * 2 : radius * 2 * 1.05;
+        // цельная сцена кладётся квадратом по клетке, повторяемая плитка — с запасом `diameter`
+        const side = cell.square ? radius * 2 : radius * 2 * cell.diameter;
         return [
           `<clipPath id="clip-${index}"><circle cx="${cx}" cy="${cy}" r="${radius}"/></clipPath>`,
           `<circle cx="${cx}" cy="${cy}" r="${radius}" fill="${cell.fill}"/>`,
