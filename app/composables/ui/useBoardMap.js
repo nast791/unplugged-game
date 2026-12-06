@@ -8,8 +8,9 @@ import {
   ref,
   watch as vueWatch,
 } from 'vue';
-import { STATUS_IDS, fighterStatuses, statusOf } from '#shared/constants/statuses.js';
+import { fighterStatuses } from '#shared/constants/statuses.js';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
+import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import {
   PLACEMENT,
@@ -21,7 +22,6 @@ import {
   cellPatterns,
   clickTarget,
   curvePoints,
-  defaultCellColor,
   fieldBounds,
   nodeRadius,
   patternTileConfig,
@@ -35,7 +35,23 @@ import {
   tokenInk,
   tokenRadius,
 } from '~/composables/ui/useBoardGeometry.js';
-import { ACCENT_TONE, HERO_INFO_TONE } from '~/constants/colors.js';
+import { HERO_INFO_TONE } from '~/constants/colors.js';
+import {
+  cellAreaRadius as cellAreaRadiusOf,
+  cellGlowConfig as cellGlowConfigOf,
+  cellGlowLayers as cellGlowLayersOf,
+  cellGlowLevel as cellGlowLevelOf,
+  cellHitConfig as cellHitConfigOf,
+  cellPulseConfig as cellPulseConfigOf,
+  cellRingConfig as cellRingConfigOf,
+  phaseHighlightOf,
+} from '~/composables/ui/useBoardCellHighlights.js';
+import {
+  fighterHaloConfig as fighterHaloConfigOf,
+  fighterPulseConfig as fighterPulseConfigOf,
+  fighterPulseLayers as fighterPulseLayersOf,
+  fighterShadowConfig as fighterShadowConfigOf,
+} from '~/composables/ui/useBoardFighterHighlights.js';
 import { HEART_ART, HEART_PLACE } from '~/constants/heart.js';
 
 // земли клетки: постоянные, затем временные (дополнительный кусок до конца хода)
@@ -44,14 +60,12 @@ const permanentCountOf = node => nodeTerrains(node).length;
 
 const read = value => (isRef(value) ? value.value : value);
 
-// Сколько клетки может занять тень фишки: дальше начинается соседняя клетка, и пятно читается как чужая метка.
-const SHADOW_ROOM = 0.93;
-
 // Ширина оправы на картинке статуса — доля диаметра: по ней считаются диаметр вставки и её место на фишке.
 const STATUS_BEZEL_SCALE = 0.075;
 
 export const useBoardMap = source => {
   const { colorOf, nameOf, tileOf, palette } = useTerrains();
+  const { statusOf: statusInfo, palette: statusesPalette } = useStatuses();
   const nodes = computed(() => {
     const map = read(source.map);
     return Array.isArray(map?.nodes) ? map.nodes : [];
@@ -90,25 +104,50 @@ export const useBoardMap = source => {
   // Окно открыто умением героя: подсветка идёт запасным тоном Анубиса, а не цветом фазы.
   const skillWindow = computed(() => read(source.skillWindow) === true);
 
-  // кандидаты умения подсвечивают КЛЕТКИ, где стоят: сами фишки остаются без колец (m01938)
-  const skillFighterCells = computed(() => {
-    if (!skillWindow.value) return new Set();
-    const marked = pickedFighters.value.size ? pickedFighters.value : highlightedFighters.value;
+  // Клетки под бойцами из набора: и окно умения, и бой подсвечивают КЛЕТКИ, а не сами фишки
+  const cellsOfFighters = ids => {
     const cells = new Set();
+    if (!ids.size) return cells;
 
     for (const player of read(source.players) || []) {
       for (const fighter of player.fighters || []) {
-        if (!marked.has(String(fighter.id))) continue;
+        if (!ids.has(String(fighter.id))) continue;
         if (fighter.currentPosition == null) continue;
         cells.add(String(fighter.currentPosition));
       }
     }
 
     return cells;
+  };
+
+  // кандидаты умения подсвечивают КЛЕТКИ, где стоят: сами фишки остаются без колец (m01938)
+  const skillFighterCells = computed(() => {
+    if (!skillWindow.value) return new Set();
+    const marked = pickedFighters.value.size ? pickedFighters.value : highlightedFighters.value;
+    return cellsOfFighters(marked);
   });
 
-  const phaseTone = () =>
-    skillWindow.value && !skillFighterCells.value.size ? HERO_INFO_TONE : PLACEMENT.free;
+  // Тон и стиль подсветки по фазе — таблица `PHASE_HIGHLIGHT` в `useBoardCellHighlights.js`
+  const phaseHighlight = () => phaseHighlightOf(read(source.phase));
+
+  // Выбор цели эффекта: окно умения или любой выбор бойца вне фаз атаки/защиты (после боя в том числе)
+  const effectPick = computed(
+    () => skillWindow.value || (read(source.pickFighters) === true && !phaseHighlight()),
+  );
+
+  /**
+   * В атаке и защите подсвечиваются клетки под кандидатами, а не фишки (решение владельца):
+   * у бойцов в бою своих колец и волн нет.
+   */
+  const phaseFighterCells = computed(() => {
+    if (!phaseHighlight()) return new Set();
+    return cellsOfFighters(new Set([...highlightedFighters.value, ...framedFighters.value]));
+  });
+
+  const phaseTone = () => {
+    if (skillWindow.value && !skillFighterCells.value.size) return HERO_INFO_TONE;
+    return phaseHighlight()?.tone ?? PLACEMENT.free;
+  };
 
   const placementCells = computed(() => {
     const cells = new Map();
@@ -122,11 +161,33 @@ export const useBoardMap = source => {
   const isPlacementCell = node => placementCells.value.has(String(node.id));
   const isBusyCell = node => placementCells.value.get(String(node.id)) === true;
 
+  /**
+   * Открыто окно перемещения (`partyState.movement`) — оно живёт внутри фазы хода, поэтому `phase`
+   * тут не помогает. Клетка, на которой стоит выбранный боец, **не подсвечивается**: подсветка зовёт
+   * только туда, куда можно уйти (замечание владельца), а стоящая под ногами клетка ничего не значит.
+   */
+  const movementOpen = computed(() => read(source.movementOpen) === true);
+
+  const standingCellId = computed(() => {
+    const id = read(source.selectedFighterId);
+    if (id == null) return null;
+    for (const player of read(source.players) || []) {
+      for (const fighter of player.fighters || []) {
+        if (String(fighter.id) !== String(id)) continue;
+        return fighter.currentPosition == null ? null : String(fighter.currentPosition);
+      }
+    }
+    return null;
+  });
+
   // подсветка фазы — это всегда ожидание клика по клетке: кольцо живёт на тех же клетках, где и в расстановке
   const activeCells = computed(() => {
     const ids = new Set(highlightedCells.value);
     for (const id of placementCells.value.keys()) ids.add(id);
     for (const id of skillFighterCells.value) ids.add(id);
+    for (const id of phaseFighterCells.value) ids.add(id);
+    // в перемещении клетка под самим бойцом не горит — только цели шага
+    if (movementOpen.value && standingCellId.value != null) ids.delete(standingCellId.value);
     return ids;
   });
   const isActiveCell = node => activeCells.value.has(String(node.id));
@@ -137,10 +198,16 @@ export const useBoardMap = source => {
     pickFighters.value ? new Set(highlightedFighters.value) : new Set(),
   );
   // Рамка фазы и окно выбора бойца мигают так же, как клетки для перехода: волна по краю клетки.
+  // Ролей боя на доске нет — кто бьёт и кто защищается, видно в окне битвы; поэтому роли не пульсируют.
+  // Отмеченная цель не пульсирует: у неё ровное свечение, как у карты (решение владельца).
   const isPulsingFighter = token => {
     const id = String(token.fighter.id);
+    if (String(read(source.selectedFighterId)) === id) return false;
+    // выбор цели эффекта — как роль боя: ровное кольцо со свечением, без волны
+    if (effectPick.value && (highlightedFighters.value.has(id) || pickedFighters.value.has(id))) {
+      return false;
+    }
     if (pickFighterIds.value.has(id)) return true;
-    if (id === battleMarks.value.attacker || id === battleMarks.value.defender) return true;
     return highlightedFighters.value.has(id) || framedFighters.value.has(id);
   };
 
@@ -167,9 +234,7 @@ export const useBoardMap = source => {
       pulsingCells.value.size > 0 ||
       pickFighterIds.value.size > 0 ||
       highlightedFighters.value.size > 0 ||
-      framedFighters.value.size > 0 ||
-      battleMarks.value.attacker != null ||
-      battleMarks.value.defender != null,
+      framedFighters.value.size > 0,
   );
 
   const pulse = ref(0);
@@ -222,14 +287,15 @@ export const useBoardMap = source => {
   const startMarkerNodes = computed(() => nodes.value.filter(node => startMarkerOf(node)));
 
   // Ключ статики: по нему доска заново собирает кэш слоя. Подсветка, выбор и фишки сюда не входят —
-  // они живут в своих слоях, иначе кэш сбрасывался бы на каждый клик. Палитра и загруженные плитки
-  // входят: картинки и цвета приходят с сервера уже после первого кадра, и без них кэш остался бы пустым.
+  // они живут в своих слоях, иначе кэш сбрасывался бы на каждый клик. Палитра, загруженные плитки
+  // и тон обводок входят: картинки и цвета приходят с сервера уже после первого кадра, а смена фона
+  // перекрашивает линии — без них кэш остался бы прежним.
   const boardKey = computed(() => {
     const cells = nodes.value.map(
       node => `${node.id}@${node.x},${node.y}:${terrainsOf(node).join('+')}`,
     );
     const markers = startMarkersOf.value.map(marker => marker.id).join(',');
-    return `${radius.value}|${cells.join('|')}|${markers}|${Object.keys(tileImages.value).length}|${Object.keys(palette.data.value ?? {}).length}`;
+    return `${radius.value}|${cells.join('|')}|${markers}|${Object.keys(tileImages.value).length}|${Object.keys(palette.data.value ?? {}).length}|${STROKE.edgeColor}`;
   });
 
   const nodeStroke = () => ({ color: STROKE.edgeColor, width: STROKE.cell });
@@ -239,7 +305,7 @@ export const useBoardMap = source => {
     return {
       radius: radius.value,
       // палитра ещё не пришла — клетка залита тоном линий-соединителей, поле не пустует
-      fill: colorOf(terrainsOf(node)[0]) ?? defaultCellColor,
+      fill: colorOf(terrainsOf(node)[0]) ?? STROKE.edgeLineColor,
       opacity: 1,
       stroke: stroke.color,
       strokeWidth: stroke.width,
@@ -259,98 +325,62 @@ export const useBoardMap = source => {
     };
   };
 
-  /**
-   * Блик по верхней кромке круга. На тёмном столе одной тени объём не даёт — её почти не видно,
-   * поэтому диск приподнимает светлая дуга сверху; она рисуется поверх текстуры и уходит под обводку.
-   */
-  const nodeRimConfig = () => ({
-    innerRadius: radius.value - 3,
-    outerRadius: radius.value - 1,
-    angle: 180,
-    rotation: 180,
-    fill: 'rgba(255, 255, 255, 0.16)',
-    listening: false,
-  });
+  // Подсветка клеток целиком живёт в `useBoardCellHighlights.js` — здесь только выбор клетки и флаги
+  const cellGlowLevel = node =>
+    cellGlowLevelOf({
+      busy: isBusyCell(node),
+      highlighted: isHighlighted(node),
+    });
 
-  const cellGlowLevel = node => {
-    if (isBusyCell(node)) return 0;
-    return isDropCell(node) ? 3 : isHighlighted(node) ? 2 : 1;
-  };
+  const cellGlowConfig = node =>
+    cellGlowConfigOf({
+      radius: radius.value,
+      tone: phaseTone(),
+      neat: phaseHighlight(),
+      level: cellGlowLevel(node),
+    });
 
-  const cellGlowConfig = node => {
-    const level = cellGlowLevel(node);
-    const spread = radius.value + PLACEMENT.stroke + 1;
-    const tone = phaseTone();
-    return {
-      radius: spread,
-      stroke: tone,
-      strokeWidth: 10,
-      opacity: level ? 0.14 + 0.07 * level : 0,
-      shadowColor: tone,
-      shadowBlur: 14 + 5 * level,
-      shadowOpacity: level ? Math.min(1, 0.18 + 0.08 * level) : 0,
-      shadowForStrokeEnabled: true,
-      listening: false,
-    };
-  };
+  // гало — два слоя одним градиентом: плотное кольцо у клетки и широкое полупрозрачное снаружи
+  const cellGlowLayers = node =>
+    cellGlowLayersOf({
+      radius: radius.value,
+      tone: phaseTone(),
+      neat: phaseHighlight(),
+      level: cellGlowLevel(node),
+    });
 
-  /** Кольцо-кандидат: тонкая расходящаяся волна. Под курсором она крупнее — там бросок уже решён. */
-  const CELL_WAVE = { near: 2, far: 16, width: 6, peak: 0.22 };
-  const DROP_WAVE = { near: 8, far: 24, width: 10, peak: 0.3 };
-
-  const cellPulseConfig = node => {
-    const wave = isDropCell(node) ? DROP_WAVE : CELL_WAVE;
-    const tone = phaseTone();
-    return {
-      radius: radius.value + PLACEMENT.stroke + 2,
-      stroke: tone,
-      strokeWidth: wave.width,
-      opacity: 0,
-      listening: false,
-      pulseRing: true,
-      baseRadius: radius.value,
-      pulseNear: wave.near,
-      pulseFar: wave.far,
-      pulseWidth: wave.width,
-      pulsePeak: wave.peak,
-    };
-  };
+  const cellPulseConfig = node =>
+    cellPulseConfigOf({
+      radius: radius.value,
+      tone: phaseTone(),
+      neat: phaseHighlight(),
+      drop: isDropCell(node),
+    });
 
   /** Область клетки: кружок плюс кольцо-кандидат и свечение, которые рисуются снаружи. */
-  const cellAreaRadius = () => radius.value + PLACEMENT.stroke + PLACEMENT.hit;
+  const cellAreaRadius = () => cellAreaRadiusOf(radius.value);
 
-  const cellHitConfig = () => ({
-    radius: cellAreaRadius(),
-    fill: 'transparent',
-    listening: true,
-  });
+  const cellHitConfig = () => cellHitConfigOf(radius.value);
 
-  const cellRingConfig = node => {
-    const busy = isBusyCell(node);
-    const tone = phaseTone();
-    return {
-      radius: radius.value + PLACEMENT.stroke,
-      fill: undefined,
-      opacity: busy ? 0.5 : 1,
-      stroke: busy ? PLACEMENT.busy : tone,
-      strokeWidth: PLACEMENT.stroke,
-      shadowColor: tone,
-      shadowBlur: 0,
-      shadowOpacity: 0,
-      listening: false,
-    };
-  };
+  const cellRingConfig = node =>
+    cellRingConfigOf({
+      radius: radius.value,
+      tone: phaseTone(),
+      busy: isBusyCell(node),
+      neat: phaseHighlight(),
+    });
 
-  /** Подсветка одной клетки: гало и кольцо активной плюс волна под курсором или ожидания клика. */
+  /** Подсветка одной клетки: гало (два слоя градиента) и кольцо активной плюс волна под курсором. */
   const highlightOf = node => {
     const active = isActiveCell(node);
     const pulse = isDropCell(node) || isPulsingCell(node);
     if (!active && !pulse) return null;
-    return {
-      glow: active ? cellGlowConfig(node) : null,
-      ring: active ? cellRingConfig(node) : null,
-      pulse: pulse ? cellPulseConfig(node) : null,
-    };
+    const glow = active ? cellGlowLayers(node) : null;
+    const ring = active ? cellRingConfig(node) : null;
+    const pulseConfig = pulse ? cellPulseConfig(node) : null;
+    // занятая в расстановке клетка не обводится ничем: ни кольца, ни гало, ни волны
+    if (!glow?.length && !ring && !pulseConfig) return null;
+    return { glow, ring, pulse: pulseConfig };
   };
 
   const highlightNodes = computed(() =>
@@ -430,18 +460,26 @@ export const useBoardMap = source => {
     for (const terrain of boardTerrains.value) loadTile(terrain);
   });
 
+  const loadStatusArt = status => {
+    if (!status?.art || statusImages.value[String(status.id)]) return;
+    const image = new Image();
+    image.onload = () => {
+      statusImages.value = { ...statusImages.value, [String(status.id)]: image };
+    };
+    image.src = status.art;
+  };
+
+  const loadStatusArts = () => {
+    for (const status of Object.values(statusesPalette.data.value ?? {})) loadStatusArt(status);
+  };
+
+  // палитра статусов приходит отдельным запросом и может опоздать к первому кадру
+  vueWatch(() => statusesPalette.data.value, loadStatusArts);
+
   onMounted(() => {
     if (pulseActive.value) startPulse();
     for (const terrain of boardTerrains.value) loadTile(terrain);
-    for (const id of STATUS_IDS) {
-      const art = statusOf(id)?.art;
-      if (!art) continue;
-      const image = new Image();
-      image.onload = () => {
-        statusImages.value = { ...statusImages.value, [id]: image };
-      };
-      image.src = art;
-    }
+    loadStatusArts();
     const heart = new Image();
     heart.onload = () => {
       heartImage.value = heart;
@@ -456,7 +494,7 @@ export const useBoardMap = source => {
       if (!spec || !image) return { ...pattern, tile: null };
       return {
         ...pattern,
-        tile: patternTileConfig(radius.value, image, spec),
+        tile: patternTileConfig(radius.value, image),
         clipFunc: tileClipFunc(pattern.start, pattern.end, radius.value),
       };
     });
@@ -477,7 +515,6 @@ export const useBoardMap = source => {
       circle: nodeCircleConfig(node),
       sectors: sectors.map(sector => sectorConfig(sector)),
       patterns: patternsOf(node),
-      rim: nodeRimConfig(),
       dividers: multiSector ? dividersOf(node) : [],
       outline: multiSector ? nodeOutlineConfig(node) : null,
       marks: temporaryMarksOf(node),
@@ -642,90 +679,78 @@ export const useBoardMap = source => {
     };
   };
 
-  // Кольцо битвы и умения стоит на границе клетки — там же, где кольцо доступных клеток: фишка обведена снаружи.
-  const FIGHTER_RING = { width: 5, picked: 7 };
-  const fighterRingRadius = () => radius.value + PLACEMENT.stroke;
-
-  // Выбор игрока, роль в битве и отмеченная цель умения не спорят: битва остаётся цветом боя.
+  // Выбор игрока и отмеченная цель умения не спорят: роль в битве гасит акцент, чтобы выбор не мигал на бойце
   const isAccentSelected = token => {
     const id = String(token.fighter.id);
     const fighting = battleMarks.value.attacker === id || battleMarks.value.defender === id;
     if (fighting) return false;
     if (String(read(source.selectedFighterId)) === id) return true;
+    // в перемещении подсвечиваются клетки, а не фишки: ореол получает только кликнутый боец
+    if (movementOpen.value) return false;
     if (highlightedFighters.value.has(id)) {
       return !skillWindow.value || pickedFighters.value.has(id);
     }
     return skillWindow.value && pickedFighters.value.has(id);
   };
 
-  const fighterHaloConfig = token => {
+  /**
+   * Флаги фишки для подсветки: кого обвела фаза, кого отметили, кто подсвечен фазой, кто выбран.
+   * Роли боя (`attacker`/`defender`) остаются только для непрозрачности: своих колец у них нет —
+   * цвета и толщины живут в `useBoardFighterHighlights.js`. **В перемещении фишки не подсвечиваются**
+   * (решение владельца): горят только клетки-цели, а кликнутая фишка становится отмеченной целью.
+   */
+  const fighterStateOf = token => {
     const id = String(token.fighter.id);
     const attacker = battleMarks.value.attacker === id;
     const defender = battleMarks.value.defender === id;
-
-    // красный — только у того, кто бьёт: рамка фазы и роль защитника рисуются голубым
-    const framed = framedFighters.value.has(id);
-    const candidate = skillWindow.value && highlightedFighters.value.has(id);
-    const highlighted =
-      !attacker && !defender && !skillWindow.value && highlightedFighters.value.has(id);
-    const marked = Boolean(attacker || defender);
+    const marked = attacker || defender;
     const picked = pickedFighters.value.has(id);
-    const accent = isAccentSelected(token);
-    const alive = attacker || framed || highlighted || marked || picked || accent || candidate;
-    const pickedInSkill = skillWindow.value && picked && !marked;
-
-    // выбор показывает тень-подсветка под фишкой (активный цвет), поэтому кольца у него нет
-    const outer = marked;
-    const ring = outer ? fighterRingRadius() : radius.value * (alive ? 0.92 : 0.82);
-    const tone = attacker
-      ? '#dc2626'
-      : defender
-        ? '#0ea5e9'
-        : framed || highlighted || picked
-          ? ACCENT_TONE
-          : 'transparent';
-    // отмеченная умением цель светится как активная фишка: тень вместо кольца
-    const shadowed = accent && pickedInSkill;
+    const selected = String(read(source.selectedFighterId)) === id;
     return {
-      radius: ring,
-      fill: 'transparent',
-      opacity: alive ? 1 : 0.35,
-      stroke: shadowed ? 'transparent' : tone,
-      strokeWidth: shadowed
-        ? 0
-        : outer
-          ? FIGHTER_RING.width
-          : picked
-            ? FIGHTER_RING.picked
-            : framed || highlighted
-              ? FIGHTER_RING.width
-              : 0,
-      listening: false,
+      attacker,
+      defender,
+      marked,
+      // выбор цели эффекта: красное кольцо как роль боя, но своим тоном
+      effect:
+        effectPick.value && (highlightedFighters.value.has(id) || pickedFighters.value.has(id)),
+      // клик по фишке: выбранный боец светится новым золотом, а не коралловым акцентом
+      selected,
+      // выбор виден тонким градиентным кольцом по краю фишки — в любой фазе
+      selectedRing: selected,
+      framed: framedFighters.value.has(id),
+      candidate: skillWindow.value && highlightedFighters.value.has(id),
+      highlighted:
+        !movementOpen.value &&
+        !attacker &&
+        !defender &&
+        !skillWindow.value &&
+        highlightedFighters.value.has(id),
+      picked,
+      accent: isAccentSelected(token),
     };
   };
 
-  const FIGHTER_WAVE = { near: 2, far: 14, width: 5, peak: 0.3 };
+  const fighterHaloConfig = token =>
+    fighterHaloConfigOf({
+      radius: radius.value,
+      state: fighterStateOf(token),
+      neat: phaseHighlight(),
+    });
 
-  const fighterPulseConfig = token => {
-    const id = String(token.fighter.id);
-    const attacker = battleMarks.value.attacker === id;
-    const defender = battleMarks.value.defender === id;
-    const outer = attacker || defender;
-    const base = outer ? fighterRingRadius() : radius.value * 0.92;
-    return {
-      radius: base,
-      stroke: attacker ? '#dc2626' : defender ? '#0ea5e9' : ACCENT_TONE,
-      strokeWidth: FIGHTER_WAVE.width,
-      opacity: 0,
-      listening: false,
-      pulseRing: true,
-      baseRadius: base,
-      pulseNear: FIGHTER_WAVE.near,
-      pulseFar: FIGHTER_WAVE.far,
-      pulseWidth: FIGHTER_WAVE.width,
-      pulsePeak: FIGHTER_WAVE.peak,
-    };
-  };
+  const fighterPulseConfig = token =>
+    fighterPulseConfigOf({
+      radius: radius.value,
+      state: fighterStateOf(token),
+      neat: phaseHighlight(),
+    });
+
+  // у отмеченной цели одна волна: статичного свечения и двойных дорожек нет
+  const fighterPulseLayers = token =>
+    fighterPulseLayersOf({
+      radius: radius.value,
+      state: fighterStateOf(token),
+      neat: phaseHighlight(),
+    });
 
   // Фишка объёмная: кромка цвета героя со светом сверху, вдавленное поле под портрет и блик по кромке.
   // Внешней обводки нет — тонкая тёмная линия по контуру «сплющивала» фишку; край держит тень.
@@ -740,41 +765,18 @@ export const useBoardMap = source => {
 
   // Тень под фишкой: мягкое пятно снизу, чтобы фишка стояла на поле, а не лежала на нём.
   // У выбранной фишки это ровное свечение вокруг — со всех сторон одинаково, без перекоса вниз.
+  // Цвета и мягкость ореола — в `useBoardFighterHighlights.js`.
   const fighterShadowConfig = token => {
-    const body = tokenRadius(radius.value);
-    const accent = isAccentSelected(token);
-    // за клетку тень не выходит: поле рисуется кружками, и пятно на соседе читается как чужая метка
-    const room = radius.value * SHADOW_ROOM;
-    const dropY = body * 0.42;
-    const glow = accent ? Math.min(body * 1.18, room) : 0;
-    const radiusX = accent ? glow : Math.min(body * 1.06, room);
-    const radiusY = accent ? glow : Math.min(body * 0.92, Math.max(2, room - dropY));
-    // плотное кольцо света начинается сразу за фишкой и тает к краю клетки — на светлой пустыне не хуже, чем на камне
-    const edge = glow > 0 ? body / glow : 0;
-    return {
-      x: 0,
-      y: accent ? 0 : dropY,
-      radiusX,
-      radiusY,
-      fillRadialGradientStartPoint: { x: 0, y: 0 },
-      fillRadialGradientEndPoint: { x: 0, y: 0 },
-      fillRadialGradientStartRadius: 0,
-      fillRadialGradientEndRadius: Math.max(radiusX, radiusY),
-      fillRadialGradientColorStops: accent
-        ? [
-            0,
-            'rgba(255, 127, 80, 0.9)',
-            Math.max(0, edge - 0.02),
-            'rgba(255, 127, 80, 0.9)',
-            Math.min(0.95, edge + 0.16),
-            'rgba(255, 127, 80, 0.75)',
-            1,
-            'rgba(255, 127, 80, 0)',
-          ]
-        : [0, 'rgba(15, 23, 42, 0.55)', 1, 'rgba(15, 23, 42, 0)'],
-      fillPriority: 'radial-gradient',
-      listening: false,
-    };
+    const state = fighterStateOf(token);
+    return fighterShadowConfigOf({
+      radius: radius.value,
+      // мягкое свечение под фишкой: у отмеченной цели — заметный тёплый ореол, у выбора эффекта
+      // его заменяет красное кольцо со свечением, как у роли боя
+      accent: state.accent && !state.effect,
+      neat: phaseHighlight(),
+      selected: state.selected,
+      glowTone: phaseHighlight()?.glow,
+    });
   };
 
   // Кромка выпуклая: чем дальше от точки света в верхнем левом углу, тем темнее — круг читается куполом.
@@ -989,25 +991,11 @@ export const useBoardMap = source => {
     };
   };
 
-  /**
-   * Статусы — **вставки по правой дуге фишки, выше сердца** (решение владельца, по референсу):
-   * сердце торчит справа-снизу (`hpHeartOf`, 45°), поэтому первая плашка встаёт на правую дугу с
-   * подъёмом вверх (−29°), следующие идут по кругу против часовой стрелки. Шаг — 1.25 диаметра плашки:
-   * кучно (просьба владельца «чуть поближе»), но ободки не касаются — ближе 1.25 они слипаются.
-   *
-   * Плашка рисуется картинкой из реестра (`art`), своя у каждого статуса.
-   */
-  /** Внешний радиус вставки: стекло плюс бронзовая оправа (тёмного контура под ней больше нет). */
   const statusOuterOf = size => size / 2 + Math.max(1.5, size * STATUS_BEZEL_SCALE);
 
-  /**
-   * Плашка-картинка (референс владельца): если у статуса есть `art` и файл уже загрузился, вставка
-   * рисуется картинкой целиком — фактуру янтаря геометрией не повторить. Тень вешает канва: без неё
-   * камень смотрится наклейкой, а не выпуклой вставкой на столе.
-   */
-  const statusArtConfig = (status, x, y, size) => {
-    const art = status?.art;
-    const image = statusImages.value[String(status?.id)];
+  // тень вешает канва: без неё вставка читается наклейкой, а не выпуклостью на столе
+  const statusArtConfig = (art, id, x, y, size) => {
+    const image = statusImages.value[String(id)];
     if (!art || !image) return null;
     const diameter = statusOuterOf(size) * 2;
 
@@ -1025,14 +1013,15 @@ export const useBoardMap = source => {
     };
   };
 
+  /**
+   * Вставки идут по правой дуге фишки, выше сердца: сердце торчит справа-снизу (`hpHeartOf`, 45°),
+   * поэтому первая встаёт с подъёмом вверх (−29°), следующие — по кругу против часовой стрелки.
+   */
   const statusBoxOf = index => {
     const body = tokenRadius(radius.value);
     const size = Math.max(12, body * 0.5);
-    // плашка сидит на ободке фишки и не залезает на портрет: место считается от радиуса лица,
-    // а не от тела фишки — иначе при любом размере край заходил на изображение
+    // место считается от радиуса лица, а не от тела фишки: иначе край заходит на портрет
     const ring = tokenFaceRadius(radius.value) + statusOuterOf(size) + Math.max(1, body * 0.02);
-    // шаг — 1.25 диаметра плашки: соседние вставки стоят кучно, но не касаются друг друга
-    // (1.5 было далеко, ближе 1.25 ободки начинают слипаться)
     const step = (size * 1.25) / ring;
     const angle = -Math.PI * 0.16 - index * step;
 
@@ -1042,6 +1031,7 @@ export const useBoardMap = source => {
   const fighterStatusBadges = token =>
     fighterStatuses(token?.fighter).map((status, index) => {
       const { x, y, size } = statusBoxOf(index);
+      const info = statusInfo(status.id);
       const anchor = {
         x: Number(token?.x ?? 0) + x,
         y: Number(token?.y ?? 0) + y,
@@ -1050,21 +1040,16 @@ export const useBoardMap = source => {
         outer: statusOuterOf(size),
       };
       // срок — у экземпляра статуса, а не в реестре: без него игрок не знает, когда помеха снимется
-      const text = [status.text, status.untilText].filter(Boolean).join(' ');
+      const text = [info?.text, status.untilText].filter(Boolean).join(' ');
 
-      // плашка рисуется **только картинкой**: своего векторного вида у статусов больше нет (решение
-      // владельца). Пока файл не загрузился, плашки просто нет — подменять её другим рисунком нельзя,
-      // иначе игрок увидит не тот статус
+      // плашка рисуется только картинкой: пока файл не загрузился, её просто нет
       return {
         id: status.id,
-        title: status.title,
-        // срок — у экземпляра статуса, а не в реестре: без него игрок не знает, когда помеха снимется
+        title: info?.title ?? status.id,
         text,
-        // **координаты полотна**, а не фишки: плашка — ребёнок группы фишки и рисуется от её центра,
-        // а подсказка живёт в отдельном слое, и без смещения на `token` она вставала в левый верхний
-        // угол поля (из-за этого наведение на плашку не показывало ничего, замечание владельца)
+        // координаты полотна: подсказка живёт в отдельном слое и без смещения на `token` встаёт в угол поля
         anchor,
-        image: statusArtConfig(status, x, y, size),
+        image: statusArtConfig(info?.art, status.id, x, y, size),
       };
     });
 
@@ -1075,8 +1060,11 @@ export const useBoardMap = source => {
    */
   const tokenConfigsOf = token => {
     const avatar = avatarOf(token);
+    const pulses = isPulsingFighter(token) ? fighterPulseLayers(token) : [];
     return {
-      pulse: isPulsingFighter(token) ? fighterPulseConfig(token) : null,
+      // двойная волна у отмеченной цели: две дорожки расширяются в противофазе, свечение ярче
+      pulses,
+      pulse: pulses[0] ?? null,
       shadow: fighterShadowConfig(token),
       halo: fighterHaloConfig(token),
       body: fighterBodyConfig(token),
@@ -1250,8 +1238,9 @@ export const useBoardMap = source => {
     patternsOf,
     nodeCircleConfig,
     nodeOutlineConfig,
-    nodeRimConfig,
+    nodeOutlineConfig,
     cellGlowConfig,
+    cellGlowLayers,
     cellHitConfig,
     cellPulseConfig,
     cellRingConfig,
@@ -1265,6 +1254,7 @@ export const useBoardMap = source => {
     placedFighters,
     fighterHaloConfig,
     fighterPulseConfig,
+    fighterPulseLayers,
     fighterShadowConfig,
     fighterBodyConfig,
     fighterRimShadeConfig,

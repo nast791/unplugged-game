@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <section class="pointer-events-none absolute bottom-14 left-14 z-20 flex items-end gap-10">
     <div v-for="player in ordered" :key="player.id" class="pointer-events-auto relative">
       <PilesPanel
@@ -18,9 +18,10 @@
         :action-total="hexActionPair(player)?.total"
         :active="isCurrent(player)"
         :dead="isDead(heroOf(player))"
-        :group-color="groupColorOf(player)"
+        :frame-color="frameColorOf(player)"
+        :control="player.control"
+        :owner="hexOwner(player)"
         :label="hexLabel(player)"
-        :effects="effectsOf(player)"
         @click="openHero(player)"
       />
     </div>
@@ -29,16 +30,9 @@
 
 <script setup>
 import HeroHex from '~/components/molecules/game/heroes/HeroHex.vue';
-import { SEAT_GROUP_COLORS } from '#shared/constants/tuning.js';
-import { persistentEffectsOf } from '#shared/constants/effects.js';
 import PilesPanel from '~/components/molecules/game/heroes/PilesPanel.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
-import {
-  hpLabel,
-  playerLabel,
-  seatOwnerOf,
-  seatGroupColors,
-} from '~/composables/game/useGameHelpers.js';
+import { frameColorsOf, hpLabel, playerLabel } from '~/composables/game/useGameHelpers.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { openModal } from '~/composables/ui/useModal.js';
@@ -54,10 +48,6 @@ const heroOf = player =>
   null;
 
 const isDead = fighter => Number(fighter?.currentHp ?? 0) <= 0;
-
-// Постоянный эффект на героя (сниженный лимит руки, включённое умение): круг у гекса рисуется только
-// у того, на кого эффект действует, и только пока он действует (`shared/constants/effects.js`)
-const effectsOf = player => persistentEffectsOf(player);
 
 const portraitOf = player => {
   const pack = heroPack(player.id);
@@ -91,17 +81,26 @@ const hpOf = player => {
   return hero ? Number(hero.currentHp ?? 0) : null;
 };
 
-// Цвет группы — подсветка нижней грани гекса: места одного аккаунта красятся одним цветом, каждый новый
-// владелец (другой аккаунт или компьютер) берёт следующий по порядку (`seatGroupColors`, `tuning.js`)
-const groupColors = computed(() => seatGroupColors(players.value));
+// Цвет рамки гекса: в командной игре общий на команду (по первому герою группы), иначе свой
+const frameColors = computed(() => frameColorsOf(players.value));
 
-const groupColorOf = player => groupColors.value.get(seatOwnerOf(player)) ?? SEAT_GROUP_COLORS[0];
+const frameColorOf = player => frameColors.value.get(String(player.id)) ?? player.color ?? '';
 
-const hexLabel = player =>
-  TOOLTIPS.rail.heroHex({
-    name: heroOf(player)?.name || playerLabel(player),
+const hexOwner = player => {
+  if (String(player?.control ?? '') === 'ai') return 'бот';
+  const seat = String(player?.name ?? '').trim();
+  const heroName = String(heroOf(player)?.name ?? '');
+  return seat && seat !== heroName ? seat : '';
+};
+
+const hexLabel = player => {
+  const heroName = heroOf(player)?.name || playerLabel(player);
+  const owner = hexOwner(player);
+  return TOOLTIPS.rail.heroHex({
+    name: owner ? `${heroName} (${owner})` : heroName,
     hp: hpLabel(heroOf(player)),
   });
+};
 
 const hexActionPair = player => {
   const total = Number(actionsTotal.value ?? 0);

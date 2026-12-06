@@ -12,7 +12,7 @@
 
 <script setup>
 // Кнопка подтверждения
-import ActionButton from '~/components/molecules/game/ActionButton.vue';
+import ActionButton from '~/components/molecules/game/controls/ActionButton.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { battleResultShown, dismissBattleResult } from '~/composables/game/useBattleGate.js';

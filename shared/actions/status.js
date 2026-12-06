@@ -65,7 +65,7 @@ export const SET_STATUS = (partyState, action = {}) => {
   const by =
     effect?.playerId ??
     (action.playerId == null ? (partyState.turn?.playerId ?? null) : action.playerId);
-  const atTurn = Number(effect?.openedTurn) || (Number(partyState.turn?.index) || 0);
+  const atTurn = Number(effect?.openedTurn) || Number(partyState.turn?.index) || 0;
 
   for (const fighterId of ids) {
     const { fighter } = findFighter(partyState, fighterId);
@@ -99,7 +99,7 @@ export default SET_STATUS;
  * params: { fighterIds }
  *
  * Что считается отрицательным, решает реестр (`NEGATIVE_STATUS_IDS`), а не карта: положительные
- * статусы действие не трогает, эффекты **героя** (`player.effects`) — тоже, это не статусы бойца.
+ * статусы действие не трогает — это не статусы бойца.
  */
 export const CLEAR_STATUSES = (partyState, action = {}) => {
   const negative = NEGATIVE_STATUS_IDS;

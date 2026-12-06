@@ -39,14 +39,25 @@ const mountHighlight = shape =>
 describe('молекула CellHighlight', () => {
   it('ставит свечение и кольцо в центр клетки и не перехватывает курсор', () => {
     const wrapper = mountHighlight({
-      glow: { radius: 40, shadowForStrokeEnabled: true },
+      // гало — два слоя (плотный у клетки и широкий снаружи), каждый своим кружком
+      glow: [
+        { radius: 41, strokeWidth: 10, opacity: 0.28 },
+        { radius: 47, strokeWidth: 16, opacity: 0.12 },
+      ],
       ring: { radius: 38, stroke: '#22d3ee', shadowBlur: 0 },
       pulse: null,
     });
     const group = wrapper.findComponent({ name: 'VGroup' });
 
     expect(group.props('config')).toMatchObject({ x: 100, y: 80, listening: false });
-    expect(wrapper.findAllComponents({ name: 'VCircle' })).toHaveLength(2);
+    expect(wrapper.findAllComponents({ name: 'VCircle' })).toHaveLength(3);
+    // наружный слой шире и прозрачнее внутреннего
+    const glows = wrapper
+      .findAllComponents({ name: 'VCircle' })
+      .slice(0, 2)
+      .map(circle => circle.props('config'));
+    expect(glows[1].radius).toBeGreaterThan(glows[0].radius);
+    expect(glows[1].opacity).toBeLessThan(glows[0].opacity);
   });
 
   it('рисует волну отдельным кружком, когда пришёл пульс', () => {

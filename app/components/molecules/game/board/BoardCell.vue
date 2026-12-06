@@ -8,11 +8,8 @@
     <template v-for="(pattern, index) in cell.patterns" :key="`p-${index}`">
       <v-group :config="{ clipFunc: pattern.clipFunc, listening: false }">
         <v-image v-if="pattern.tile?.image" :config="pattern.tile" />
-        <v-rect v-else-if="pattern.tile" :config="pattern.tile" />
       </v-group>
     </template>
-
-    <v-arc :config="cell.rim" />
 
     <v-line v-for="(divider, index) in cell.dividers" :key="`d-${index}`" :config="divider" />
     <v-circle v-if="cell.outline" :config="cell.outline" />

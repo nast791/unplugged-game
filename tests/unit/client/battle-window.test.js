@@ -37,6 +37,11 @@ globalThis.watch = watch;
 globalThis.onMounted = onMounted;
 globalThis.onBeforeUnmount = onBeforeUnmount;
 
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
+});
+
 /** Состояние партии окно читает из сессии: в тесте оно своё, вместе с ним проверяются подписи и числа. */
 vi.mock('~/composables/game/useGameSession.js', async () => {
   const { computed, ref } = await import('vue');
@@ -109,14 +114,17 @@ vi.mock('~/components/atoms/AButton.vue', async () => {
   };
 });
 
-vi.mock('~/components/atoms/AAvatar.vue', async () => {
+/**
+ * Гекс бойца — атом формы: `useUI` тянет за собой `#app`, поэтому атом подменяется. В тесте окна
+ * важно, что портрет попал в гекс, а не как рисуется рамка.
+ */
+vi.mock('~/components/atoms/AHexagon.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
-      name: 'AAvatar',
-      props: { alt: { type: String, default: '' } },
-      setup(props) {
-        return () => h('span', { 'data-avatar': props.alt });
+      name: 'AHexagon',
+      setup(_, { slots }) {
+        return () => h('span', { 'data-hex': '' }, slots.default?.());
       },
     }),
   };
@@ -750,11 +758,11 @@ describe('окно битвы: стороны и карты', () => {
     expect(wrapper.text()).not.toContain('Карта закрыта');
   });
 
-  it('мечи появляются, когда защита решена', async () => {
+  it('мечи видны с самого начала боя, в том числе пока защитник думает', async () => {
     openBattle();
     const wrapper = mountWindow();
     await nextTick();
-    expect(wrapper.find('[data-battle-swords]').exists()).toBe(false);
+    expect(wrapper.find('[data-battle-swords]').exists()).toBe(true);
 
     session.combat.value = { ...combatFixture(), stage: 'reveal' };
     await nextTick();
@@ -846,7 +854,7 @@ describe('окно битвы: лента шагов с паузами', () => {
     expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
   });
 
-  it('строку свойства выделяет наведение, а клик оставляет выделение', async () => {
+  it('клик по строке свойства не меняет её цвет', async () => {
     openBattle();
     const wrapper = mountWindow();
     await nextTick();
@@ -859,22 +867,18 @@ describe('окно битвы: лента шагов с паузами', () => {
 
     const rows = wrapper.findAll('[data-battle-step]');
     expect(rows).toHaveLength(2);
-    expect(rows[0].classes()).not.toContain('bg-accent/15');
+    expect(rows[0].classes()).not.toContain('bg-brick/15');
 
     await rows[0].trigger('mouseenter');
-    expect(rows[0].classes()).toContain('bg-accent/10');
+    expect(rows[0].classes()).not.toContain('bg-brick/15');
 
     await rows[0].trigger('click');
-    expect(rows[0].classes()).toContain('bg-accent/15');
+    expect(rows[0].classes()).not.toContain('bg-brick/15');
+    expect(rows[1].classes()).not.toContain('bg-brick/15');
 
-    // ховер ушёл, а выбранная строка осталась выделенной
-    await rows[0].trigger('mouseleave');
-    expect(rows[0].classes()).toContain('bg-accent/15');
-    expect(rows[1].classes()).not.toContain('bg-accent/15');
-
-    // повторный клик снимает выделение
+    // повторный клик тоже ничего не меняет
     await rows[0].trigger('click');
-    expect(rows[0].classes()).not.toContain('bg-accent/15');
+    expect(rows[0].classes()).not.toContain('bg-brick/15');
   });
 
   it('показывает итог битвы: числа, урон и по кому он пришёлся', async () => {
@@ -1287,7 +1291,7 @@ describe('окно битвы: лента шагов с паузами', () => {
   it('итог убирает действие вне окна: клик по кнопке действия, а клик мимо — нет', async () => {
     openBattle();
     const { default: FinishButton } =
-      await import('../../../app/components/molecules/game/FinishButton.vue');
+      await import('../../../app/components/molecules/game/controls/FinishButton.vue');
     const wrapper = mount(
       defineComponent({ setup: () => () => h('div', [h(BattleWindow), h(FinishButton)]) }),
       { global: { stubs: { NuxtIcon: IconStub } }, attachTo: document.body },
@@ -1415,7 +1419,7 @@ describe('окно битвы: пауза решения не меняет ег�
     expect(wrapper.find('[data-battle-body]').exists()).toBe(true);
   });
 
-  it('свёрнутое вручную окно и на паузе остаётся миниатюрой с картой-вопросом', async () => {
+  it('свёрнутое вручную окно и на паузе остаётся только миниатюрой, без карты-вопроса', async () => {
     openBattle();
     const wrapper = mountWindow();
     await nextTick();
@@ -1428,8 +1432,8 @@ describe('окно битвы: пауза решения не меняет ег�
     await nextTick();
     // пауза не разворачивает окно само: каким игрок его оставил, таким оно и остаётся
     expect(wrapper.find('[data-battle-body]').exists()).toBe(false);
-    expect(wrapper.find('[data-battle-asking]').exists()).toBe(true);
-    expect(wrapper.find('[data-battle-asking]').text()).toContain('Слепая ярость');
+    // при свёрнутом окне выбора эффекта верхней панели с картой и кнопкой нет
+    expect(wrapper.find('[data-battle-asking]').exists()).toBe(false);
 
     await wrapper.find('[data-battle-mini]').trigger('click');
     expect(wrapper.find('[data-battle-body]').exists()).toBe(true);

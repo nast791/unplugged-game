@@ -34,6 +34,11 @@ vi.mock('~/composables/api/terrains.js', async () => {
   return { useTerrains: useTerrainsMock };
 });
 
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
+});
+
 vi.mock('~/composables/game/useGameSession.js', async () => {
   const { ref } = await import('vue');
   const session = {
@@ -358,7 +363,7 @@ describe('доска: перетаскивание бойца на клетку'
     expect(wrapper.emitted('select-node')).toBeUndefined();
   });
 
-  it('клетка светится всё сильнее: область, активный боец, курсор — а граница одна и та же', async () => {
+  it('клетка светится всё сильнее: область, активный боец, курсор — а градиент и граница одни', async () => {
     const wrapper = await mountBoard({
       highlightedCellIds: [1],
       placementCells: [
@@ -366,31 +371,53 @@ describe('доска: перетаскивание бойца на клетку'
         { id: 2, occupied: false },
       ],
     });
-    const rings = () =>
+    const configs = () =>
       wrapper.findAllComponents({ name: 'VCircle' }).map(node => node.props('config'));
-    // свечение наружу рисует свой кружок (он шире клетки), а кольцо-обводка у всех уровней одинаковое
-    const glowing = () => rings().filter(config => config?.shadowForStrokeEnabled === true);
-    const outlines = () => rings().filter(config => config?.shadowBlur === 0 && config?.stroke);
+    // гало — два слоя одним градиентом (плотный у клетки и широкий снаружи), волна — свой кружок
+    const glows = () => configs().filter(config => config?.strokeWidth >= 6 && !config?.pulseRing);
+    // внутренний слой гало: самый маленький радиус, по нему и сравниваем уровни яркости клеток
+    const inner = () => {
+      const radii = [...new Set(glows().map(config => config.radius))].sort((a, b) => a - b);
+      return glows().filter(config => config.radius === radii[0]);
+    };
 
-    const legal = glowing()[0];
-    const area = glowing()[1];
-    expect(legal?.shadowBlur).toBeGreaterThan(area?.shadowBlur);
-    expect(area?.shadowBlur).toBeGreaterThan(0);
-    expect(legal?.radius).toBe(area?.radius);
+    const outlines = () =>
+      configs().filter(config => config?.fill === undefined && config?.strokeWidth <= 3);
+    const cells = inner();
+    expect(cells).toHaveLength(2);
+    // у клетки с бойцом свечение ярче, чем у просто доступной
+    expect(Math.max(...cells.map(config => config.opacity))).toBeGreaterThan(
+      Math.min(...cells.map(config => config.opacity)),
+    );
+    // цвет свечения тот же, что у обводки: один и тот же градиент у всех слоёв
+    const stops = glows().map(config => config.strokeLinearGradientColorStops);
+    expect(stops.every(list => JSON.stringify(list) === JSON.stringify(stops[0]))).toBe(true);
 
     const legalRing = outlines()[0];
     const areaRing = outlines()[1];
     expect(legalRing?.strokeWidth).toBe(areaRing?.strokeWidth);
     expect(legalRing?.stroke).toBe(areaRing?.stroke);
-    expect(legalRing?.shadowOpacity).toBe(0);
+
+    // под курсором гало не меняется — меняется только волна: шире и интенсивнее
+    const waves = () => configs().filter(config => config?.pulseRing === true);
+    const wideWave = () => Math.max(...waves().map(config => config.strokeWidth));
+    const before = wideWave();
+    const glowBefore = glows().map(config => [config.radius, config.strokeWidth, config.opacity]);
 
     wrapper.element.dispatchEvent(dragEvent('dragover', 100, 100));
     await nextTick();
 
-    const hovered = glowing().find(config => config?.shadowBlur > legal.shadowBlur);
-    expect(hovered).toBeTruthy();
-    // кандидат мигает: у клетки есть свой кружок-волна, который доска двигает на кадре
-    expect(rings().some(config => config?.pulseRing === true)).toBe(true);
+    expect(wideWave()).toBeGreaterThan(before);
+    // ни радиус, ни толщина, ни плотность гало не изменились: клетка под курсором выглядит как свободная
+    for (const config of glows()) {
+      expect(
+        glowBefore.some(
+          ([r, w, o]) => r === config.radius && w === config.strokeWidth && o === config.opacity,
+        ),
+      ).toBe(true);
+    }
+    // волна у клетки есть: доска двигает её на кадре
+    expect(waves().length).toBeGreaterThan(0);
   });
 
   it('подсветка фазы не перекрашивает границу клетки: и в расстановке, и в движении кольцо голубое', async () => {
@@ -421,17 +448,18 @@ describe('доска: перетаскивание бойца на клетку'
     expect(wrapper.emitted('select-node')).toBeUndefined();
   });
 
-  it('занятая своим бойцом клетка области не светится: кольцо серое', async () => {
+  it('занятая своим бойцом клетка области не обводится ничем', async () => {
     const wrapper = await mountBoard({
       placementCells: [{ id: 1, occupied: true }],
     });
-    const busy = wrapper
+    const styles = wrapper
       .findAllComponents({ name: 'VCircle' })
       .map(node => node.props('config'))
-      .find(config => config?.stroke === '#94a3b8');
+      .filter(Boolean);
 
-    expect(busy?.shadowBlur).toBe(0);
-    expect(busy?.opacity).toBeLessThan(1);
+    // ни серого кольца, ни гало, ни волны: у занятой клетки подсветки нет вовсе
+    expect(styles.some(config => config.stroke === '#94a3b8')).toBe(false);
+    expect(styles.some(config => config.pulseRing === true)).toBe(false);
   });
 });
 

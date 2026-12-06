@@ -6,7 +6,13 @@ export default {
   button_ghost: 'text-dim hover:text-ink',
   button_menu:
     'border-line/60 text-ink/80 hover:border-accent hover:bg-accent hover:text-app focus-visible:border-accent focus-visible:bg-accent focus-visible:text-app h-52 py-0 w-full',
+  button_party:
+    'party-menu-item relative flex h-60 w-full items-center justify-center rounded-7 border-2 px-17 py-0 text-22 font-light transition-[filter,color,box-shadow] select-none disabled:opacity-40',
   button_danger: 'bg-danger text-app hover:opacity-90',
+  // «Закрыть»/«Закончить действие» в окне битвы: тонкая золотая рамка и тёплое свечение
+  // (двухслойный фон — класс `.battle-action`, `app/assets/styles.css`)
+  button_battle:
+    'rounded-8 border-1 font-light text-cream shadow-[inset_0_1px_0_rgba(255,240,210,0.20),inset_0_-4px_8px_rgba(0,0,0,0.35),0_0_calc(var(--spacing)*10)_0_rgba(233,207,151,0.45),0_0_calc(var(--spacing)*26)_0_rgba(233,207,151,0.22)] hover:text-white hover:shadow-[inset_0_1px_0_rgba(255,245,220,0.3),inset_0_-4px_8px_rgba(0,0,0,0.3),0_0_calc(var(--spacing)*12)_0_rgba(233,207,151,0.6),0_0_calc(var(--spacing)*30)_0_rgba(233,207,151,0.3)]',
   button_icon: 'px-10 py-10',
   button_block: 'w-full',
   button_loading: 'pointer-events-none',

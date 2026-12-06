@@ -1,6 +1,10 @@
 <template>
   <v-group :config="groupConfig">
-    <v-circle v-if="config.pulse" :config="config.pulse" />
+    <v-circle
+      v-for="(pulse, index) in config.pulses ?? []"
+      :key="`pulse-${index}`"
+      :config="pulse"
+    />
     <v-ellipse :config="config.shadow" />
     <v-circle :config="config.halo" />
     <v-circle :config="config.body" />

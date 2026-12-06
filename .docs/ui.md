@@ -9,11 +9,11 @@
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
   `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `SlotCard`, `PilesPanel`, `PlacementTray`); `organisms/` — секции страницы, внутри
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Footer`, `ProfileBar`),
   `organisms/game/` (`GameScreen` — экран партии, `Board` — поле на конве, `HeroRail`, `HandFan`,
-  `TopActions`, `HintsWindow`, `BattleWindow`, `ChoicePanel`, `GameMenu`),
-  `organisms/modals/` (`ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
+  `TopActions`, `HintsWindow`, `BattleWindow`, `ChoicePanel`),
+  `organisms/modals/` (`GameMenu`, `ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
   режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
   `shared/constants/modes.js`). **Имя компонента = имя файла** (задано `components`
   в `nuxt.config.ts`; локальное имя в экране может отличаться — доска импортируется как `<GameBoard>`, чтобы

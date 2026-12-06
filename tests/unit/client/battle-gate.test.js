@@ -62,7 +62,7 @@ const IconStub = defineComponent({
 });
 
 const { default: FinishButton } =
-  await import('../../../app/components/molecules/game/FinishButton.vue');
+  await import('../../../app/components/molecules/game/controls/FinishButton.vue');
 const { battleResultShown, setBattleResultShown, dismissBattleResult, registerBattleDismiss } =
   await import('~/composables/game/useBattleGate.js');
 

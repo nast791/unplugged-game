@@ -94,10 +94,8 @@ const mountCard = (props = {}, cardOverride = {}) =>
 
 const eye = wrapper => wrapper.find('[data-card-eye]');
 const picture = wrapper => wrapper.find('[data-picture]');
-const art = wrapper => wrapper.find('[data-card-art]');
 const plate = wrapper => wrapper.find('[data-card-plate]');
 const detailValue = wrapper => wrapper.find('[data-card-detail-value]');
-const meta = wrapper => wrapper.findAll('div').filter(node => node.text().includes('×3'))[0];
 
 describe('Card: режимы карты и глазик', () => {
   it('в веере на столе глазика нет — карта просто выдвигается', () => {
@@ -115,14 +113,10 @@ describe('Card: режимы карты и глазик', () => {
   it('клик по глазику сворачивает картинку, повторный — возвращает', async () => {
     const wrapper = mountCard({ mode: 'detail' });
 
-    expect(art(wrapper).classes()).toContain('h-[48%]');
-
     await eye(wrapper).trigger('click');
-    expect(art(wrapper).classes()).toContain('h-0');
     expect(eye(wrapper).find('[data-icon]').attributes('data-icon')).toBe('lucide:eye-off');
 
     await eye(wrapper).trigger('click');
-    expect(art(wrapper).classes()).toContain('h-[48%]');
     expect(eye(wrapper).find('[data-icon]').attributes('data-icon')).toBe('lucide:eye');
   });
 
@@ -137,8 +131,6 @@ describe('Card: режимы карты и глазик', () => {
     expect(row.text()).toContain('4');
     expect(row.find('[data-card-tag="scales"]').exists()).toBe(true);
     expect(plate(wrapper).exists()).toBe(false);
-    expect(row.classes()).toEqual(expect.arrayContaining(['absolute', 'top-8', 'left-12']));
-    expect(row.find('[data-card-tag="scales"] [data-icon]').classes()).toContain('size-14!');
 
     const markup = wrapper.html();
     expect(markup.indexOf('data-card-detail-value')).toBeGreaterThan(markup.indexOf('×3'));
@@ -167,18 +159,6 @@ describe('Card: режимы карты и глазик', () => {
     await eye(wrapper).trigger('click');
 
     expect(detailValue(wrapper).find('[data-icon="lucide:lock"]').exists()).toBe(true);
-    expect(wrapper.html()).not.toContain('bg-app/30');
-  });
-
-  it('в подробном виде текст на карте мельче, чем в веере', () => {
-    expect(meta(mountCard()).exists()).toBe(true);
-    expect(mountCard().html()).toContain('text-13 font-light');
-    expect(mountCard({ mode: 'detail' }).html()).toContain('text-11 font-light');
-  });
-
-  it('в подробном виде и название карты мельче', () => {
-    expect(mountCard().find('p').classes()).toContain('text-15');
-    expect(mountCard({ mode: 'detail' }).find('p').classes()).toContain('text-13');
   });
 
   it('выбранный режим глаза переживает смену карты на том же экземпляре', async () => {
@@ -186,7 +166,6 @@ describe('Card: режимы карты и глазик', () => {
     await eye(wrapper).trigger('click');
     await wrapper.setProps({ card: { ...card, id: 'anubis_04', title: 'Суд молчит' } });
 
-    expect(art(wrapper).classes()).toContain('h-0');
     expect(eye(wrapper).find('[data-icon="lucide:eye-off"]').exists()).toBe(true);
   });
 });

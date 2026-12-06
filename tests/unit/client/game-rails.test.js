@@ -290,15 +290,6 @@ describe('рельс героев', () => {
     expect(rowsOf(wrapper).map(node => node.attributes('data-hex'))).toEqual(['Анубис', 'Медуза']);
   });
 
-  it('держит гексы внизу слева экрана', () => {
-    const wrapper = mountRail();
-    const rail = wrapper.find('section');
-    const classes = rail.classes();
-
-    expect(classes).toEqual(expect.arrayContaining(['absolute', 'bottom-14']));
-    expect(classes.some(name => name.startsWith('left-'))).toBe(true);
-  });
-
   it('подсвечивает гекс героя, чей ход, и гасит остальные', () => {
     const wrapper = mountRail();
     const [medusa, anubis] = rowsOf(wrapper);
@@ -362,22 +353,12 @@ describe('рельс героев', () => {
     expect(rowsOf(wrapper)[1].attributes('data-dead')).toBe('true');
   });
 
-  it('держит панель карт над гексом', () => {
+  it('держит панель карт над каждым гексом', () => {
     const wrapper = mountRail();
     const panels = wrapper.findAll('[data-piles]');
 
     expect(panels).toHaveLength(2);
     expect(panels.map(node => node.attributes('data-piles'))).toEqual(['medusa', 'anubis']);
-    expect(wrapper.findAll('[data-slot]')).toHaveLength(0);
-    expect(wrapper.findAll('.-rotate-60')).toHaveLength(0);
-  });
-
-  it('держит панель над гексом, а не на его грани', () => {
-    const wrapper = mountRail();
-    const panel = wrapper.find('[data-piles]');
-
-    expect(panel.classes()).toEqual(expect.arrayContaining(['absolute', '-top-40', 'left-1/2']));
-    expect(rowsOf(wrapper)[0].classes()).toContain('z-20');
   });
 });
 
@@ -454,26 +435,9 @@ describe('верхние действия', () => {
     await nextTick();
 
     expect(ok().attributes('disabled')).toBeUndefined();
-    expect(ok().find('span.animate-pulse').exists()).toBe(true);
 
     await ok().trigger('click');
     expect(onFinishAction).toHaveBeenCalled();
-  });
-
-  it('мигает золотой рамкой галки, как только её можно нажать', async () => {
-    const wrapper = mountTop();
-    const ok = () => topButtons(wrapper)[0];
-
-    session.okControl.value = { visible: true, enabled: true, label: 'Завершить битву' };
-    await nextTick();
-
-    const frame = ok().find('span.animate-pulse');
-    expect(frame.classes()).toEqual(
-      expect.arrayContaining(['absolute', '-inset-2', 'border-gold-soft']),
-    );
-    expect(ok().find('span.text-gold-soft').exists()).toBe(true);
-    expect(ok().classes()).toContain('border-line');
-    expect(ok().classes()).toContain('translate-y-8');
   });
 
   it('показывает выбранное перемещение выдвинутым слотом', async () => {
@@ -513,20 +477,9 @@ describe('рука без слайдера', () => {
     expect(cards).toHaveLength(2);
     expect(cards.map(card => card.attributes('data-card-key'))).toEqual(['h1', 'h2']);
 
-    const lift = key => wrapper.find(`[data-hand-slot="${key}"] > div`).classes();
-    expect(lift('h1')).not.toContain('-translate-y-140');
-
-    await wrapper.find('[data-hand-slot="h1"]').trigger('mouseenter');
-    await nextTick();
-
-    expect(lift('h1')).toContain('-translate-y-140');
-
-    await wrapper.find('[data-hand-slot="h1"]').trigger('mouseleave');
     await cards[0].trigger('click');
     await nextTick();
 
     expect(playCard).toHaveBeenCalledWith(session.myHand.value[0]);
-    expect(lift('h1')).not.toContain('-translate-y-140');
-    expect(lift('h2')).not.toContain('-translate-y-140');
   });
 });

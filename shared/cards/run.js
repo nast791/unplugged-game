@@ -221,6 +221,30 @@ const noteReveals = (step, state, before) => {
   step.reveal = [...(step.reveal ?? []), ...shown];
 };
 
+/** Ключ шага в очереди: сторона + момент + карта + номер среди таких же (как у `runningEffectKey`). */
+const effectKeyOf = (effects, entry) => {
+  const base = `${entry.side}|${entry.moment}|${entry.cardId}`;
+  const same = (effects ?? []).filter(
+    item =>
+      item.side === entry.side &&
+      item.moment === entry.moment &&
+      String(item.cardId) === String(entry.cardId),
+  );
+  return `${base}|${same.indexOf(entry)}`;
+};
+
+/** Шаг по ключу: замена защиты пересобирает очередь, и старый объект шага остаётся в стороне. */
+const effectByKey = (effects, key) => {
+  const seen = new Map();
+  for (const entry of effects ?? []) {
+    const base = `${entry.side}|${entry.moment}|${entry.cardId}`;
+    const index = seen.get(base) ?? 0;
+    seen.set(base, index + 1);
+    if (`${base}|${index}` === key) return entry;
+  }
+  return null;
+};
+
 /**
  * Один шаг очереди: одно правило карты в его моменте.
  * Если эффекты этой стороны отменены картой противника («мгновенно»), шаг помечается `cancelled`
@@ -251,6 +275,7 @@ const runEffectStep = (partyState, step) => {
   const health = healthSnapshot(partyState);
   const discarded = discardSnapshot(partyState);
   const revealBefore = partyState.reveal ?? null;
+  const stepKey = effectKeyOf(combat.effects, step);
   const stepCard = cardOf(combat, step.side);
   const state = runRules(partyState, matchedRules, step.moment, {
     playerId: step.playerId,
@@ -259,15 +284,19 @@ const runEffectStep = (partyState, step) => {
     autoPick: autoPickFor(stepCard, pickedRulesForStep(combat, step, stepCard)),
   });
 
-  // в строке — текст этого свойства: у ветки своя фраза, у одиночного свойства своя
-  step.text = matchedRules[0].text ?? step.text ?? null;
+  // «Амат разрывает» пересобирает очередь прямо в действии: изменения шага пишем в его новый объект,
+  // иначе сброшенная защита оставалась в отсоединённом шаге и в результат не попадала
+  const actual = effectByKey(state.combat?.effects, stepKey) ?? step;
 
-  step.status = stepStatus(state, before);
+  // в строке — текст этого свойства: у ветки своя фраза, у одиночного свойства своя
+  actual.text = matchedRules[0].text ?? actual.text ?? null;
+
+  actual.status = stepStatus(state, before);
   // урон шага: в окне битвы урон карт и урон свойств — разные слагаемые, и свойство показывает своё
   const damage = damagedSince(state, health);
-  if (damage > 0) step.damage = damage;
-  noteStepChanges(step, state, health, discarded);
-  noteReveals(step, state, revealBefore);
+  if (damage > 0) actual.damage = damage;
+  noteStepChanges(actual, state, health, discarded);
+  noteReveals(actual, state, revealBefore);
   return state;
 };
 

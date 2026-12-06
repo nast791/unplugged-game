@@ -47,6 +47,7 @@ description: Одна строка: когда брать.
 | `audit` | аудит перед сдачей: что проверить целиком |
 | `code-review` | ревью диффа по правилам проекта |
 | `hex-avatar` | гекс-аватар героя из присланного PNG: кадр, WebP, имя, папка, отступ сверху |
+| `illustration-prompt` | промт для кадра: один текст по-русски без негатива, затем WebP и запись в контенте |
 
 ## С чего начать
 
@@ -59,6 +60,7 @@ description: Одна строка: когда брать.
 | переучивание и коридор | `bot-balance` | `.docs/hero-balance.md` §2, §4, §5, `.docs/hero-bot-axes.md` |
 | сдачу | `audit` | `.docs/rules/audit.mdc` |
 | ревью | `code-review` | `.docs/review-rules.md`, `.docs/review-ignore.txt` |
+| промт и кадр | `illustration-prompt` | `.docs/illustrations.md` §11 |
 
 ## Кто правит
 

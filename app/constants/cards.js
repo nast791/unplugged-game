@@ -4,7 +4,7 @@ export const CARD_TYPES = {
   attack: { label: 'Атака', icon: 'lucide:swords', plate: 'bg-danger' },
   defense: { label: 'Защита', icon: 'lucide:shield', plate: 'bg-info' },
   hybrid: { label: 'Гибрид', icon: 'lucide:shuffle', plate: 'bg-violet' },
-  effect: { label: 'Эффект', icon: 'game-icons:magic-palm', plate: 'bg-accent' },
+  effect: { label: 'Эффект', icon: 'game-icons:magic-palm', plate: 'bg-[#FFA05C]' },
 };
 
 export const CARD_TYPE_ORDER = ['attack', 'defense', 'hybrid', 'effect'];

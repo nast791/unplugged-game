@@ -48,7 +48,6 @@ describe('молекула CardData', () => {
     const wrapper = mountData();
     const row = wrapper.find('[data-card-detail-value]');
 
-    expect(row.classes()).toEqual(expect.arrayContaining(['absolute', 'top-8', 'left-12']));
     expect(row.find('[data-card-type-dot]').exists()).toBe(true);
     expect(row.text()).toContain('4');
     expect(row.find('[data-card-tag="scales"] [data-icon]').attributes('data-icon')).toBe(
@@ -56,11 +55,11 @@ describe('молекула CardData', () => {
     );
   });
 
-  it('берёт значение из пропа и красит золотом, когда оно изменилось', () => {
+  it('берёт значение из пропа и красит светло-золотым, когда оно изменилось', () => {
     const wrapper = mountData({ value: 6, valueChanged: true });
 
     expect(wrapper.find('[data-card-detail-value]').text()).toContain('6');
-    expect(wrapper.find('.text-gold').exists()).toBe(true);
+    expect(wrapper.find('.text-gold-pale').exists()).toBe(true);
   });
 
   it('для карты без числа оставляет только кружок типа', () => {

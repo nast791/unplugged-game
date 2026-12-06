@@ -1,13 +1,14 @@
 <template>
   <v-group v-if="highlight" :config="groupConfig">
-    <v-circle v-if="highlight.glow" :config="highlight.glow" />
+    <v-circle v-for="(glow, index) in highlight.glow ?? []" :key="`glow-${index}`" :config="glow" />
     <v-circle v-if="highlight.ring" :config="highlight.ring" />
     <v-circle v-if="highlight.pulse" :config="highlight.pulse" />
   </v-group>
 </template>
 
 <script setup>
-// Подсветка клетки поля
+// Подсветка клетки поля: конфиги собирает `useBoardMap.highlightOf` из
+// `useBoardCellHighlights.js` (цвета, толщины, свечение — `.docs/highlights.md`)
 import { useBoardMapContext } from '~/composables/ui/useBoardMapContext.js';
 
 const props = defineProps({

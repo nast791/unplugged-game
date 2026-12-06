@@ -7,83 +7,30 @@
     data-battle-window
     aria-label="Битва"
   >
-    <div
-      v-if="collapsed"
-      class="flex flex-col items-center gap-8"
-      @pointerdown="beginCollapsedDrag"
-    >
+    <div v-if="collapsed" class="flex flex-col items-center gap-8">
       <div
-        v-if="askingCard"
-        data-battle-asking
-        class="rounded-6 border-info/60 bg-surface/95 backdrop-blur-16 flex flex-col items-center gap-8 border-2 p-12 shadow-2xl"
+        class="battle-frame rounded-10 backdrop-blur-16 flex flex-col border-2 border-transparent shadow-2xl"
       >
-        <Card :card="askingCard" :highlight="activeMoments" />
-
-        <AButton
-          v-if="okVisible"
-          data-battle-asking-ok
-          :disabled="!okControl.enabled || pending"
-          @click="onFinishAction"
-        >
-          {{ okControl.label || 'Завершить' }}
-        </AButton>
-      </div>
-
-      <ATooltip :text="TOOLTIPS.battle.expand()">
-        <button
-          type="button"
-          data-battle-mini
-          class="rounded-6 border-accent/60 bg-surface/95 backdrop-blur-16 flex cursor-grab touch-none items-center gap-10 border-2 px-16 py-10 shadow-2xl active:cursor-grabbing"
-          :aria-label="TOOLTIPS.battle.expand()"
+        <BattleHeader
+          compact
+          :stage="stageLabel"
+          :numbers="numbers"
+          :dragging="isDragging"
+          @expand="expandAfterDrag"
           @pointerdown="beginMiniDrag"
-          @click="expandAfterDrag"
-        >
-          <Icon name="lucide:swords" class="text-accent size-20 shrink-0" aria-hidden="true" />
-          <span class="text-16 font-semibold tracking-[0.02em] uppercase">Битва</span>
-          <span class="bg-dim -mx-4 size-5 shrink-0 rounded-full" aria-hidden="true" />
-          <span class="text-15 text-dim">{{ stageLabel }}</span>
-          <span v-if="numbers" class="text-16 lining-nums">
-            {{ numbers.attack }} : {{ numbers.defense }}
-          </span>
-          <Icon name="lucide:chevron-up" class="text-dim size-18 shrink-0" aria-hidden="true" />
-        </button>
-      </ATooltip>
+        />
+      </div>
     </div>
 
     <div v-else data-battle-body :class="windowClass" @click="onBodyClick">
-      <header
-        class="border-line flex items-center gap-12 border-b-2 px-16 py-10"
-        :class="[BATTLE_BAR, isDragging ? 'cursor-grabbing' : 'cursor-grab']"
+      <BattleHeader
+        :stage="stageLabel"
+        :replay-active="replayActive"
+        :dragging="isDragging"
+        @skip="skip"
+        @collapse="collapse"
         @pointerdown="beginDrag"
-      >
-        <Icon name="lucide:swords" class="text-accent size-20 shrink-0" aria-hidden="true" />
-        <span class="text-16 font-semibold tracking-[0.02em] uppercase">Битва</span>
-        <span class="bg-dim -mx-4 size-5 shrink-0 rounded-full" aria-hidden="true" />
-        <span class="text-15 text-dim min-w-0 truncate">{{ stageLabel }}</span>
-
-        <div class="ml-auto flex shrink-0 items-center gap-8">
-          <button
-            v-if="replayActive"
-            type="button"
-            data-battle-skip
-            class="text-13 text-dim hover:text-ink"
-            @click.stop="skip"
-          >
-            Пропустить
-          </button>
-
-          <ATooltip :text="TOOLTIPS.battle.minimize()">
-            <button
-              type="button"
-              class="text-dim hover:text-ink -m-4 p-4"
-              :aria-label="TOOLTIPS.battle.minimize()"
-              @click="collapse"
-            >
-              <Icon name="lucide:minus" class="size-18" aria-hidden="true" />
-            </button>
-          </ATooltip>
-        </div>
-      </header>
+      />
 
       <div class="flex shrink-0 items-start justify-center gap-12 p-12">
         <BattleSide
@@ -95,17 +42,7 @@
           :back="backOf(attacker)"
         />
 
-        <div v-if="showSwords" class="relative self-center px-6" data-battle-swords>
-          <span
-            class="battle-clash-halo bg-danger/40 blur-16 pointer-events-none absolute inset-0 m-auto size-72 rounded-full"
-            aria-hidden="true"
-          />
-          <Icon
-            name="lucide:swords"
-            class="battle-clash text-danger relative size-96"
-            aria-hidden="true"
-          />
-        </div>
+        <BattleSwords v-if="showSwords" />
 
         <BattleSide
           v-if="defender"
@@ -117,127 +54,16 @@
         />
       </div>
 
-      <AScroll class="min-h-0 flex-1 px-12 py-8">
-        <ol v-if="steps.length && revealed" class="flex flex-col gap-4">
-          <li
-            v-for="(step, index) in steps"
-            :key="step.key"
-            data-battle-step
-            class="rounded-4 flex cursor-pointer items-start gap-8 px-6 py-2"
-            :class="stepTone(index)"
-            @mouseenter="hoverStep = index"
-            @mouseleave="hoverStep = -1"
-            @click="pickedStep = pickedStep === index ? -1 : index"
-          >
-            <Icon
-              :name="shown(index) ? step.statusIcon : 'lucide:hourglass'"
-              :class="[shown(index) ? step.statusTone : 'text-dim', 'mt-2 size-16 shrink-0']"
-              aria-hidden="true"
-            />
+      <BattleSteps :steps="steps" :shown-steps="shownSteps" :revealed="revealed" />
 
-            <div class="flex min-w-0 flex-1 flex-col gap-2">
-              <span class="text-13 text-dim truncate">{{ step.line }}</span>
-              <span v-if="step.property" data-battle-step-property class="text-13 text-ink">
-                {{ step.property }}
-              </span>
-              <span
-                v-if="shown(index) && step.resultParts.length"
-                data-battle-step-result
-                class="text-13"
-              >
-                <span class="text-dim">Результат: </span>
-                <template v-for="(part, partIndex) in step.resultParts" :key="partIndex">
-                  <template v-if="part.card">
-                    <span>{{ part.before }}</span>
-                    <ATooltip :text="part.card.text">
-                      <span
-                        data-battle-step-card
-                        class="underline decoration-dotted underline-offset-2"
-                      >
-                        {{ part.card.name }}
-                      </span>
-
-                      <template #content>
-                        <div
-                          class="flex max-h-[60dvh] w-260 flex-col gap-6 overflow-y-auto"
-                          data-battle-step-card-text
-                        >
-                          <CardText :text="part.card.text" tone="page" />
-
-                          <CardOptions
-                            v-if="part.card.options?.length"
-                            :options="part.card.options"
-                            tone="page"
-                          />
-                        </div>
-                      </template>
-                    </ATooltip>
-                    <span>{{ part.after }}</span>
-                  </template>
-                  <span v-else>{{ part.text }}</span>
-                </template>
-              </span>
-            </div>
-
-            <span
-              v-if="shown(index)"
-              data-battle-step-status
-              class="text-13 shrink-0"
-              :class="step.statusTone"
-            >
-              {{ step.statusLabel }}
-            </span>
-          </li>
-        </ol>
-
-        <p v-else-if="revealed" class="text-14 text-dim">
-          У карт этой битвы свойств нет — считаются только числа
-        </p>
-      </AScroll>
-
-      <div
-        v-if="finished"
-        data-battle-done
-        class="border-line/60 flex shrink-0 items-center justify-between gap-12 border-t-2 px-12"
-        :class="[BATTLE_BAR, BATTLE_BAR_FOOTER_PADDING]"
-      >
-        <div class="flex min-w-0 flex-col gap-2">
-          <template v-for="side in result?.sides ?? []" :key="side.key">
-            <span
-              v-if="side.damage > 0"
-              data-battle-result
-              class="text-13 text-danger font-semibold lining-nums"
-            >
-              {{ side.name }}: урон {{ side.damage }}
-            </span>
-          </template>
-        </div>
-
-        <AButton
-          v-if="canClose"
-          data-battle-close
-          :disabled="pending"
-          :class="BATTLE_BAR_BUTTON"
-          @click="dismiss"
-        >
-          Закрыть
-        </AButton>
-      </div>
-
-      <div
-        v-else-if="okVisible"
-        data-battle-ok
-        class="border-line/60 flex shrink-0 items-center justify-end border-t-2 px-12"
-        :class="[BATTLE_BAR, BATTLE_BAR_FOOTER_PADDING]"
-      >
-        <AButton
-          :disabled="!okControl.enabled || pending"
-          :class="BATTLE_BAR_BUTTON"
-          @click="onFinishAction"
-        >
-          {{ okControl.label || 'Завершить' }}
-        </AButton>
-      </div>
+      <BattleFooter
+        :finished="finished"
+        :result="result"
+        :action-visible="actionVisible"
+        :action-label="actionLabel"
+        :action-disabled="actionDisabled"
+        @action="onAction"
+      />
 
       <ATooltip :text="TOOLTIPS.battle.resize()" side="left">
         <div
@@ -255,13 +81,13 @@
 </template>
 
 <script setup>
-import AButton from '~/components/atoms/AButton.vue';
-import AScroll from '~/components/atoms/AScroll.vue';
+// Окно битвы
 import ATooltip from '~/components/atoms/ATooltip.vue';
-import BattleSide from '~/components/molecules/game/BattleSide.vue';
-import Card from '~/components/molecules/game/cards/Card.vue';
-import CardOptions from '~/components/molecules/game/cards/CardOptions.vue';
-import CardText from '~/components/molecules/game/cards/CardText.vue';
+import BattleFooter from '~/components/molecules/game/battle/BattleFooter.vue';
+import BattleHeader from '~/components/molecules/game/battle/BattleHeader.vue';
+import BattleSide from '~/components/molecules/game/battle/BattleSide.vue';
+import BattleSteps from '~/components/molecules/game/battle/BattleSteps.vue';
+import BattleSwords from '~/components/molecules/game/battle/BattleSwords.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { BATTLE_MIN_SIZE, useBattleView } from '~/composables/game/useBattleView.js';
@@ -279,9 +105,7 @@ const {
   sides,
   steps,
   shownSteps,
-  activeStepIndex,
   activeMoments,
-  stage,
   stageLabel,
   numbers,
   result,
@@ -289,7 +113,6 @@ const {
   revealed,
   showSwords,
   boost,
-  asking,
   finished,
   replayActive,
   canClose,
@@ -305,17 +128,6 @@ const backOf = side => heroPack(side?.heroId)?.cardBack ?? '';
 const SCREEN_MARGIN = 24;
 const KEY_STEP = 24;
 
-/**
- * Высота плашек. `min-h` и `h` — не одно и то же: высота здесь **минимальная**, поэтому кнопка не
- * прилипает к краям, а стоит в плашке с полями. Шапка и подвал больше не обязаны совпадать: в подвале
- * полей сверху столько же, сколько сбоку (`px-12`), и сама кнопка выше прежней (`h-40`) — иначе
- * «Закрыть» терялась под лентой свойств (просьба владельца).
- */
-const BATTLE_BAR = 'min-h-46';
-const BATTLE_BAR_PADDING = 'py-6';
-const BATTLE_BAR_FOOTER_PADDING = 'pt-12 pb-6';
-const BATTLE_BAR_BUTTON = 'h-40 py-0';
-
 const root = ref(null);
 
 const minimized = ref(false);
@@ -327,10 +139,24 @@ const attacker = computed(() => sides.value.find(side => side.side === 'attacker
 const defender = computed(() => sides.value.find(side => side.side === 'defender') ?? null);
 
 const okVisible = computed(() => okControl.value.visible === true);
-const askingCard = computed(() => asking.value?.card ?? null);
 
 const boostCard = computed(() => boost.value?.card ?? null);
 const boostSide = computed(() => boost.value?.side ?? null);
+
+/**
+ * Кнопка действия одна на все случаи: итог боя закрывает «Закрыть», а идущее действие, эффект или
+ * битва — та же кнопка с подписью из движка (`okControl.label`). Различается только обработчик.
+ */
+const actionVisible = computed(
+  () => (finished.value && canClose.value) || (!finished.value && okVisible.value),
+);
+const actionLabel = computed(() =>
+  finished.value ? 'Закрыть' : okControl.value.label || 'Завершить',
+);
+const actionDisabled = computed(() =>
+  finished.value ? pending.value : !okControl.value.enabled || pending.value,
+);
+const onAction = () => (finished.value ? dismiss() : onFinishAction());
 
 const collapsed = computed(() => minimized.value);
 
@@ -342,18 +168,7 @@ const collapse = () => {
   minimized.value = true;
 };
 
-const shown = index => index < shownSteps.value;
-
 const takenOf = side => Number(taken.value?.[side?.side]) || 0;
-
-const hoverStep = ref(-1);
-const pickedStep = ref(-1);
-
-const stepTone = index => {
-  if (pickedStep.value === index) return 'bg-accent/15';
-  if (hoverStep.value === index) return 'bg-accent/10';
-  return null;
-};
 
 const onBodyClick = event => {
   if (!replayActive.value) return;
@@ -423,13 +238,6 @@ const { isDragging, handlers } = useDraggable(place, {
 
 const beginDrag = event => {
   if (event.target?.closest?.('button')) return;
-  pin();
-  handlers.onPointerdown(event);
-};
-
-const beginCollapsedDrag = event => {
-  if (event.target?.closest?.('button')) return;
-  wasDragged.value = false;
   pin();
   handlers.onPointerdown(event);
 };
@@ -551,11 +359,17 @@ const rootClass = computed(() =>
 
 const windowClass = computed(() =>
   cn(
-    'rounded-6 border-line bg-surface/95 backdrop-blur-16 relative flex max-h-[80dvh] min-h-0 w-full flex-col border-2 shadow-2xl',
+    'battle-frame rounded-10 backdrop-blur-12 relative flex max-h-[80dvh] min-h-0 w-full flex-col border-2 border-transparent shadow-2xl',
     sized.value && 'h-full max-h-none',
   ),
 );
 
+/**
+ * Рамка окна — тонкий градиент в тонах рефа: слева-сверху тёплый красноватый, в середине стальной,
+ * справа приглушённый циан. Фон — «мыльный»: полупрозрачный градиент под `backdrop-blur`, доска
+ * сквозь окно видна размытой. Живёт классом `.battle-frame` (`app/assets/styles.css`) — тот же
+ * служит полосе свёрнутого окна; в инлайне остаётся только позиция/размер (`rootStyle`).
+ */
 const rootStyle = computed(() => {
   if (!place.value) return null;
   const style = { left: `${place.value.x}px`, top: `${place.value.y}px` };

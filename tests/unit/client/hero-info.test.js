@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { terrains } from '../../../server/content/terrains/index.js';
 import {
   computed,
   defineComponent,
@@ -80,6 +81,11 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
 vi.mock('~/composables/api/terrains.js', async () => {
   const { useTerrainsMock } = await import('../../support/terrains-mock.js');
   return { useTerrains: useTerrainsMock };
+});
+
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
 });
 
 const { default: HeroInfo } = await import('../../../app/components/molecules/game/HeroInfo.vue');
@@ -172,43 +178,12 @@ describe('окно информации о герое', () => {
     expect(tabs.map(tab => tab.attributes('disabled'))).toEqual([undefined, undefined, '']);
   });
 
-  it('ставит полоску по границам открытой вкладки, а не третью ряда', async () => {
-    const wrapper = mountInfo('hero');
-    const geometry = [
-      { left: 0, width: 118 },
-      { left: 118, width: 156 },
-      { left: 274, width: 66 },
-    ];
-
-    wrapper.findAll('[role="tab"]').forEach((tab, index) => {
-      Object.defineProperty(tab.element, 'offsetLeft', { value: geometry[index].left });
-      Object.defineProperty(tab.element, 'offsetWidth', { value: geometry[index].width });
-    });
-
-    await wrapper.setProps({ mode: 'fighters' });
-    await nextTick();
-    await nextTick();
-
-    const bar = wrapper.find('[data-tab-indicator]');
-
-    expect(wrapper.findAll('[data-tab-indicator]')).toHaveLength(1);
-    expect(bar.attributes('style')).toContain('translateX(118px)');
-    expect(bar.attributes('style')).toContain('width: 156px');
-    expect(bar.classes()).toContain('transition-[transform,opacity]');
-    expect(bar.classes()).not.toContain('transition-[width,transform,opacity]');
-  });
-
   it('рисует круглый аватар помощника мимо ipx-прокси', () => {
     const wrapper = mountInfo();
     const picture = wrapper.find('[data-picture]');
-    const frame = wrapper.find('.rounded-full');
 
     expect(picture.attributes('data-picture')).toBe('/toto.webp');
     expect(picture.attributes('data-provider')).toBe('none');
-    expect(frame.exists()).toBe(true);
-    expect(frame.classes()).toContain('size-96');
-    expect(frame.classes().join(' ')).toContain('border-[var(--sidekick-color)]');
-    expect(frame.attributes('style')).toContain('#059669');
   });
 
   it('расписывает характеристики помощника теми же строками, что у героя', () => {
@@ -231,7 +206,6 @@ describe('окно информации о герое', () => {
     await wrapper.find('[aria-label="Следующий помощник"]').trigger('click');
 
     expect(wrapper.find('[data-picture]').attributes('data-picture')).toBe('/toto-2.webp');
-    expect(wrapper.find('[data-picture]').classes()).toContain('grayscale');
     expect(rowsOf(wrapper)).toEqual(
       expect.arrayContaining([
         ['Здоровье', '0/2'],
@@ -270,7 +244,8 @@ describe('окно информации о герое', () => {
       'lava',
       'desert',
     ]);
-    expect(row.html()).toContain('#e8453a');
+    // цвет берём из палитры контента, а не из литерала: палитра меняется решением владельца
+    expect(row.html()).toContain(terrains.lava.color);
   });
 
   it('не заводит строку земель герою без родных земель', () => {

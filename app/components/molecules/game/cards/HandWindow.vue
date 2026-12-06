@@ -7,7 +7,7 @@
         :data-hand-choice="selectable ? keyOf(card) : undefined"
         :class="[
           selectable ? 'cursor-pointer' : null,
-          pickedOf(card) ? 'rounded-8 ring-accent ring-4' : null,
+          pickedOf(card) ? 'rounded-12 ring-accent ring-4' : null,
         ]"
         @click="pick(card)"
       >

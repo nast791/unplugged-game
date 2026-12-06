@@ -6,7 +6,7 @@
       <span
         v-if="shownValue != null"
         class="text-16 font-semibold lining-nums"
-        :class="props.valueChanged ? 'text-gold' : 'text-white'"
+        :class="props.valueChanged ? 'text-gold-pale' : 'text-white'"
       >
         {{ shownValue }}
       </span>

@@ -72,14 +72,4 @@ describe('молекула CardBody', () => {
     expect(wrapper.text()).toContain('Анубис');
     expect(wrapper.text()).toContain('×2');
   });
-
-  it('в подробном виде заголовок мельче', () => {
-    expect(mountBody().find('p').classes()).toContain('text-15');
-    expect(mountBody({ mode: 'detail' }).find('p').classes()).toContain('text-13');
-  });
-
-  it('свёрнутый арт освобождает место сверху', () => {
-    expect(mountBody({ collapsed: true }).classes()).toContain('pt-36');
-    expect(mountBody().classes()).toContain('pt-8');
-  });
 });

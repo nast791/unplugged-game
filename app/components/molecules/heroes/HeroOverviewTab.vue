@@ -48,8 +48,7 @@
                 <span
                   class="border-line/70 bg-surface/60 rounded-4 flex items-center gap-6 border-2 px-10 py-4"
                 >
-                  <!-- та же плашка, что на доске: картинка статуса, а не иконка из коллекции.
-                       Размер крупнее строки текста: на 20 px рисунок плашки не читается -->
+                  <!-- картинка статуса, та же, что на доске; крупнее строки текста, иначе не читается -->
                   <APicture
                     :src="status.art"
                     provider="none"
@@ -77,13 +76,13 @@
 
 <script setup>
 // Карточка героя - вкладка Обзор
-import { statusOf } from '#shared/constants/statuses.js';
 import { HERO_LORE_PLACEHOLDER } from '#shared/constants/ui.js';
 import APicture from '~/components/atoms/APicture.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import HeroItemsList from '~/components/molecules/heroes/HeroItemsList.vue';
 import HeroStatsTable from '~/components/molecules/heroes/HeroStatsTable.vue';
+import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import { useHero } from '~/composables/ui/useHero.js';
 import { useUI } from '~/composables/ui/useUI';
@@ -93,6 +92,7 @@ const props = defineProps({
 });
 
 const { colorOf, nameOf } = useTerrains();
+const { statusOf } = useStatuses();
 const { name, heroPortrait } = useHero(() => props.hero);
 const { styles: panel } = useUI('heroPanel');
 

@@ -34,17 +34,23 @@ const props = defineProps({
 });
 
 const TONES = {
-  card: {
+  'card': {
     text: 'text-13 font-light text-white',
     label: 'text-11 text-accent',
     dot: 'bg-accent',
   },
-  page: {
+  'page': {
     text: 'text-16 text-dim leading-[1.4]',
     label: 'text-11 text-accent',
     dot: 'bg-accent',
   },
-  detail: {
+  // та же страничная страница, но белым: подсказка-карта в ленте битвы (решение владельца)
+  'page-bright': {
+    text: 'text-16 text-white leading-[1.4]',
+    label: 'text-11 text-accent',
+    dot: 'bg-accent',
+  },
+  'detail': {
     text: 'text-11 font-light text-white',
     label: 'text-9 text-accent',
     dot: 'bg-accent',

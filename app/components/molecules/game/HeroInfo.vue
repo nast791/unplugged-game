@@ -210,6 +210,7 @@ import { fighterStatuses } from '#shared/constants/statuses.js';
 import APicture from '~/components/atoms/APicture.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
+import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import { HERO_INFO_TONE } from '~/constants/colors.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
@@ -231,6 +232,7 @@ const props = defineProps({
 const emit = defineEmits(['switch']);
 
 const { colorOf, nameOf } = useTerrains();
+const { statusOf: statusInfo } = useStatuses();
 
 const index = ref(0);
 
@@ -378,12 +380,11 @@ const sidekickStats = computed(() => {
 
 const skill = computed(() => props.catalog?.skill ?? null);
 
-// Статусы — из реестра (`shared/constants/statuses.js`): пустой список значит «строки нет вовсе».
-// В панели — названия через запятую: иконки живут у фишки на доске, а статусов может стать много.
 const heroStatuses = computed(() => fighterStatuses(props.hero));
 const currentStatuses = computed(() => fighterStatuses(current.value));
 
-const statusTitles = list => list.map(status => status.title).join(', ');
+const statusTitles = list =>
+  list.map(status => statusInfo(status.id)?.title ?? status.id).join(', ');
 const statusIds = list => list.map(status => status.id).join(',');
 
 const terrains = computed(() => (props.catalog?.terrainAffinity ?? []).map(String).filter(Boolean));

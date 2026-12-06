@@ -35,3 +35,13 @@ export const heroImageUrl = (heroId, file) =>
  * здесь меняется только сборка пути.
  */
 export const terrainTileUrl = file => (file ? `/api/content/terrains/images/${file}` : null);
+
+/** Адрес картинки статуса: в контенте имя файла, наружу — маршрут контента. */
+export const statusArtUrl = file => (file ? `/api/content/statuses/images/${file}` : null);
+
+/**
+ * Адрес фона экрана партии: в контенте лежит только имя файла (`file` или `thumb`), наружу уходит
+ * маршрут `/api/content/backgrounds/images/{файл}`. Одна точка правды: переезд картинок в CDN
+ * меняет только сборку пути.
+ */
+export const backgroundImageUrl = file => (file ? `/api/content/backgrounds/images/${file}` : null);

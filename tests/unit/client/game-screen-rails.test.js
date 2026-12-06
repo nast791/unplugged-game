@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
 /**
@@ -35,16 +35,21 @@ vi.mock('~/components/organisms/game/CardDragLayer.vue', () => ({ default: panel
 vi.mock('~/components/organisms/game/CardFlights.vue', () => ({ default: panel('flights') }));
 vi.mock('~/components/organisms/game/ChoicePanel.vue', () => ({ default: panel('choice') }));
 vi.mock('~/components/organisms/game/HintsWindow.vue', () => ({ default: panel('hints') }));
-vi.mock('~/components/organisms/game/GameMenu.vue', () => ({ default: panel('menu') }));
 vi.mock('~/components/organisms/game/HandFan.vue', () => ({ default: panel('hand-fan') }));
 vi.mock('~/components/organisms/game/HeroRail.vue', () => ({ default: panel('hero-rail') }));
 vi.mock('~/components/organisms/game/TopActions.vue', () => ({ default: panel('top-actions') }));
 vi.mock('~/components/organisms/modals/ConfirmModal.vue', () => ({ default: panel('confirm') }));
+vi.mock('~/components/organisms/modals/GameMenu.vue', () => ({ default: panel('menu') }));
 vi.mock('~/components/organisms/modals/HeroDetailsModal.vue', () => ({
   default: panel('details'),
 }));
 vi.mock('~/components/organisms/modals/ProfileModal.vue', () => ({ default: panel('profile') }));
 vi.mock('~/components/organisms/modals/SettingsModal.vue', () => ({ default: panel('settings') }));
+// фон экрана — контент с сервера: в пробе список фонов приходит из контента, без запроса
+vi.mock('~/composables/api/backgrounds.js', async () => {
+  const { useBackgroundsMock } = await import('../../support/backgrounds-mock.js');
+  return { useBackgrounds: useBackgroundsMock };
+});
 // окна итогов партии: их открывает `useGameOver` (сессия и профиль Nuxt), здесь важен только v-if
 vi.mock('~/components/organisms/modals/DefeatModal.vue', () => ({ default: panel('defeat') }));
 vi.mock('~/components/organisms/modals/GameOverModal.vue', () => ({ default: panel('gameover') }));
@@ -89,6 +94,8 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
 
 const { default: GameScreen } =
   await import('../../../app/components/organisms/game/GameScreen.vue');
+const { useSettings } = await import('~/composables/ui/useSettings.js');
+const { screenTone } = await import('~/composables/ui/useScreenTone.js');
 
 const shown = (wrapper, name) => wrapper.find(`[data-panel="${name}"]`).exists();
 
@@ -146,5 +153,30 @@ describe('свёрнутый вид партии и полки', () => {
 
     expect(shown(wrapper, 'hero-rail')).toBe(true);
     expect(shown(wrapper, 'placement')).toBe(false);
+  });
+});
+
+describe('фон экрана из настроек', () => {
+  beforeEach(() => useSettings().reset());
+
+  it('по умолчанию стоит фон из контента, его тон красит обводки', async () => {
+    const wrapper = await mountScreen();
+
+    expect(wrapper.element.style.backgroundImage).toContain(
+      '/api/content/backgrounds/images/screen-dark.webp',
+    );
+    expect(screenTone.value).toBe('dark');
+  });
+
+  it('выбор в настройках меняет картинку и тон без перезагрузки', async () => {
+    const wrapper = await mountScreen();
+
+    useSettings().setBackground('light');
+    await nextTick();
+
+    expect(wrapper.element.style.backgroundImage).toContain(
+      '/api/content/backgrounds/images/screen-light.webp',
+    );
+    expect(screenTone.value).toBe('light');
   });
 });

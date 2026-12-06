@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { battleSteps } from '../../../app/composables/game/useBattleView.js';
+import { statusInfo } from '../../../server/content/statuses/index.js';
 
 /**
  * Окно битвы показывает **статус, который изменил число карты**, отдельной строкой до свойств:
@@ -44,7 +45,7 @@ const players = [
 
 describe('окно битвы: статус бойца до свойств', () => {
   it('ослепление атакующего — отдельная строка, а не догадка по −1 у карты', () => {
-    const steps = battleSteps(combat, players);
+    const steps = battleSteps(combat, players, statusInfo);
 
     expect(steps).toHaveLength(1);
     expect(steps[0]).toMatchObject({
@@ -59,10 +60,11 @@ describe('окно битвы: статус бойца до свойств', () 
 
   it('без статуса строки нет: лишнего шума в окне не появляется', () => {
     const clean = { ...players[0].fighters[0], statuses: undefined };
-    const steps = battleSteps(combat, [
-      { ...players[0], fighters: [clean] },
-      players[1],
-    ]);
+    const steps = battleSteps(
+      combat,
+      [{ ...players[0], fighters: [clean] }, players[1]],
+      statusInfo,
+    );
 
     expect(steps).toHaveLength(0);
   });

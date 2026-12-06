@@ -14,6 +14,16 @@ export const API = {
     key: ['terrain-palette'],
     method: 'get',
   },
+  statuses: {
+    route: '/api/content/statuses',
+    key: ['status-palette'],
+    method: 'get',
+  },
+  backgrounds: {
+    route: '/api/content/backgrounds',
+    key: ['background-list'],
+    method: 'get',
+  },
 };
 
 export default API;

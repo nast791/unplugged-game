@@ -35,7 +35,7 @@ vi.mock('~/composables/api/heroes.js', async () => {
 });
 
 const { default: MatchStats } =
-  await import('../../../app/components/molecules/game/MatchStats.vue');
+  await import('../../../app/components/molecules/game/finish/MatchStats.vue');
 
 const stats = overrides => ({
   damageDealt: 0,
@@ -145,7 +145,13 @@ describe('сводка партии: вкладки', () => {
   it('общая вкладка: первое место сверху, последнее снизу, без здоровья', () => {
     const winner = { ...RESULTS.players[0], place: 1 };
     const second = { ...RESULTS.players[1], place: 2 };
-    const third = { ...RESULTS.players[1], playerId: 'eva', heroId: 'eva', heroName: 'Ева', place: 3 };
+    const third = {
+      ...RESULTS.players[1],
+      playerId: 'eva',
+      heroId: 'eva',
+      heroName: 'Ева',
+      place: 3,
+    };
     // массив приходит вразнобой — порядок задаёт место
     const wrapper = mount(MatchStats, {
       props: { results: { ...RESULTS, players: [third, second, winner] }, ids: ['total'] },

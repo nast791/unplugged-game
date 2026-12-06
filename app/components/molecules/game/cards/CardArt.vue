@@ -4,13 +4,13 @@
     :class="props.collapsed ? 'h-0' : 'h-[48%]'"
     data-card-art
   >
-    <div class="bg-surface-2 absolute inset-0 overflow-hidden">
+    <div class="bg-surface-2 absolute inset-0 overflow-hidden" :style="placeholderStyle">
       <APicture v-if="card.art" :src="card.art" :alt="card.title" class="size-full" />
     </div>
 
     <div
       v-if="!props.collapsed"
-      class="rounded-b-6 absolute top-0 left-0 flex w-38 flex-col items-center gap-2 p-4"
+      class="rounded-br-6 absolute top-0 left-0 z-20 flex w-38 flex-col items-center gap-2 bg-gradient-to-b from-transparent to-black/15 p-4"
       :class="type.plate"
       data-card-plate
     >
@@ -26,8 +26,8 @@
 
         <span
           v-if="shownValue != null"
-          class="text-22 font-semibold lining-nums"
-          :class="props.valueChanged ? 'text-gold' : 'text-white'"
+          class="text-22 font-medium lining-nums"
+          :class="props.valueChanged ? 'text-gold-pale' : 'text-white'"
         >
           {{ shownValue }}
         </span>
@@ -45,7 +45,7 @@
       :text="TOOLTIPS.card.bonus({ bonus: card.bonus })"
     >
       <span
-        class="rounded-2 absolute right-8 -bottom-14 z-10 flex size-24 rotate-45 items-center justify-center border-2 border-black bg-white"
+        class="rounded-2 absolute right-8 -bottom-14 z-10 flex size-24 rotate-45 items-center justify-center border-2 border-[#181b22] bg-white"
       >
         <span class="text-16 text-app -rotate-45 font-semibold lining-nums">
           {{ card.bonus }}
@@ -72,6 +72,7 @@
 import APicture from '~/components/atoms/APicture.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import MoveIcon from '~/svg/game/move.svg';
+import { HEX_PLATE_GRADIENT } from '#shared/constants/tuning.js';
 import { cardTagMarks, cardType } from '~/constants/cards.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 
@@ -83,6 +84,11 @@ const props = defineProps({
   boost: { type: Boolean, default: false },
   collapsed: { type: Boolean, default: false },
 });
+
+// Заглушка арта — та же подложка, что у гекса героя: общий градиент из `HEX_PLATE_GRADIENT`
+const placeholderStyle = computed(() =>
+  props.card.art ? null : { background: HEX_PLATE_GRADIENT },
+);
 
 const type = computed(() => cardType(props.card.type));
 const tagMarks = computed(() => cardTagMarks(props.card.tags));

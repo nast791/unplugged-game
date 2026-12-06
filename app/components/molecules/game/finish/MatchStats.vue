@@ -37,6 +37,7 @@
 </template>
 
 <script setup>
+// Блок статистики окон победы/поражения
 import ATabs from '~/components/atoms/ATabs.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { HINTS } from '#shared/constants/hints.js';

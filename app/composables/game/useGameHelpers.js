@@ -6,7 +6,6 @@ import {
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
 import { ITEM_STATE_LABELS } from '~/constants/items.js';
-import { SEAT_GROUP_COLORS } from '#shared/constants/tuning.js';
 import { formatElapsed } from '~/composables/ui/useClock.js';
 import { battleResultShown } from './useBattleGate.js';
 import { useGameView } from './useGameView.js';
@@ -240,33 +239,27 @@ export const stageClockLabel = ({ placement = false, placementMs = 0, playMs = 0
 export const railShown = ({ compact = false, modalOpen = false } = {}) => !modalOpen && !compact;
 
 /**
- * Владелец места за столом: аккаунт называет свои места одним именем из настройки стола, поэтому места
- * с одним именем — один владелец. **Все места компьютера — тоже один владелец** (решение владельца:
- * боты — одна группа, и линия группы у их гексов общего цвета; раньше каждый бот считался своим
- * владельцем и получал свой тон, поэтому два бота в партии выглядели как два разных аккаунта).
+ * Цвет рамки гекса по месту: в командной игре (значения `team` повторяются) рамка общая на команду —
+ * берётся у первого героя группы, в игре «каждый сам за себя» у каждого своя, цветом героя.
  */
-export const seatOwnerOf = player => {
-  if (String(player?.control ?? 'human') === 'ai') return 'bot';
-  const name = String(player?.name ?? '').trim();
-  return name ? `owner:${name}` : `seat:${player?.id}`;
-};
-
-/**
- * Цвет группы на владельца места: первый владелец за столом берёт `SEAT_GROUP_COLORS[0]`, второй —
- * следующий, и так по кругу (`shared/constants/tuning.js`). Порядок — по `order` мест, поэтому места
- * одного аккаунта красятся одним цветом, сколько бы их ни было.
- */
-export const seatGroupColors = (players = []) => {
-  const colors = new Map();
+export const frameColorsOf = (players = []) => {
   const byOrder = [...(players ?? [])].sort(
     (left, right) => Number(left?.order ?? 0) - Number(right?.order ?? 0),
   );
+  const teams = new Map();
   for (const player of byOrder) {
-    const owner = seatOwnerOf(player);
-    if (colors.has(owner)) continue;
-    colors.set(owner, SEAT_GROUP_COLORS[colors.size % SEAT_GROUP_COLORS.length]);
+    const team = player?.team == null ? null : String(player.team);
+    if (team != null && !teams.has(team)) teams.set(team, player.color ?? null);
   }
-  return colors;
+  const withTeam = byOrder.filter(player => player?.team != null).length;
+  const teamPlay = withTeam === byOrder.length && teams.size < byOrder.length;
+
+  return new Map(
+    byOrder.map(player => [
+      String(player.id),
+      teamPlay ? (teams.get(String(player.team)) ?? player.color) : player.color,
+    ]),
+  );
 };
 
 /**

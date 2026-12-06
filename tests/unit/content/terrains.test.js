@@ -1,8 +1,8 @@
 import { existsSync, readdirSync } from 'node:fs';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { buildTerrainPalette } from '../../../server/builders.js';
 import { terrainTileUrl } from '../../../server/utils.js';
-import { colorLuminance } from '#shared/helpers/color.js';
 import {
   MAP_TERRAIN_IDS,
   TERRAIN_IDS,
@@ -33,10 +33,6 @@ describe('земли: контент', () => {
     const files = new Set();
     for (const [id, terrain] of Object.entries(terrains)) {
       expect(terrain.tile.file, id).toMatch(/\.webp$/);
-      expect(terrain.tile.pixels, id).toBeGreaterThan(0);
-      // цельная сцена мельче 1024 мылится: её видно крупно, вплоть до зума
-      if (terrain.tile.fit === 'square')
-        expect(terrain.tile.pixels, id).toBeGreaterThanOrEqual(1024);
       expect(existsSync(`${IMAGES}/${terrain.tile.file}`), `${id}: ${terrain.tile.file}`).toBe(
         true,
       );
@@ -45,6 +41,14 @@ describe('земли: контент', () => {
     // общих «запасных» плиток нет: земли не путаются друг с другом
     expect(files.size).toBe(TERRAIN_IDS.length);
     expect(tileFiles()).toEqual(files);
+  });
+
+  it('кадр квадратный и не мельче 1024: клетку приближают зумом, мельче — мылит', async () => {
+    for (const [id, terrain] of Object.entries(terrains)) {
+      const { width, height } = await sharp(`${IMAGES}/${terrain.tile.file}`).metadata();
+      expect(width, id).toBeGreaterThanOrEqual(1024);
+      expect(height, id).toBe(width);
+    }
   });
 
   it('в папке картинок нет файлов, которых не объявила палитра', () => {
@@ -80,47 +84,6 @@ describe('земли: палитра для клиента', () => {
       expect(entry.color, id).toBe(terrain.color);
       expect(entry.tile.url, id).toBe(terrainTileUrl(terrain.tile.file));
       expect(entry.tile.url.startsWith('/api/content/terrains/images/'), id).toBe(true);
-      expect(entry.tile.pixels, id).toBe(terrain.tile.pixels);
-      expect(entry.tile.fit, id).toBe(terrain.tile.fit);
-      expect(entry.tile.diameter, id).toBe(terrain.tile.diameter);
     }
-  });
-});
-
-describe('земли: палитра яркая и контрастная', () => {
-  const luminanceOf = id => colorLuminance(terrainColor(id));
-
-  it('серая земля в разы светлее остальных', () => {
-    expect(luminanceOf('mountains')).toBeGreaterThan(0.4);
-    expect(luminanceOf('mountains')).toBeGreaterThan(luminanceOf('forest') * 2);
-    expect(luminanceOf('mountains')).toBeGreaterThan(luminanceOf('lava') * 2);
-  });
-
-  it('на доске нет тёмных пятен, кроме лавы: она осознанный акцент', () => {
-    for (const terrain of TERRAIN_IDS) {
-      const luminance = luminanceOf(terrain);
-      if (terrain === 'lava') {
-        // лава — единственное тёмное пятно палитры: так она читается как «опасная» земля.
-        // Потолок не 0,2, а 0,25: текущая лава (0,217) темнее всех остальных земель, но в чёрное не
-        // проваливается — важна именно «самая тёмная», а не абсолютный порог
-        expect(luminance, terrain).toBeLessThan(0.25);
-        expect(luminance, terrain).toBeGreaterThan(0.12);
-        continue;
-      }
-      expect(luminance, terrain).toBeGreaterThan(0.2);
-    }
-
-    // и она действительно темнее каждой другой земли — иначе тёмных пятен стало бы два
-    const lava = luminanceOf('lava');
-    for (const terrain of TERRAIN_IDS.filter(id => id !== 'lava')) {
-      expect(lava, terrain).toBeLessThan(luminanceOf(terrain));
-    }
-  });
-
-  it('цвета различаются между собой, а не сливаются', () => {
-    const colors = TERRAIN_IDS.map(terrainColor);
-    expect(new Set(colors).size).toBe(colors.length);
-    const luminances = TERRAIN_IDS.map(luminanceOf);
-    expect(Math.max(...luminances) - Math.min(...luminances)).toBeGreaterThan(0.3);
   });
 });

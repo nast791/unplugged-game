@@ -7,7 +7,7 @@ export default {
   hints_body: 'rounded-5 bg-surface/95 backdrop-blur-16 flex items-start gap-14 px-20 py-14',
 
   hints_icon: 'size-22 shrink-0',
-  hints_icon_hint: 'text-accent',
+  hints_icon_hint: 'text-gold-pale',
   hints_icon_wait: 'text-dim',
   hints_icon_danger: 'text-danger',
 

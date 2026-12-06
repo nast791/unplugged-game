@@ -1,7 +1,14 @@
 import { rules } from '#shared/constants/rules.js';
 import { stacks } from '#shared/constants/deck.js';
-import { terrains } from './content/index.js';
-import { heroImageUrl, shuffle, terrainTileUrl } from './utils.js';
+import { statuses, terrains } from './content/index.js';
+import { backgrounds, DEFAULT_BACKGROUND_ID } from './content/backgrounds/index.js';
+import {
+  heroImageUrl,
+  shuffle,
+  statusArtUrl,
+  terrainTileUrl,
+  backgroundImageUrl,
+} from './utils.js';
 
 export const buildConnections = nodes =>
   (nodes ?? []).reduce(
@@ -224,8 +231,7 @@ export const buildHeroSummary = pack => {
 /**
  * Палитра земель для клиента (`/api/content/terrains`): имя, заливка и адрес плитки. Текстуры
  * клиент не хранит — URL плитки собирает сервер (`terrainTileUrl`), поэтому переезд картинок
- * в CDN не требует правок фронта. Поле `tile` — то, что нужно доске, чтобы положить картинку
- * на клетку: `pixels` и `diameter` для повтора, `fit: 'square'` для цельной сцены.
+ * в CDN не требует правок фронта. `tile` — только адрес кадра: доска кладёт его квадратом по клетке.
  */
 export const buildTerrainPalette = () =>
   Object.fromEntries(
@@ -235,12 +241,40 @@ export const buildTerrainPalette = () =>
         id: terrain.id,
         name: terrain.name,
         color: terrain.color,
-        tile: {
-          url: terrainTileUrl(terrain.tile.file),
-          pixels: terrain.tile.pixels,
-          ...(terrain.tile.fit ? { fit: terrain.tile.fit } : {}),
-          ...(terrain.tile.diameter ? { diameter: terrain.tile.diameter } : {}),
-        },
+        tile: { url: terrainTileUrl(terrain.tile.file) },
       },
     ]),
   );
+
+/**
+ * Вид статусов для клиента (`/api/content/statuses`). Правила статуса сюда не входят: их читает
+ * движок из `shared/constants/statuses.js`.
+ */
+export const buildStatusPalette = () =>
+  Object.fromEntries(
+    Object.entries(statuses).map(([id, status]) => [
+      id,
+      {
+        id: status.id,
+        title: status.title,
+        text: status.text,
+        art: statusArtUrl(status.art),
+        color: status.color,
+      },
+    ]),
+  );
+
+/**
+ * Фоны экрана партии для клиента (`/api/content/backgrounds`): `default` — фон, пока игрок ничего
+ * не выбрал, `items` — плитки настроек. Адреса собирает сервер, поэтому переезд картинок в CDN
+ * не требует правок фронта; `tone` — данные об ассете, по нему красятся обводки поля.
+ */
+export const buildBackgrounds = () => ({
+  default: DEFAULT_BACKGROUND_ID,
+  items: Object.values(backgrounds).map(background => ({
+    id: background.id,
+    title: background.title,
+    tone: background.tone,
+    url: backgroundImageUrl(background.file),
+  })),
+});

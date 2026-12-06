@@ -6,8 +6,8 @@ import { computed, ref } from 'vue';
 /**
  * Полка расстановки: над кнопкой «Завершить» стоят аватарки тех, кого **мне** ещё надо поставить.
  * Ждущий боец — голубое кольцо (`border-info`) и мигающая подсветка (`placement-blink`), у выбранной
- * аватарки — коралловое (акцент); клик выбирает бойца, захват мышью — выбирает и тащит его на клетку
- * (клетку под курсором считает доска).
+ * аватарки — светлое золото (`border-gold-light`, новый акцент); клик выбирает бойца, захват мышью —
+ * выбирает и тащит его на клетку (клетку под курсором считает доска).
  *
  * `PlacementTray.vue` — SFC приложения: `computed`/`cn` приходят автоимпортами Nuxt, в тесте кладём
  * `computed` в `globalThis` до импорта компонента (так же, как `player-card.test.js`).
@@ -92,25 +92,13 @@ describe('PlacementTray: кого ещё ставить', () => {
     expect(mountTray().findAll('[draggable="true"]')).toHaveLength(0);
   });
 
-  it('рисует аватарку на каждого бойца столбиком, с голубой мигающей обводкой', () => {
+  it('рисует аватарку на каждого бойца с подсказкой', () => {
     const wrapper = mountTray();
 
     expect(avatars(wrapper)).toHaveLength(2);
-    expect(wrapper.element.className).toContain('flex-col');
-    // ждущий расстановки — голубое кольцо и мигающая подсветка (решение владельца)
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('border-info');
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('placement-blink');
-    expect(avatars(wrapper)[0].classes().join(' ')).not.toContain('border-primary');
-    expect(avatars(wrapper)[0].classes().join(' ')).not.toContain('border-accent');
     expect(
       avatars(wrapper)[0].element.closest('[data-tooltip]').getAttribute('data-tooltip'),
     ).toContain('Амат');
-  });
-
-  it('аватарки полки крупные — их видно без наведения', () => {
-    const wrapper = mountTray();
-
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('size-68');
   });
 
   it('показывает на полке арт бойца, а не только инициалы', () => {
@@ -127,25 +115,30 @@ describe('PlacementTray: кого ещё ставить', () => {
     );
   });
 
-  it('клик по аватарке делает её активной: кольцо становится коралловым', async () => {
+  it('клик по аватарке выбирает бойца', async () => {
     const wrapper = mountTray();
 
     await avatars(wrapper)[1].trigger('click');
 
     expect(session.selectedFighterId.value).toBe('harpies_1');
-    expect(avatars(wrapper)[1].classes().join(' ')).toContain('border-accent');
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('border-info');
   });
 
-  it('снятая активность возвращает голубое кольцо', async () => {
+  /**
+   * Новый акцент выбора — светлое золото `#f2d29a` (`--color-gold-light`): выбранная аватарка
+   * выделяется золотым кольцом и золотым свечением, а не прежним коралловым (решение владельца).
+   */
+  it('выбранная аватарка обведена светлым золотом, а ждущая — голубым', async () => {
     const wrapper = mountTray();
-    await avatars(wrapper)[0].trigger('click');
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('border-accent');
+    const [waiting, picked] = avatars(wrapper);
 
-    session.selectedFighterId.value = null;
-    await wrapper.vm.$nextTick();
+    expect(waiting.classes()).toContain('border-info');
+    expect(waiting.classes()).toContain('placement-blink');
 
-    expect(avatars(wrapper)[0].classes().join(' ')).toContain('border-info');
+    await picked.trigger('click');
+
+    expect(picked.classes()).toContain('border-gold-light');
+    expect(picked.classes()).not.toContain('border-accent');
+    expect(picked.classes().join(' ')).toContain('--color-gold-light');
   });
 });
 

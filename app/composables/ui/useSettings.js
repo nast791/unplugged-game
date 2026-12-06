@@ -10,7 +10,11 @@ const STORAGE_KEY = 'unplugged.settings.v1';
 
 const settings = ref(null);
 
-const emptySettings = () => ({ animation: DEFAULT_ANIMATION_SPEED, landHints: false });
+const emptySettings = () => ({
+  animation: DEFAULT_ANIMATION_SPEED,
+  landHints: false,
+  background: null,
+});
 
 const storage = () => (typeof localStorage === 'undefined' ? null : localStorage);
 
@@ -39,6 +43,8 @@ const load = () => {
     animation: animationSpeed(stored?.animation).id,
     // подсказка о землях выключена по умолчанию: в старых настройках её ещё нет
     landHints: stored?.landHints === true,
+    // фон выбирается по id из контента: пока игрок не выбрал, id нет и экран берёт фон по умолчанию
+    background: typeof stored?.background === 'string' ? stored.background : null,
   };
   if (!stored) persist();
   return settings.value;
@@ -81,6 +87,9 @@ export const useSettings = () => {
     },
     setLandHints: value => {
       patch({ landHints: value === true });
+    },
+    setBackground: id => {
+      patch({ background: String(id) });
     },
     reset: () => {
       settings.value = emptySettings();

@@ -239,7 +239,6 @@ describe('окно руки выбирает карту из руки', () => {
 
     await wrapper.findAll('[data-hand-choice]')[1].trigger('click');
     expect(pickChoiceCard).not.toHaveBeenCalled();
-    expect(wrapper.findAll('[data-hand-choice]')[1].classes().join(' ')).toContain('ring-accent');
     expect(confirm().attributes('disabled')).toBeUndefined();
     expect(confirm().text()).toBe('Подтвердить');
 
@@ -270,7 +269,6 @@ describe('окно руки выбирает карту из руки', () => {
 
     await first.trigger('click');
     expect(pickChoiceCard).not.toHaveBeenCalled();
-    expect(first.classes().join(' ')).toContain('ring-accent');
     expect(confirm().attributes('disabled')).toBeUndefined();
 
     await confirm().trigger('click');

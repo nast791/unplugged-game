@@ -80,7 +80,6 @@ const {
   skillWindow,
   expectsFighterPick,
 } = useGameSession();
-
 const map = computed(() => view.value?.map ?? null);
 
 const wrapRef = ref(null);
@@ -98,6 +97,8 @@ const board = useBoardMap({
   movingFighterIds: computed(() =>
     (movement?.value?.moves || []).map(move => String(move.fighterId)),
   ),
+  // окно перемещения открыто: клетка под выбранным бойцом не подсвечивается
+  movementOpen: computed(() => movement?.value != null),
   selectedFighterId,
   highlightedCellIds,
   highlightedFighterIds,
@@ -116,6 +117,7 @@ const {
   bounds,
   boardKey,
   isPulsingCell,
+  isPulsingFighter,
   pulse,
   pulseActive,
   edgeLines,
@@ -316,11 +318,17 @@ const PULSE_PERIOD = 1500;
 
 let pulseCache = null;
 
+/**
+ * Ключ пульса — и клетки, и фишки: кэш колец сбрасывается, когда набор мигающих меняется. Без фишек
+ * новое кольцо выбранного бойца оставалось в кэше невидимым (у него opacity 0 до анимации).
+ */
 const pulseKey = computed(() =>
-  nodes.value
-    .filter(node => isPulsingCell(node))
-    .map(node => node.id)
-    .join(','),
+  [
+    ...nodes.value.filter(node => isPulsingCell(node)).map(node => `c${node.id}`),
+    ...placedFighters.value
+      .filter(token => isPulsingFighter(token))
+      .map(token => `f${token.fighter.id}`),
+  ].join(','),
 );
 
 watch(pulseKey, () => (pulseCache = null), { flush: 'post' });

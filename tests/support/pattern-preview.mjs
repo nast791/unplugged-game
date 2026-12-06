@@ -76,7 +76,7 @@ const cellSvg = (cellTerrains, cx, cy) => {
       ? sectorPath(start, end, RADIUS * 1.02)
       : `M ${-RADIUS} 0 A ${RADIUS} ${RADIUS} 0 1 1 ${RADIUS} 0 A ${RADIUS} ${RADIUS} 0 1 1 ${-RADIUS} 0 Z`;
     const tile = TILE_DATA[pattern.terrain];
-    const side = RADIUS * 2 * (terrains[pattern.terrain]?.tile.diameter ?? 1);
+    const side = RADIUS * 2;
     const inside = tile
       ? `<image xlink:href="${tile}" x="${cx - side / 2}" y="${cy - side / 2}" width="${side}" height="${side}" preserveAspectRatio="xMidYMid slice"/>`
       : '';

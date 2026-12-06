@@ -42,7 +42,6 @@ const SAMPLE = {
   'finished.finished': { name: 'Дороти' },
   'client.timerExpired': { limit: '30 с' },
   'client.placementExpired': { limit: '2 мин' },
-  'client.noticeEffects': { text: 'Снижен лимит карт в руке до 5' },
   // тексты окон итогов: окно передаёт героя, владельца места и цифры сводки
   'results.winner': { hero: 'Анубис', owner: 'бот' },
   'results.winnerLoud': { hero: 'Анубис', owner: 'бот' },

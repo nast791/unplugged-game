@@ -1,7 +1,10 @@
 <template>
   <div
     class="pointer-events-none relative h-150 w-173 shrink-0"
-    :style="{ '--hero-color': props.color || 'var(--color-line)' }"
+    :style="{
+      '--hero-color': props.color || 'var(--color-line)',
+      '--frame-color': props.frameColor || props.color || 'var(--color-line)',
+    }"
   >
     <div class="absolute inset-0" :style="hexFilter">
       <ATooltip :disabled="!name || props.silent" side="top" :side-offset="36">
@@ -34,21 +37,16 @@
               >
             </span>
           </AHexagon>
-
-          <span
-            v-if="props.groupColor"
-            class="pointer-events-none absolute bottom-0 left-[25%] z-10 h-5 w-1/2"
-            :style="{ background: props.groupColor }"
-            data-seat-group
-            aria-hidden="true"
-          />
         </button>
 
         <template #content>
           <span class="flex flex-col items-center gap-2">
-            <span class="text-14 leading-none font-semibold tracking-[0.08em] uppercase">{{
-              name
-            }}</span>
+            <span class="text-14 leading-none font-semibold tracking-[0.08em] uppercase">
+              {{ name
+              }}<span v-if="ownerName" data-hex-owner class="text-12 text-dim">
+                ({{ ownerName }})</span
+              >
+            </span>
 
             <span v-if="props.actions" class="text-12 text-dim leading-none">{{
               props.actions
@@ -57,6 +55,23 @@
         </template>
       </ATooltip>
     </div>
+
+    <span
+      v-if="controlArt"
+      data-control-badge
+      class="pointer-events-none absolute -top-2 left-6 flex size-36 items-center justify-center rounded-full bg-[#d6d9db]"
+      role="img"
+      :aria-label="controlLabel"
+    >
+      <APicture
+        :src="controlArt"
+        provider="none"
+        preset="heroArt"
+        alt=""
+        aria-hidden="true"
+        class="relative size-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]"
+      />
+    </span>
 
     <span
       v-if="props.active && props.actionTotal"
@@ -78,21 +93,6 @@
         {{ props.actionLeft }}/{{ props.actionTotal }}
       </span>
     </span>
-
-    <ATooltip v-if="hasEffects" :text="effectsText">
-      <span
-        class="pointer-events-auto absolute top-0 -left-2 flex size-46 items-center justify-center"
-        data-effect-badge
-      >
-        <EffectIcon class="size-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]" />
-
-        <Icon
-          name="lucide:zap"
-          class="text-ink absolute inset-0 m-auto size-28 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
-          aria-hidden="true"
-        />
-      </span>
-    </ATooltip>
 
     <span
       v-if="props.hp != null"
@@ -122,10 +122,9 @@ import ATooltip from '~/components/atoms/ATooltip.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import AHexagon from '~/components/atoms/AHexagon.vue';
 import { useHero } from '~/composables/ui/useHero.js';
-import { HEX_PLATE_COLOR } from '#shared/constants/tuning.js';
+import { HEX_PLATE_GRADIENT } from '#shared/constants/tuning.js';
 import { HEART_ART } from '~/constants/heart.js';
-import { ACTION_ART } from '~/constants/rail.js';
-import EffectIcon from '~/svg/game/effect.svg';
+import { ACTION_ART, CONTROL_ART } from '~/constants/rail.js';
 
 const props = defineProps({
   portrait: { type: String, default: '' },
@@ -137,13 +136,14 @@ const props = defineProps({
   actionTotal: { type: Number, default: null },
   active: { type: Boolean, default: false },
   dead: { type: Boolean, default: false },
-  // цвет группы игроков — подсветка нижней грани гекса (`SEAT_GROUP_COLORS` в `shared/constants/tuning.js`):
-  // места одного аккаунта красятся одним цветом, новый владелец берёт следующий по порядку
-  groupColor: { type: String, default: '' },
+  // цвет рамки: в командной игре общий на команду, иначе — цвет своего героя
+  frameColor: { type: String, default: '' },
+  // управление местом: 'ai' — бот, иначе человек
+  control: { type: String, default: '' },
+  // кто играет за героя: «бот» или имя человека — для подсказки
+  owner: { type: String, default: '' },
   silent: { type: Boolean, default: false },
   label: { type: String, default: '' },
-  // постоянные эффекты на этого героя (`shared/constants/effects.js`): пусто — круга нет вовсе
-  effects: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['click']);
@@ -153,23 +153,10 @@ const { name, portrait, initials } = useHero(() => ({
   portrait: props.portrait,
 }));
 
-// Круг «на герое действует постоянный эффект»: одна иконка на все эффекты, а что именно действует —
-// читается в подсказке. Показывается только у того, на кого эффект действует.
-const hasEffects = computed(() => (props.effects ?? []).length > 0);
-const effectsText = computed(() =>
-  (props.effects ?? [])
-    .map(effect => String(effect?.text ?? ''))
-    .filter(Boolean)
-    .join('\n'),
-);
-
 /**
- * Рамка и подложка гекса. Обводка всегда в тоне героя, а у героя, чей ход, — **светлая золотая**
- * (в сетке героев у золотой рамки тёмный низ: там он сходится в точку, а на широком гексе лёг бы
- * длинной бурой полосой по нижней грани). Толщина рамки — 3 единицы, как линии-переходы на канва-карте
- * (`STROKE.edge` в `useBoardGeometry.js`, пресет `app/ui/hexagon.js`).
- * **Фон под аватаром — один на всех** (`HEX_PLATE_COLOR`): принадлежность к группе игроков показывает
- * линия по нижней грани гекса в цвете группы (`SEAT_GROUP_COLORS`, `shared/constants/tuning.js`).
+ * Рамка гекса: обводка в цвете команды (в игре «каждый сам за себя» — цвет героя), у того, чей ход, —
+ * светлая золотая. Толщина — 3 единицы, как линии-переходы на канва-карте (`STROKE.edge`
+ * в `useBoardGeometry.js`, пресет `app/ui/hexagon.js`).
  *
  * Фон под аватаром — это подложка самого `<picture>` (пресет `app/ui/picture.js`), а не тело гекса:
  * аватар рисуется поверх тела, и подложка гекса под ним не видна.
@@ -177,8 +164,15 @@ const effectsText = computed(() =>
 const skin = computed(() => ({
   hexagon_frame: props.active
     ? 'bg-gradient-to-b from-[#fff3d6] to-[#f2d29a]'
-    : 'bg-[var(--hero-color)]',
+    : 'bg-[var(--frame-color)]',
 }));
+
+const controlArt = computed(() => CONTROL_ART[props.control] ?? '');
+const controlLabel = computed(() => (props.control === 'ai' ? 'Бот' : 'Человек'));
+const ownerName = computed(() => {
+  const owner = String(props.owner ?? '').trim();
+  return owner && owner !== name.value ? owner : '';
+});
 
 /**
  * Тень и свечение гекса живут **на обёртке**, а не на самом гексе: `clip-path` срезает собственную тень
@@ -209,14 +203,12 @@ const hexFilter = computed(() => {
 const pictureUi = computed(() => ({ picture_img: 'object-contain' }));
 
 /**
- * Подложка гекса — не плоская плашка, а мягкий градиент: сверху плашка светлее (свет падает сверху,
- * как на остальной доске), к низу уходит в глубину, где лежит линия группы. Тон один на всех
- * (`HEX_PLATE_COLOR`), поэтому градиент считается от него и остаётся общей подложкой.
+ * Подложка гекса — мягкий градиент из `HEX_PLATE_GRADIENT` (`shared/constants/tuning.js`): сверху
+ * светлее, к низу в глубину. Тон один на всех, поэтому градиент считается от `HEX_PLATE_COLOR` и
+ * остаётся общей подложкой; тем же градиентом залита заглушка арта карты.
  */
-const plateGradient = `linear-gradient(170deg, color-mix(in srgb, ${HEX_PLATE_COLOR} 76%, #ffffff 24%) 0%, ${HEX_PLATE_COLOR} 52%, color-mix(in srgb, ${HEX_PLATE_COLOR} 70%, #05070a 30%) 100%)`;
-
-const pictureStyle = computed(() => ({ background: plateGradient }));
+const pictureStyle = computed(() => ({ background: HEX_PLATE_GRADIENT }));
 
 /** Подложка инициалов — тот же градиент: у героя без портрета место читается линией группы. */
-const initialsTint = computed(() => plateGradient);
+const initialsTint = computed(() => HEX_PLATE_GRADIENT);
 </script>

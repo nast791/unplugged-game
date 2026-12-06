@@ -13,6 +13,11 @@ vi.mock('~/composables/api/terrains.js', async () => {
   return { useTerrains: useTerrainsMock };
 });
 
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
+});
+
 /**
  * Геометрия доски — композабл `useBoardMap`: он превращает карту и бойцов в то, что рисует конва
  * (клетки с секторами и текстурами, связи, фишки, маркеры расстановки), и отдаёт доске проверки
@@ -28,6 +33,7 @@ const { useBoardMap } = await import('~/composables/ui/useBoardMap.js');
 const { PLACEMENT, STROKE, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
   await import('~/composables/ui/useBoardGeometry.js');
 const { HERO_INFO_TONE } = await import('~/constants/colors.js');
+const { EFFECT_TONE } = await import('~/composables/ui/useBoardFighterHighlights.js');
 const { terrainColor } = await import('../../../server/content/terrains/index.js');
 
 const Probe = defineComponent({
@@ -45,6 +51,7 @@ const Probe = defineComponent({
     battleRoles: { type: Object, default: () => ({}) },
     skillWindow: { type: Boolean, default: false },
     pickFighters: { type: Boolean, default: false },
+    movementOpen: { type: Boolean, default: false },
   },
   setup(props) {
     const board = useBoardMap(props);
@@ -273,7 +280,8 @@ describe('useBoardMap: что рисуется', () => {
     const single = board.cellConfigsOf(first);
     expect(single).toMatchObject({ id: 1, x: 100, y: 100 });
     expect(single.circle.radius).toBeGreaterThan(0);
-    expect(single.rim.angle).toBe(180);
+    // блика по верхней кромке больше нет: объём клетки держит только тень (решение владельца)
+    expect(single.rim).toBeUndefined();
     expect(single.sectors).toEqual([]);
     expect(single.dividers).toEqual([]);
     expect(single.outline).toBeNull();
@@ -285,22 +293,6 @@ describe('useBoardMap: что рисуется', () => {
     expect(multi.sectors[0].radius).toBeGreaterThan(0);
     expect(multi.dividers.length).toBeGreaterThan(0);
     expect(multi.outline).not.toBeNull();
-  });
-
-  /**
-   * Объём клетки (правка владельца): на тёмном столе тень почти не видна, поэтому диск поднимает
-   * светлая дуга по верхней кромке — верхняя половина, узкая полоса, клики не ловит.
-   */
-  it('клетка получает светлый блик по верхней кромке, и он не ловит клики', () => {
-    const { board } = mountMap();
-    const rim = board.nodeRimConfig();
-
-    expect(rim.angle).toBe(180);
-    expect(rim.rotation).toBe(180);
-    expect(rim.innerRadius).toBeLessThan(rim.outerRadius);
-    expect(rim.outerRadius).toBeLessThanOrEqual(value(board.radius));
-    expect(rim.listening).toBe(false);
-    expect(rim.fill).toMatch(/rgba\(255, 255, 255/);
   });
 
   /**
@@ -337,7 +329,7 @@ describe('useBoardMap: что рисуется', () => {
     expect(board.nodeCircleConfig(cell).stroke).not.toBe('#0284c7');
     expect(board.nodeCircleConfig(cell).stroke).toBe(STROKE.edgeColor);
     expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
-    expect(board.cellGlowConfig(cell).shadowBlur).toBeGreaterThan(0);
+    expect(board.cellGlowConfig(cell).opacity).toBeGreaterThan(0);
 
     await wrapper.setProps({ placementCells: [{ id: 2, occupied: false }] });
 
@@ -350,6 +342,31 @@ describe('useBoardMap: что рисуется', () => {
 
     expect(board.isActiveCell(second)).toBe(true);
     expect(board.isActiveCell(first)).toBe(false);
+  });
+
+  /**
+   * Голубой тон на голубой земле не читался, поэтому кольцо и гало идут градиентом. Светлый шов убран
+   * (замечание владельца: «более заметный, без белого и голубого»): два насыщенных конца — тон фазы
+   * и фиолетовый.
+   */
+  it('кольцо и гало свободной клетки идут градиентом «тон → фиолетовый»', () => {
+    const { board } = mountMap({ placementCells: [{ id: 2, occupied: false }] });
+    const cell = value(board.nodes)[1];
+
+    for (const config of [board.cellRingConfig(cell), board.cellGlowConfig(cell)]) {
+      const stops = config.strokeLinearGradientColorStops;
+      // stops идут парами «смещение — цвет»: 0 — тон фазы, 1 — фиолетовый, светлого шва нет
+      expect(stops).toEqual([0, '#22d3ee', 1, '#8b5cf6']);
+      expect(config.strokeLinearGradientStartPoint).toEqual({
+        x: expect.any(Number),
+        y: expect.any(Number),
+      });
+    }
+
+    // занятая клетка не обводится вовсе: у неё нет ни градиента, ни кольца
+    const { board: busyBoard } = mountMap({ placementCells: [{ id: 2, occupied: true }] });
+    const busy = value(busyBoard.nodes)[1];
+    expect(busyBoard.cellRingConfig(busy)).toBe(null);
   });
 
   /**
@@ -381,82 +398,59 @@ describe('useBoardMap: что рисуется', () => {
   });
 });
 
-describe('useBoardMap: метки битвы', () => {
+describe('useBoardMap: роли боя на доске не подсвечиваются', () => {
   const tokenOf = (board, id) =>
     value(board.placedFighters).find(token => String(token.fighter.id) === id);
 
-  it('атакующий обведён красным, защитник — голубым: метки видны всем смотрящим', () => {
+  /**
+   * Решение владельца: кто бьёт и кто защищается, видно в окне битвы; на доске постоянных меток ролей
+   * нет — иначе боец светится кольцом всё время боя и спорит с подсветкой клеток.
+   */
+  /**
+   * Роль боя красится как защита/атака в окне битвы: атакующий — светлое золото, защитник — циан.
+   * Структура та же, что у отмеченной цели: кольцо по краю фишки и мягкое размытое свечение.
+   */
+  it('атакующий золотой, защитник циановый — кольцо по краю фишки и свечение', () => {
     const { board } = mountMap({
       battleRoles: { attackerFighterId: 'anubis', defenderFighterId: 'amat' },
     });
 
+    const cell = nodeRadius(map.settings.nodeSize);
     const attacker = board.fighterHaloConfig(tokenOf(board, 'anubis'));
     const defender = board.fighterHaloConfig(tokenOf(board, 'amat'));
 
-    expect(attacker.stroke).toBe('#dc2626');
-    expect(attacker.strokeWidth).toBe(5);
-    expect(defender.stroke).toBe('#0ea5e9');
-    expect(defender.strokeWidth).toBe(5);
-    // кольцо стоит на границе клетки — там же, где кольцо доступных клеток: фишка обведена снаружи
-    const cell = nodeRadius(map.settings.nodeSize);
-    expect(attacker.radius).toBe(cell + PLACEMENT.stroke);
-    expect(defender.radius).toBe(cell + PLACEMENT.stroke);
+    expect(attacker.stroke).toBe('#f2d29a');
+    expect(defender.stroke).toBe('#22d3ee');
+    // обводки — мини-градиенты: светлый конец к чуть более тёмному своему же тону
+    expect(attacker.strokeLinearGradientColorStops).toEqual([0, '#fff3d6', 1, '#f2d29a']);
+    expect(defender.strokeLinearGradientColorStops).toEqual([0, '#7ae4f5', 1, '#1996aa']);
+    for (const halo of [attacker, defender]) {
+      expect(halo.strokeWidth).toBe(3);
+      expect(halo.radius).toBe(tokenRadius(cell) + 1.5);
+      expect(halo.shadowBlur).toBe(14);
+      expect(halo.shadowOpacity).toBe(0.8);
+      expect(halo.shadowForStrokeEnabled).toBe(true);
+    }
   });
 
-  it('волна битвы расходится от того же внешнего кольца, что и обводка', () => {
-    const { board } = mountMap({
-      battleRoles: { attackerFighterId: 'anubis', defenderFighterId: 'amat' },
-      pickFighters: true,
-      highlightedFighterIds: ['anubis', 'amat'],
-    });
-    const cell = nodeRadius(map.settings.nodeSize);
-    const wave = board.fighterPulseConfig(tokenOf(board, 'anubis'));
-
-    expect(wave.stroke).toBe('#dc2626');
-    expect(wave.baseRadius).toBe(cell + PLACEMENT.stroke);
-    expect(board.fighterPulseConfig(tokenOf(board, 'amat')).stroke).toBe('#0ea5e9');
-  });
-
-  it('роль в битве сильнее подсветки фазы: атакующий остаётся красным, даже если фаза зовёт его голубым', () => {
+  it('роль боя сильнее рамки фазы: атакующий остаётся золотым', () => {
     const { board } = mountMap({
       battleRoles: { attackerFighterId: 'anubis' },
-      highlightedFighterIds: ['anubis'],
-    });
-
-    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).stroke).toBe('#dc2626');
-  });
-
-  /**
-   * Движок на защите отмечает цель боя рамкой фазы (`framedFighterIds`), но защитник обязан остаться
-   * голубым: красный цвет читается как «этот бьёт». Роль в битве сильнее рамки.
-   */
-  it('защитник голубой при любой рамке фазы: цвет роли важнее выделения', () => {
-    const { board } = mountMap({
-      battleRoles: { attackerFighterId: 'anubis', defenderFighterId: 'amat' },
       framedFighterIds: ['anubis', 'amat'],
     });
 
-    expect(board.fighterHaloConfig(tokenOf(board, 'amat')).stroke).toBe('#0ea5e9');
-    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).stroke).toBe('#dc2626');
-  });
-
-  it('рамка фазы акцентная, а не голубая: синего на доске больше нет', () => {
-    const { board } = mountMap({
-      framedFighterIds: ['anubis'],
-      highlightedFighterIds: ['amat'],
-    });
-
-    const framed = board.fighterHaloConfig(tokenOf(board, 'anubis'));
-    expect(framed.stroke).toBe('#ff7f50');
-    expect(framed.strokeWidth).toBe(5);
+    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).stroke).toBe('#f2d29a');
+    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).strokeWidth).toBe(3);
+    // соседняя фишка без роли — акцентная рамка фазы
     expect(board.fighterHaloConfig(tokenOf(board, 'amat')).stroke).toBe('#ff7f50');
+  });
 
-    const attacker = mountMap({
-      battleRoles: { attackerFighterId: 'anubis' },
-      framedFighterIds: ['anubis', 'amat'],
-    }).board;
-    expect(attacker.fighterHaloConfig(tokenOf(attacker, 'anubis')).stroke).toBe('#dc2626');
-    expect(attacker.fighterHaloConfig(tokenOf(attacker, 'amat')).stroke).toBe('#ff7f50');
+  it('роль не включает пульс бойцов: волна живёт на клетках', () => {
+    const { board } = mountMap({
+      battleRoles: { attackerFighterId: 'anubis', defenderFighterId: 'amat' },
+    });
+
+    expect(value(board.pulseActive)).toBe(false);
   });
 
   it('отмеченная цель — акцентная рамка активности, как у выбранного бойца, без заливки', () => {
@@ -475,32 +469,125 @@ describe('useBoardMap: метки битвы', () => {
   });
 });
 
+describe('useBoardMap: клетки в бою — золото в атаке, циан в защите', () => {
+  const cellOf = (board, id) => {
+    const token = value(board.placedFighters).find(t => String(t.fighter.id) === id);
+    return value(board.nodes).find(
+      node => String(node.id) === String(token.fighter.currentPosition),
+    );
+  };
+
+  /**
+   * Движок в атаке не отдаёт клеток — он отмечает бойцов. Доска выводит подсветку из них: светится
+   * клетка под кандидатом, а не фишка (решение владельца).
+   */
+  it('в атаке клетка под целью светится светлым золотом', () => {
+    const { board } = mountMap({ phase: 'attack', highlightedFighterIds: ['amat'] });
+
+    const cell = cellOf(board, 'amat');
+    expect(board.isActiveCell(cell)).toBe(true);
+
+    const ring = board.cellRingConfig(cell);
+    expect(ring.stroke).toBe('#f2d29a');
+    expect(ring.strokeWidth).toBe(2);
+    expect(ring.shadowBlur).toBeGreaterThan(0);
+  });
+
+  it('в защите клетка под целью светится цианом', () => {
+    const { board } = mountMap({ phase: 'defense', framedFighterIds: ['amat'] });
+
+    const cell = cellOf(board, 'amat');
+    expect(board.isActiveCell(cell)).toBe(true);
+    expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
+    expect(board.cellRingConfig(cell).strokeWidth).toBe(2);
+  });
+
+  it('вне атаки и защиты клетки выведены из бойцов не подсвечиваются', () => {
+    const { board } = mountMap({ phase: 'attack' });
+
+    expect(value(board.nodes).some(node => board.isActiveCell(node))).toBe(false);
+  });
+});
+
+describe('useBoardMap: подсветка фазы — атака золотая, защита циановая', () => {
+  const tokenOf = (board, id) =>
+    value(board.placedFighters).find(token => String(token.fighter.id) === id);
+
+  /**
+   * Решение владельца: кандидат в цели в атаке красится как активный гекс героя (светлое золото),
+   * в защите — как карта защиты в окне битвы (циан). Стиль у них один: тонкое кольцо и мягкое свечение.
+   */
+  it('в атаке кандидат в цели — светлое золото, кольцо и свечение как у отмеченной цели', () => {
+    const { board } = mountMap({ phase: 'attack', highlightedFighterIds: ['amat'] });
+
+    const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
+    expect(halo.stroke).toBe('#f2d29a');
+    // та же структура, что у отмеченной цели: кольцо по краю фишки и размытая тень вокруг
+    expect(halo.strokeWidth).toBe(3);
+    expect(halo.radius).toBe(tokenRadius(nodeRadius(map.settings.nodeSize)) + 1.5);
+    expect(halo.shadowColor).toBe('#f2d29a');
+    expect(halo.shadowBlur).toBe(14);
+    expect(halo.shadowForStrokeEnabled).toBe(true);
+
+    const shadow = board.fighterShadowConfig(tokenOf(board, 'amat'));
+    expect(shadow.fillRadialGradientColorStops[1]).toContain('242, 210, 154');
+  });
+
+  it('в защите та же структура, но циановая: кольцо, тень и ореол', () => {
+    const { board } = mountMap({ phase: 'defense', highlightedFighterIds: ['amat'] });
+
+    const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
+    expect(halo.stroke).toBe('#22d3ee');
+    expect(halo.strokeWidth).toBe(3);
+    expect(halo.radius).toBe(tokenRadius(nodeRadius(map.settings.nodeSize)) + 1.5);
+    expect(halo.shadowColor).toBe('#22d3ee');
+    expect(halo.shadowBlur).toBe(14);
+    expect(halo.shadowForStrokeEnabled).toBe(true);
+
+    const shadow = board.fighterShadowConfig(tokenOf(board, 'amat'));
+    expect(shadow.fillRadialGradientColorStops[1]).toContain('34, 211, 238');
+  });
+
+  it('вне атаки и защиты кандидат остаётся акцентной рамкой без свечения', () => {
+    const { board } = mountMap({ phase: 'turn', highlightedFighterIds: ['amat'] });
+
+    const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
+    expect(halo.stroke).toBe('#ff7f50');
+    expect(halo.strokeWidth).toBe(5);
+    expect(halo.shadowBlur).toBe(0);
+  });
+});
+
 describe('useBoardMap: выделение фишки', () => {
   const tokenOf = (board, id) =>
     value(board.placedFighters).find(token => String(token.fighter.id) === id);
 
-  it('выбранная фишка светится коралловой тенью, а кольца у неё нет', () => {
+  it('выбранная кликом фишка обведена тонким градиентным кольцом со свечением', () => {
     const { board } = mountMap({ selectedFighterId: 'anubis' });
 
     const halo = board.fighterHaloConfig(tokenOf(board, 'anubis'));
     expect(halo.opacity).toBe(1);
     expect(halo.fill).toBe('transparent');
-    // кольцо не спорит с тенью: у простого выбора кольца нет вовсе
-    expect(halo.strokeWidth).toBe(0);
-
+    expect(halo.strokeWidth).toBe(3);
+    expect(halo.strokeLinearGradientColorStops).toEqual([
+      0,
+      '#f2d29a',
+      0.5,
+      '#ff8f60',
+      1,
+      '#df301c',
+    ]);
+    // свечение — размытая тень вокруг контура, волны нет
+    expect(halo.shadowBlur).toBe(18);
+    expect(halo.shadowForStrokeEnabled).toBe(true);
+    expect(halo.shadowOpacity).toBe(1);
+    expect(board.isPulsingFighter(tokenOf(board, 'anubis'))).toBe(false);
+    // и мягкий тёплый ореол вокруг фишки тем же тоном рампы
     const shadow = board.fighterShadowConfig(tokenOf(board, 'anubis'));
-    expect(shadow.fillRadialGradientColorStops[1]).toContain('255, 127, 80');
-    expect(shadow.fillRadialGradientColorStops[3]).toContain('255, 127, 80');
-    expect(shadow.listening).toBe(false);
-    // светится ровно со всех сторон и не выходит за клетку
-    expect(shadow.y).toBe(0);
-    expect(shadow.radiusX).toBe(shadow.radiusY);
-    const cell = nodeRadius(map.settings.nodeSize);
-    expect(shadow.radiusX).toBeLessThan(cell);
-    expect(shadow.radiusY).toBeLessThan(cell);
+    expect(shadow.fillRadialGradientColorStops[1]).toContain('255, 143, 96');
   });
 
-  it('рамку фазы выбор не отменяет: кольцо остаётся акцентным, акцент — в тени', () => {
+  it('рамку фазы выбранная фишка красит золотом, соседняя остаётся акцентной', () => {
     const { board } = mountMap({
       selectedFighterId: 'anubis',
       framedFighterIds: ['anubis'],
@@ -508,7 +595,7 @@ describe('useBoardMap: выделение фишки', () => {
     });
 
     const halo = board.fighterHaloConfig(tokenOf(board, 'anubis'));
-    expect(halo.stroke).toBe('#ff7f50');
+    expect(halo.stroke).toBe('#f2d29a');
     expect(halo.strokeWidth).toBe(5);
     // соседняя фишка без выбора остаётся акцентной рамкой фазы, тень у неё тёмная
     const other = mountMap({ framedFighterIds: ['amat'] }).board;
@@ -524,16 +611,18 @@ describe('useBoardMap: выделение фишки', () => {
     expect(shadow.y + shadow.radiusY).toBeLessThan(nodeRadius(map.settings.nodeSize));
   });
 
-  it('роль в битве сильнее выбора: атакующий остаётся красным', () => {
+  it('роль в битве гасит ореол, но выбор виден тонким кольцом', () => {
     const { board } = mountMap({
       selectedFighterId: 'anubis',
       battleRoles: { attackerFighterId: 'anubis' },
     });
 
-    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).stroke).toBe('#dc2626');
-    // и тень у него обычная: акцент не перебивает бой
-    const shadow = board.fighterShadowConfig(tokenOf(board, 'anubis'));
-    expect(shadow.fillRadialGradientColorStops[1]).toContain('15, 23, 42');
+    // акцентного ореола нет: боец в бою не светится
+    expect(
+      board.fighterShadowConfig(tokenOf(board, 'anubis')).fillRadialGradientColorStops[1],
+    ).toContain('15, 23, 42');
+    // а выбранный кликом боец обведён тонким градиентным кольцом
+    expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).strokeWidth).toBe(3);
   });
 });
 
@@ -549,7 +638,8 @@ describe('useBoardMap: окно умения', () => {
 
     expect(ring.stroke).toBe(HERO_INFO_TONE);
     expect(glow.stroke).toBe(HERO_INFO_TONE);
-    expect(glow.shadowColor).toBe(HERO_INFO_TONE);
+    // свечение идёт тем же градиентом, что и обводка, — концы держат тон окна умения
+    expect(glow.strokeLinearGradientColorStops).toContain(HERO_INFO_TONE);
     // кольцо остаётся внешним: граница клетки родная, обводка живёт снаружи
     expect(ring.radius).toBe(nodeRadius(map.settings.nodeSize) + PLACEMENT.stroke);
     expect(board.cellPulseConfig(cell).stroke).toBe(HERO_INFO_TONE);
@@ -562,19 +652,49 @@ describe('useBoardMap: окно умения', () => {
     expect(board.cellRingConfig(value(board.nodes)[1]).stroke).toBe('#22d3ee');
   });
 
-  it('кандидаты умения подсвечены голубыми клетками, а сами фишки — без колец', () => {
+  it('кандидат выбора эффекта — красное кольцо как у роли боя, клетка остаётся голубой', () => {
     const { board } = mountMap({ highlightedFighterIds: ['anubis'], skillWindow: true });
     const cell = value(board.nodes)[0];
-    const halo = board.fighterHaloConfig(tokenOf(board, 'anubis'));
+    const token = tokenOf(board, 'anubis');
+    const halo = board.fighterHaloConfig(token);
 
-    // фишку не обводим ничем: игрок читает клетки под бойцами
-    expect(halo.strokeWidth).toBe(0);
-    // клетки кандидатов — тот же голубой, что у перемещения
+    expect(halo.stroke).toBe(EFFECT_TONE.solid);
+    expect(halo.strokeWidth).toBe(3);
+    expect(halo.strokeLinearGradientColorStops).toEqual([
+      0,
+      EFFECT_TONE.light,
+      1,
+      EFFECT_TONE.deep,
+    ]);
+    expect(halo.shadowColor).toBe(EFFECT_TONE.solid);
+    expect(halo.shadowBlur).toBe(14);
+    expect(halo.shadowOpacity).toBe(0.8);
+    expect(halo.shadowForStrokeEnabled).toBe(true);
+    // клетка кандидата остаётся прежней — голубой
     expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
     expect(board.cellGlowConfig(cell).stroke).toBe('#22d3ee');
+    // выбранная цель эффекта — ровное кольцо, без волны
+    expect(board.isPulsingFighter(token)).toBe(false);
   });
 
-  it('отмеченный умением дух светится как активная фишка: коралловая тень вместо кольца', () => {
+  it('выбор цели эффекта вне умения красит фишку тем же красным кольцом', () => {
+    const { board } = mountMap({
+      highlightedFighterIds: ['amat'],
+      pickFighters: true,
+    });
+    const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
+
+    expect(halo.stroke).toBe(EFFECT_TONE.solid);
+    expect(halo.strokeWidth).toBe(3);
+    expect(halo.strokeLinearGradientColorStops).toEqual([
+      0,
+      EFFECT_TONE.light,
+      1,
+      EFFECT_TONE.deep,
+    ]);
+  });
+
+  it('отмеченный выбор эффекта — тот же красный контур, без коралловой тени', () => {
     const { board } = mountMap({
       highlightedFighterIds: ['amat'],
       pickedFighterIds: ['amat'],
@@ -584,9 +704,11 @@ describe('useBoardMap: окно умения', () => {
     const halo = board.fighterHaloConfig(token);
     const shadow = board.fighterShadowConfig(token);
 
-    expect(halo.strokeWidth).toBe(0);
-    expect(shadow.fillRadialGradientColorStops[1]).toContain('255, 127, 80');
-    expect(shadow.y).toBe(0);
+    expect(halo.stroke).toBe(EFFECT_TONE.solid);
+    expect(halo.strokeWidth).toBe(3);
+    // под фишкой обычная контактная тень, а не коралловый ореол выбора
+    expect(shadow.fillRadialGradientColorStops[1]).toBe('rgba(15, 23, 42, 0.55)');
+    expect(shadow.y).toBeGreaterThan(0);
   });
 
   it('отмеченная карта, а не умение, остаётся акцентной рамкой активности', () => {
@@ -604,18 +726,23 @@ describe('useBoardMap: кольцо расстановки', () => {
     { id: 2, occupied: false },
   ];
 
-  it('светится у всей области, ярче — у клеток активного бойца и под курсором', () => {
+  it('светится у всей области: у клетки с бойцом ярче, под курсором — только волна шире', () => {
     const { board } = mountMap({ placementCells: placement });
     const [, cell] = value(board.nodes);
 
     expect(value(board.inPlacement)).toBe(true);
     expect(board.isPlacementCell(cell)).toBe(true);
 
-    const free = board.cellGlowConfig(cell).shadowBlur;
+    const free = board.cellGlowConfig(cell).opacity;
     expect(free).toBeGreaterThan(0);
 
+    // под курсором само гало не толще и не ярче — как у свободной клетки
     board.setDropCell(2);
-    expect(board.cellGlowConfig(cell).shadowBlur).toBeGreaterThan(free);
+    expect(board.cellGlowConfig(cell).opacity).toBe(free);
+    // зато волна шире и интенсивнее
+    expect(board.cellPulseConfig(cell).strokeWidth).toBeGreaterThan(
+      board.cellPulseConfig({ id: 999 }).strokeWidth,
+    );
   });
 
   it('свободная клетка области обведена голубым фирменным, а не серой границей', () => {
@@ -624,22 +751,26 @@ describe('useBoardMap: кольцо расстановки', () => {
     const ring = board.cellRingConfig(cell);
 
     expect(ring.stroke).toBe('#22d3ee');
-    expect(board.cellGlowConfig(cell).shadowColor).toBe('#22d3ee');
+    expect(board.cellGlowConfig(cell).strokeLinearGradientColorStops).toContain('#22d3ee');
   });
 
   /**
-   * Свечение уходит **наружу клетки**: кружок свечения на 8 больше радиуса клетки, а у самого кольца
-   * своей тени нет — иначе гало ложится внутрь кружка и за границей клетки его не видно.
+   * Свечение уходит **наружу клетки**: два слоя гало одним градиентом — плотное кольцо у клетки и
+   * широкое полупрозрачное снаружи, а у самого кольца своей тени нет.
    */
-  it('свечение шире клетки, а у кольца своей тени нет', () => {
+  it('свечение шире клетки и тает наружу, а у кольца своей тени нет', () => {
     const { board } = mountMap({ placementCells: placement });
     const [, cell] = value(board.nodes);
     const ring = board.cellRingConfig(cell);
     const glow = board.cellGlowConfig(cell);
+    const [near, far] = board.cellGlowLayers(cell);
 
     expect(glow.radius).toBeGreaterThan(ring.radius);
-    expect(glow.shadowBlur).toBeGreaterThan(0);
-    expect(glow.shadowForStrokeEnabled).toBe(true);
+    expect(far.radius).toBeGreaterThan(near.radius);
+    expect(far.strokeWidth).toBeGreaterThan(near.strokeWidth);
+    expect(far.opacity).toBeLessThan(near.opacity);
+    // цвет свечения тот же, что у обводки: один и тот же градиент у обоих слоёв
+    expect(far.strokeLinearGradientColorStops).toEqual(near.strokeLinearGradientColorStops);
     expect(ring.shadowBlur).toBe(0);
     expect(ring.shadowOpacity).toBe(0);
   });
@@ -672,21 +803,129 @@ describe('useBoardMap: кольцо расстановки', () => {
     board.setPulse(1);
     const later = board.cellGlowConfig(cell);
 
-    expect(later.shadowBlur).toBe(calm.shadowBlur);
-    expect(later.shadowOpacity).toBe(calm.shadowOpacity);
-    expect(calm.shadowBlur).toBeGreaterThan(board.cellGlowConfig({ id: 1 }).shadowBlur);
+    expect(later.strokeLinearGradientColorStops).toEqual(calm.strokeLinearGradientColorStops);
+    expect(later.opacity).toBe(calm.opacity);
+    // занятая в расстановке клетка не светится вовсе
+    expect(board.cellGlowConfig({ id: 1 })).toBe(null);
   });
 
-  it('занятая своим бойцом клетка не светится', () => {
+  it('занятая своим бойцом клетка не обводится ничем', () => {
     const { board } = mountMap({ placementCells: placement });
     const [busy] = value(board.nodes);
-    const ring = board.cellRingConfig(busy);
-    const glow = board.cellGlowConfig(busy);
 
-    expect(glow.opacity).toBe(0);
-    expect(ring.shadowOpacity).toBe(0);
-    expect(ring.opacity).toBe(0.5);
-    expect(ring.stroke).toBe('#94a3b8');
+    expect(board.cellRingConfig(busy)).toBe(null);
+    expect(board.cellGlowConfig(busy)).toBe(null);
+    expect(board.highlightOf(busy)).toBe(null);
+  });
+
+  it('выбранный в расстановке боец — одно градиентное кольцо по краю фишки, без свечения', () => {
+    const { board } = mountMap({ placementCells: placement, selectedFighterId: 'anubis' });
+    const token = value(board.placedFighters).find(entry => String(entry.fighter.id) === 'anubis');
+
+    const halo = board.fighterHaloConfig(token);
+    expect(halo.stroke).toBe('#f2d29a');
+    // кольцо одно: 3 единицы, вплотную к краю фишки, второй обводки нет
+    expect(halo.strokeWidth).toBe(3);
+    const cell = nodeRadius(map.settings.nodeSize);
+    expect(halo.radius).toBe(tokenRadius(cell) + halo.strokeWidth / 2);
+    // обводка градиентная: золото → accent-bright → красный
+    expect(halo.strokeLinearGradientColorStops).toEqual([
+      0,
+      '#f2d29a',
+      0.5,
+      '#ff8f60',
+      1,
+      '#df301c',
+    ]);
+    // свечение — размытая тень вокруг контура (настоящий glow, а не вторая обводка), волны нет
+    expect(halo.shadowBlur).toBe(18);
+    expect(halo.shadowOpacity).toBe(1);
+    expect(halo.shadowColor).toBe('#ff8f60');
+    expect(board.isPulsingFighter(token)).toBe(false);
+    // и мягкий ореол вокруг фишки тем же тёплым тоном
+    expect(board.fighterShadowConfig(token).fillRadialGradientColorStops[1]).toContain(
+      '255, 143, 96',
+    );
+  });
+
+  /**
+   * Клетка под курсором при перетаскивании: цвет и градиент те же, что у свободной клетки,
+   * Клетка под курсором выглядит как свободная: те же кольцо и гало, отличается только волна —
+   * чуть шире и интенсивнее (решение владельца).
+   */
+  it('под курсором кольцо и гало как у свободной клетки, отличается только волна', () => {
+    const { board } = mountMap({ placementCells: placement });
+    const [, cell] = value(board.nodes);
+    const ringFree = board.cellRingConfig(cell);
+    const [nearFree, farFree] = board.cellGlowLayers(cell);
+
+    board.setDropCell(2);
+    const ringHover = board.cellRingConfig(cell);
+    const [nearHover, farHover] = board.cellGlowLayers(cell);
+
+    // кольцо и оба слоя гало не меняются ни по ширине, ни по радиусу, ни по плотности
+    expect(ringHover).toEqual(ringFree);
+    expect(nearHover).toEqual(nearFree);
+    expect(farHover).toEqual(farFree);
+    // отличается только волна: шире обычной
+    const wave = board.cellPulseConfig(cell);
+    expect(wave.strokeWidth).toBeGreaterThan(board.cellPulseConfig({ id: 999 }).strokeWidth);
+    expect(wave.pulsePeak).toBeGreaterThan(board.cellPulseConfig({ id: 999 }).pulsePeak);
+  });
+});
+
+describe('useBoardMap: перемещение — подсветка только на целях шага', () => {
+  /**
+   * Клетка, на которой стоит сам боец, ничего не значит: подсветка зовёт только туда, куда можно уйти
+   * (замечание владельца). Движок может прислать её в `highlightedCellIds`, доска её гасит.
+   */
+  it('клетка под самим бойцом не подсвечивается, а цель шага — да', () => {
+    const setup = { movementOpen: true, selectedFighterId: 'anubis' };
+    const base = mountMap(setup).board;
+    const token = value(base.placedFighters).find(entry => String(entry.fighter.id) === 'anubis');
+    const standing = token.fighter.currentPosition;
+    const other = value(base.nodes)
+      .map(node => node.id)
+      .find(id => String(id) !== String(standing));
+
+    const { board } = mountMap({ ...setup, highlightedCellIds: [standing, other] });
+    const nodeOf = id => value(board.nodes).find(node => String(node.id) === String(id));
+
+    expect(board.isActiveCell(nodeOf(standing))).toBe(false);
+    expect(board.highlightOf(nodeOf(standing))).toBe(null);
+    expect(board.isActiveCell(nodeOf(other))).toBe(true);
+  });
+
+  /**
+   * В перемещении горят клетки, а не фишки: у бойца, которого можно вести, нет ни кольца, ни ореола.
+   * Кликнутая фишка — отмеченная цель: градиентное кольцо и ровное свечение, как у карты.
+   */
+  it('фишки без клика не подсвечиваются, а кликнутая становится отмеченной целью', () => {
+    const tokenOf = (board, id) =>
+      value(board.placedFighters).find(entry => String(entry.fighter.id) === id);
+
+    const idle = mountMap({ movementOpen: true, highlightedFighterIds: ['anubis'] }).board;
+    const halo = idle.fighterHaloConfig(tokenOf(idle, 'anubis'));
+    expect(halo.strokeWidth).toBe(0);
+    expect(
+      idle.fighterShadowConfig(tokenOf(idle, 'anubis')).fillRadialGradientColorStops[1],
+    ).toContain('15, 23, 42');
+
+    const picked = mountMap({
+      movementOpen: true,
+      highlightedFighterIds: ['anubis'],
+      selectedFighterId: 'anubis',
+    }).board;
+    const token = tokenOf(picked, 'anubis');
+    const marked = picked.fighterHaloConfig(token);
+    expect(marked.stroke).toBe('#f2d29a');
+    expect(marked.strokeWidth).toBe(3);
+    // свечение — размытая тень у обводки, без пульса
+    expect(marked.shadowBlur).toBe(18);
+    expect(picked.isPulsingFighter(token)).toBe(false);
+    expect(picked.fighterShadowConfig(token).fillRadialGradientColorStops[1]).toContain(
+      '255, 143, 96',
+    );
   });
 });
 
@@ -711,16 +950,17 @@ describe('useBoardMap: мигание там, где нужен выбор', () 
     expect(board.cellPulseConfig(free).pulseRing).toBe(true);
   });
 
-  it('бойцы-кандидаты мигают акцентным свечением, остальные — нет', async () => {
+  it('кандидаты вне окна эффекта мигают, а в выборе цели эффекта — ровное кольцо', async () => {
     const { board, wrapper } = mountMap({ highlightedFighterIds: ['amat'] });
 
-    // кандидат выбора, который пришёл от движка (окно цели карты, защита), мигает сам по себе
+    // кандидат, пришедший от движка вне окна выбора эффекта, мигает сам по себе
     expect(board.isPulsingFighter(tokenOf(board, 'amat'))).toBe(true);
     expect(board.isPulsingFighter(tokenOf(board, 'anubis'))).toBe(false);
     expect(board.fighterPulseConfig(tokenOf(board, 'amat')).pulseRing).toBe(true);
 
+    // окно выбора цели эффекта — как роль боя: кольцо со свечением, без волны
     await wrapper.setProps({ pickFighters: true });
-    expect(board.isPulsingFighter(tokenOf(board, 'amat'))).toBe(true);
+    expect(board.isPulsingFighter(tokenOf(board, 'amat'))).toBe(false);
   });
 
   it('пульс не участвует в ровных конфигах: меняет узел Konva, а не разметку', () => {

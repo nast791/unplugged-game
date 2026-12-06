@@ -23,7 +23,6 @@ const SHAPES = {
   'v-wedge': passthrough('VWedge'),
   'v-arc': passthrough('VArc'),
   'v-line': passthrough('VLine'),
-  'v-rect': passthrough('VRect'),
   'v-image': passthrough('VImage'),
   'v-text': passthrough('VText'),
 };
@@ -38,8 +37,7 @@ const flat = {
   hit: { radius: 50 },
   circle: { radius: 44 },
   sectors: [],
-  patterns: [{ clipFunc: () => {}, tile: { fillPatternImage: 'pattern' } }],
-  rim: { angle: 180 },
+  patterns: [{ clipFunc: () => {}, tile: { image: 'scene', width: 88 } }],
   dividers: [],
   outline: null,
   marks: [],
@@ -62,10 +60,11 @@ describe('молекула BoardCell', () => {
     expect(group.props('config')).toMatchObject({ x: 120, y: 80, cellName: 'cell', cellId: 7 });
     // попадание под клик + база клетки
     expect(wrapper.findAllComponents({ name: 'VCircle' })).toHaveLength(2);
-    expect(wrapper.findAllComponents({ name: 'VArc' })).toHaveLength(1);
-    // повторяющаяся плитка — заливкой-узором, не картинкой
-    expect(wrapper.findAllComponents({ name: 'VRect' })).toHaveLength(1);
-    expect(wrapper.findAllComponents({ name: 'VImage' })).toHaveLength(0);
+    // блика-дуги по верхней кромке больше нет (решение владельца)
+    expect(wrapper.findAllComponents({ name: 'VArc' })).toHaveLength(0);
+    // текстура земли — картинкой по клетке, заливки-узора больше нет
+    expect(wrapper.findAllComponents({ name: 'VImage' })).toHaveLength(1);
+    expect(wrapper.findAllComponents({ name: 'VRect' })).toHaveLength(0);
     // номера клеток по умолчанию нет
     expect(wrapper.findAllComponents({ name: 'VText' })).toHaveLength(0);
   });

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { nextTick } from 'vue';
 import {
   MARKER,
   MAX_RADIUS,
@@ -15,7 +16,6 @@ import {
   cellPatterns,
   clickTarget,
   curvePoints,
-  defaultCellColor,
   edgeColorOf,
   fieldBounds,
   heroMarker,
@@ -39,9 +39,10 @@ import {
   trimSegment,
 } from '../../../app/composables/ui/useBoardGeometry.js';
 import { terrains, TERRAIN_IDS } from '../../../server/content/terrains/index.js';
+import { screenTone } from '../../../app/composables/ui/useScreenTone.js';
 import { colorLuminance } from '#shared/helpers/color.js';
 import generateMap from '#shared/helpers/mapGenerator.js';
-import { BOARD_STROKE, SCREEN_BG } from '#shared/constants/tuning.js';
+import { BOARD_STROKE } from '#shared/constants/tuning.js';
 
 /** Настоящая карта для проверок: фиксированной карты в контенте нет — поле собирает генератор. */
 const realMap = generateMap({
@@ -77,27 +78,19 @@ describe('геометрия доски: кружки и границы', () => 
   });
 
   /**
-   * Цвет обводок выбирает тон фона (`SCREEN_BG.tone` в `tuning.js`), а не сама доска: на тёмном фоне
-   * линия холодная и полупрозрачная, на светлом — прежняя тёмная. Тон — данные об ассете, поэтому
-   * палитра обязана держать обе стороны шкалы яркости; перепутанные местами кандидаты дают невидимую
-   * обводку.
+   * Тон фона выбирает обводки, а не сама доска: сменили фон — `STROKE` перекрашивается без перезагрузки.
    */
-  it('обводки поля красятся в тон фона: цвет плюс альфа, и линия читается', () => {
-    const tone = BOARD_STROKE[SCREEN_BG.tone];
+  it('фон сменился — обводки переехали в его тон без перезагрузки', async () => {
+    expect(STROKE.edgeColor).toBe(edgeColorOf(BOARD_STROKE.dark));
 
-    // палитра разделяет цвет и прозрачность; на канву уходит готовый rgba
-    expect(STROKE.edgeColor).toBe(edgeColorOf(tone));
-    expect(edgeColorOf({ edge: '#BAD2EB', alpha: 0.28 })).toBe('rgba(186, 210, 235, 0.28)');
-    expect(tone.alpha).toBeLessThan(1);
-    // прозрачность — только у клеток и разделителей: переходы идут своим приглушённым стальным тоном
-    expect(STROKE.edgeLineColor).toBe(tone.link);
-    expect(STROKE.edgeLineColor).toBe('#3B4656');
-    expect(colorLuminance(tone.edge)).toBeGreaterThan(0.3);
-    expect(colorLuminance(BOARD_STROKE.light.edge)).toBeLessThan(0.25);
+    screenTone.value = 'light';
+    await nextTick();
+    expect(STROKE.edgeColor).toBe(edgeColorOf(BOARD_STROKE.light));
+    expect(STROKE.edgeLineColor).toBe(BOARD_STROKE.light.link);
 
-    // и контраст: полупрозрачную линию считаем по её цвету, а не по альфе — фон под ней тёмный
-    const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    expect(contrast(colorLuminance(tone.edge), SCREEN_BG.luminance)).toBeGreaterThan(2.4);
+    screenTone.value = 'dark';
+    await nextTick();
+    expect(STROKE.edgeColor).toBe(edgeColorOf(BOARD_STROKE.dark));
   });
 });
 
@@ -138,9 +131,9 @@ describe('геометрия доски: клетка под точкой экр
     expect(cellAtPoint(close, 40, {}, { x: 104, y: 100 })).toBe('a');
   });
 
-  it('подсветка расстановки голубая, а занятая клетка — серая без свечения', () => {
+  it('подсветка расстановки голубая: цвет фазы и толщина кольца в палитре', () => {
     expect(PLACEMENT.free).toBe('#22d3ee');
-    expect(PLACEMENT.busy).not.toBe(PLACEMENT.free);
+    expect(PLACEMENT.stroke).toBeGreaterThan(0);
     expect(PLACEMENT.glow).toBeGreaterThan(0);
   });
 });
@@ -433,38 +426,20 @@ describe('геометрия доски: номер героя', () => {
     expect(cellPatterns(['ice'], 50)).toHaveLength(1);
   });
 
-  it('плитки земель не растягиваются: на клетке любого размера они уменьшаются', () => {
+  it('каждая земля ложится кадром по клетке: без повтора и растяжения', () => {
     for (const [terrain, { tile }] of Object.entries(terrains)) {
       expect(tile.file.endsWith('.webp'), terrain).toBe(true);
 
-      if (tile.fit === 'square') {
-        // цельная сцена — квадрат по размеру клетки: сторона равна диаметру круга, центр в центре
-        const config = patternTileConfig(MAX_RADIUS, { width: 1 }, tile);
-        const side = MAX_RADIUS * 2;
-        expect(config.width, terrain).toBeCloseTo(side, 6);
-        expect(config.height, terrain).toBeCloseTo(side, 6);
-        expect(config.x, terrain).toBeCloseTo(-side / 2, 6);
-        expect(config.y, terrain).toBeCloseTo(-side / 2, 6);
-        expect(config.image, terrain).toBeTruthy();
-        expect(config.fillPatternImage, terrain).toBeUndefined();
-        expect(config.listening, terrain).toBe(false);
-        // источник не мельче 1024: клетку приближают зумом, на 512 сцена «мылится»
-        expect(tile.pixels, terrain).toBeGreaterThanOrEqual(1024);
-        continue;
-      }
-
-      // сторона картинки не меньше самой крупной клетки — иначе картинку пришлось бы растягивать
-      expect(tile.pixels, terrain).toBeGreaterThanOrEqual(MAX_RADIUS * 2 * tile.diameter);
-
-      const config = patternTileConfig(MAX_RADIUS, { width: 1 }, tile);
-      expect(config.fillPatternScaleX, terrain).toBeCloseTo(
-        (MAX_RADIUS * 2 * tile.diameter) / tile.pixels,
-        6,
-      );
-      // плитка привязана к центру клетки и не перехватывает клики
-      expect(config.x).toBe(-MAX_RADIUS);
-      expect(config.y).toBe(-MAX_RADIUS);
-      expect(config.listening).toBe(false);
+      // кадр — квадрат по размеру клетки: сторона равна диаметру круга, центр в центре
+      const config = patternTileConfig(MAX_RADIUS, { width: 1 });
+      const side = MAX_RADIUS * 2;
+      expect(config.width, terrain).toBeCloseTo(side, 6);
+      expect(config.height, terrain).toBeCloseTo(side, 6);
+      expect(config.x, terrain).toBeCloseTo(-side / 2, 6);
+      expect(config.y, terrain).toBeCloseTo(-side / 2, 6);
+      expect(config.image, terrain).toBeTruthy();
+      expect(config.fillPatternImage, terrain).toBeUndefined();
+      expect(config.listening, terrain).toBe(false);
     }
 
     // обрезка плитки идёт по сектору земли, на полштриха внутрь
@@ -473,11 +448,9 @@ describe('геометрия доски: номер героя', () => {
   });
 
   it('без палитры клетка залита цветом линий-соединителей, с палитрой — своими цветами', () => {
-    expect(defaultCellColor).toBe(STROKE.edgeLineColor);
-
     // палитра ещё не пришла: сектора цветной клетки — общий тон связей, дыры на доске нет
     const bare = sectorWedges(['forest', 'water']);
-    expect(bare.map(sector => sector.color)).toEqual([defaultCellColor, defaultCellColor]);
+    expect(bare.map(sector => sector.color)).toEqual([STROKE.edgeLineColor, STROKE.edgeLineColor]);
 
     // палитра пришла: у каждого сектора свой цвет земли
     const palette = { forest: '#349948', water: '#2E9FB8' };

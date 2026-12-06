@@ -47,3 +47,9 @@ export const maps = {};
 
 /** Палитра земель — тоже контент: клиент получает её с сервера (`/api/content/terrains`). */
 export { terrains } from './terrains/index.js';
+
+/** Вид статусов бойца — контент: клиент получает палитру с сервера (`/api/content/statuses`). */
+export { statuses } from './statuses/index.js';
+
+/** Фоны экрана партии — контент: клиент получает список с сервера (`/api/content/backgrounds`). */
+export { backgrounds } from './backgrounds/index.js';

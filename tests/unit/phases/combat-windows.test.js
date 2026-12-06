@@ -437,6 +437,24 @@ describe('запись боя: что шаг сделал по факту', () =
     expect(hurt).toEqual([{ fighterId: 'beta', amount: 3 }]);
   });
 
+  it('замена защиты записывает, какую карту сбросил защитник', () => {
+    const state = buildState({
+      attack: attackCard([
+        {
+          moment: 'duringCombat',
+          then: [{ action: 'SET_COMBAT', op: 'replaceDefense' }],
+        },
+      ]),
+      defense: defenseCard(),
+    });
+
+    const after = playDefense(state);
+    const discarded = steps(after).flatMap(step => step.discarded ?? []);
+
+    expect(discarded.map(card => card.title)).toEqual(['Def']);
+    expect(player(after, '1').discard.cards.map(card => card.title)).toEqual(['Def']);
+  });
+
   it('карта, сброшенная свойством, записана с названием', () => {
     const state = buildState({
       attackerHand: [handBonus('spare', 1)],

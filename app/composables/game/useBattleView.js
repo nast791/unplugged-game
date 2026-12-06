@@ -4,6 +4,7 @@ import { fighterStatuses, statusCardValueDelta } from '#shared/constants/statuse
 import { cardBonus, cardKey, cardValue } from '#shared/helpers/cards.js';
 import { combatOutcome, soleHumanPlayerIds } from '#shared/helpers/combat.js';
 import { cardType } from '~/constants/cards.js';
+import { useStatuses } from '~/composables/api/statuses.js';
 import {
   cardPropertyText,
   healthTone,
@@ -42,15 +43,16 @@ export const BATTLE_MOMENTS = {
   status: 'Статус',
 };
 
+// «Красное» в окне битвы — приглушённый кирпичный (`--color-brick`), решение владельца
 export const BATTLE_STEP_STATUSES = {
   pending: { label: 'ждёт очереди', icon: 'lucide:hourglass', tone: 'text-dim' },
   waiting: { label: 'пауза: решает игрок', icon: 'lucide:pause', tone: 'text-info' },
   applied: { label: 'сработало', icon: 'lucide:check', tone: 'text-success' },
   skipped: { label: 'не сработало', icon: 'lucide:x', tone: 'text-dim' },
   declined: { label: 'отказ', icon: 'lucide:undo-2', tone: 'text-dim' },
-  cancelled: { label: 'отменено', icon: 'lucide:ban', tone: 'text-danger' },
+  cancelled: { label: 'отменено', icon: 'lucide:ban', tone: 'text-brick' },
   // статус бойца — не свойство карты, но окно показывает его отдельной строкой над свойствами
-  status: { label: 'действует', icon: 'lucide:eye-off', tone: 'text-danger' },
+  status: { label: 'действует', icon: 'lucide:eye-off', tone: 'text-brick' },
 };
 
 const FALLBACK_STEP = { label: 'шаг', icon: 'lucide:circle-help', tone: 'text-dim' };
@@ -91,11 +93,12 @@ export const battleSide = ({ combat, players = [], side } = {}) => {
   const decided = ['reveal', 'resolve', 'close'].includes(String(combat?.stage ?? ''));
   const dead = holder ? Number(holder.fighter.currentHp ?? 0) <= 0 : false;
   const fighterName = holder?.fighter?.name ?? (isAttacker ? 'Боец не выбран' : 'Цель не выбрана');
-  // Строка игрока под бойцом: у места компьютера её нет вовсе, а у места без своего имени она
+  // Строка игрока под бойцом: за компьютером стоит подпись «Бот», а место без своего имени
   // не повторяет имя бойца («Дороти / Дороти» — уже не подпись).
   const holderLabel = playerLabel(holder?.player);
-  const playerName =
-    isAi || holderLabel === String(fighterName)
+  const playerName = isAi
+    ? 'Бот'
+    : holderLabel === String(fighterName)
       ? ''
       : holderLabel || (playerId == null ? 'Противник не выбран' : String(playerId));
 
@@ -222,7 +225,7 @@ const stepResultText = parts =>
  * битвы до всех свойств — иначе игрок видит `значение карты −1` у карты, но не понимает, откуда оно
  * (просьба владельца: «Анубис: ослепление — значение карты −1»).
  */
-export const battleStatusSteps = (combat, players = []) => {
+export const battleStatusSteps = (combat, players = [], statusInfo = () => null) => {
   const steps = [];
 
   for (const side of ['attacker', 'defender']) {
@@ -241,7 +244,8 @@ export const battleStatusSteps = (combat, players = []) => {
       if (delta === 0) continue;
       const statusDelta = Math.max(0, printed + delta) - printed;
       if (statusDelta === 0) continue;
-      const tone = status.tone === 'negative' ? 'text-danger' : 'text-success';
+      const tone = status.tone === 'negative' ? 'text-brick' : 'text-success';
+      const info = statusInfo(status.id);
 
       steps.push({
         key: `status-${side}-${status.id}`,
@@ -249,7 +253,7 @@ export const battleStatusSteps = (combat, players = []) => {
         moment: 'status',
         status: 'status',
         cardTitle: String(card?.title ?? ''),
-        property: `${fighter.name || fighter.id}: ${status.title.toLowerCase()} — значение карты ${statusDelta > 0 ? '+' : ''}${statusDelta}`,
+        property: `${fighter.name || fighter.id}: ${String(info?.title ?? status.id).toLowerCase()} — значение карты ${statusDelta > 0 ? '+' : ''}${statusDelta}`,
         line: 'Статус бойца',
         damage: 0,
         hurt: [],
@@ -258,7 +262,7 @@ export const battleStatusSteps = (combat, players = []) => {
         resultParts: [],
         result: '',
         statusLabel: BATTLE_STEP_STATUSES.status.label,
-        statusIcon: status.icon ?? BATTLE_STEP_STATUSES.status.icon,
+        statusIcon: BATTLE_STEP_STATUSES.status.icon,
         statusTone: tone,
       });
     }
@@ -267,7 +271,7 @@ export const battleStatusSteps = (combat, players = []) => {
   return steps;
 };
 
-export const battleSteps = (combat, players = []) => {
+export const battleSteps = (combat, players = [], statusInfo = () => null) => {
   const groups = new Map();
 
   const steps = (combat?.effects ?? []).map((step, index) => {
@@ -313,7 +317,7 @@ export const battleSteps = (combat, players = []) => {
   });
 
   // статусы бойцов — над свойствами: число карты уже изменено, и это первое, что должен увидеть игрок
-  return [...battleStatusSteps(combat, players), ...steps];
+  return [...battleStatusSteps(combat, players, statusInfo), ...steps];
 };
 
 export const battleOutcome = combat => {
@@ -350,7 +354,9 @@ export const battleSummaryOf = value => {
   const sides = (value?.sides ?? []).filter(side => side.damage > 0);
   for (const side of sides) {
     const other = (value?.sides ?? []).find(item => item.key !== side.key)?.name ?? '';
-    parts.push(other ? `${other}: ${side.name} −${side.damage}` : `${side.name} −${side.damage}`);
+    parts.push(
+      other ? `${other}: ${side.name} −${side.damage} HP` : `${side.name} −${side.damage} HP`,
+    );
   }
 
   return parts.join('; ');
@@ -370,6 +376,7 @@ export const useBattleView = () => {
     isBattleParticipant,
   } = useGameSession();
   const { duration } = useSettings();
+  const { statusOf: statusInfo } = useStatuses();
 
   const replay = ref(null);
   const settled = ref(null);
@@ -728,7 +735,7 @@ export const useBattleView = () => {
   );
 
   const steps = computed(() =>
-    battleSteps(model.value?.combat ?? null, model.value?.players ?? []),
+    battleSteps(model.value?.combat ?? null, model.value?.players ?? [], statusInfo),
   );
 
   // Карты вскрыты: только с этого момента окно знает, есть ли у них свойства
@@ -838,13 +845,9 @@ export const useBattleView = () => {
     return settled.value?.damage ?? null;
   });
 
-  const showSwords = computed(() => {
-    const current = model.value?.combat ?? null;
-    if (!current) return false;
-    if (model.value?.replay) return true;
-    if (['reveal', 'resolve', 'close'].includes(String(current.stage ?? ''))) return true;
-    return current.defenseCard != null || current.defendedWithCard === true;
-  });
+  // Мечи стоят в окне с самого начала боя — и в фазе защиты, пока защитник думает (решение владельца):
+  // раньше они появлялись только после вскрытия защиты
+  const showSwords = computed(() => Boolean(model.value?.combat));
 
   const boost = computed(() => {
     const current = model.value?.combat ?? null;

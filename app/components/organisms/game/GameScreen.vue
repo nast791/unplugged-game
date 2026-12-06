@@ -1,7 +1,7 @@
 <template>
   <div
-    class="bg-table bg-cover bg-center text-ink relative flex h-full min-h-0 flex-col"
-    :style="{ backgroundImage: `url(${SCREEN_BG.url})` }"
+    class="bg-table text-ink relative flex h-full min-h-0 flex-col bg-cover bg-center"
+    :style="backgroundStyle"
   >
     <main class="relative min-h-0 flex-1 overflow-hidden">
       <GameBoard
@@ -13,7 +13,7 @@
         @select-fighter="onFighterClick"
       />
 
-      <HintsWindow :text="props.hintText" :tone="props.hintTone" :notice="props.hintNotice" />
+      <HintsWindow :text="props.hintText" :tone="props.hintTone" />
 
       <div class="pointer-events-none absolute top-12 left-14 z-30 flex items-center gap-8">
         <NuxtLink
@@ -34,11 +34,7 @@
       <TopActions :compact="props.compact" @toggle-view="emit('toggle-view')" />
 
       <div class="pointer-events-none absolute top-70 right-14 z-20 flex flex-col items-end gap-6">
-        <p
-          class="text-12 border-line/70 bg-app/80 text-ink rounded-4 backdrop-blur-6 border-2 px-10 py-4 tracking-[0.04em] uppercase lining-nums"
-        >
-          {{ props.stageLabel }} · {{ props.stageTime }}
-        </p>
+        <StatusPlaque :stage="props.stageLabel" :counter="props.stageTime" />
 
         <p
           v-if="props.limitVisible"
@@ -141,18 +137,19 @@ import PlacementTray from '~/components/molecules/game/heroes/PlacementTray.vue'
 import DeckWindow from '~/components/molecules/game/cards/DeckWindow.vue';
 import DiscardWindow from '~/components/molecules/game/cards/DiscardWindow.vue';
 import HandWindow from '~/components/molecules/game/cards/HandWindow.vue';
+import StatusPlaque from '~/components/molecules/game/controls/StatusPlaque.vue';
 import GameBoard from '~/components/organisms/game/Board.vue';
 import BattleWindow from '~/components/organisms/game/BattleWindow.vue';
 import CardDragLayer from '~/components/organisms/game/CardDragLayer.vue';
 import CardFlights from '~/components/organisms/game/CardFlights.vue';
 import ChoicePanel from '~/components/organisms/game/ChoicePanel.vue';
 import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
-import GameMenu from '~/components/organisms/game/GameMenu.vue';
 import HandFan from '~/components/organisms/game/HandFan.vue';
 import HeroRail from '~/components/organisms/game/HeroRail.vue';
 import TopActions from '~/components/organisms/game/TopActions.vue';
 import ConfirmModal from '~/components/organisms/modals/ConfirmModal.vue';
 import DefeatModal from '~/components/organisms/modals/DefeatModal.vue';
+import GameMenu from '~/components/organisms/modals/GameMenu.vue';
 import GameOverModal from '~/components/organisms/modals/GameOverModal.vue';
 import HeroDetailsModal from '~/components/organisms/modals/HeroDetailsModal.vue';
 import ProfileModal from '~/components/organisms/modals/ProfileModal.vue';
@@ -162,12 +159,11 @@ import { useGameSession } from '~/composables/game/useGameSession.js';
 import { railShown } from '~/composables/game/useGameHelpers.js';
 import { WINDOWS, useGameOver } from '~/composables/game/useGameOver.js';
 import BrandLogo from '~/svg/brand/logo.svg';
-import { SCREEN_BG } from '#shared/constants/tuning.js';
+import { useScreenBackground } from '~/composables/ui/useScreenBackground.js';
 
 const props = defineProps({
   hintText: { type: String, default: '' },
   hintTone: { type: String, default: '' },
-  hintNotice: { type: String, default: '' },
   stageLabel: { type: String, default: '' },
   stageTime: { type: String, default: '' },
   limitVisible: { type: Boolean, default: false },
@@ -180,6 +176,13 @@ const props = defineProps({
 const emit = defineEmits(['toggle-view']);
 
 const anyModalOpen = isAnyModalOpen();
+
+// Фон экрана — выбор игрока (настройки): картинка с сервера, пока списка нет — подложка `bg-table`.
+// Тон фона уходит в общий `screenTone`, по нему доска красит обводки поля.
+const { background } = useScreenBackground();
+const backgroundStyle = computed(() =>
+  background.value?.url ? { backgroundImage: `url(${background.value.url})` } : {},
+);
 
 const {
   isPlacement,
@@ -210,9 +213,7 @@ const {
   close,
 } = useGameOver();
 
-const allIds = computed(() =>
-  (finalResults.value?.players ?? []).map(entry => entry.playerId),
-);
+const allIds = computed(() => (finalResults.value?.players ?? []).map(entry => entry.playerId));
 
 // в окне поражения — только мои герои, в варианте «поражение = конец партии» — общая вкладка и все
 const defeatIds = computed(() =>

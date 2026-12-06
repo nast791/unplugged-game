@@ -10,7 +10,7 @@
           avatar_root: cn(
             'size-68 cursor-grab border-3 transition-[border-color,box-shadow] active:cursor-grabbing',
             isActive(fighter)
-              ? 'border-accent shadow-[0_0_calc(var(--spacing)*16)_0_var(--color-accent)]'
+              ? 'border-gold-light shadow-[0_0_calc(var(--spacing)*16)_0_color-mix(in_srgb,var(--color-gold-light)_75%,transparent)]'
               : 'border-info shadow-[0_0_calc(var(--spacing)*12)_0_color-mix(in_srgb,var(--color-info)_70%,transparent)] placement-blink',
           ),
           avatar_fallback: 'bg-surface-2',

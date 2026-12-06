@@ -340,11 +340,6 @@ watch(isOpen, open => {
 let attempt = 0;
 let controller = null;
 
-const closeTable = () => {
-  if (busy.value) return;
-  closeModal('table');
-};
-
 let slotSeq = 0;
 const makeSlot = (control = 'ai', heroId = '') => ({
   id: `slot_${(slotSeq += 1)}`,
@@ -478,6 +473,11 @@ const dealHeroes = (list, seedNumber) => {
   return list.map((slot, index) => ({ ...slot, heroId: pool[index % pool.length] }));
 };
 
+const LOBBY = '/';
+
+const goto = (to, options) =>
+  props.navigate ? props.navigate(to, options) : navigateTo(to, options);
+
 const start = async () => {
   if (!canStart.value || busy.value) return;
   const token = (attempt += 1);
@@ -522,7 +522,12 @@ const start = async () => {
     navigating.value = true;
 
     const to = { path: '/game', query: { gameId: res.id, playerId: body.playerId } };
-    await (props.navigate ? props.navigate(to) : navigateTo(to));
+    await goto(to);
+    if (mine()) return;
+
+    // отменили, пока экран партии открывался: партию не оставляем, адрес — снова лобби
+    discard();
+    await goto(LOBBY, { replace: true });
   } catch (err) {
     if (!mine()) return;
     error.value = err instanceof Error ? err.message : String(err);
@@ -532,18 +537,19 @@ const start = async () => {
 };
 
 const cancel = () => {
-  if (!busy.value) {
-    closeTable();
-    return;
-  }
+  const wasBusy = busy.value;
   attempt += 1;
   controller?.abort();
   controller = null;
   pending.value = false;
   navigating.value = false;
-  announcement.value = 'Начало партии отменено, вы в лобби.';
-  discard();
+  if (wasBusy) {
+    announcement.value = 'Начало партии отменено, вы в лобби.';
+    discard();
+  }
   closeModal('table');
+  // отмена всегда возвращает в лобби: в адресе не остаётся ни партии, ни экрана игры
+  goto(LOBBY, { replace: true });
 };
 
 onBeforeUnmount(() => {

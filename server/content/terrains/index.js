@@ -5,82 +5,82 @@
  * плюс файл, а не правка доски. Движок о землях не знает: он работает с id как со строкой, а список
  * земель в генератор приходит отсюда (`MAP_TERRAIN_IDS`).
  *
- * `color` — заливка клетки и цвет в легенде. `tile` — картинка клетки: `fit: 'square'` — цельная
- * сцена, вписывается в клетку целиком; без него плитка повторяется с запасом `diameter`.
+ * `color` — заливка клетки и цвет в легенде. `tile` — картинка клетки: цельный кадр, доска кладёт
+ * его квадратом по размеру клетки и режет кругом или сектором; повтора и растяжения нет.
  * Цвет узора в палитре не хранится: плитка уже цветная, красить её нечем.
  */
 export const terrains = {
   ice: {
     id: 'ice',
     name: 'Лёд',
-    color: '#CFE9F7',
-    tile: { file: 'ice-plates.webp', pixels: 1024, diameter: 1.05 },
+    color: '#A8D1EB',
+    tile: { file: 'ice-plates.webp' },
   },
   forest: {
     id: 'forest',
     name: 'Лес',
-    color: '#349948',
-    tile: { file: 'forest-canopy.webp', pixels: 512, diameter: 1.05 },
+    color: '#4C8527',
+    tile: { file: 'forest-moss.webp' },
   },
   mountains: {
     id: 'mountains',
     name: 'Горы',
-    color: '#C2CBD8',
-    tile: { file: 'mountain-ridges.webp', pixels: 1024, diameter: 1.05 },
+    color: '#94A3B8',
+    tile: { file: 'mountain-ridges.webp' },
   },
   lava: {
     id: 'lava',
     name: 'Лава',
-    color: '#e8453a',
-    tile: { file: 'lava-veins.webp', pixels: 512, diameter: 1.05 },
+    color: '#E84E0F',
+    tile: { file: 'lava-plates.webp' },
   },
   desert: {
     id: 'desert',
     name: 'Пустыня',
     color: '#F0DFA8',
-    tile: { file: 'desert-dunes.webp', pixels: 1024, fit: 'square' },
+    tile: { file: 'desert-dunes.webp' },
   },
   water: {
     id: 'water',
     name: 'Вода',
-    color: '#2E9FB8',
-    tile: { file: 'water-marble.webp', pixels: 512, diameter: 1.05 },
+    color: '#0099B8',
+    tile: { file: 'water-marble.webp' },
   },
-  crystal: {
-    id: 'crystal',
-    name: 'Кристаллы',
-    color: '#B9A6E8',
-    tile: { file: 'crystal-druse.webp', pixels: 1024, fit: 'square' },
+  spider: {
+    id: 'spider',
+    name: 'Паучье логово',
+    color: '#B89F82',
+    tile: { file: 'spider-lair.webp' },
   },
   swamp: {
     id: 'swamp',
     name: 'Болото',
-    color: '#8FA83E',
-    tile: { file: 'swamp-fen.webp', pixels: 1024, fit: 'square' },
+    color: '#829B35',
+    tile: { file: 'swamp-fen.webp' },
   },
   fungus: {
     id: 'fungus',
     name: 'Грибная поросль',
-    color: '#4E8FA0',
-    tile: { file: 'fungus-scene.webp', pixels: 1024, fit: 'square' },
+    color: '#1D6A73',
+    tile: { file: 'fungus-scene.webp' },
   },
   poppy: {
     id: 'poppy',
     name: 'Маковые поля',
-    color: '#E2544A',
-    tile: { file: 'poppy-meadow.webp', pixels: 1024, fit: 'square' },
+    color: '#FF7366',
+    tile: { file: 'poppy-meadow.webp' },
   },
   dead: {
     id: 'dead',
     name: 'Мёртвые земли',
-    color: '#8C8478',
-    tile: { file: 'dead-lands.webp', pixels: 1024, fit: 'square' },
+    color: '#857D75',
+    tile: { file: 'dead-lands.webp' },
   },
   jungle: {
     id: 'jungle',
     name: 'Джунгли',
-    color: '#40946E',
-    tile: { file: 'jungle-canopy.webp', pixels: 1024, fit: 'square' },
+    color: '#1A4D33',
+    tile: { file: 'jungle-canopy.webp' },
   },
 };
 

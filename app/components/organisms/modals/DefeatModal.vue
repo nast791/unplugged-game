@@ -41,8 +41,8 @@
 <script setup>
 import AModal from '~/components/atoms/AModal.vue';
 import AButton from '~/components/atoms/AButton.vue';
-import HeroFrame from '~/components/molecules/game/HeroFrame.vue';
-import MatchStats from '~/components/molecules/game/MatchStats.vue';
+import HeroFrame from '~/components/molecules/game/finish/HeroFrame.vue';
+import MatchStats from '~/components/molecules/game/finish/MatchStats.vue';
 import { HINTS } from '#shared/constants/hints.js';
 import { useHeroArt } from '~/composables/api/heroes.js';
 import { ownerLabelOf } from '~/composables/game/useGameOver.js';
@@ -87,4 +87,5 @@ const avatar = computed(() => {
     src: artOf(hero.heroId, 'defeat') ?? hero.image ?? imageOf(hero.heroId) ?? '',
     name: hero.name ?? nameOf(hero.heroId) ?? '',
   };
-});</script>
+});
+</script>

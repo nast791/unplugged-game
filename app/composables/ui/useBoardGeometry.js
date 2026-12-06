@@ -1,6 +1,8 @@
+import { computed, reactive, watchEffect } from 'vue';
 import { seatSide } from '#shared/constants/seats.js';
 import { colorLuminance } from '#shared/helpers/color.js';
-import { BOARD_STROKE, SCREEN_BG } from '#shared/constants/tuning.js';
+import { BOARD_STROKE } from '#shared/constants/tuning.js';
+import { screenTone } from '~/composables/ui/useScreenTone.js';
 
 export const MIN_RADIUS = 24;
 export const MAX_RADIUS = 64;
@@ -11,11 +13,13 @@ export const nodeRadius = nodeSize => {
 };
 
 /**
- * Обводки поля — в тоне фона (`SCREEN_BG.tone` в `tuning.js`). Прозрачность — **только у обводок клеток
- * и разделителей** (линия ложится на фактуру, а не закрашивает её). Соединительные линии рисуются тем же
- * тоном **без прозрачности** (просьба владельца): на полупрозрачном тоне они терялись между клетками.
+ * Обводки поля — в тоне **выбранного** фона (`useScreenBackground.js`). Прозрачность — **только у обводок
+ * клеток и разделителей** (линия ложится на фактуру, а не закрашивает её). Соединительные линии рисуются
+ * тем же тоном **без прозрачности** (просьба владельца): на полупрозрачном тоне они терялись между
+ * клетками. `STROKE` реактивен: игрок поменял фон — конфиги клеток пересобираются, а кэш слоя доски
+ * сбрасывается по `boardKey` (в нём лежит цвет обводки).
  */
-const STROKE_TONE = BOARD_STROKE[SCREEN_BG.tone] ?? BOARD_STROKE.dark;
+const strokePalette = computed(() => BOARD_STROKE[screenTone.value] ?? BOARD_STROKE.dark);
 
 /** Цвет палитры плюс альфа: `#BAD2EB` при 0,28 → `rgba(186, 210, 235, 0.28)`. */
 export const edgeColorOf = ({ edge, alpha = 1 } = {}) => {
@@ -27,23 +31,23 @@ export const edgeColorOf = ({ edge, alpha = 1 } = {}) => {
   return hex;
 };
 
-export const STROKE = {
+export const STROKE = reactive({
   edge: 5,
-  edgeColor: edgeColorOf(STROKE_TONE),
+  edgeColor: edgeColorOf(strokePalette.value),
   // переходы — свой приглушённый стальной тон без альфы: на светлом тоне клеток они терялись
-  edgeLineColor: STROKE_TONE.link ?? STROKE_TONE.edge,
+  edgeLineColor: strokePalette.value.link ?? strokePalette.value.edge,
   cell: 2,
   start: 2,
   highlight: 3,
   divider: 1,
-};
+});
 
-/**
- * Заливка клетки, пока палитра земель не пришла: тот же тон, что у линий-соединителей.
- * Доска не ждёт сеть — земля проявляется, как только ответил контент, и до этого клетка
- * выглядит частью поля, а не дырой.
- */
-export const defaultCellColor = STROKE.edgeLineColor;
+// Тон фона сменился — цвет обводок и заливки-заглушки переезжает вместе с ним. Слой клеток кэшируется
+// битмапом, поэтому перерисовку заказывает `boardKey` (в нём лежит `STROKE.edgeColor`).
+watchEffect(() => {
+  STROKE.edgeColor = edgeColorOf(strokePalette.value);
+  STROKE.edgeLineColor = strokePalette.value.link ?? strokePalette.value.edge;
+});
 
 export const SHADOW = {
   cell: {
@@ -67,7 +71,6 @@ export const SHADOW = {
 
 export const PLACEMENT = {
   free: '#22d3ee',
-  busy: '#94a3b8',
   stroke: 3,
   glow: 14,
   // насколько область клика по клетке выходит за кружок: кольцо и свечение рисуются снаружи
@@ -195,7 +198,7 @@ const sectorAngles = terrains => {
 export const sectorWedges = (terrains, colorOf = () => null) =>
   sectorAngles(terrains).map(sector => ({
     ...sector,
-    color: colorOf(sector.terrain) ?? defaultCellColor,
+    color: colorOf(sector.terrain) ?? STROKE.edgeLineColor,
   }));
 
 export const patternSectors = terrains => {
@@ -223,33 +226,17 @@ export const sectorClipFunc =
 export const tileClipFunc = (start, end, radius) =>
   sectorClipFunc({ start, end, radius: radius - STROKE.cell / 2 });
 
-export const patternTileConfig = (radius, image, tile) => {
+export const patternTileConfig = (radius, image) => {
   const side = radius * 2;
 
   // цельная сцена: картинка кладётся **одним квадратом по размеру клетки** — сторона равна диаметру
-  // круга (и ширина, и высота), лишнее по углам срезает круг. Так видно кадр целиком по осям,
-  // без повтора плитки. Такую плитку рисует `v-image`, а не заливка-узор
-  if (tile.fit === 'square') {
-    return {
-      image: image ?? undefined,
-      x: -side / 2,
-      y: -side / 2,
-      width: side,
-      height: side,
-      listening: false,
-    };
-  }
-
-  const scale = (side * tile.diameter) / tile.pixels;
+  // круга (и ширина, и высота), лишнее по углам срезает круг или сектор. Так видно кадр целиком
   return {
+    image: image ?? undefined,
     x: -side / 2,
     y: -side / 2,
     width: side,
     height: side,
-    fillPatternImage: image ?? undefined,
-    fillPatternRepeat: 'repeat',
-    fillPatternScaleX: scale,
-    fillPatternScaleY: scale,
     listening: false,
   };
 };

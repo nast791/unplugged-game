@@ -57,13 +57,19 @@
   --color-line: #2f3843;
   --color-gray: #4f5e6f;
   --color-ink: #e6eaf0;
+  --color-cream: #f3e6ca;
   --color-dim: #98a2ae;
   --color-accent: #ff7f50;
+  --color-brick: #ef4444;
   --color-accent-hover: #ff9a73;
+  --color-accent-bright: #ff8f60;
   --color-info: #22d3ee;
   --color-violet: #8b5cf6;
   --color-pink: #d946ef;
   --color-gold: #f2c14e;
+  --color-gold-pale: #f7e2a6;
+  /* Новый акцент выбора: тон активной карты и гекса в окне битвы (FRAME_TONES.active.solid) */
+  --color-gold-light: #f2d29a;
   --color-gold-soft: #d8b47c;
   --color-danger: #df301c;
   --color-success: #349948;
@@ -238,16 +244,166 @@
     animation: placement-blink calc(1.3s * var(--anim-scale)) ease-in-out infinite;
   }
 
-  .battle-clash {
-    animation: battle-clash calc(0.9s * var(--anim-scale)) ease-in-out infinite;
+  .battle-sword-left,
+  .battle-sword-right {
+    transform-origin: 50% 72%;
   }
 
-  .battle-clash-halo {
-    animation: battle-clash-halo calc(0.9s * var(--anim-scale)) ease-in-out infinite;
+  .battle-sword-left {
+    animation: battle-sword-left-live calc(1.2s * var(--anim-scale)) ease-in-out infinite;
+  }
+
+  .battle-sword-right {
+    animation: battle-sword-right-live calc(1.2s * var(--anim-scale)) ease-in-out infinite;
   }
 
   .battle-damage {
     animation: battle-damage calc(0.55s * var(--anim-scale)) ease-out both;
+  }
+
+  /* Рамка окна битвы и полосы свёрнутого окна: градиент кольцом под прозрачной рамкой (`border-box`),
+     внутри — «мыльный» полупрозрачный фон под `backdrop-blur`. Два слоя с разным clip утилитами не
+     выразить, поэтому класс, а не инлайн-стиль. */
+  .battle-frame {
+    background:
+      linear-gradient(180deg, rgba(23, 32, 41, 0.86) 0%, rgba(13, 19, 25, 0.88) 100%) padding-box,
+      linear-gradient(
+          135deg,
+          rgba(164, 100, 90, 0.6) 0%,
+          rgba(170, 176, 188, 0.34) 50%,
+          rgba(104, 200, 212, 0.5) 100%
+        )
+        border-box;
+  }
+
+  /* Кнопка действия в окне битвы: светлее сверху, к низу уходит в тень, внутри золотой рамки-градиента */
+  .battle-action {
+    background:
+      linear-gradient(165deg, #34434e 0%, #222a30 45%, #161b1e 100%) padding-box,
+      linear-gradient(#f7e0ae, #8a6c42) border-box;
+  }
+
+  .party-menu-frame {
+    border: calc(var(--spacing) * 2) solid transparent;
+    background:
+      radial-gradient(72% 26% at 50% 0%, rgba(118, 134, 140, 0.28) 0%, transparent 100%)
+        padding-box,
+      linear-gradient(180deg, #2b3439 0%, #222b31 20%, #171e23 56%, #0f1418 100%) padding-box,
+      radial-gradient(
+          58% 26% at 50% 0%,
+          rgba(255, 250, 226, 0.8) 0%,
+          rgba(247, 229, 188, 0.55) 20%,
+          rgba(246, 195, 114, 0.3) 55%,
+          transparent 85%
+        )
+        border-box,
+      linear-gradient(180deg, #c3af8c 0%, #b99c72 8%, #b5976a 30%, #967b53 62%, #4b3f2d 100%)
+        border-box;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 3) 0 rgba(0, 0, 0, 0.32),
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 246, 226, 0.07),
+      inset 0 calc(var(--spacing) * -1) 0 rgba(220, 210, 190, 0.07),
+      0 calc(var(--spacing) * 16) calc(var(--spacing) * 48) rgba(0, 0, 0, 0.85),
+      0 0 calc(var(--spacing) * 24) rgba(0, 0, 0, 0.5);
+  }
+
+  .party-menu-frame::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--spacing) * 4);
+    right: calc(var(--spacing) * 7);
+    left: calc(var(--spacing) * 7);
+    height: calc(var(--spacing) * 1);
+    background: linear-gradient(90deg, transparent, rgba(255, 246, 222, 0.35), transparent);
+    pointer-events: none;
+  }
+
+  .party-menu-divider {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(196, 186, 168, 0.12) 10%,
+      rgba(232, 225, 210, 0.75) 50%,
+      rgba(196, 186, 168, 0.12) 90%,
+      transparent 100%
+    );
+    box-shadow: 0 calc(var(--spacing) * 1) calc(var(--spacing) * 2) rgba(0, 0, 0, 0.5);
+  }
+
+  .party-menu-item {
+    --pm-fill-top: #2a3339;
+    --pm-fill-mid: #1c242a;
+    --pm-fill-bottom: #12171b;
+    --pm-top-glow: rgba(154, 168, 176, 0.62);
+    --pm-border-top: #5b6269;
+    --pm-border-bottom: #2a3035;
+    --pm-border-glow: rgba(255, 250, 237, 0.8);
+    border-color: transparent;
+    background:
+      radial-gradient(58% 36% at 50% 0%, var(--pm-top-glow) 0%, transparent 100%) padding-box,
+      linear-gradient(
+          180deg,
+          var(--pm-fill-top) 0%,
+          var(--pm-fill-mid) 42%,
+          var(--pm-fill-bottom) 100%
+        )
+        padding-box,
+      radial-gradient(44% 120% at 50% 0%, var(--pm-border-glow) 0%, transparent 64%) border-box,
+      linear-gradient(180deg, var(--pm-border-top) 0%, var(--pm-border-bottom) 100%) border-box;
+    color: #ece7da;
+    text-shadow: 0 calc(var(--spacing) * 1) calc(var(--spacing) * 6) rgba(255, 240, 210, 0.14);
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 255, 255, 0.07),
+      inset 0 calc(var(--spacing) * 7) calc(var(--spacing) * 14) rgba(160, 175, 185, 0.05),
+      inset 0 calc(var(--spacing) * -9) calc(var(--spacing) * 14) rgba(0, 0, 0, 0.35),
+      0 calc(var(--spacing) * 5) calc(var(--spacing) * 10) rgba(0, 0, 0, 0.35);
+  }
+
+  .party-menu-item:hover {
+    filter: brightness(1.1);
+  }
+
+  .party-menu-item--danger {
+    background:
+      radial-gradient(
+          45% 125% at 50% 104%,
+          rgba(200, 62, 42, 0.6) 0%,
+          rgba(146, 38, 26, 0.35) 34%,
+          rgba(70, 18, 12, 0.1) 64%,
+          transparent 86%
+        )
+        padding-box,
+      radial-gradient(
+          46% 24% at 50% 0%,
+          rgba(214, 176, 156, 0.4) 0%,
+          rgba(150, 100, 88, 0.12) 55%,
+          transparent 100%
+        )
+        padding-box,
+      linear-gradient(180deg, #2c2527 0%, #1d1619 46%, #170f12 100%) padding-box,
+      radial-gradient(
+          50% 120% at 50% 100%,
+          rgba(255, 213, 193, 0.92) 0%,
+          rgba(225, 120, 92, 0.46) 20%,
+          transparent 58%
+        )
+        border-box,
+      radial-gradient(40% 24% at 50% 0%, rgba(255, 232, 214, 0.55) 0%, transparent 72%)
+        border-box,
+      linear-gradient(180deg, #7d544c 0%, #6d4038 28%, #562f29 60%, #3a231f 100%) border-box;
+    color: #f1eadc;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 220, 200, 0.12),
+      inset 0 0 calc(var(--spacing) * 20) rgba(190, 55, 38, 0.26),
+      0 0 calc(var(--spacing) * 21) rgba(170, 45, 30, 0.2);
+  }
+
+  .party-menu-item--danger:hover {
+    filter: brightness(1.14);
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 226, 208, 0.16),
+      inset 0 0 calc(var(--spacing) * 26) rgba(205, 60, 40, 0.34),
+      0 0 calc(var(--spacing) * 28) rgba(180, 48, 32, 0.28);
   }
 }
 
@@ -263,35 +419,25 @@
   }
 }
 
-@keyframes battle-clash {
+/* Мечи битвы: всегда быстрое сшибание (около 6°) — одна анимация и во время боя, и на итоге.
+   Опорная точка вращения — у гарды (72% высоты), поэтому клинки качаются, а не ездят целиком */
+@keyframes battle-sword-left-live {
   0%,
   100% {
-    transform: scale(0.94) rotate(-6deg);
-    filter: drop-shadow(0 0 calc(var(--spacing) * 8) rgb(223 48 28 / 55%));
+    transform: rotate(36deg);
   }
   45% {
-    transform: scale(1.3) rotate(7deg);
-    filter: drop-shadow(0 0 calc(var(--spacing) * 26) rgb(223 48 28 / 100%)) brightness(1.4);
-  }
-  60% {
-    transform: scale(1.18) rotate(-3deg);
-    filter: drop-shadow(0 0 calc(var(--spacing) * 18) rgb(223 48 28 / 85%)) brightness(1.2);
+    transform: rotate(42deg) translateY(calc(var(--spacing) * -1));
   }
 }
 
-@keyframes battle-clash-halo {
+@keyframes battle-sword-right-live {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.75);
+    transform: scaleX(-1) rotate(36deg);
   }
   45% {
-    opacity: 0.9;
-    transform: scale(1.2);
-  }
-  60% {
-    opacity: 0.6;
-    transform: scale(1.05);
+    transform: scaleX(-1) rotate(42deg) translateY(calc(var(--spacing) * -1));
   }
 }
 
@@ -333,8 +479,8 @@
   .lobby-backdrop,
   .loader-dot,
   .placement-blink,
-  .battle-clash,
-  .battle-clash-halo,
+  .battle-sword-left,
+  .battle-sword-right,
   .battle-damage {
     animation: none;
   }

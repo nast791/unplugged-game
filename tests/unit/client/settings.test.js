@@ -141,3 +141,31 @@ describe('подсказка о землях клетки', () => {
     expect(fresh.useSettings().landHints.value).toBe(false);
   });
 });
+
+describe('фон стола', () => {
+  it('по умолчанию не выбран: экран берёт фон по умолчанию из контента', () => {
+    const { settings } = useSettings();
+
+    expect(settings.value.background).toBeNull();
+  });
+
+  it('выбор хранится id и переживает перезагрузку', async () => {
+    const { setBackground, settings } = useSettings();
+    setBackground('light');
+
+    expect(settings.value.background).toBe('light');
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).background).toBe('light');
+
+    vi.resetModules();
+    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    expect(fresh.useSettings().settings.value.background).toBe('light');
+  });
+
+  it('в хранилище не строка — читается как «не выбран», а не как чужой фон', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ background: { id: 'light' } }));
+    vi.resetModules();
+    const fresh = await import('../../../app/composables/ui/useSettings.js');
+
+    expect(fresh.useSettings().settings.value.background).toBeNull();
+  });
+});

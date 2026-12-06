@@ -37,13 +37,13 @@
 | Чек-лист полного аудита | `.docs/rules/audit.mdc` |
 | Клиент: компоненты, пресеты, вёрстка | `.docs/ui.md` |
 | Доска: геометрия, слои конвы, текстуры, зум | `.docs/board.md` |
+| Подсветки клеток и фишек: триггеры, цвета, свечение, где живёт код | `.docs/highlights.md` |
 | Экран партии: раскладка, шапка, меню, битва | `.docs/game-screen.md` |
 | Карты и окна выбора | `.docs/cards-ui.md` |
 | Земли, старты, генератор поля | `.docs/terrain.md` |
 | Контент и IP: имена карт, колода, права | `.docs/content-ip.md` |
 | Герой: правила пака, карты, алгоритм | `.docs/hero-algorithm.md` |
 | Статусы бойца: реестр, как ставить из карты, что закрывают, как показаны | `.docs/statuses.md` |
-| Постоянные эффекты на героя: реестр, круг у гекса, строка «Важно!» в подсказке | `.docs/effects.md` |
 | Баланс героев и замеры | `.docs/hero-balance.md` |
 | Возможности карт по типам | `.docs/card-capabilities.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
@@ -78,7 +78,7 @@
 | `shared/constants/` | хуки, моменты, правила, места, видимость полей; `ui.js` — константы интерфейса (пункты меню, советы лобби, вкладки карточки героя), `hints.js` — словарь текстов подсказок партии (один ключ на подсказку фазы, `.docs/engine.md`); **`tuning.js` — меняемые числа и тона: таймауты, правила партии, лимиты, длительности анимаций, фоны гексов по владельцам мест (`HEX_PLATE_COLOR`…`_4`)** (правило владельца, m01732: всё в одном месте, чтобы не искать по файлам; `rules.js` собирает `rules` из `RULES`, а `app/constants/animation.js` ре-экспортирует `ANIMATION_DURATIONS`). Земель здесь нет: движок знает `terrain` как строку, палитра — контент `server/content/terrains` |
 | `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры); `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
-| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}` |
+| `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js` |
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `index.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `error.vue`; композаблы в четырёх папках `game/`, `ui/`, `animations/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
@@ -86,11 +86,11 @@
 | `app/ui/*.js`, `app/app.config.js` | пресеты на повторяющийся стилевой набор, склейка классов `cn` (`app/ui/cn.js`) — подробности в `.docs/rules/code-style.mdc` |
 | `app/components/organisms/game/Board.vue` | доска на konva (в `pages/game.vue` — `<GameBoard>`); геометрия `useBoardMap`, вид `useBoardView` — `.docs/board.md` |
 | `app/composables/` | четыре папки: `game/` — логика партии, `ui/` — интерфейс, `animations/` — движение, `api/` — запросы контента; `app/utils/` нет, полный список — `.docs/rules/architecture.mdc` |
-| `public/images/screen.webp` | фон экрана партии (1312×736, тёмная фактура с фиолетовыми засветами): **один на весь экран**, включая верхнюю зону, — кладётся на корень `GameScreen.vue`; доска своего фона и рамки не имеет — канва прозрачна, цвет `bg-table` остаётся подложкой на случай, когда картинка не загрузилась. Тон фона — `SCREEN_BG.tone`, обводки поля — из палитры `BOARD_STROKE` (`tuning.js`) |
+| `server/content/backgrounds/` | фоны экрана партии — **контент**: `index.js` (`id`, `title`, `file`, `tone`) и `images/*.webp` (1312×736). Клиент берёт список с `/api/content/backgrounds`, кадры — с `/api/content/backgrounds/images/{файл}`; в настройках — плитки по `url` с подписью `title` («Фон стола»), экран берёт `url`, а тон уходит в `screenTone`, по нему красятся обводки поля (`BOARD_STROKE` в `tuning.js`). Новый фон — файл в `images/` и запись в `index.js` |
 | `public/fonts/*.woff2` | вариативные шрифты интерфейса (Manrope 200–800: кириллица, латиница и расширенные разрезы) — **файлы проекта, а не пакет**: `@font-face` с `unicode-range` в `app/assets/styles.css`, прелоад и кэш папки — `nuxt.config.ts`; пакетов `@fontsource-variable/*` в проекте нет |
 | `app/svg/*.svg` | SVG интерфейса (импортируются как компоненты): `app/svg/brand/` — знак (пиксельная сетка 3×3) и логотип со словом в кривых, собирают `tests/support/bake-wordmark.py` (логотип) и `bake-brand.mjs` (знак и иконки); прошлый знак — `app/svg/brand/legacy/`. В `public/` остаются только те SVG/PNG, что браузер берёт по URL: `favicon*`, `icon-{192,512}.png` |
 | `bot/` | `play/` (игра), `learn/` (обучение), `tools/` (замеры) — карта `bot/README.md` |
-| `tests/support/` | пекарь плиток (`bake-tiles.mjs`), превью текстур (`pattern-preview.mjs`), тон фона для обводок поля (`image-tone.mjs`), сводки (`deck-stats.mjs`, `reference-stats.mjs`), клиентский прогон стола (`hotseat-ui.js`: настоящая сессия и панели, клики по подсветке), браузерный обход партии (`hotseat-browser.mjs`: Chrome, клики по канве, скриншоты) |
+| `tests/support/` | проба плиток (`bake-tiles.mjs`), превью текстур (`pattern-preview.mjs`), тон фона для обводок поля (`image-tone.mjs`), **конвертер растров в WebP (`to-webp.mjs`)** — в репо только WebP, `.docs/illustrations.md`, сводки (`deck-stats.mjs`, `reference-stats.mjs`), клиентский прогон стола (`hotseat-ui.js`: настоящая сессия и панели, клики по подсветке), браузерный обход партии (`hotseat-browser.mjs`: Chrome, клики по канве, скриншоты) |
 | `.docs/`, `TODO`, `.refs/` | документация и задачи; `.refs/` — только для чтения глазами |
 
 ## 5. Команды
@@ -114,11 +114,12 @@ node bot/tools/think.js --time=1000 --samples=5          # проба хода �
 node bot/learn/train.js --games=1500 --epochs=300 --workers=12 --chunk=60   # обучение оценки (.docs/hero-balance.md §18)
 # Ученик и Python-тренер удалены (m03565, .docs/hero-balance.md §64): команд `rank.js`, `trainer/*` и политики `qprior` больше нет;
 # замеры идут живым ботом — `matrix.js` политикой `search` с выученным листом (.docs/hero-balance.md §62–§63).
-node tests/support/bake-tiles.mjs            # плитки → server/content/terrains/images + проба
+node tests/support/bake-tiles.mjs            # проба плиток всех земель → PNG в temp
 python tests/support/bake-wordmark.py       # логотип: знак-сетка + слово Onest в кривых → app/svg/brand/logo*.svg (шрифт — tests/support/fonts/Onest-700.ttf)
 node tests/support/bake-brand.mjs            # знак-сетка → app/svg/brand/mark*.svg; иконки для URL → public/favicon*, icon-*.png (нужен sharp)
 python tests/support/bake-logo.py            # прошлый знак (скруглённая U) → app/svg/brand/legacy (нужны fontTools, brotli, uharfbuzz)
 node tests/support/pattern-preview.mjs       # превью текстур → PNG в системный temp
+node tests/support/to-webp.mjs <файлы…>      # растр → WebP рядом с исходником (в репо только WebP, .docs/illustrations.md)
 node tests/support/reference-stats.mjs       # сводка по колодам → .docs/reference-stats.md
 node tests/support/deck-stats.mjs            # сводка по нашим колодам → .docs/hero-balance.md §8
 node node_modules\prettier\bin\prettier.cjs --write <файлы…>
@@ -158,6 +159,7 @@ node node_modules\nuxt\bin\nuxt.mjs build    # ожидаем BUILD_EXIT=0
 | Аудит перед merge: что проверить целиком | `.docs/skills/audit/SKILL.md` |
 | Ревью диффа по правилам проекта | `.docs/skills/code-review/SKILL.md` |
 | Гекс-аватар героя из присланного PNG: кадр, WebP, имя, папка, отступ сверху | `.docs/skills/hex-avatar/SKILL.md` |
+| Промт для кадра (фон, арт, аватар): один текст по-русски, без негатива; затем WebP и тон фона | `.docs/skills/illustration-prompt/SKILL.md` |
 
 Скил — это порядок работы и чек-лист, а не второй экземпляр правил: правила кода в `.docs/rules/`, каждая
 фича — в своём файле из таблицы выше. Каталог и формат — `.docs/skills/README.md`.

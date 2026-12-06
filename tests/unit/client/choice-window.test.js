@@ -86,7 +86,7 @@ const IconStub = defineComponent({
 const { default: ChoicePanel } =
   await import('../../../app/components/organisms/game/ChoicePanel.vue');
 const { default: FinishButton } =
-  await import('../../../app/components/molecules/game/FinishButton.vue');
+  await import('../../../app/components/molecules/game/controls/FinishButton.vue');
 
 /** Три варианта свойства, как у карты «выберите 2 из 3». */
 const threeOptions = () => [
@@ -163,8 +163,6 @@ describe('подписи вариантов: текст свойства, а н�
     expect(window.findAll('[data-icon="lucide:circle"]')).toHaveLength(3);
     expect(window.text()).toContain('Восстановите Ифриту 2 здоровья.');
     expect(window.text()).not.toContain('heal');
-    // кружок-радио держится первой строки текста, а не середины многострочного варианта
-    expect(window.find('button').classes()).toContain('items-start');
   });
 
   it('один вариант не дублируется, когда движок отдал и choices, и кандидатов', () => {

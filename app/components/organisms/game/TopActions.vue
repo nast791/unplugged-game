@@ -31,8 +31,8 @@
 
 <script setup>
 // Панель кнопок действий вверху
-import FinishButton from '~/components/molecules/game/FinishButton.vue';
-import ActionButton from '~/components/molecules/game/ActionButton.vue';
+import FinishButton from '~/components/molecules/game/controls/FinishButton.vue';
+import ActionButton from '~/components/molecules/game/controls/ActionButton.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { openGameMenu } from '~/composables/ui/useGameMenu.js';

@@ -127,19 +127,6 @@ describe('карты руки: веер и подробный вид', () => {
     return wrapper;
   };
 
-  it('поднимает карту при наведении без нажатий', async () => {
-    const fan = mountHandFan();
-    const slot = () => fan.find('[data-hand-slot="card-1"] > div');
-
-    expect(slot().classes()).not.toContain('-translate-y-140');
-
-    await fan.find('[data-hand-slot="card-1"]').trigger('mouseenter');
-    expect(slot().classes()).toContain('-translate-y-140');
-
-    await fan.find('[data-hand-slot="card-1"]').trigger('mouseleave');
-    expect(slot().classes()).not.toContain('-translate-y-140');
-  });
-
   it('разыгрывает карту первым левым кликом, без лишнего выдвижения', async () => {
     const fan = mountHandFan();
     click(fan.find('[data-hand-card]').element);

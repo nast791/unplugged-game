@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
 import { CLEAR_STATUSES, FIGHTER_STATUSES, SET_STATUS } from '#shared/actions/status.js';
@@ -13,43 +13,67 @@ import {
   releaseStatuses,
   statusOf,
 } from '#shared/constants/statuses.js';
+import { buildStatusPalette } from '../../../server/builders.js';
+import { STATUS_CONTENT_IDS, statusInfo } from '../../../server/content/statuses/index.js';
 import { createState, player } from '../../fixtures/state.js';
 
-/**
- * Реестр статусов — источник правды сразу для трёх сторон: движок берёт из него список допустимых id и
- * запреты (`blockingStatus`), контент — id в правиле карты, интерфейс — название, иконку и описание.
- * Поэтому проверяем не «поле существует», а что реестр полон и что движок действительно читает запреты
- * из него, а не из конкретного поля.
- */
-describe('реестр статусов', () => {
-  it('у каждого статуса есть id, название, иконка, описание и что он делает с правилами', () => {
+describe('вид статусов: контент', () => {
+  it('у каждого статуса есть название, описание, цвет и картинка плашки', () => {
+    for (const id of STATUS_CONTENT_IDS) {
+      const status = statusInfo(id);
+
+      expect(status.id, id).toBe(id);
+      expect(status.title.length, id).toBeGreaterThan(0);
+      expect(status.text.length, id).toBeGreaterThan(0);
+      expect(status.color, id).toMatch(/^#[0-9a-f]{6}$/);
+      expect(status.art, id).toMatch(/^[a-z-]+\.webp$/);
+      expect(existsSync(`server/content/statuses/images/${status.art}`), status.art).toBe(true);
+      expect(status.glyph, id).toBeUndefined();
+    }
+    expect(statusInfo('нет-такого')).toBeNull();
+  });
+
+  it('контент и реестр правил знают одни и те же id', () => {
+    expect([...STATUS_CONTENT_IDS].sort()).toEqual([...STATUS_IDS].sort());
+  });
+
+  it('цвета и картинки статусов различаются', () => {
+    const colors = STATUS_CONTENT_IDS.map(id => statusInfo(id).color);
+    const arts = STATUS_CONTENT_IDS.map(id => statusInfo(id).art);
+    expect(new Set(colors).size).toBe(colors.length);
+    expect(new Set(arts).size).toBe(arts.length);
+  });
+
+  it('палитра отдаёт адрес картинки из контента', () => {
+    const palette = buildStatusPalette();
+    for (const id of STATUS_CONTENT_IDS) {
+      expect(palette[id].art, id).toBe(`/api/content/statuses/images/${statusInfo(id).art}`);
+    }
+  });
+
+  it('в папке картинок нет файлов, которых не объявил контент', () => {
+    const declared = new Set(STATUS_CONTENT_IDS.map(id => statusInfo(id).art));
+    const extra = readdirSync('server/content/statuses/images').filter(file => !declared.has(file));
+    expect(extra).toEqual([]);
+  });
+});
+
+describe('реестр правил статусов', () => {
+  it('у каждого статуса есть id, тон и что он делает с правилами', () => {
     for (const id of STATUS_IDS) {
       const status = STATUSES[id];
 
       expect(status.id, id).toBe(id);
-      expect(status.title.length, id).toBeGreaterThan(0);
-      // имя iconify: коллекция:имя — иначе иконка не отрисуется
-      expect(status.icon, id).toMatch(/^[a-z-]+:[a-z0-9-]+$/);
-      expect(status.text.length, id).toBeGreaterThan(0);
       // статус либо что-то запрещает, либо меняет число: «Заморозка» не даёт ходить,
       // «Ослепление» сводит дальность атаки к 1
       expect((status.forbids ?? []).length > 0 || status.attackRange != null, id).toBe(true);
-      // на доске у каждого свой цвет списка и своя картинка плашки: два статуса не должны выглядеть одинаково
-      expect(status.color, id).toMatch(/^#[0-9a-f]{6}$/);
-      // плашка рисуется только картинкой — файл обязан лежать в `public`
-      expect(status.art, id).toMatch(/^\/images\/statuses\/[a-z-]+\.webp$/);
-      expect(existsSync(`public${status.art}`), status.art).toBe(true);
-      // своего векторного вида у плашки больше нет: `glyph` не должен вернуться в реестр
-      expect(status.glyph, id).toBeUndefined();
       // тон нужен `CLEAR_STATUSES`: без него статус не попадёт ни в снимаемые, ни в неснимаемые
       expect(STATUS_TONES, id).toContain(status.tone);
     }
   });
 
   it('отрицательные статусы собраны из тона реестра', () => {
-    expect(NEGATIVE_STATUS_IDS).toEqual(
-      STATUS_IDS.filter(id => STATUSES[id].tone === 'negative'),
-    );
+    expect(NEGATIVE_STATUS_IDS).toEqual(STATUS_IDS.filter(id => STATUSES[id].tone === 'negative'));
     // оба нынешних статуса — помехи: лечится картой «Бригадир песчаного карьера»
     expect(NEGATIVE_STATUS_IDS).toEqual(['frozen', 'blinded']);
   });
@@ -60,7 +84,6 @@ describe('реестр статусов', () => {
 
   it('«Заморозка» запрещает шаг и телепорт, а срока в реестре нет', () => {
     expect(STATUSES.frozen).toMatchObject({
-      title: 'Заморозка',
       forbids: ['move', 'teleport'],
     });
     expect(statusOf('frozen')).toBe(STATUSES.frozen);
@@ -72,21 +95,14 @@ describe('реестр статусов', () => {
 
   it('«Ослепление» ничего не запрещает, но сводит дальность атаки к 1 и значение карт — на 1', () => {
     expect(STATUSES.blinded).toMatchObject({
-      title: 'Ослепление',
       forbids: [],
       attackRange: 1,
       cardValueDelta: -1,
-      text: 'Дальность атаки снижена до 1. Значения карт снижены на 1 (не ниже 0).',
     });
     // запретов нет — значит шаг и телепорт им не закрыты
     expect(blockingStatus({ blinded: true }, 'move')).toBeNull();
     // и срока в реестре тоже нет
     expect(STATUSES.blinded).not.toHaveProperty('until');
-  });
-
-  it('«заморозка» отличается иконкой от осколков Снежной королевы', () => {
-    // осколки в паке героя — `lucide:snowflake`; у статуса своя снежинка
-    expect(STATUSES.frozen.icon).not.toBe('lucide:snowflake');
   });
 
   it('действующие статусы бойца — в порядке реестра, пусто — пустой список', () => {
@@ -218,7 +234,9 @@ describe('срок статуса: до конца текущего хода и 
     expect(releaseStatuses(beta, { playerId: '1', ownerId: '1', turnIndex: 7 })).toEqual([]);
     expect(hasStatus(beta, 'blinded')).toBe(true);
     // следующий ход наложившей — снимается
-    expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 8 })).toEqual(['blinded']);
+    expect(releaseStatuses(beta, { playerId: '0', ownerId: '1', turnIndex: 8 })).toEqual([
+      'blinded',
+    ]);
     expect(hasStatus(beta, 'blinded')).toBe(false);
   });
 

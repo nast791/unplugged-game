@@ -224,7 +224,7 @@ describe('Загрузка партии в модалке стола', () => {
 
     expect(seedCalls).toEqual([{ host: CREATED.host, playerId: 'medusa' }]);
     expect(seedViewCalls).toEqual([CREATED]);
-    expect(navigate).toHaveBeenCalledWith({
+    expect(navigate.mock.calls[0][0]).toEqual({
       path: '/game',
       query: { gameId: 'game_test_1', playerId: 'medusa' },
     });
@@ -285,8 +285,47 @@ describe('Загрузка партии в модалке стола', () => {
     expect(discardCalls).toEqual([true]);
     expect(seedCalls).toEqual([]);
     expect(seedViewCalls).toEqual([]);
-    expect(navigate).not.toHaveBeenCalled();
+    // отмена уводит на главную лобби и заменяет адрес, чтобы в адресе не осталось партии
+    expect(navigate.mock.calls.at(-1)).toEqual(['/', { replace: true }]);
     expect(isModalOpen('table')).toBe(false);
+  });
+
+  it('отмена во время перехода возвращает в лобби и не оставляет адрес партии', async () => {
+    vi.stubGlobal(
+      '$fetch',
+      vi.fn(() => Promise.resolve(CREATED)),
+    );
+    let releaseGame;
+    navigate = vi.fn(to =>
+      to.path === '/game'
+        ? new Promise(resolve => {
+            releaseGame = resolve;
+          })
+        : Promise.resolve(),
+    );
+
+    await mountTable();
+    click(startButton());
+    await flushPromises();
+
+    expect(navigate.mock.calls[0][0]).toEqual({
+      path: '/game',
+      query: { gameId: 'game_test_1', playerId: 'medusa' },
+    });
+
+    click(buttonByText('Отмена'));
+    await flushPromises();
+
+    // окно закрылось, а адрес сразу заменён на лобби
+    expect(isModalOpen('table')).toBe(false);
+    expect(navigate.mock.calls.at(-1)).toEqual(['/', { replace: true }]);
+
+    // переход на экран партии всё-таки докатился: возвращаемся и чистим адрес ещё раз
+    releaseGame();
+    await flushPromises();
+
+    expect(discardCalls).toEqual([true, true]);
+    expect(navigate.mock.calls.at(-1)).toEqual(['/', { replace: true }]);
   });
 
   it('ошибка сборки возвращает окно в рабочее состояние', async () => {

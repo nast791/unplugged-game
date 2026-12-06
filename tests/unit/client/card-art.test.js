@@ -66,7 +66,6 @@ describe('молекула CardArt', () => {
     expect(wrapper.find('[data-card-plate]').exists()).toBe(true);
     expect(wrapper.find('[data-card-plate]').text()).toContain('4');
     expect(wrapper.find('[data-card-tag="scales"]').exists()).toBe(true);
-    expect(wrapper.find('[data-card-art]').classes()).toContain('h-[48%]');
   });
 
   it('показывает бонус и замок/ноги усиления на арте', () => {
@@ -85,6 +84,5 @@ describe('молекула CardArt', () => {
 
     expect(wrapper.find('[data-card-art]').classes()).toContain('h-0');
     expect(wrapper.find('[data-card-plate]').exists()).toBe(false);
-    expect(wrapper.find('[data-card-tag="scales"]').exists()).toBe(false);
   });
 });

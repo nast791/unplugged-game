@@ -37,6 +37,11 @@ vi.mock('~/composables/api/terrains.js', async () => {
   return { useTerrains: useTerrainsMock };
 });
 
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
+});
+
 vi.mock('~/composables/game/useGameSession.js', async () => {
   const { ref } = await import('vue');
   const session = {

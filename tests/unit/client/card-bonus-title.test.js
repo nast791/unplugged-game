@@ -91,26 +91,7 @@ const mountCard = extra =>
     global: { stubs: { NuxtIcon: IconStub, Icon: IconStub } },
   });
 
-/** Заголовок карты — первый `<p>` карточки: ниже лежит текст свойства. */
-const titleClasses = wrapper => wrapper.findAll('p')[0].classes();
-
-describe('Card: заголовок не заезжает под ромб усиления', () => {
-  it('с усилением заголовок получает отступ справа', () => {
-    expect(titleClasses(mountCard())).toContain('pr-32');
-  });
-
-  it('без усиления отступа нет — заголовку нечего обходить', () => {
-    expect(titleClasses(mountCard({ bonus: 0 }))).not.toContain('pr-32');
-    expect(titleClasses(mountCard({ bonus: null }))).not.toContain('pr-32');
-  });
-
-  it('ромб рисуется ровно у карт с усилением', () => {
-    const diamond = wrapper => wrapper.find('.rotate-45').exists();
-
-    expect(diamond(mountCard())).toBe(true);
-    expect(diamond(mountCard({ bonus: 0 }))).toBe(false);
-  });
-
+describe('Card: подпись владельца', () => {
   it('владелец карты пишется с большой буквы, даже когда это «любой»', () => {
     fighterLabel = 'любой';
 

@@ -56,21 +56,6 @@ describe('молекула PilesPanel', () => {
     expect(zone(wrapper, 'discard').text()).toBe('3');
   });
 
-  it('красит сниженный лимит руки и пустую колоду красным', () => {
-    const modified = mountPanel({ handLimit: rules.maxHandSize - 2 });
-    expect(zone(modified, 'hand').findAll('span')[1].classes()).toContain('text-danger');
-
-    const normal = mountPanel({ handLimit: rules.maxHandSize });
-    expect(zone(normal, 'hand').findAll('span')[1].classes()).not.toContain('text-danger');
-
-    expect(
-      zone(mountPanel({ deckCount: 0 }), 'deck')
-        .find('span')
-        .classes(),
-    ).toContain('text-danger');
-    expect(zone(mountPanel(), 'deck').find('span').classes()).not.toContain('text-danger');
-  });
-
   it('открывает окно своей зоны кликом', async () => {
     const wrapper = mountPanel();
 

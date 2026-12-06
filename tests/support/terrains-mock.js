@@ -25,9 +25,6 @@ export const terrainPalette = () =>
         color: terrain.color,
         tile: {
           url: `/api/content/terrains/images/${terrain.tile.file}`,
-          pixels: terrain.tile.pixels,
-          ...(terrain.tile.fit ? { fit: terrain.tile.fit } : {}),
-          ...(terrain.tile.diameter ? { diameter: terrain.tile.diameter } : {}),
         },
       },
     ]),

@@ -11,6 +11,7 @@
 </template>
 
 <script setup>
+// Портрет героя в окне победы/поражения
 import APicture from '~/components/atoms/APicture.vue';
 import { useHero } from '~/composables/ui/useHero.js';
 

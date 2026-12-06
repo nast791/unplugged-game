@@ -46,6 +46,7 @@ const badge = {
 };
 
 const layers = {
+  pulses: [],
   pulse: null,
   shadow: { radiusX: 30 },
   halo: { radius: 30 },
@@ -105,8 +106,11 @@ describe('молекула FighterToken', () => {
     // кольца состояния без пульса: гало, тело, кромка, блик, лицо, затемнение лица
     expect(plain.findAllComponents({ name: 'VCircle' })).toHaveLength(6);
 
-    const pulsing = mountToken({ pulse: { radius: 34 } }).wrapper;
+    const pulsing = mountToken({ pulses: [{ radius: 34 }] }).wrapper;
     expect(pulsing.findAllComponents({ name: 'VCircle' })).toHaveLength(7);
+    // у отмеченной цели волна двойная — два кружка пульса
+    const doubled = mountToken({ pulses: [{ radius: 34 }, { radius: 40 }] }).wrapper;
+    expect(doubled.findAllComponents({ name: 'VCircle' })).toHaveLength(8);
   });
 
   it('выбирает портрет или букву: картинка в клипе вместо текста', () => {

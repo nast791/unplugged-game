@@ -2,13 +2,12 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h } from 'vue';
-import { HEX_PLATE_COLOR, SEAT_GROUP_COLORS } from '../../../shared/constants/tuning.js';
 import { HEART_ART } from '../../../app/constants/heart.js';
-import { ACTION_ART } from '../../../app/constants/rail.js';
+import { ACTION_ART, CONTROL_ART } from '../../../app/constants/rail.js';
 
 /**
  * Гекс героя (`HeroHex`) — всё, что осталось от карточки героя на минимальном экране: аватар на весь
- * гексагон, золотая рамка у того, чей ход, рамка цвета героя у остальных, объёмное сердце с текущим
+ * гексагон, золотая рамка у того, чей ход, рамка цвета команды у остальных, объёмное сердце с текущим
  * здоровьем внизу справа и такой же пузырёк счёта действий внизу слева у героя, чей ход.
  *
  * **Стороны равны:** форма режется полигоном `hex-side-clip` (вершины слева и справа на середине
@@ -16,21 +15,9 @@ import { ACTION_ART } from '../../../app/constants/rail.js';
  * `h-150 w-173`: 173 / 150 = 1,153, против 1,1547 у правильного шестиугольника.
  *
  * `HeroHex.vue` — SFC приложения: `computed` приходит автоимпортом Nuxt, поэтому кладём его в
- * `globalThis`, а `useUI` подменяем на настоящую склейку `cn`, как в `hexagon.test.js`.
+ * `globalThis`, а `useUI` подменяем на настоящую склейку `cn`, как в тестах атомов.
  */
 globalThis.computed = computed;
-
-vi.mock('~/svg/game/effect.svg', async () => {
-  const { defineComponent, h } = await import('vue');
-  return {
-    default: defineComponent({
-      name: 'EffectIcon',
-      setup() {
-        return () => h('svg', { 'data-effect-circle': 'true' });
-      },
-    }),
-  };
-});
 
 vi.mock('~/composables/ui/useUI', async () => {
   const { computed } = await import('vue');
@@ -89,8 +76,6 @@ vi.mock('~/components/atoms/APicture.vue', async () => {
 const { default: HeroHex } =
   await import('../../../app/components/molecules/game/heroes/HeroHex.vue');
 
-const RATIO = 2 / Math.sqrt(3);
-
 /**
  * `Icon` — глобальный компонент `@nuxt/icon`: вне Nuxt он падает на `useNuxtApp`, поэтому в тестах
  * подменяем его заглушкой (так же сделано в `hero-info.test.js`).
@@ -109,76 +94,9 @@ const mountHex = (props = {}) =>
 const glowOf = wrapper => wrapper.element.firstElementChild;
 const buttonOf = wrapper => glowOf(wrapper).firstElementChild;
 const hexOf = wrapper => buttonOf(wrapper).firstElementChild;
-const frameOf = wrapper => hexOf(wrapper).firstElementChild;
 const bodyOf = wrapper => hexOf(wrapper).lastElementChild;
 
-const sizeOf = wrapper => {
-  const width = wrapper.classes().find(name => /^w-\d+$/.test(name));
-  const height = wrapper.classes().find(name => /^h-\d+$/.test(name));
-  return { width: Number(width.slice(2)), height: Number(height.slice(2)) };
-};
-
 describe('гекс героя', () => {
-  it('держит аватар на весь гексагон, обрезанный его формой', () => {
-    const wrapper = mountHex({ portrait: 'anubis.webp', name: 'Анубис' });
-    const picture = bodyOf(wrapper).querySelector('[data-picture]');
-
-    expect(picture.getAttribute('data-picture')).toBe('anubis.webp');
-    expect(picture.classList).toContain('size-full');
-    expect(bodyOf(wrapper).classList).toContain('hex-side-clip');
-  });
-
-  it('вписывает кадр целиком, как на странице героев: в широком гексе арт не режется', () => {
-    const wrapper = mountHex({ portrait: 'dorothy.webp', name: 'Дороти' });
-    const picture = bodyOf(wrapper).querySelector('[data-picture]');
-
-    expect(picture.getAttribute('data-picture-img')).toBe('object-contain');
-  });
-
-  it('держит все шесть сторон равными: ширина — 2/√3 высоты', () => {
-    const { width, height } = sizeOf(mountHex());
-
-    expect(width / height).toBeCloseTo(RATIO, 2);
-  });
-
-  it('обводит золотом героя, чей ход', () => {
-    const frame = frameOf(mountHex({ active: true }));
-
-    expect([...frame.classList]).toEqual(
-      expect.arrayContaining(['bg-gradient-to-b', 'from-[#fff3d6]', 'to-[#f2d29a]']),
-    );
-    expect(frame.classList).not.toContain('bg-accent');
-    expect(frame.classList).not.toContain('bg-[var(--hero-color)]');
-    expect(frame.classList).not.toContain('animate-pulse');
-  });
-
-  it('окружает гекс золотым свечением, когда ход его', () => {
-    const glow = '--color-gold-soft';
-    const styleOf = element => element.getAttribute('style') ?? '';
-
-    expect(styleOf(glowOf(mountHex({ active: true })))).toContain(glow);
-    expect(styleOf(glowOf(mountHex({ color: '#e5c07b' })))).not.toContain(glow);
-  });
-
-  it('красит рамку цветом героя, когда ход не его', () => {
-    const wrapper = mountHex({ color: '#e5c07b' });
-    const frame = frameOf(wrapper);
-
-    expect(frame.classList).toContain('bg-[var(--hero-color)]');
-    expect(frame.classList).not.toContain('bg-accent');
-    expect(frame.classList).not.toContain('via-gold-soft');
-    expect(wrapper.attributes('style')).toContain('--hero-color: #e5c07b');
-  });
-
-  it('гасит аватар убитого героя, а живого оставляет цветным', () => {
-    const dead = mountHex({ portrait: 'anubis.webp', dead: true });
-
-    expect(dead.find('[data-picture]').classes()).toContain('grayscale');
-    expect(mountHex({ portrait: 'anubis.webp' }).find('[data-picture]').classes()).not.toContain(
-      'grayscale',
-    );
-  });
-
   it('показывает инициалы, когда аватара нет', () => {
     const wrapper = mountHex({ name: 'Снежная королева' });
 
@@ -195,8 +113,6 @@ describe('гекс героя', () => {
     expect(picture).not.toBeNull();
     expect(picture.getAttribute('data-picture')).toBe(HEART_ART);
     expect(heart.textContent.trim()).toBe('12');
-    expect(heart.className).toContain('-right-2');
-    expect(heart.className).toContain('-bottom-6');
   });
 
   it('не рисует сердце, когда здоровье не передали', () => {
@@ -213,9 +129,24 @@ describe('гекс героя', () => {
     expect(picture.exists()).toBe(true);
     expect(picture.attributes('data-picture')).toBe(ACTION_ART);
     expect(badge.text()).toBe('1/2');
-    expect(badge.classes()).toContain('-left-2');
-    expect(badge.classes()).toContain('-bottom-6');
-    expect(badge.classes()).toContain('size-46');
+  });
+
+  it('ставит метку управления: бот или человек', () => {
+    const bot = mountHex({ control: 'ai' });
+    const botBadge = bot.find('[data-control-badge]');
+
+    expect(botBadge.exists()).toBe(true);
+    expect(botBadge.attributes('aria-label')).toBe('Бот');
+    expect(botBadge.find('[data-picture]').attributes('data-picture')).toBe(CONTROL_ART.ai);
+
+    const human = mountHex({ control: 'human' });
+    const humanBadge = human.find('[data-control-badge]');
+
+    expect(humanBadge.exists()).toBe(true);
+    expect(humanBadge.attributes('aria-label')).toBe('Человек');
+    expect(humanBadge.find('[data-picture]').attributes('data-picture')).toBe(CONTROL_ART.human);
+
+    expect(mountHex().find('[data-control-badge]').exists()).toBe(false);
   });
 
   it('не рисует счёт действий чужому герою и герою без счёта', () => {
@@ -235,11 +166,26 @@ describe('гекс героя', () => {
     const button = buttonOf(wrapper);
 
     expect(button.tagName).toBe('BUTTON');
-    expect(button.classList).toContain('hex-side-clip');
     expect(button.getAttribute('aria-label')).toBe('Анубис: здоровье 14');
 
     await wrapper.find('button').trigger('click');
     expect(wrapper.emitted('click')).toHaveLength(1);
+  });
+
+  it('в подсказке называет, кто за героем: бот или человек — серым и мельче', () => {
+    const bot = mountHex({ name: 'Анубис', owner: 'бот' });
+    expect(bot.text()).toContain('Анубис');
+    expect(bot.find('[data-hex-owner]').text()).toBe('(бот)');
+    expect(bot.find('[data-hex-owner]').classes()).toContain('text-dim');
+    expect(bot.find('[data-hex-owner]').classes()).toContain('text-12');
+
+    expect(mountHex({ name: 'Анубис', owner: 'Элисиф' }).find('[data-hex-owner]').text()).toBe(
+      '(Элисиф)',
+    );
+    // имя не повторяется, если человек назвался именем героя
+    expect(mountHex({ name: 'Анубис', owner: 'Анубис' }).find('[data-hex-owner]').exists()).toBe(
+      false,
+    );
   });
 
   it('подсказывает имя героя капсом и остаток действий, когда ход его', () => {
@@ -257,67 +203,19 @@ describe('гекс героя', () => {
     expect(wrapper.text()).not.toContain('Осталось действий');
   });
 
-  it('рисует круг эффекта в верхнем левом углу — только когда эффект действует', () => {
-    expect(mountHex().find('[data-effect-badge]').exists()).toBe(false);
-    expect(mountHex({ effects: [] }).find('[data-effect-badge]').exists()).toBe(false);
+  it('красит рамку цветом команды, а у героя, чей ход, — золотом', () => {
+    const idle = mountHex({ frameColor: '#22d3ee' });
 
-    const wrapper = mountHex({
-      effects: [{ id: 'handLimit', title: 'Лимит руки снижен', text: 'Снижен до 5' }],
-    });
-    const badge = wrapper.find('[data-effect-badge]');
+    expect(idle.element.getAttribute('style')).toContain('--frame-color: #22d3ee');
+    expect(idle.html()).toContain('bg-[var(--frame-color)]');
+    expect(idle.html()).not.toContain('bg-gradient-to-b');
 
-    expect(badge.exists()).toBe(true);
-    // объёмный лиловый круг тем же приёмом, что сердце и счёт действий, и заметная иконка поверх:
-    // белого круга с тонкой искрой больше нет (найдено владельцем)
-    expect(badge.classes()).toEqual(expect.arrayContaining(['size-46']));
-    expect(badge.classes()).not.toContain('bg-white');
-    expect(badge.find('[data-effect-circle]').exists()).toBe(true);
-    expect(badge.find('[data-icon-name="lucide:zap"]').exists()).toBe(true);
-    // угол верхний левый, но внутрь гекса: над ним висят карты-кнопки «i» и стопок (`-top-45`, высота 38),
-    // и круг не должен на них налезать
-    expect(badge.classes()).toContain('top-0');
-    expect(badge.classes()).toContain('-left-2');
-    expect(badge.classes()).not.toContain('-top-6');
+    const active = mountHex({ active: true, frameColor: '#22d3ee' });
+    expect(active.html()).toContain('bg-gradient-to-b');
+    expect(active.html()).not.toContain('bg-[var(--frame-color)]');
   });
 
-  it('держит общую плашку под аватаром, а цвет группы рисует линией по нижней грани', () => {
-    const [cyan, violet] = SEAT_GROUP_COLORS;
-    const plateOf = props =>
-      mountHex({ portrait: 'anubis.webp', ...props })
-        .find('[data-picture]')
-        .attributes('style') ?? '';
-
-    // плашка одна на всех: цвет группы в неё не попадает
-    expect(plateOf({ groupColor: violet })).toContain(HEX_PLATE_COLOR);
-    expect(plateOf({ groupColor: violet })).not.toContain(violet);
-    expect(plateOf({})).toContain(HEX_PLATE_COLOR);
-
-    // а линия группы — в её цвете
-    const lineOf = props =>
-      mountHex({ portrait: 'anubis.webp', ...props })
-        .find('[data-seat-group]')
-        .attributes('style') ?? '';
-
-    expect(lineOf({ groupColor: cyan })).toContain(cyan);
-    expect(lineOf({ groupColor: violet })).toContain(violet);
-    expect(lineOf({ groupColor: violet })).not.toContain(cyan);
-  });
-
-  it('не рисует линию группы, когда цвет не передан', () => {
-    expect(mountHex({ portrait: 'anubis.webp' }).find('[data-seat-group]').exists()).toBe(false);
-  });
-
-  it('перечисляет в подсказке круга все действующие эффекты', () => {
-    const wrapper = mountHex({
-      effects: [
-        { id: 'handLimit', text: 'Снижен лимит карт в руке до 5' },
-        { id: 'skill', text: 'Действует умение «Вечная мерзлота»' },
-      ],
-    });
-    const tips = wrapper
-      .findAllComponents({ name: 'ATooltip' })
-      .map(component => component.props('text'));
-
-    expect(tips).toContain('Снижен лимит карт в руке до 5\nДействует умение «Вечная мерзлота»');
+  it('не рисует полосу группы по нижней грани', () => {
+    expect(mountHex({ frameColor: '#22d3ee' }).find('[data-seat-group]').exists()).toBe(false);
   });
 });

@@ -95,6 +95,11 @@ vi.mock('~/composables/api/heroes.js', async () => {
   };
 });
 
+vi.mock('~/composables/api/statuses.js', async () => {
+  const { useStatusesMock } = await import('../support/statuses-mock.js');
+  return { useStatuses: useStatusesMock };
+});
+
 /** Картинка ходит в `@nuxt/image` (`useImage`), которого в тесте нет: для вида хватит `<img>`. */
 vi.mock('~/components/atoms/APicture.vue', async () => {
   const vue = await import('vue');
