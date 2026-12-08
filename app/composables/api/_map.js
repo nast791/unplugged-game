@@ -24,6 +24,16 @@ export const API = {
     key: ['background-list'],
     method: 'get',
   },
+  season: {
+    route: '/api/content/season',
+    key: ['season'],
+    method: 'get',
+  },
+  tips: {
+    route: '/api/content/tips',
+    key: ['lobby-tips'],
+    method: 'get',
+  },
 };
 
 export default API;

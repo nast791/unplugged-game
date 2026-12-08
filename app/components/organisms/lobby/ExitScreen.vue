@@ -19,6 +19,7 @@
 </template>
 
 <script setup>
+// Оверлей «Вы вышли из игры»
 import { useExitScreen } from '~/composables/ui/useExitScreen';
 
 const { exited, returnToLobby } = useExitScreen();

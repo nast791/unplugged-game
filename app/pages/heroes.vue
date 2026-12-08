@@ -1,42 +1,31 @@
 <template>
-  <div class="lobby-root bg-app text-ink relative flex h-full w-full flex-col overflow-hidden">
-    <div class="lobby-backdrop pointer-events-none absolute inset-0" aria-hidden="true" />
+  <div v-if="!loading" class="relative flex min-h-0 flex-1 gap-24 px-24">
+    <HeroFog :top="showTopFog" :bottom="showBottomFog" />
 
-    <ALoader v-if="loading" class="absolute inset-0 z-30" />
+    <HeroGrid
+      v-if="heroes.length"
+      :heroes="heroes"
+      :selected-key="selectedKey"
+      @select="selectHero"
+      @fog="onFog"
+    />
 
-    <template v-else>
-      <Header />
+    <p v-else class="text-dim flex flex-1 items-center justify-center text-center">
+      Герои не загрузились — вернитесь в лобби и попробуйте ещё раз.
+    </p>
 
-      <main class="relative z-10 flex min-h-0 flex-1 gap-24 px-24">
-        <HeroFog :top="showTopFog" :bottom="showBottomFog" />
-
-        <HeroGrid
-          v-if="heroes.length"
-          :heroes="heroes"
-          :selected-key="selectedKey"
-          @select="selectHero"
-          @fog="onFog"
-        />
-
-        <p v-else class="text-dim flex flex-1 items-center justify-center text-center">
-          Герои не загрузились — вернитесь в лобби и попробуйте ещё раз.
-        </p>
-
-        <HeroCard v-if="selectedHero" :hero="selectedHero" />
-      </main>
-    </template>
+    <HeroCard v-if="selectedHero" :hero="selectedHero" />
   </div>
 </template>
 
 <script setup>
-import ALoader from '~/components/atoms/ALoader.vue';
-import Header from '~/components/organisms/layout/Header.vue';
 import HeroFog from '~/components/molecules/heroes/HeroFog.vue';
 import HeroCard from '~/components/organisms/heroes/HeroCard.vue';
 import HeroGrid from '~/components/organisms/heroes/HeroGrid.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
+import { usePagePending } from '~/composables/ui/usePagePending.js';
 import { useSeoTitle } from '~/composables/ui/useSeoTitle';
 
 useSeoTitle('Герои');
@@ -53,8 +42,12 @@ const selectedKey = ref('');
 const showTopFog = ref(false);
 const showBottomFog = ref(false);
 const packsData = computed(() => packs.data.value ?? {});
-// земли и их цвета — тоже контент: без палитры плашки героя подписаны «Неизвестная земля»
-const loading = computed(() => !ready.value || packs.isPending.value || terrains.isPending.value);
+// земли и их цвета — тоже контент: без палитры плашки героя подписаны «Неизвестная земля»;
+// своим запросам страница сама говорит каркасу, что он ещё грузится (`usePagePending` → `ALoader`)
+const ownPending = computed(() => packs.isPending.value || terrains.isPending.value);
+const loading = computed(() => !ready.value || ownPending.value);
+
+usePagePending('heroes', ownPending);
 
 /**
  * Порядок гексов задаёт сам герой: поле `num` в его `server/content/heroes/<id>/index.js`.

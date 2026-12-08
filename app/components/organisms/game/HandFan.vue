@@ -108,7 +108,6 @@ watch(
 
 const isDisabled = card => !isCardPlayable(card);
 
-// В перемещении карта с bonus сбрасывается кликом и усиливает действие — подсвечиваем её как бонус.
 const isBoosted = card =>
   Boolean(movement.value) &&
   movement.value.source == null &&

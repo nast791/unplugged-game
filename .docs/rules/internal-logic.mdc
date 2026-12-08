@@ -7,7 +7,7 @@ alwaysApply: false
 ---
 ## 1. Общий поток приложения
 ```
-Лобби (index.vue)
+Лобби (lobby.vue)
   → POST /api/game/create { mapId, mode, heroes, playerId }
   → server: runLifecycle(state) перед save
   → client: seed(host), navigate /game?gameId&playerId

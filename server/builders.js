@@ -1,6 +1,6 @@
 import { rules } from '#shared/constants/rules.js';
 import { stacks } from '#shared/constants/deck.js';
-import { statuses, terrains } from './content/index.js';
+import { statuses, season, terrains, tips } from './content/index.js';
 import { backgrounds, DEFAULT_BACKGROUND_ID } from './content/backgrounds/index.js';
 import {
   heroImageUrl,
@@ -265,6 +265,22 @@ export const buildStatusPalette = () =>
       },
     ]),
   );
+
+/**
+ * Текущий сезон для клиента (`/api/content/season`): номер, название и описание. Подпись под меню
+ * собирает клиент, а описание — текст сезонного экрана, который ещё не сделан.
+ */
+export const buildSeason = () => ({
+  number: season.number,
+  name: season.name,
+  description: season.description ?? '',
+});
+
+/**
+ * Советы лобби для клиента (`/api/content/tips`): `items` — строки в том порядке, в каком их листает
+ * панель меню. Строки короткие: в панели строка не переносится.
+ */
+export const buildTips = () => ({ items: [...tips] });
 
 /**
  * Фоны экрана партии для клиента (`/api/content/backgrounds`): `default` — фон, пока игрок ничего

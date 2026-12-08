@@ -1,21 +1,18 @@
-// @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+// @vitest-environment nuxt
+import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 
 /**
  * Свёрнутый вид партии («скрыть героев и руку») гасит полку героев и руку всегда, а полку расстановки
  * не гасит никогда: она живёт только в расстановке, и без неё бойцов некуда взять (правка владельца,
  * m01696 — полка помощников справа при свёрнутом виде остаётся).
  *
- * `GameScreen.vue` — SFC приложения: `computed`/`watch`/`onBeforeUnmount` приходят автоимпортами Nuxt,
- * все панели и доска подменяются заглушками (важен только `v-if`), а состояние партии отдаёт мок
- * `useGameSession`.
+ * Экран партии — сама страница `app/pages/game.vue` (организма `GameScreen` больше нет), поэтому здесь
+ * окружение Nuxt: страница ждёт `bootstrap` в своём `setup` (нужен `Suspense`), а `useRoute` и
+ * автоимпорты берутся из приложения. Все панели и доска подменяются заглушками (важен только `v-if`),
+ * состояние партии отдаёт мок `useGameSession`, часы и компьютер — заглушки.
  */
-globalThis.computed = computed;
-globalThis.watch = watch;
-globalThis.onBeforeUnmount = onBeforeUnmount;
-
 const panel = name => defineComponent({ setup: () => () => h('i', { 'data-panel': name }) });
 
 vi.mock('~/svg/brand/logo.svg', () => ({ default: panel('logo') }));
@@ -35,13 +32,27 @@ vi.mock('~/components/molecules/game/cards/ChoicePanel.vue', () => ({ default: p
 vi.mock('~/components/organisms/game/HintsWindow.vue', () => ({ default: panel('hints') }));
 vi.mock('~/components/organisms/game/HandFan.vue', () => ({ default: panel('hand-fan') }));
 vi.mock('~/components/organisms/game/HeroRail.vue', () => ({ default: panel('hero-rail') }));
-vi.mock('~/components/organisms/game/TopActions.vue', () => ({ default: panel('top-actions') }));
+// кнопка вида в `TopActions` переключает `compact` на странице — от неё зависит, что видно
+vi.mock('~/components/organisms/game/TopActions.vue', () => ({
+  default: defineComponent({
+    name: 'TopActionsStub',
+    emits: ['toggle-view'],
+    setup: () => () => h('i', { 'data-panel': 'top-actions' }),
+  }),
+}));
 vi.mock('~/components/organisms/modals/ConfirmModal.vue', () => ({ default: panel('confirm') }));
 vi.mock('~/components/organisms/modals/GameMenu.vue', () => ({ default: panel('menu') }));
 vi.mock('~/components/organisms/modals/HeroDetailsModal.vue', () => ({
   default: panel('details'),
 }));
 vi.mock('~/components/organisms/modals/ProfileModal.vue', () => ({ default: panel('profile') }));
+vi.mock('~/components/atoms/APicture.vue', () => ({
+  default: defineComponent({
+    name: 'APicture',
+    props: { src: { type: String, default: '' } },
+    setup: props => () => h('picture', { 'data-picture': '' }, [h('img', { src: props.src })]),
+  }),
+}));
 vi.mock('~/components/organisms/modals/SettingsModal.vue', () => ({ default: panel('settings') }));
 // фон экрана — контент с сервера: в пробе список фонов приходит из контента, без запроса
 vi.mock('~/composables/api/backgrounds.js', async () => {
@@ -72,13 +83,25 @@ vi.mock('~/composables/game/useGameOver.js', async () => {
   };
 });
 
+// партия: страница читает её состояние целиком, а не через пропсы экрана
 const placement = ref(false);
 
 vi.mock('~/composables/game/useGameSession.js', async () => {
-  const { ref: makeRef } = await import('vue');
+  const { computed: makeComputed, ref: makeRef } = await import('vue');
   return {
     useGameSession: () => ({
+      view: makeRef({ settings: {}, round: 1 }),
+      steps: makeRef(0),
+      actingPlayerId: makeRef(null),
+      isHumanSeat: () => false,
+      resignByTimeout: () => {},
+      isGameOver: makeRef(false),
+      pending: makeRef(false),
+      error: makeRef(null),
+      hint: makeRef(null),
       isPlacement: placement,
+      boardInteractive: makeRef(true),
+      clearFighterSelection: () => {},
       myHeroes: makeRef([]),
       revealedCards: makeRef([]),
       showPickNumHero: makeRef(false),
@@ -90,34 +113,55 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
   };
 });
 
-const { default: GameScreen } =
-  await import('../../../app/components/organisms/game/GameScreen.vue');
+// партия в пробе не запрашивается: `bootstrap` сразу «готов», сети нет
+vi.mock('~/composables/game/useGameView.js', async () => {
+  const { ref: makeRef } = await import('vue');
+  return {
+    useGameView: () => ({ bootstrap: async () => {}, clear: () => {}, gameId: makeRef('') }),
+  };
+});
+
+vi.mock('~/composables/game/useGameAi.js', async () => {
+  const { ref: makeRef } = await import('vue');
+  return { useGameAi: () => ({ aiThinking: makeRef(false) }) };
+});
+
+vi.mock('~/composables/game/useGameHint.js', async () => {
+  const { computed: makeComputed } = await import('vue');
+  return { useGameHint: () => ({ hint: makeComputed(() => null) }) };
+});
+
+// часы: нужны только поля, которые читает экран, — тикать в пробе нечему
+vi.mock('~/composables/ui/useClock.js', async () => {
+  const { computed: makeComputed, ref: makeRef } = await import('vue');
+  const clock = () => ({
+    elapsed: makeRef(0),
+    expired: makeRef(false),
+    label: makeComputed(() => '0:00'),
+    start: () => {},
+    stop: () => {},
+    restart: () => {},
+    reset: () => {},
+  });
+  return { useClock: () => clock(), ensureClock: () => {}, formatElapsed: () => '0:00' };
+});
+
+const { default: GamePage } = await import('../../../app/pages/game.vue');
 const { useSettings } = await import('~/composables/ui/useSettings.js');
 const { screenTone } = await import('~/composables/ui/useScreenTone.js');
 
 const shown = (wrapper, name) => wrapper.find(`[data-panel="${name}"]`).exists();
 
-const NuxtLinkStub = defineComponent({
-  name: 'NuxtLink',
-  setup:
-    (_, { slots }) =>
-    () =>
-      h('a', slots.default?.()),
-});
-
-const IconStub = defineComponent({
-  name: 'Icon',
-  props: { name: { type: String, default: '' } },
-  setup: props => () => h('i', { 'data-icon': props.name }),
-});
+// кнопка вида в `TopActions`: свёрнутый вид переключает сама страница
+const toggleCompact = async wrapper => {
+  wrapper.findComponent({ name: 'TopActionsStub' }).vm.$emit('toggle-view');
+  await nextTick();
+};
 
 const mountScreen = async ({ compact = false, inPlacement = false } = {}) => {
   placement.value = inPlacement;
-  const wrapper = mount(GameScreen, {
-    props: { compact },
-    global: { stubs: { NuxtLink: NuxtLinkStub, Icon: IconStub, NuxtIcon: IconStub } },
-  });
-  await nextTick();
+  const wrapper = await mountSuspended(GamePage, { route: '/game?gameId=1&playerId=1' });
+  if (compact) await toggleCompact(wrapper);
   return wrapper;
 };
 
@@ -160,7 +204,7 @@ describe('фон экрана из настроек', () => {
   it('по умолчанию стоит фон из контента, его тон красит обводки', async () => {
     const wrapper = await mountScreen();
 
-    expect(wrapper.element.style.backgroundImage).toContain(
+    expect(wrapper.find('[data-picture] img').attributes('src')).toContain(
       '/api/content/backgrounds/images/screen-dark.webp',
     );
     expect(screenTone.value).toBe('dark');
@@ -172,7 +216,7 @@ describe('фон экрана из настроек', () => {
     useSettings().setBackground('light');
     await nextTick();
 
-    expect(wrapper.element.style.backgroundImage).toContain(
+    expect(wrapper.find('[data-picture] img').attributes('src')).toContain(
       '/api/content/backgrounds/images/screen-light.webp',
     );
     expect(screenTone.value).toBe('light');

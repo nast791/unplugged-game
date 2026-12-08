@@ -76,7 +76,6 @@
 
 <script setup>
 // Карточка героя - вкладка Обзор
-import { HERO_LORE_PLACEHOLDER } from '#shared/constants/ui.js';
 import APicture from '~/components/atoms/APicture.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
@@ -101,5 +100,6 @@ const skill = computed(() => props.hero.skill ?? null);
 const items = computed(() => props.hero.items ?? []);
 const terrains = computed(() => props.hero.terrainAffinity ?? []);
 const statuses = computed(() => (props.hero.statuses ?? []).map(statusOf).filter(Boolean));
-const loreText = computed(() => props.hero.lore || HERO_LORE_PLACEHOLDER);
+// Лор появится с контентом героя; пока показываем честную заглушку
+const loreText = computed(() => props.hero.lore || 'Здесь появится лорное описание героя.');
 </script>

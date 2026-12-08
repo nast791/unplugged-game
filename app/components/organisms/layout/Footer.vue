@@ -1,5 +1,5 @@
 <template>
-  <section
+  <footer
     class="text-14 text-dim relative z-10 flex flex-wrap items-center justify-between gap-12 px-24 pb-20"
   >
     <span>{{ RIGHTS }}</span>
@@ -9,7 +9,7 @@
       </ATooltip>
       <span>сборка {{ appVersion }}</span>
     </span>
-  </section>
+  </footer>
 </template>
 
 <script setup>

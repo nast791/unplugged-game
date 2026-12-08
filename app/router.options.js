@@ -9,8 +9,8 @@ export default {
       children: [
         {
           path: '',
-          name: 'index',
-          component: () => import('@/pages/index.vue'),
+          name: 'lobby',
+          component: () => import('@/pages/lobby.vue'),
           meta: {
             seo: {
               title: 'UnPlugged: Лобби',

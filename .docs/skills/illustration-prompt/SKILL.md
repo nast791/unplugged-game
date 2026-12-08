@@ -40,7 +40,7 @@ description: Промт для кадра (фон, арт, аватар) — о�
 | Правила промтов, стили, примеры | `.docs/illustrations.md` §11                                                                          |
 | Фоны: список и кадры            | `server/content/backgrounds/index.js`, `server/content/backgrounds/images/`                            |
 | Тон фона и конвертация в WebP   | `tests/support/image-tone.mjs`, `tests/support/to-webp.mjs`                                             |
-| Как фон попадает на экран       | `app/composables/api/backgrounds.js`, `app/composables/ui/useScreenBackground.js`, `GameScreen.vue`     |
+| Как фон попадает на экран       | `app/composables/api/backgrounds.js`, `app/composables/ui/useScreenBackground.js`, `app/pages/game.vue` |
 | Обводки поля по тону            | `shared/constants/tuning.js` (`BOARD_STROKE`), `.docs/board.md`                                        |
 
 ## Проверки

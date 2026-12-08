@@ -53,3 +53,9 @@ export { statuses } from './statuses/index.js';
 
 /** Фоны экрана партии — контент: клиент получает список с сервера (`/api/content/backgrounds`). */
 export { backgrounds } from './backgrounds/index.js';
+
+/** Текущий сезон — контент: клиент получает номер, название и описание (`/api/content/season`). */
+export { season } from './season/index.js';
+
+/** Советы лобби — контент: клиент получает их список с сервера (`/api/content/tips`). */
+export { tips } from './tips/index.js';

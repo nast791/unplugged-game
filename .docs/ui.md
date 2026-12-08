@@ -9,15 +9,17 @@
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
   `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
-  `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Footer`, `ProfileBar`),
-  `organisms/game/` (`GameScreen` — экран партии, `Board` — поле на конве, `HeroRail`, `HandFan`,
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
+  `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Header`, `Footer`, `ProfileBar`),
+  `organisms/game/` (`Board` — поле на конве, `HeroRail`, `HandFan`,
   `TopActions`, `HintsWindow`, `BattleWindow`),
   `organisms/modals/` (`GameMenu`, `ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
   режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
   `shared/constants/modes.js`). **Имя компонента = имя файла** (задано `components`
   в `nuxt.config.ts`; локальное имя в экране может отличаться — доска импортируется как `<GameBoard>`, чтобы
   тег читался).
+- **Каркас страниц — `layouts/default.vue`:** шапка, футер и фон лобби включаются одним словарём `CHROME` по имени роута (`lobby` — шапка и футер, `heroes` — шапка, `game` — без каркаса, экран рисует свои слои), а страницы отдают только содержимое, `Header`/`Footer` не импортируют и свой `<main>` не пишут — он один, в каркасе (`main` в `main` не вкладываем); `layouts/routerWrapper.vue` — тонкая обёртка `NuxtPage` на высоту каркаса.
+- **Лоадер — тоже каркаса:** `layouts/default.vue` рисует `ALoader`, пока не готов boot лобби (`useLobbyBoot`) или страница объявила через `usePagePending('имя', флаг)`, что ей ещё грузиться (герои — свои паки и земли). Страницы `ALoader` не импортируют, но держат `v-if` на содержимом; у партии лоадера нет.
 - **Организм в корне всегда `<section>`**, не `<div>`; смысловые теги внутри остаются (`<nav>` в меню).
 - **В `.vue` первым идёт `<template>`, вторым `<script>`**; блок `<style>` запрещён — стили только в
   `app/assets/styles.css` и классами Tailwind.
@@ -64,7 +66,7 @@
   так собраны окно итогов (`MatchStats`), текст и варианты карты (`Card`), списки выбора и модалки.
 - **Композаблы разложены по папкам: `ui/` — интерфейс, `game/` — игровая логика**
   (`ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
-  `useLobbyBoot`, `useSeoTitle`, `useSettings`, `useDraggable`, `useSortable`,
+  `useLobbyBoot`, `usePagePending`, `useSeoTitle`, `useSettings`, `useDraggable`, `useSortable`,
   `useDragScroll`, `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`,
   `useInitials`/`useHero`; `game/`: `useGameView`,
   `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `api/` — запросы контента:
@@ -123,9 +125,9 @@
 - **Очевидное не комментируем** (правило владельца): комментарий — только неочевидное (готча библиотеки,
   решение владельца, ссылка на § документа). Пересказ кода — «собираем массив», «передаём проп»,
   «организм — секция» — шум, его не пишем.
-- **Статика не ездит пропами** (правило владельца): список пунктов меню, набор советов, списки иконок —
-  константы интерфейса — `shared/constants/ui.js` (пункты меню, советы). Пропом идёт только динамика
-  (сезон из контента, ник игрока, валюта).
+- **Статика не ездит пропами** (правило владельца): список пунктов меню, списки иконок — константы
+  интерфейса — `shared/constants/ui.js` (пункты меню). Пропом идёт только динамика (сезон из контента,
+  ник игрока, валюта); советы — тоже контент, их компонент берёт запросом (`useTips`).
 - **Реактивное от пропа — только `computed`:** массив, собранный один раз в setup (`const items = [{ label: props.nick }]`),
   держит значение на момент setup — имя в меню профиля не менялось после сохранения в модалке. Обёртка
   `computed(() => [...])` решает это.
