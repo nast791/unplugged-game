@@ -11,12 +11,12 @@ Nuxt сканирует и `app/utils/`, и `app/composables/`. Две папк�
 ## Решение
 
 Клиентская логика — только в `app/composables/` по папкам: `game/` (партия), `ui/` (интерфейс),
-`animations/` (движение), `api/` (запросы). Композабл импортируется явно:
+`api/` (запросы). Композабл импортируется явно:
 `import { useBoardMap } from '~/composables/ui/useBoardMap.js'`. Константы клиента — только `app/constants/`.
 
 ## Следствия
 
-- Новый файл кладётся в одну из четырёх папок; корень `app/composables/` и `app/utils/` не заводим. Список и
+- Новый файл кладётся в одну из трёх папок; корень `app/composables/` и `app/utils/` не заводим. Список и
   правила раскладки — `.docs/rules/architecture.mdc`.
 - Константу в `<script setup>` не заводим: только `app/constants/` или `computed`.
 - Тесты берут композаблы по явному пути: `tests/unit/client/board-map.test.js`, `tests/unit/client/cn.test.js`.

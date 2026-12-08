@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <section class="pointer-events-none absolute bottom-14 left-14 z-20 flex items-end gap-10">
     <div v-for="player in ordered" :key="player.id" class="pointer-events-auto relative">
       <PilesPanel
@@ -29,6 +29,7 @@
 </template>
 
 <script setup>
+// Панель гексов героев
 import HeroHex from '~/components/molecules/game/heroes/HeroHex.vue';
 import PilesPanel from '~/components/molecules/game/heroes/PilesPanel.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';

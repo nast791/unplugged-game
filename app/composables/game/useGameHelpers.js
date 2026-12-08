@@ -5,7 +5,6 @@ import {
   CARD_TYPE_ORDER,
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
-import { ITEM_STATE_LABELS } from '~/constants/items.js';
 import { formatElapsed } from '~/composables/ui/useClock.js';
 import { battleResultShown } from './useBattleGate.js';
 import { useGameView } from './useGameView.js';
@@ -66,12 +65,35 @@ export const discardStacks = (cards = []) =>
     return { type, stacks: [...kinds.entries()].map(([id, list]) => ({ id, cards: list })) };
   }).filter(group => group.stacks.length);
 
-// Своё имя бывает только у счётчика (осколки «во льду»/«собраны»), у активного и неактивного оно общее.
+// Состояния предмета — массив объектов пака: id, подпись, вид ассета (`kind`), `src`, цвет, `muted`, `hidden`.
+export const itemStateOf = (item, state = item?.state) => {
+  const entry = (item?.states ?? []).find(entry => String(entry?.id) === String(state));
+  if (!entry) return null;
+  return {
+    ...entry,
+    label: String(entry.label ?? entry.id ?? ''),
+    kind: entry.kind ?? item?.kind ?? 'icon',
+    src: entry.src ?? item?.src ?? item?.icon ?? '',
+    color: entry.color ?? item?.color ?? '',
+    visibility: entry.visibility ?? 'normal',
+    muted: entry.visibility === 'muted',
+  };
+};
+
+export const itemStateView = item =>
+  itemStateOf(item) ?? {
+    id: item?.state ?? '',
+    label: '',
+    kind: item?.kind ?? 'icon',
+    src: item?.src ?? item?.icon ?? '',
+    color: item?.color ?? '',
+    visibility: 'normal',
+    muted: false,
+  };
+
 export const itemStateLabel = (item, state) => {
   if (state == null) return '—';
-  if (ITEM_STATE_LABELS[state]) return ITEM_STATE_LABELS[state];
-  if (item?.states?.[state]) return item.states[state];
-  return String(state);
+  return itemStateOf(item, state)?.label ?? String(state);
 };
 
 export const hpPercent = fighter =>

@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+// ??
 import AButton from '~/components/atoms/AButton.vue';
 import ALoader from '~/components/atoms/ALoader.vue';
 import HeroDetails from '~/components/game/HeroDetails.vue';

@@ -116,9 +116,6 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
     myHand: ref([...players[0].hand]),
     isCardPlayable: () => true,
     onCardClick: playCard,
-    canDiscardBonus: ref(false),
-    armBonusCard: vi.fn(),
-    onBonusDiscard: vi.fn(),
   };
   return { useGameSession: () => session, session };
 });

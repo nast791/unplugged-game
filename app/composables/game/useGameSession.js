@@ -7,7 +7,6 @@ import {
   fighterPickExpected,
   fighterSelectExpected,
 } from '#shared/helpers/ui.js';
-import { markCardFlightsViewerChanged } from '~/composables/animations/useCardFlights.js';
 import { battleResultShown, battleResultSummary } from '~/composables/game/useBattleGate.js';
 import { useGameView } from '~/composables/game/useGameView.js';
 import { useProfile } from '~/composables/ui/useProfile.js';
@@ -73,8 +72,6 @@ export const actingPlayerOf = view => {
   if (view.targeting?.playerId != null) return view.targeting.playerId;
   return view.currentPlayer ?? null;
 };
-
-const bonusArmedKey = ref('');
 
 export const useGameSession = () => {
   const { view, hostState, gameId, playerId, sendAction, refresh, steps, selectedFighterId } =
@@ -161,13 +158,6 @@ export const useGameSession = () => {
     }
     return null;
   });
-
-  const bonusCard = computed(() => movement.value?.card ?? null);
-  const bonusUsed = computed(() => movement.value?.bonusUsed === true);
-  const movementBonus = computed(() => Number(movement.value?.bonus) || 0);
-  const canDiscardBonus = computed(
-    () => Boolean(movement.value) && movement.value.source == null && !bonusUsed.value,
-  );
 
   const ui = computed(() => {
     const state = hostState.value;
@@ -475,7 +465,6 @@ export const useGameSession = () => {
   watch(myFighters, () => keepSelectionValid(), { immediate: true });
 
   const switchViewer = async id => {
-    markCardFlightsViewerChanged();
     playerId.value = String(id);
     selectedFighterId.value = null;
     selectedNumHeroId.value = null;
@@ -547,10 +536,6 @@ export const useGameSession = () => {
 
   const pick = payload => send({ type: 'PICK', ...payload });
 
-  watch(canDiscardBonus, allowed => {
-    if (!allowed) bonusArmedKey.value = '';
-  });
-
   const onDeckClick = () => {
     if (!deckClickable.value) {
       message.value = 'Колода сейчас недоступна';
@@ -576,47 +561,6 @@ export const useGameSession = () => {
       await sendAction({ type: 'UI_CLOSE_BATTLE' });
       await syncHotseat();
     });
-
-  const armBonusCard = card => {
-    const key = cardKey(card);
-    if (!canDiscardBonus.value) {
-      message.value = 'Бонус перемещения сейчас недоступен';
-      return false;
-    }
-    if (!isCardPlayable(card)) {
-      message.value = 'У этой карты нет бонуса перемещения';
-      return false;
-    }
-    if (bonusArmedKey.value === key) {
-      bonusArmedKey.value = '';
-      return true;
-    }
-    bonusArmedKey.value = key;
-    return true;
-  };
-
-  const disarmBonusCard = () => {
-    bonusArmedKey.value = '';
-  };
-
-  const armedBonusCard = computed(
-    () => myHand.value.find(card => cardKey(card) === bonusArmedKey.value) ?? null,
-  );
-
-  const onBonusDiscard = () => {
-    const card = armedBonusCard.value;
-    if (!card) {
-      message.value = 'Сначала выберите карту для бонуса';
-      return undefined;
-    }
-    if (!canDiscardBonus.value) {
-      message.value = 'Бонус перемещения сейчас недоступен';
-      return undefined;
-    }
-    const key = cardKey(card);
-    bonusArmedKey.value = '';
-    return pick({ kind: 'card', id: key });
-  };
 
   const onChoiceClick = optionId => {
     const list = [...choices.value, ...targetingChoices.value];
@@ -809,14 +753,6 @@ export const useGameSession = () => {
     isBattleParticipant,
     inBattle,
     askingCard,
-    bonusCard,
-    bonusUsed,
-    movementBonus,
-    canDiscardBonus,
-    armedBonusCard,
-    armBonusCard,
-    disarmBonusCard,
-    onBonusDiscard,
     myFighters,
     myHand,
     myDiscardCount,

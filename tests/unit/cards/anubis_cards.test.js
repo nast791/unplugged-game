@@ -60,7 +60,6 @@ const shroud = state => ({
   id: 'shroud',
   group: 'shroud',
   name: 'Пелена',
-  type: 'item',
   count: 1,
   state,
 });

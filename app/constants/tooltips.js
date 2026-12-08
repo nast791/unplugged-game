@@ -42,7 +42,7 @@ export const TOOLTIPS = {
   },
 
   heroDetails: {
-    item: ({ condition }) => String(condition ?? ''),
+    item: ({ description }) => String(description ?? ''),
   },
 
   tableSetup: {

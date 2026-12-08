@@ -32,14 +32,20 @@ export default {
     {
       id: 'life',
       name: 'Жизнь',
-      type: 'item',
       count: 1,
-      color: '#E3B04B',
       state: 'active',
-      states: { active: 'активна', inactive: 'не активна' },
-      condition:
+      states: [
+        { id: 'active', label: 'активна', kind: 'icon', src: 'lucide:heart', color: '#E3B04B' },
+        {
+          id: 'inactive',
+          label: 'не активна',
+          kind: 'icon',
+          src: 'lucide:heart',
+          visibility: 'muted',
+        },
+      ],
+      description:
         'Активна с начала партии. Ева один раз возвращается после гибели с полным здоровьем, тратя этот жетон жизни.',
-      icon: 'lucide:heart',
     },
   ],
   // большой арт для карточки героя в лобби и на экране партии; рубашки колоды у Евы пока нет

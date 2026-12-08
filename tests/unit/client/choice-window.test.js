@@ -84,7 +84,7 @@ const IconStub = defineComponent({
 });
 
 const { default: ChoicePanel } =
-  await import('../../../app/components/organisms/game/ChoicePanel.vue');
+  await import('../../../app/components/molecules/game/cards/ChoicePanel.vue');
 const { default: FinishButton } =
   await import('../../../app/components/molecules/game/controls/FinishButton.vue');
 

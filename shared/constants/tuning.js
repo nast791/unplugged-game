@@ -75,9 +75,6 @@ export const ANIMATION_DURATIONS = {
   battleReveal: 1200,
   battleStep: 1600,
   battleDamage: 2600,
-  cardFlip: 420,
-  cardFlight: 780,
-  cardDrop: 240,
   damageFloat: 1200,
   aiPause: 1000,
 };

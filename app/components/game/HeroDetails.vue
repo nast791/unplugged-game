@@ -61,11 +61,22 @@
         <ATooltip
           v-for="item in hero.items"
           :key="item.id"
-          :text="TOOLTIPS.heroDetails.item({ condition: item.condition })"
+          :text="TOOLTIPS.heroDetails.item({ description: item.description })"
         >
           <span class="border-line rounded-4 flex items-center gap-8 border-2 px-12 py-8">
+            <APicture
+              v-if="itemView(item).kind === 'image' && itemView(item).src"
+              :src="itemView(item).src"
+              provider="none"
+              preset="heroArt"
+              alt=""
+              class="size-18 object-contain"
+              aria-hidden="true"
+            />
+
             <Icon
-              :name="item.icon || 'lucide:shield'"
+              v-else
+              :name="itemView(item).src || 'lucide:shield'"
               class="text-dim size-18"
               aria-hidden="true"
             />
@@ -88,8 +99,10 @@
         <p v-for="item in hero.items" :key="`item-${item.id}`" class="text-16 text-dim">
           <span class="text-ink">{{ item.name }}</span>
           <template v-if="item.count > 1"> ×{{ item.count }}</template>
-          <template v-if="item.states"> · {{ Object.values(item.states).join(' / ') }}</template>
-          <template v-if="item.condition"> · {{ item.condition }}</template>
+          <template v-if="stateLabels(item).length">
+            · {{ stateLabels(item).join(' / ') }}</template
+          >
+          <template v-if="item.description"> · {{ item.description }}</template>
         </p>
       </section>
 
@@ -129,6 +142,7 @@ import CardText from '~/components/molecules/game/cards/CardText.vue';
 import { cardType } from '~/constants/cards.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useTerrains } from '~/composables/api/terrains.js';
+import { itemStateView } from '~/composables/game/useGameHelpers.js';
 
 const FACES = {
   'anubis': 'lucide:scale',
@@ -159,6 +173,10 @@ const healthLine = computed(() => {
 
 const heroFace = computed(() => fighterFace({ id: props.hero.id }));
 const faceOfFighter = fighter => fighterFace(fighter);
+
+const itemView = item => itemStateView(item);
+const stateLabels = item =>
+  (item?.states ?? []).map(state => String(state?.label ?? '').trim()).filter(Boolean);
 
 const terrainLabel = terrain => nameOf(terrain);
 const fighterName = id => props.hero.fighters.find(fighter => fighter.id === id)?.name ?? id;

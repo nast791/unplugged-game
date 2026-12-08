@@ -254,21 +254,32 @@ describe('окно информации о герое', () => {
     expect(wrapper.find('[data-terrain-affinity]').exists()).toBe(false);
   });
 
-  it('пишет состояние предмета словами движка: «активна» и «не активна»', () => {
+  it('пишет состояние предмета подписью из пака героя', () => {
     const items = [
       {
         id: 'shroud',
         name: 'Пелена',
         state: 'active',
-        states: { active: 'цела', inactive: 'отсутствует' },
+        states: [
+          { id: 'active', label: 'цела' },
+          { id: 'inactive', label: 'отсутствует', visibility: 'muted' },
+        ],
       },
-      { id: 'coil', name: 'Катушка', state: 'inactive' },
+      {
+        id: 'coil',
+        name: 'Катушка',
+        state: 'inactive',
+        states: [
+          { id: 'active', label: 'активна' },
+          { id: 'inactive', label: 'не активна', visibility: 'muted' },
+        ],
+      },
     ];
     const wrapper = mountInfo('items', { player: { ...player, items } });
     const labels = wrapper.findAll('[data-item-state]').map(span => span.text());
 
     expect(wrapper.text()).toContain('Пелена');
-    expect(labels).toEqual(['активна', 'не активна']);
+    expect(labels).toEqual(['цела', 'не активна']);
     // неактивный предмет — серая иконка, цвет земли/героя остаётся только у активного
     expect(wrapper.findAll('[data-item-inactive]')).toHaveLength(1);
   });
@@ -278,10 +289,17 @@ describe('окно информации о герое', () => {
       group: 'shard',
       display: 'counter',
       name: 'Осколки',
-      color: '#BAE6FD',
-      icon: 'lucide:snowflake',
       state: 'collected',
-      states: { ice: 'во льду', collected: 'собраны' },
+      states: [
+        {
+          id: 'ice',
+          label: 'во льду',
+          kind: 'icon',
+          src: 'lucide:snowflake',
+          visibility: 'hidden',
+        },
+        { id: 'collected', label: 'собраны', kind: 'icon', src: 'lucide:snowflake' },
+      ],
     };
     const wrapper = mountInfo('items', {
       player: {
@@ -309,7 +327,15 @@ describe('окно информации о герое', () => {
       name: 'Осколки',
       state: 'collected',
     };
-    const item = { id: 'shroud_1', name: 'Пелена', state: 'inactive' };
+    const item = {
+      id: 'shroud_1',
+      name: 'Пелена',
+      state: 'inactive',
+      states: [
+        { id: 'active', label: 'активна' },
+        { id: 'inactive', label: 'не активна', visibility: 'muted' },
+      ],
+    };
     const wrapper = mountInfo('items', {
       player: { ...player, items: [shard, item] },
     });

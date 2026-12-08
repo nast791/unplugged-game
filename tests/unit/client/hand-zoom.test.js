@@ -29,25 +29,9 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
     myHand: ref(cards),
     isCardPlayable: vi.fn(() => true),
     onCardClick: vi.fn(),
-    canDiscardBonus: ref(false),
-    armBonusCard: vi.fn(),
-    onBonusDiscard: vi.fn(),
+    movement: ref(null),
   });
   return { useGameSession: () => session };
-});
-
-vi.mock('~/composables/ui/useCardDrag.js', async () => {
-  const { ref } = await import('vue');
-  return {
-    useCardDrag: () => ({
-      drag: ref({ active: false, key: '' }),
-      over: ref(''),
-      startCardDrag: vi.fn(),
-      moveCardDrag: vi.fn(),
-      setCardDragOver: vi.fn(),
-      endCardDrag: vi.fn(),
-    }),
-  };
 });
 
 // Кнопка подробного вида тянет конфиг приложения (`useUI` → `useAppConfig`), которого в тесте нет.

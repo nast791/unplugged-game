@@ -34,14 +34,20 @@ export default {
     {
       id: 'shroud',
       name: 'Пелена',
-      type: 'item',
       count: 1,
-      color: '#D4B97A',
       state: 'active',
-      states: { active: 'активна', inactive: 'не активна' },
-      condition:
+      states: [
+        { id: 'active', label: 'активна', kind: 'icon', src: 'lucide:wind', color: '#D4B97A' },
+        {
+          id: 'inactive',
+          label: 'не активна',
+          kind: 'icon',
+          src: 'lucide:wind',
+          visibility: 'muted',
+        },
+      ],
+      description:
         'Активна с начала партии, пока Амат жива. В начале вашего хода становится не активной навсегда, если Амат мертва.',
-      icon: 'lucide:wind',
     },
   ],
   // Арты лежат рядом с паком (`images/`), а наружу отдаются маршрутом

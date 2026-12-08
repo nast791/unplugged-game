@@ -56,6 +56,7 @@
 </template>
 
 <script setup>
+// Меню игры
 import AButton from '~/components/atoms/AButton.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';

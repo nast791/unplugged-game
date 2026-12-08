@@ -9,10 +9,10 @@
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
   `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Footer`, `ProfileBar`),
   `organisms/game/` (`GameScreen` — экран партии, `Board` — поле на конве, `HeroRail`, `HandFan`,
-  `TopActions`, `HintsWindow`, `BattleWindow`, `ChoicePanel`),
+  `TopActions`, `HintsWindow`, `BattleWindow`),
   `organisms/modals/` (`GameMenu`, `ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
   режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
   `shared/constants/modes.js`). **Имя компонента = имя файла** (задано `components`
@@ -62,16 +62,14 @@
   `max-h-*`), а не в `<ul class="overflow-y-auto">`. Свою полосу прокрутки компонент рисует сам
   (`reka-ui` + пресет `app/ui/scroll.js`), поэтому рамка, отступы и поведение колеса одинаковы везде:
   так собраны окно итогов (`MatchStats`), текст и варианты карты (`Card`), списки выбора и модалки.
-- **Композаблы разложены по папкам: `ui/` — интерфейс, `game/` — игровая логика, `animations/` — анимация**
+- **Композаблы разложены по папкам: `ui/` — интерфейс, `game/` — игровая логика**
   (`ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
-  `useLobbyBoot`, `useSeoTitle`, `useSettings`, `useCardDrag`, `useDraggable`, `useSortable`,
+  `useLobbyBoot`, `useSeoTitle`, `useSettings`, `useDraggable`, `useSortable`,
   `useDragScroll`, `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`,
   `useInitials`/`useHero`; `game/`: `useGameView`,
-  `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `animations/`:
-  `useCardFlights`, а её словарь — `app/constants/animation.js`; `api/` — запросы контента:
+  `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `api/` — запросы контента:
   паки героев `useHeroPacks`, палитра земель `useTerrains`). **Правило: рисует и слушает — в `ui/`,
-  состояние партии и правила — в `game/`, движение — в `animations/`, запросы — в `api/`**; композабла
-  вне этих папок нет.
+  состояние партии и правила — в `game/`, запросы — в `api/`**; композабла вне этих папок нет.
   **Состояние у них модульное
   (`ref` в модуле), а не `useState`**: модалку, тост, экран выхода и меню партии открывает клиент, в
   SSR-рендере они пусты, а `useState` раздал бы одно состояние сразу всем запросам (первая версия

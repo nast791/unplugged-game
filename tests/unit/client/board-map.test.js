@@ -32,7 +32,6 @@ globalThis.onMounted = onMounted;
 const { useBoardMap } = await import('~/composables/ui/useBoardMap.js');
 const { PLACEMENT, STROKE, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
   await import('~/composables/ui/useBoardGeometry.js');
-const { HERO_INFO_TONE } = await import('~/constants/colors.js');
 const { EFFECT_TONE } = await import('~/composables/ui/useBoardFighterHighlights.js');
 const { terrainColor } = await import('../../../server/content/terrains/index.js');
 
@@ -441,8 +440,9 @@ describe('useBoardMap: роли боя на доске не подсвечива
 
     expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).stroke).toBe('#f2d29a');
     expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).strokeWidth).toBe(3);
-    // соседняя фишка без роли — акцентная рамка фазы
-    expect(board.fighterHaloConfig(tokenOf(board, 'amat')).stroke).toBe('#ff7f50');
+    // соседняя фишка без роли и без тона фазы кольца не получает
+    expect(board.fighterHaloConfig(tokenOf(board, 'amat')).stroke).toBe('transparent');
+    expect(board.fighterHaloConfig(tokenOf(board, 'amat')).strokeWidth).toBe(0);
   });
 
   it('роль не включает пульс бойцов: волна живёт на клетках', () => {
@@ -453,7 +453,7 @@ describe('useBoardMap: роли боя на доске не подсвечива
     expect(value(board.pulseActive)).toBe(false);
   });
 
-  it('отмеченная цель — акцентная рамка активности, как у выбранного бойца, без заливки', () => {
+  it('отметка без окна выбора не рисует кольцо: тон для неё не задан', () => {
     const { board } = mountMap({
       highlightedFighterIds: ['amat'],
       pickedFighterIds: ['amat'],
@@ -461,10 +461,10 @@ describe('useBoardMap: роли боя на доске не подсвечива
 
     const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
     expect(halo.fill).toBe('transparent');
-    expect(halo.stroke).toBe('#ff7f50');
-    expect(halo.strokeWidth).toBe(7);
+    expect(halo.stroke).toBe('transparent');
+    expect(halo.strokeWidth).toBe(0);
     expect(halo.opacity).toBe(1);
-    // кандидат без отметки остаётся только подсвеченным
+    // кандидат без отметки тоже без кольца
     expect(board.fighterHaloConfig(tokenOf(board, 'anubis')).strokeWidth).toBe(0);
   });
 });
@@ -548,12 +548,12 @@ describe('useBoardMap: подсветка фазы — атака золотая
     expect(shadow.fillRadialGradientColorStops[1]).toContain('34, 211, 238');
   });
 
-  it('вне атаки и защиты кандидат остаётся акцентной рамкой без свечения', () => {
+  it('вне атаки и защиты без окна выбора кольцо не рисуется', () => {
     const { board } = mountMap({ phase: 'turn', highlightedFighterIds: ['amat'] });
 
     const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
-    expect(halo.stroke).toBe('#ff7f50');
-    expect(halo.strokeWidth).toBe(5);
+    expect(halo.stroke).toBe('transparent');
+    expect(halo.strokeWidth).toBe(0);
     expect(halo.shadowBlur).toBe(0);
   });
 });
@@ -587,7 +587,7 @@ describe('useBoardMap: выделение фишки', () => {
     expect(shadow.fillRadialGradientColorStops[1]).toContain('255, 143, 96');
   });
 
-  it('рамку фазы выбранная фишка красит золотом, соседняя остаётся акцентной', () => {
+  it('рамку фазы выбранная фишка красит золотом, соседняя без тона не обводится', () => {
     const { board } = mountMap({
       selectedFighterId: 'anubis',
       framedFighterIds: ['anubis'],
@@ -597,9 +597,10 @@ describe('useBoardMap: выделение фишки', () => {
     const halo = board.fighterHaloConfig(tokenOf(board, 'anubis'));
     expect(halo.stroke).toBe('#f2d29a');
     expect(halo.strokeWidth).toBe(5);
-    // соседняя фишка без выбора остаётся акцентной рамкой фазы, тень у неё тёмная
+    // соседняя фишка без выбора и без фазы остаётся без кольца, тень у неё тёмная
     const other = mountMap({ framedFighterIds: ['amat'] }).board;
-    expect(other.fighterHaloConfig(tokenOf(other, 'amat')).stroke).toBe('#ff7f50');
+    expect(other.fighterHaloConfig(tokenOf(other, 'amat')).stroke).toBe('transparent');
+    expect(other.fighterHaloConfig(tokenOf(other, 'amat')).strokeWidth).toBe(0);
   });
 
   it('тень обычной фишки тёмная, а не акцентная', () => {
@@ -630,19 +631,19 @@ describe('useBoardMap: окно умения', () => {
   const tokenOf = (board, id) =>
     value(board.placedFighters).find(token => String(token.fighter.id) === id);
 
-  it('клетки умения светятся запасным тоном Анубиса — тем же внешним кольцом, что и перемещение', () => {
+  it('клетки умения светятся общим цианом — тем же внешним кольцом, что и перемещение', () => {
     const { board } = mountMap({ highlightedCellIds: [2], skillWindow: true });
     const cell = value(board.nodes)[1];
     const ring = board.cellRingConfig(cell);
     const glow = board.cellGlowConfig(cell);
 
-    expect(ring.stroke).toBe(HERO_INFO_TONE);
-    expect(glow.stroke).toBe(HERO_INFO_TONE);
-    // свечение идёт тем же градиентом, что и обводка, — концы держат тон окна умения
-    expect(glow.strokeLinearGradientColorStops).toContain(HERO_INFO_TONE);
+    expect(ring.stroke).toBe(PLACEMENT.free);
+    expect(glow.stroke).toBe(PLACEMENT.free);
+    // свечение идёт тем же градиентом, что и обводка
+    expect(glow.strokeLinearGradientColorStops).toContain(PLACEMENT.free);
     // кольцо остаётся внешним: граница клетки родная, обводка живёт снаружи
     expect(ring.radius).toBe(nodeRadius(map.settings.nodeSize) + PLACEMENT.stroke);
-    expect(board.cellPulseConfig(cell).stroke).toBe(HERO_INFO_TONE);
+    expect(board.cellPulseConfig(cell).stroke).toBe(PLACEMENT.free);
     expect(board.nodeCircleConfig(cell).stroke).toBe(STROKE.edgeColor);
   });
 
@@ -711,12 +712,12 @@ describe('useBoardMap: окно умения', () => {
     expect(shadow.y).toBeGreaterThan(0);
   });
 
-  it('отмеченная карта, а не умение, остаётся акцентной рамкой активности', () => {
+  it('отмеченная карта без окна выбора остаётся без кольца', () => {
     const { board } = mountMap({ highlightedFighterIds: ['amat'], pickedFighterIds: ['amat'] });
     const halo = board.fighterHaloConfig(tokenOf(board, 'amat'));
 
-    expect(halo.stroke).toBe('#ff7f50');
-    expect(halo.strokeWidth).toBe(7);
+    expect(halo.stroke).toBe('transparent');
+    expect(halo.strokeWidth).toBe(0);
   });
 });
 

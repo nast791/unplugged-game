@@ -38,7 +38,6 @@ const shroud = state => ({
   id: 'shroud',
   group: 'shroud',
   name: 'Пелена',
-  type: 'item',
   count: 1,
   state,
 });
@@ -116,9 +115,18 @@ describe('способность Анубиса (Суд Осириса)', () => 
     expect(anubis.assistants[0]).toMatchObject({ id: 'amat', hp: 8, move: 2, attackRange: 1 });
     // пелена активна с начала партии: предмет — индикатор суда, подписи состояний лежат в паке
     expect(anubis.items[0]).toMatchObject({ id: 'shroud', state: 'active', count: 1 });
-    expect(anubis.items[0].states).toEqual({ active: 'активна', inactive: 'не активна' });
-    expect(anubis.items[0].condition).toContain('Амат');
-    expect(anubis.items[0].condition).toContain('навсегда');
+    expect(anubis.items[0].states).toEqual([
+      { id: 'active', label: 'активна', kind: 'icon', src: 'lucide:wind', color: '#D4B97A' },
+      {
+        id: 'inactive',
+        label: 'не активна',
+        kind: 'icon',
+        src: 'lucide:wind',
+        visibility: 'muted',
+      },
+    ]);
+    expect(anubis.items[0].description).toContain('Амат');
+    expect(anubis.items[0].description).toContain('навсегда');
     expect(anubis.tags).toEqual(['scales']);
     expect(anubis.terrainAffinity).toEqual(['desert']);
   });

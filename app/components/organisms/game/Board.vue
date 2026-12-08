@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+// Поле на канве
 import BoardCell from '~/components/molecules/game/board/BoardCell.vue';
 import BoardTips from '~/components/molecules/game/board/BoardTips.vue';
 import CellHighlight from '~/components/molecules/game/board/CellHighlight.vue';

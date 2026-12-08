@@ -35,7 +35,6 @@ import {
   tokenInk,
   tokenRadius,
 } from '~/composables/ui/useBoardGeometry.js';
-import { HERO_INFO_TONE } from '~/constants/colors.js';
 import {
   cellAreaRadius as cellAreaRadiusOf,
   cellGlowConfig as cellGlowConfigOf,
@@ -101,7 +100,7 @@ export const useBoardMap = source => {
     };
   });
 
-  // Окно открыто умением героя: подсветка идёт запасным тоном Анубиса, а не цветом фазы.
+  // Окно открыто умением героя: клетки под кандидатами подсвечиваются как обычный выбор.
   const skillWindow = computed(() => read(source.skillWindow) === true);
 
   // Клетки под бойцами из набора: и окно умения, и бой подсвечивают КЛЕТКИ, а не сами фишки
@@ -144,10 +143,7 @@ export const useBoardMap = source => {
     return cellsOfFighters(new Set([...highlightedFighters.value, ...framedFighters.value]));
   });
 
-  const phaseTone = () => {
-    if (skillWindow.value && !skillFighterCells.value.size) return HERO_INFO_TONE;
-    return phaseHighlight()?.tone ?? PLACEMENT.free;
-  };
+  const phaseTone = () => phaseHighlight()?.tone ?? PLACEMENT.free;
 
   const placementCells = computed(() => {
     const cells = new Map();

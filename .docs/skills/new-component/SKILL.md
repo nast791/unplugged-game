@@ -43,7 +43,7 @@ description: Новый компонент, молекула, организм �
 9. **Данные и картинки.** Картинка — только `APicture` (art-direction через `lg:src`, `loading="lazy"`);
    чистого `<img>` в разметке нет. SVG — файл в `app/svg/` и импорт как компонента.
 10. **Где живёт остальное.** Константы — `app/constants/` (`cards.js`, `health.js`, `animation.js`,
-    `tooltips.js`, `colors.js`, `heart.js`), в композаблах их нет. Логика — `app/composables/`: `game/` —
+    `tooltips.js`, `heart.js`), в композаблах их нет. Логика — `app/composables/`: `game/` —
     правила и состояние партии, `ui/` — интерфейс, `animations/` — движение. Каталога `app/utils/` нет.
 11. **Экран** дополнительно: страница в `app/pages/`, маршрут — в `app/router.options.js`, заголовок
     вкладки — `useSeoTitle` в файле роута.

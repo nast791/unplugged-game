@@ -5,11 +5,26 @@
         <div class="flex flex-wrap items-center gap-10">
           <span
             class="flex size-32 shrink-0 items-center justify-center"
-            :style="{ '--item-color': item.color || 'var(--color-gold-soft)' }"
+            :style="{
+              '--item-color': itemView(item).color || item.color || 'var(--color-gold-soft)',
+            }"
           >
+            <APicture
+              v-if="itemView(item).kind === 'image' && itemView(item).src"
+              :src="itemView(item).src"
+              provider="none"
+              preset="heroArt"
+              alt=""
+              class="size-32 object-contain"
+              :class="itemView(item).muted && 'opacity-40 grayscale'"
+              aria-hidden="true"
+            />
+
             <Icon
-              :name="item.icon || 'lucide:shield'"
-              class="size-32! text-[var(--item-color)]"
+              v-else
+              :name="itemView(item).src || 'lucide:shield'"
+              class="size-32!"
+              :class="itemView(item).muted ? 'text-dim' : 'text-[var(--item-color)]'"
               aria-hidden="true"
             />
           </span>
@@ -28,8 +43,8 @@
           </span>
         </div>
 
-        <p v-if="item.condition" class="text-14 text-dim mt-10 leading-[1.35]">
-          {{ item.condition }}
+        <p v-if="item.description" class="text-14 text-dim mt-10 leading-[1.35]">
+          {{ item.description }}
         </p>
       </div>
     </article>
@@ -38,6 +53,8 @@
 
 <script setup>
 // Блок предметов из карточки героя
+import APicture from '~/components/atoms/APicture.vue';
+import { itemStateView } from '~/composables/game/useGameHelpers.js';
 import { useUI } from '~/composables/ui/useUI';
 
 const props = defineProps({
@@ -46,5 +63,7 @@ const props = defineProps({
 
 const { styles: skin } = useUI('heroItem');
 
-const statusesOf = item => Object.values(item?.states ?? {}).filter(Boolean);
+const itemView = item => itemStateView(item);
+const statusesOf = item =>
+  (item?.states ?? []).map(state => String(state?.label ?? '').trim()).filter(Boolean);
 </script>

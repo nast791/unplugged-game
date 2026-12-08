@@ -49,12 +49,12 @@ describe('buildHeroSummary', () => {
     const shard = buildHeroSummary(heroes['snow-queen']).items.find(item => item.id === 'shard');
     expect(shard.display).toBe('counter');
     expect(shard.count).toBe(12);
-    expect(shard.states?.collected).toBeTruthy();
-    expect(shard.condition).toBeTruthy();
+    expect(shard.states?.find(state => state.id === 'collected')?.label).toBe('собраны');
+    expect(shard.description).toBeTruthy();
 
     const shroud = buildHeroSummary(heroes.anubis).items.find(item => item.id === 'shroud');
     expect(shroud.display).toBe(null);
-    expect(shroud.states?.active).toBeTruthy();
+    expect(shroud.states?.find(state => state.id === 'active')?.label).toBe('активна');
   });
 
   it('рубашка колоды отдаётся адресом, когда объявлена в паке', () => {

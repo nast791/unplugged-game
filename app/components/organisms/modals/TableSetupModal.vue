@@ -253,6 +253,7 @@
 </template>
 
 <script setup>
+// Создание партии
 import { VisuallyHidden } from 'reka-ui';
 import { CELLS_LIMIT } from '#shared/helpers/mapGenerator.js';
 import { shuffleBySeed } from '#shared/helpers/random.js';

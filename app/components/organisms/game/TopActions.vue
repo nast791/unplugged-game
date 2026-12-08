@@ -30,7 +30,7 @@
 </template>
 
 <script setup>
-// Панель кнопок действий вверху
+// Панель кнопок действий
 import FinishButton from '~/components/molecules/game/controls/FinishButton.vue';
 import ActionButton from '~/components/molecules/game/controls/ActionButton.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';

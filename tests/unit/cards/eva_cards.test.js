@@ -136,7 +136,7 @@ describe('колода Евы: состав', () => {
     expect(eva.items).toHaveLength(1);
     expect(eva.items[0]).toMatchObject({ id: 'life', count: 1, state: 'active' });
     expect(eva.items[0].display).toBeUndefined();
-    expect(eva.items[0].hiddenStates).toBeUndefined();
+    expect(eva.items[0].states.some(state => state.visibility === 'hidden')).toBe(false);
 
     const state = evaState();
     expect(tokenState(state)).toBe('active');

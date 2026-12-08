@@ -1,7 +1,7 @@
 <template>
   <section
     class="bg-surface/95 border-line rounded-6 backdrop-blur-16 pointer-events-auto absolute bottom-full left-0 z-30 mb-46 flex max-h-[70dvh] w-340 flex-col border-2 shadow-2xl"
-    :style="{ '--hero-color': HERO_INFO_TONE }"
+    :style="{ '--hero-color': props.color || 'var(--color-gold-soft)' }"
   >
     <div ref="tabList" class="relative flex" role="tablist">
       <button
@@ -175,17 +175,28 @@
             :key="item.id"
             class="flex items-center gap-10"
             :data-item-counter="item.counter ? '' : undefined"
-            :data-item-inactive="itemInactive(item) ? '' : undefined"
+            :data-item-inactive="item.view.muted ? '' : undefined"
           >
             <span
               class="flex size-26 shrink-0 items-center justify-center"
-              :style="{ '--item-color': props.color || item.color }"
+              :style="{ '--item-color': props.color || item.view.color || item.color }"
             >
+              <APicture
+                v-if="item.view.kind === 'image' && item.view.src"
+                :src="item.view.src"
+                provider="none"
+                preset="heroArt"
+                alt=""
+                class="size-26 object-contain"
+                :class="item.view.muted && 'opacity-40 grayscale'"
+                aria-hidden="true"
+              />
+
               <Icon
-                v-if="itemIcon(item)"
-                :name="itemIcon(item)"
+                v-else-if="item.view.src"
+                :name="item.view.src"
                 class="size-26!"
-                :class="itemInactive(item) ? 'text-dim' : 'text-[var(--item-color)]'"
+                :class="item.view.muted ? 'text-dim' : 'text-[var(--item-color)]'"
                 aria-hidden="true"
               />
             </span>
@@ -212,10 +223,8 @@ import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
-import { HERO_INFO_TONE } from '~/constants/colors.js';
-import { ITEM_STATE_LABELS } from '~/constants/items.js';
 import { TOOLTIPS } from '~/constants/tooltips.js';
-import { hpLabel, itemStateLabel } from '~/composables/game/useGameHelpers.js';
+import { hpLabel, itemStateLabel, itemStateView } from '~/composables/game/useGameHelpers.js';
 import { initialsOf } from '~/composables/ui/useInitials.js';
 import { TAB_LABEL } from '~/ui/tabs.js';
 
@@ -255,7 +264,7 @@ const itemRows = computed(() => {
 
   for (const item of items.value) {
     if (String(item?.display ?? '') !== 'counter') {
-      plain.push({ ...item, counter: false });
+      plain.push({ ...item, counter: false, view: itemStateView(item) });
       continue;
     }
 
@@ -263,7 +272,14 @@ const itemRows = computed(() => {
     const row = counters.get(key);
 
     if (row) row.count += 1;
-    else counters.set(key, { ...item, id: `counter-${key}`, counter: true, count: 1 });
+    else
+      counters.set(key, {
+        ...item,
+        id: `counter-${key}`,
+        counter: true,
+        count: 1,
+        view: itemStateView(item),
+      });
   }
 
   return [...counters.values(), ...plain];
@@ -391,19 +407,7 @@ const terrains = computed(() => (props.catalog?.terrainAffinity ?? []).map(Strin
 
 const terrainLabel = terrain => nameOf(terrain);
 
-const itemCatalog = computed(
-  () => new Map((props.catalog?.items ?? []).map(entry => [String(entry.id), entry])),
-);
-
 const isDead = fighter => Number(fighter?.currentHp ?? 0) <= 0;
-
-const itemIcon = item => {
-  const entry = itemCatalog.value.get(String(item?.group ?? item?.id));
-  return entry?.icon || item?.icon || '';
-};
-
-/** Выключенный предмет теряет цвет: серая иконка говорит «сейчас не работает» без чтения подписи. */
-const itemInactive = item => itemStateLabel(item, item.state) === ITEM_STATE_LABELS.inactive;
 
 const step = delta => {
   const count = sidekicks.value.length;

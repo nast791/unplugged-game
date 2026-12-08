@@ -35,7 +35,7 @@ const slot = (id, name, order, fighters, extra = {}) => ({
   ...(extra.items ? { items: extra.items } : {}),
 });
 
-const shroud = state => ({ id: 'shroud', group: 'shroud', name: 'Пелена', type: 'item', count: 1, state });
+const shroud = state => ({ id: 'shroud', group: 'shroud', name: 'Пелена', count: 1, state });
 
 const build = (extra = {}) =>
   createState({
@@ -176,7 +176,6 @@ describe('временное состояние предмета', () => {
       id: 'shroud',
       group: 'shroud',
       name: 'Пелена',
-      type: 'item',
       count: 1,
       state: 'inactive',
     });

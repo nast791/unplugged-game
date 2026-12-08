@@ -46,8 +46,17 @@ const shardItems = (size = 12) =>
     group: SHARD_GROUP,
     name: 'Осколки',
     state: SHARD_STATE_FREE,
-    hiddenStates: [SHARD_STATE_FREE],
     display: 'counter',
+    states: [
+      {
+        id: SHARD_STATE_FREE,
+        label: 'отсутствуют',
+        kind: 'icon',
+        src: 'lucide:snowflake',
+        visibility: 'hidden',
+      },
+      { id: SHARD_STATE_COLLECTED, label: 'собраны', kind: 'icon', src: 'lucide:snowflake' },
+    ],
   }));
 
 const putInDiscard = (state, playerId, count) => {

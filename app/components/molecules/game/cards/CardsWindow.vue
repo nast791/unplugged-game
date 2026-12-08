@@ -1,10 +1,7 @@
 <template>
   <AModal :name="props.name" :title="props.title" :close-btn="false" :ui="ui">
     <template #header>
-      <span
-        class="text-17 font-semibold tracking-[0.02em] uppercase"
-        :style="{ color: HERO_INFO_TONE }"
-      >
+      <span class="text-17 text-cream font-semibold tracking-[0.02em] uppercase">
         {{ props.title }}
       </span>
 
@@ -25,7 +22,6 @@
 // Окно стопки карт
 import AButton from '~/components/atoms/AButton.vue';
 import AModal from '~/components/atoms/AModal.vue';
-import { HERO_INFO_TONE } from '~/constants/colors.js';
 import { closeModal } from '~/composables/ui/useModal.js';
 
 const props = defineProps({

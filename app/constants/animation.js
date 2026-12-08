@@ -2,16 +2,6 @@ import { ANIMATION_DURATIONS } from '#shared/constants/tuning.js';
 
 export { ANIMATION_DURATIONS };
 
-export const CARD_FLIGHT = {
-  stagger: 90,
-  arc: 0.2,
-  arcMax: 90,
-  lift: 40,
-  scale: 0.06,
-  drop: 96,
-  flipLift: 18,
-};
-
 export const ANIMATION_SPEEDS = [
   { id: 'slow', title: 'Медленно', scale: 1.6 },
   { id: 'medium', title: 'Средне', scale: 1 },

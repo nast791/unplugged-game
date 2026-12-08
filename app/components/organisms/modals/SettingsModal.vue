@@ -78,6 +78,7 @@
 </template>
 
 <script setup>
+// Настройки
 import AButton from '~/components/atoms/AButton.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import APicture from '~/components/atoms/APicture.vue';

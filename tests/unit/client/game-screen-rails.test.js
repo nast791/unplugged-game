@@ -31,9 +31,7 @@ vi.mock('~/components/molecules/game/cards/HandWindow.vue', () => ({
 }));
 vi.mock('~/components/organisms/game/Board.vue', () => ({ default: panel('board') }));
 vi.mock('~/components/organisms/game/BattleWindow.vue', () => ({ default: panel('battle') }));
-vi.mock('~/components/organisms/game/CardDragLayer.vue', () => ({ default: panel('drag') }));
-vi.mock('~/components/organisms/game/CardFlights.vue', () => ({ default: panel('flights') }));
-vi.mock('~/components/organisms/game/ChoicePanel.vue', () => ({ default: panel('choice') }));
+vi.mock('~/components/molecules/game/cards/ChoicePanel.vue', () => ({ default: panel('choice') }));
 vi.mock('~/components/organisms/game/HintsWindow.vue', () => ({ default: panel('hints') }));
 vi.mock('~/components/organisms/game/HandFan.vue', () => ({ default: panel('hand-fan') }));
 vi.mock('~/components/organisms/game/HeroRail.vue', () => ({ default: panel('hero-rail') }));

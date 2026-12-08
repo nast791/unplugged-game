@@ -15,6 +15,7 @@
 </template>
 
 <script setup>
+// Панель подсказок и информации
 import { useUI } from '~/composables/ui/useUI';
 import { cn } from '~/ui/cn.js';
 

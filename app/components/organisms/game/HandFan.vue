@@ -26,8 +26,6 @@
               :card="card"
               :disabled="isDisabled(card)"
               :boost="isBoosted(card)"
-              :class="draggingCard(card) ? 'opacity-30' : ''"
-              @pointerdown="onCardPointerDown(card, $event)"
               @click="handClick(card)"
               @contextmenu.prevent="openDetail(card)"
             />
@@ -36,129 +34,45 @@
       </div>
     </div>
 
-    <Teleport to="body">
-      <div
-        v-if="detail"
-        ref="detailRoot"
-        data-esc-layer
-        class="bg-app/85 backdrop-blur-8 fixed inset-0 z-50 flex cursor-zoom-out flex-col items-center justify-center gap-16 p-24"
-        tabindex="-1"
-        @click="closeDetail"
-        @contextmenu.prevent="closeDetail"
-        @keydown.escape="closeDetail"
-        @keydown.left.prevent="step(-1)"
-        @keydown.right.prevent="step(1)"
-      >
-        <div data-zoom-card class="h-649 w-440 cursor-auto" @click.stop @contextmenu.prevent.stop>
-          <Card
-            :card="detail"
-            mode="detail"
-            :disabled="!detailPlayable"
-            class="origin-top-left scale-220"
-          />
-        </div>
-
-        <div
-          data-detail-controls
-          class="flex cursor-auto flex-col items-center gap-8"
-          @click.stop
-          @contextmenu.prevent.stop
-        >
-          <div class="flex items-center gap-16">
-            <span class="text-16 text-white/70" data-detail-count>
-              Карт в руке: {{ orderedHand.length }}
-            </span>
-
-            <ATooltip :text="TOOLTIPS.card.play()">
-              <AButton
-                variant="secondary"
-                data-detail-play
-                :disabled="!detailPlayable"
-                @click="playDetail"
-              >
-                Разыграть
-              </AButton>
-            </ATooltip>
-          </div>
-
-          <div class="flex items-center gap-12">
-            <ATooltip :text="TOOLTIPS.card.prev()">
-              <AButton
-                variant="secondary"
-                icon
-                data-detail-prev
-                :disabled="singleCard"
-                @click="step(-1)"
-              >
-                <Icon name="lucide:chevron-left" class="size-22!" aria-hidden="true" />
-              </AButton>
-            </ATooltip>
-
-            <ATooltip :text="TOOLTIPS.card.next()">
-              <AButton
-                variant="secondary"
-                icon
-                data-detail-next
-                :disabled="singleCard"
-                @click="step(1)"
-              >
-                <Icon name="lucide:chevron-right" class="size-22!" aria-hidden="true" />
-              </AButton>
-            </ATooltip>
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <CardZoom
+      v-if="detail"
+      :card="detail"
+      :count="orderedHand.length"
+      :playable="detailPlayable"
+      :single="singleCard"
+      @close="closeDetail"
+      @step="step"
+      @play="playDetail"
+    />
   </section>
 </template>
 
 <script setup>
+// Рука с картами
 import { cardBonus } from '#shared/helpers/cards.js';
-import AButton from '~/components/atoms/AButton.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import Card from '~/components/molecules/game/cards/Card.vue';
+import CardZoom from '~/components/molecules/game/cards/CardZoom.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
-import { useCardDrag } from '~/composables/ui/useCardDrag.js';
 import { sortHandCards } from '~/composables/game/useGameHelpers.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 
-const {
-  myHand: hand,
-  isCardPlayable,
-  onCardClick: playCard,
-  canDiscardBonus,
-  armBonusCard,
-  disarmBonusCard,
-  onBonusDiscard,
-} = useGameSession();
+const { myHand: hand, isCardPlayable, onCardClick: playCard, movement } = useGameSession();
 
 const SINK = 104;
 const MIN_EXPOSE = 22;
 const MAX_SHARE = 0.52;
 const EXPOSE_SHARE = 0.5;
-const DRAG_THRESHOLD = 10;
-
-const {
-  drag,
-  over: cardDragOver,
-  startCardDrag,
-  moveCardDrag,
-  setCardDragOver,
-  endCardDrag,
-} = useCardDrag();
 
 const cardEls = ref([]);
-const detailRoot = ref(null);
 const cardWidth = ref(0);
 const expose = ref(0);
 
 const hoverKey = ref('');
 const detailKey = ref('');
-const dragging = ref(false);
 
 const cardKeyOf = card => String(card?.instanceId ?? card?.id ?? '');
 const raised = card => hoverKey.value === cardKeyOf(card);
-const draggingCard = card => drag.active && String(drag.key) === cardKeyOf(card);
 
 const raise = card => (hoverKey.value = cardKeyOf(card));
 
@@ -193,10 +107,16 @@ watch(
 );
 
 const isDisabled = card => !isCardPlayable(card);
-const isBoosted = card => canDiscardBonus.value && cardBonus(card) > 0 && isCardPlayable(card);
+
+// В перемещении карта с bonus сбрасывается кликом и усиливает действие — подсвечиваем её как бонус.
+const isBoosted = card =>
+  Boolean(movement.value) &&
+  movement.value.source == null &&
+  movement.value.bonusUsed !== true &&
+  cardBonus(card) > 0 &&
+  isCardPlayable(card);
 
 const handClick = card => {
-  if (dragging.value) return;
   if (!isCardPlayable(card)) return;
   playCard(card);
 };
@@ -229,79 +149,6 @@ const playDetail = () => {
   playCard(card);
 };
 
-let dragStart = null;
-
-const onDragMove = event => {
-  if (!dragStart) return;
-  const dx = event.clientX - dragStart.x;
-  const dy = event.clientY - dragStart.y;
-
-  if (!dragStart.active) {
-    if (Math.abs(dy) < DRAG_THRESHOLD || Math.abs(dy) < Math.abs(dx)) return;
-    dragStart.active = true;
-    dragStart.armed = armBonusCard(dragStart.card);
-    startCardDrag({
-      key: dragStart.key,
-      card: dragStart.card,
-      x: event.clientX,
-      y: event.clientY,
-      width: dragStart.rect?.width ?? 0,
-      height: dragStart.rect?.height ?? 0,
-    });
-  }
-
-  moveCardDrag(event.clientX, event.clientY);
-  const under = document.elementFromPoint(event.clientX, event.clientY);
-  setCardDragOver(under?.closest?.('[data-drop]')?.dataset?.drop ?? '');
-};
-
-const releaseDrag = () => {
-  window.removeEventListener('pointermove', onDragMove);
-  window.removeEventListener('pointerup', onDragEnd);
-  window.removeEventListener('pointercancel', onDragCancel);
-};
-
-const onDragEnd = () => {
-  if (!dragStart) return;
-  const started = dragStart.active;
-  const armed = dragStart.armed;
-  const overDiscard = started && cardDragOver.value === 'discard';
-  releaseDrag();
-  endCardDrag();
-  dragStart = null;
-  if (!started) return;
-
-  dragging.value = true;
-  setTimeout(() => (dragging.value = false), 140);
-  if (overDiscard) onBonusDiscard();
-  else {
-    if (armed) disarmBonusCard();
-  }
-};
-
-const onDragCancel = () => {
-  releaseDrag();
-  endCardDrag();
-  dragStart = null;
-};
-
-const onCardPointerDown = (card, event) => {
-  if (event.button !== 0) return;
-  if (!canDiscardBonus.value || !isCardPlayable(card)) return;
-  dragStart = {
-    key: cardKeyOf(card),
-    card,
-    x: event.clientX,
-    y: event.clientY,
-    rect: event.currentTarget?.getBoundingClientRect?.() ?? null,
-    active: false,
-    armed: false,
-  };
-  window.addEventListener('pointermove', onDragMove);
-  window.addEventListener('pointerup', onDragEnd);
-  window.addEventListener('pointercancel', onDragCancel);
-};
-
 const onResize = () => measure();
 
 onMounted(() => {
@@ -310,14 +157,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  releaseDrag();
-  dragStart = null;
   window.removeEventListener('resize', onResize);
-});
-
-watch(detail, async card => {
-  if (!card) return;
-  await nextTick();
-  detailRoot.value?.focus?.();
 });
 </script>

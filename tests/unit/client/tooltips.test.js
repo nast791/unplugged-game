@@ -69,7 +69,7 @@ describe('словарь подсказок интерфейса', () => {
       'card.fighter': { name: 'Гарпия' },
       'card.copies': { count: 3 },
       'profile.currency': { label: '12 500' },
-      'heroDetails.item': { condition: 'Пока Амат жива' },
+      'heroDetails.item': { description: 'Пока Амат жива' },
       'tableSetup.heroPage': { name: 'Медуза' },
       'placementTray.moveFighter': { name: 'Амат' },
       'rail.ok': { label: 'Завершить действие' },

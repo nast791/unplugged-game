@@ -29,7 +29,7 @@ import {
  */
 const PANELS = [
   ['HintsWindow', '../../app/components/organisms/game/HintsWindow.vue'],
-  ['ChoicePanel', '../../app/components/organisms/game/ChoicePanel.vue'],
+  ['ChoicePanel', '../../app/components/molecules/game/cards/ChoicePanel.vue'],
   ['BattleWindow', '../../app/components/organisms/game/BattleWindow.vue'],
   ['PlacementTray', '../../app/components/molecules/game/heroes/PlacementTray.vue'],
   ['HeroRail', '../../app/components/organisms/game/HeroRail.vue'],

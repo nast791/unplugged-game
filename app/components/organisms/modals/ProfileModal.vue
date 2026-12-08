@@ -40,6 +40,7 @@
 </template>
 
 <script setup>
+// Профиль
 import AButton from '~/components/atoms/AButton.vue';
 import AInput from '~/components/atoms/AInput.vue';
 import AModal from '~/components/atoms/AModal.vue';

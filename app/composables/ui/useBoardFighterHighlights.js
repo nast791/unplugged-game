@@ -5,11 +5,10 @@
  * Фишку подсвечивают: `selectedFighterId` (выбор игрока), `pickedFighterIds` (отметка в окне),
  * `framedFighterIds` (рамка фазы), `highlightedFighterIds` (кандидаты фазы и целей). В атаке и защите
  * кандидаты красятся тоном фазы (`neat`: золото `#f2d29a` / циан `#22d3ee`, тонкое кольцо со
- * свечением), вне боя — акцентом. **Постоянных меток ролей на фишках нет** (решение владельца):
+ * свечением), выбор цели эффекта — красным. **Постоянных меток ролей на фишках нет** (решение владельца):
  * кто бьёт и кто защищается, видно в окне битвы. Флаги собирает `fighterStateOf` в `useBoardMap.js`.
  */
 import { tokenRadius } from '~/composables/ui/useBoardGeometry.js';
-import { ACCENT_TONE, DANGER_TONE } from '~/constants/colors.js';
 import { FRAME_TONES } from '~/constants/frames.js';
 
 /**
@@ -29,7 +28,7 @@ export const EFFECT_TONE = {
 export const SELECTED_GRADIENT = {
   gold: FRAME_TONES.active.solid,
   bright: '#ff8f60',
-  red: DANGER_TONE,
+  red: '#df301c',
 };
 
 const selectedRingGradient = radius => ({
@@ -88,7 +87,7 @@ export const fighterTone = (state, neat) => {
   if (role) return role;
   if (state.selected) return FRAME_TONES.active.solid;
   if (!(state.framed || state.highlighted || state.picked)) return 'transparent';
-  return neat ? neat.tone : ACCENT_TONE;
+  return neat ? neat.tone : 'transparent';
 };
 
 /**
@@ -152,7 +151,7 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
     // у выбора обводка градиентная: светлое золото → кирпичный
     ...(selected ? selectedRingGradient(ringRadius) : null),
     ...roleRing,
-    strokeWidth: chosen,
+    strokeWidth: tone === 'transparent' ? 0 : chosen,
     // мягкое свечение вокруг контура: у выбора, роли боя и выбора эффекта — одна структура
     shadowColor: effect ? EFFECT_TONE.solid : selected ? SELECTED_GRADIENT.bright : tone,
     shadowBlur: effect || role ? 14 : selected ? 18 : glowing ? 14 : 0,
@@ -169,7 +168,7 @@ export const fighterPulseConfig = ({ radius, state, neat }) => {
   const base = radius * 0.92;
   return {
     radius: base,
-    stroke: tone === 'transparent' ? ACCENT_TONE : tone,
+    stroke: tone,
     strokeWidth: width,
     opacity: 0,
     listening: false,

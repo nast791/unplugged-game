@@ -70,10 +70,6 @@
       <DeckWindow />
       <DiscardWindow />
 
-      <CardDragLayer />
-
-      <CardFlights />
-
       <HeroDetailsModal />
 
       <ProfileModal />
@@ -140,9 +136,7 @@ import HandWindow from '~/components/molecules/game/cards/HandWindow.vue';
 import StatusPlaque from '~/components/molecules/game/controls/StatusPlaque.vue';
 import GameBoard from '~/components/organisms/game/Board.vue';
 import BattleWindow from '~/components/organisms/game/BattleWindow.vue';
-import CardDragLayer from '~/components/organisms/game/CardDragLayer.vue';
-import CardFlights from '~/components/organisms/game/CardFlights.vue';
-import ChoicePanel from '~/components/organisms/game/ChoicePanel.vue';
+import ChoicePanel from '~/components/molecules/game/cards/ChoicePanel.vue';
 import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
 import HandFan from '~/components/organisms/game/HandFan.vue';
 import HeroRail from '~/components/organisms/game/HeroRail.vue';

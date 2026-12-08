@@ -254,8 +254,8 @@ const projectPlayer = (player, state, you) => {
       // Копии в «скрытых» состояниях наружу не отдаём: у Снежной королевы так спрятан пул осколков —
       // игрок и противник видят только собранные (`.docs/heroes/snow-queen/passport.md` §5).
       const items = (player.items ?? []).filter(item => {
-        const hidden = item.hiddenStates ?? [];
-        return !hidden.map(String).includes(String(item.state));
+        const state = (item.states ?? []).find(entry => String(entry?.id) === String(item.state));
+        return state?.visibility !== 'hidden';
       });
       out.items = structuredClone(items);
     } else {
