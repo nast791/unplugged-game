@@ -61,7 +61,7 @@ const evaState = ({
   me.fighters = [
     fighter({
       id: 'eva',
-      name: 'Ева (Евлентий)',
+      name: 'Ева',
       type: 'hero',
       currentPosition: evaCell,
       currentHp: evaHp,

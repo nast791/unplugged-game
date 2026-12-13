@@ -20,6 +20,10 @@ export default {
     const playerId = String(nextPlayerId);
     state.turn = { ...state.turn, playerId };
 
+    // Бюджет действий хода задаёт герой пака (`limitActions`); правила — только запасной вариант
+    const activePlayer = (state.players ?? []).find(player => String(player.id) === playerId);
+    const actionsTotal = Number(activePlayer?.limitActions) || rules.actionsPerTurn;
+
     // «двигался в этом ходу» — флаг живёт ровно один ход: в начале хода он снят у всех бойцов.
     // Вместе с ним снимается «наносил урон в этом ходу» (`shared/helpers/damage.js`): у умения
     // Анубиса «Взвешивание сердца» условие про урон, а не про шаг.
@@ -59,8 +63,8 @@ export default {
     state.turn = {
       ...state.turn,
       index: (state.turn?.index ?? 0) + 1,
-      actionsTotal: rules.actionsPerTurn,
-      actionsLeft: rules.actionsPerTurn,
+      actionsTotal,
+      actionsLeft: actionsTotal,
       bonus: { movement: 0, attack: 0, defense: 0, actions: 0 },
       actedRound: startsNewRound ? [playerId] : [...new Set([...actedBefore, playerId])],
     };
@@ -87,7 +91,8 @@ export default {
  3. turn.playerId — текущий активный игрок, который начинает ход.
  4. Если осталась одна сторона (FFA: один игрок; команда: одна team), то gameEnd, winner — первый живой по order, actionsLeft = 0.
  5. Прибавляем к счетчику ходов 1 (turn.index += 1).
- 6. Общее количество действий и оставшееся количество действий в ходе сбрасываем на rules.actionsPerTurn.
+ 6. Общее количество действий и оставшееся количество действий в ходе сбрасываем на `limitActions`
+    героя (`player.limitActions`, запасной вариант — `rules.actionsPerTurn`).
  7. Обнуляем все временные бонусы (movement, attack, defense, actions).
  8. В turn.actedRound добавляем текущего игрока (id мёртвых выпадают, без дублей). Если ход вернулся к тому,
     кто в этом круге уже ходил, — круг закрыт: round += 1, actedRound = [текущий игрок].

@@ -14,7 +14,7 @@
       Герои не загрузились — вернитесь в лобби и попробуйте ещё раз.
     </p>
 
-    <HeroCard v-if="selectedHero" :hero="selectedHero" />
+    <HeroCard v-if="selectedCard" :hero="selectedCard" />
   </div>
 </template>
 
@@ -24,6 +24,7 @@ import HeroCard from '~/components/organisms/heroes/HeroCard.vue';
 import HeroGrid from '~/components/organisms/heroes/HeroGrid.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useTerrains } from '~/composables/api/terrains.js';
+import { heroCardModel } from '~/composables/ui/useHeroCardModel.js';
 import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
 import { usePagePending } from '~/composables/ui/usePagePending.js';
 import { useSeoTitle } from '~/composables/ui/useSeoTitle';
@@ -35,8 +36,7 @@ const { ready, content, boot } = useLobbyBoot();
 const { packs, load } = useHeroPacks();
 const { palette: terrains } = useTerrains();
 
-// демо-повторы, пока героев мало: сетка должна прокручиваться
-const DEMO_REPEAT = 12;
+// демо-повторов нет: в сетке ровно те герои, что пришли из контента (эталоны в API не попадают)
 
 const selectedKey = ref('');
 const showTopFog = ref(false);
@@ -71,7 +71,11 @@ const baseHeroes = computed(() =>
         id: hero.id,
         name: pack?.name ?? hero.name,
         lore: pack?.lore ?? '',
+        color: pack?.color ?? null,
+        cardBack: pack?.cardBack ?? null,
         num: pack?.num ?? null,
+        limitHand: pack?.limitHand ?? null,
+        limitActions: pack?.limitActions ?? null,
         portrait: face?.image ?? pack?.portrait ?? '',
         heroPortrait: pack?.portrait ?? '',
         hexPortrait: pack?.hexPortrait ?? '',
@@ -80,24 +84,26 @@ const baseHeroes = computed(() =>
         items: pack?.items ?? [],
         terrainAffinity: pack?.terrainAffinity ?? [],
         statuses: pack?.statuses ?? [],
+        cards: pack?.cards ?? [],
+        tags: pack?.tags ?? [],
+        tactics: pack?.tactics ?? null,
+        difficulty: pack?.difficulty ?? null,
         locked: false,
       };
     })
     .sort(orderByNum),
 );
 
-const heroes = computed(() => {
-  const base = baseHeroes.value;
-  if (!base.length) return [];
-  return Array.from({ length: DEMO_REPEAT }, (_, copy) =>
-    // первый герой каждого вида открыт, демо-повторы закрыты
-    base.map(hero => ({ ...hero, key: `${hero.id}-${copy}`, locked: copy > 0 })),
-  ).flat();
-});
+const heroes = computed(() =>
+  baseHeroes.value.map(hero => ({ ...hero, key: hero.id, locked: false })),
+);
 
 const selectedHero = computed(
   () => heroes.value.find(hero => hero.key === selectedKey.value) ?? null,
 );
+
+// Карточка живёт моделью (`useHeroCardModel`): те же компоненты рисуют и окно героя в партии
+const selectedCard = computed(() => heroCardModel(selectedHero.value));
 
 const selectHero = hero => {
   selectedKey.value = hero.key;

@@ -148,14 +148,14 @@ export default defineNuxtConfig({
     typedPages: true,
   },
   icon: {
-    serverBundle: { collections: ['lucide', 'game-icons', 'material-symbols'] },
+    serverBundle: { collections: ['lucide', 'game-icons', 'material-symbols', 'mdi'] },
     clientBundle: {
       scan: true,
       /**
        * Шаблоны сканируются сами (`scan`), а значки из констант и вычисляемых имён — нет: без них клиент
        * ходит за каждой иконкой в API (`api.iconify.design`), и в консоли висят ошибки загрузки, а без сети
        * значок вообще пропадает. Список — по местам: `app/constants/cards.js`, `useBattleView.js`,
-       * `HeroDetails.vue`, `CardOptions.vue`, `PilesPanel.vue`, `HintsWindow.vue`, `ProfileModal.vue`,
+       * `CardOptions.vue`, `PilesPanel.vue`, `HintsWindow.vue`, `ProfileModal.vue`,
        * `ProfileBar.vue`, `Card.vue`, `TopActions.vue`, `BattleWindow.vue`, `error.vue`.
        */
       icons: [
@@ -163,6 +163,8 @@ export default defineNuxtConfig({
         'material-symbols:ac-unit',
         'material-symbols:arrow-left',
         'material-symbols:arrow-right',
+        'mdi:cards',
+        'mdi:flash',
         'game-icons:frozen-orb',
         'game-icons:magic-palm',
         'lucide:ban',

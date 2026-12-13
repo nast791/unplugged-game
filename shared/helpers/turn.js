@@ -229,11 +229,17 @@ export const occupiedCellIds = (partyState, exceptFighterId = null) => {
  * Непроходимые клетки для шага: сквозь своих можно, если rules.canPassThroughTeammates,
  * сквозь врагов — если rules.canPassThroughEnemies или сам эффект разрешил проход (movement.throughEnemies).
  * Конечная клетка всё равно должна быть свободной — это проверяет movementDestinations.
+ *
+ * «Свои» — бойцы **владельца двигаемого бойца**, а не активного игрока: принудительное
+ * перемещение («Ураган» Дороти двигает врагов) не должно превращать чужих в проходимых,
+ * а своих для того бойца — в непроходимых. Прежняя версия брала сторону активного игрока,
+ * и враг проходил сквозь фигуру Дороти.
  */
-export const blockedCellsForStep = (partyState, player, fighterId, movement = null) => {
+export const blockedCellsForStep = (partyState, fighterId, movement = null) => {
+  const owner = findFighter(partyState, fighterId)?.player ?? null;
   const blocked = occupiedCellIds(partyState, fighterId);
   if (rules.canPassThroughTeammates) {
-    for (const fighter of player?.fighters ?? []) {
+    for (const fighter of owner?.fighters ?? []) {
       if (String(fighter.id) === String(fighterId)) continue;
       if (fighter.currentPosition != null) {
         blocked.delete(String(fighter.currentPosition));
@@ -242,7 +248,7 @@ export const blockedCellsForStep = (partyState, player, fighterId, movement = nu
   }
   if (rules.canPassThroughEnemies || movement?.throughEnemies === true) {
     for (const other of partyState.players ?? []) {
-      if (String(other.id) === String(player?.id)) continue;
+      if (String(other.id) === String(owner?.id)) continue;
       for (const fighter of other.fighters ?? []) {
         if (fighter.currentPosition != null) {
           blocked.delete(String(fighter.currentPosition));
@@ -357,7 +363,7 @@ export const movementDestinations = (partyState, playerId, fighterId) => {
   if (budget <= 0) return [];
 
   const origin = movement.origins?.[String(fighterId)] ?? fighter.currentPosition;
-  const blocked = blockedCellsForStep(partyState, player, fighterId, movement);
+  const blocked = blockedCellsForStep(partyState, fighterId, movement);
   const nodes = partyState.map?.nodes ?? [];
   const reach = movementZoneIds(nodes, origin, budget, blocked);
 

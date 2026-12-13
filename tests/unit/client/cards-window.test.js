@@ -31,11 +31,13 @@ vi.mock('~/components/atoms/AModal.vue', () => ({
   }),
 }));
 
-vi.mock('~/components/atoms/AButton.vue', () => ({
+vi.mock('~/components/atoms/AClose.vue', () => ({
   default: defineComponent({
-    name: 'AButton',
-    setup(_, { slots, attrs }) {
-      return () => h('button', attrs, slots.default?.());
+    name: 'AClose',
+    props: { label: { type: String, default: 'Закрыть' } },
+    setup(props, { emit }) {
+      return () =>
+        h('button', { 'aria-label': props.label, onClick: event => emit('click', event) });
     },
   }),
 }));

@@ -6,8 +6,6 @@ export default {
   modal_body: 'flex flex-col gap-20 p-24 pt-0',
   modal_footer: 'flex items-center justify-end gap-12 p-24 pt-16',
   modal_error: 'text-16 text-danger mr-auto',
-  modal_close:
-    'rounded-2 -translate-y-8 translate-x-12 p-6 text-dim transition-colors hover:text-ink flex',
   modal_title: 'text-26 font-semibold uppercase tracking-[0.02em]',
   modal_description: 'text-16 text-dim',
 };

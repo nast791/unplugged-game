@@ -13,6 +13,7 @@
 </template>
 
 <script setup>
+// Универсальное подтверждение
 import AButton from '~/components/atoms/AButton.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import { useConfirm } from '~/composables/ui/useConfirm.js';

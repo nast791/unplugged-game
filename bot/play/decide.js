@@ -1,8 +1,16 @@
 import { runAction, runUi } from '#shared/publicApi.js';
 import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
+import { hasFighterForCard } from '#shared/helpers/cards.js';
+import { roleOf } from './genome.js';
+import { threatOf, capabilitiesOf } from './capabilities.js';
+import { stateFeatures } from './features.js';
+import { enemiesInArea, heroAreaCells } from './features.js';
+import { genesOf } from './policy.js';
+import { bodyValueOf, aliveSiblings, tiedCardsRemaining } from './body.js';
 import { nodeAllTerrains, playerFightersPlaced } from '#shared/helpers/placement.js';
 import { remainingActions } from '#shared/helpers/turn.js';
+import { bonusCardIds } from '#shared/helpers/turn.js';
 import {
   windowComplete as targetingComplete,
   windowPicked as targetingPicked,
@@ -10,6 +18,7 @@ import {
 import { cardIdOf } from './metrics.js';
 import {
   cardTags,
+  cardPotential,
   cardPromise,
   effectWorth,
   handContext,
@@ -24,10 +33,13 @@ import {
   exposureValue,
   foeRoomValue,
   guardValue,
+  nearestFoeHero,
   placementGuardValue,
   rearValue,
   routeBlockValue,
 } from './actionFeatures.js';
+import { canReturn } from './value.js';
+import { resourceOf } from './resources.js';
 import { occupiedCellIds } from '#shared/helpers/turn.js';
 import {
   assistantImportance,
@@ -40,6 +52,7 @@ import {
   attackWeight,
   attackerWeight,
   BODY_KEY,
+  boostWeight,
   cardCostWeight,
   defenseWeight,
   drawWeight,
@@ -219,6 +232,13 @@ const playerOf = (state, playerId) =>
   (state.players ?? []).find(player => String(player.id) === String(playerId)) ?? null;
 
 /**
+ * Надбавка к игре карты за каждую карту сверх лимита: она всё равно уйдёт в сброс в конце хода, так
+ * пусть уйдёт в дело. При излишке в две карты вес карты растёт в 1,6 раза — атаку или эффект поиск
+ * предпочтёт шагу и сбросу.
+ */
+const CARD_OVERFLOW_BONUS = 0.3;
+
+/**
  * Самый слабый враг, до которого бот достаёт **сейчас**: цель для сравнения карт атаки. Считается по
  * открытому полю — своя дальность (`attackRange`) и чужие бойцы, — а не по чужой руке. Отдаёт и
  * владельца бойца: правила вида «рука того самого оппонента» (`HAND { of: '$enemy' }`) проверяются
@@ -339,6 +359,90 @@ const cellWindowFighter = (state, playerId, targeting) => {
 };
 
 /**
+ * Подготовка под карту из руки (`handSetup`, M7): своя клетка тем дороже, чем больше карт с
+ * **позиционным** условием она делает выполнимой. Условия читаются по правилам карт, а не по id:
+ * «свой рядом» (`adjacentTo`), «свой в той же области» (`areaOf`), «цель на земле» (`terrain`).
+ * Возвращает **долю** выполненных условий, умноженную на силу гена: клетка не должна перевешивать ход.
+ */
+const SETUP_STEP = 1.5;
+
+export const handSetupBonus = (state, playerId, fighter, cellId, weights) => {
+  const power = Math.max(0, Number(weights?.handSetup) || 0);
+  if (power <= 0) return 0;
+  const cards = playerCards(state, playerId);
+  if (cards.length === 0) return 0;
+
+  const wAdjacent = Math.max(0, Number(weights?.setupAdjacent) || 0);
+  const wArea = Math.max(0, Number(weights?.setupSameArea) || 0);
+  const wTerrain = Math.max(0, Number(weights?.setupTargetTerrain) || 0);
+  const cell = String(cellId);
+  const node = (state.map?.nodes ?? []).find(entry => String(entry.id) === cell);
+  const neighbors = new Set((node?.neighbors ?? []).map(String));
+  const area = new Set(heroAreaCells(state, playerId));
+  const hero = fightersOf(state, playerId).find(fighter2 => fighter2.type === 'hero');
+  const terrains = new Set(
+    (Array.isArray(node?.terrain) ? node.terrain : [node?.terrain]).filter(Boolean).map(String),
+  );
+  const mine = fightersOf(state, playerId).filter(entry => String(entry.id) !== String(fighter?.id));
+
+  let total = 0;
+  let met = 0;
+  for (const card of cards) {
+    for (const rule of cardById(card?.id)?.rules ?? []) {
+      for (const fact of [...(rule.when ?? []), ...(rule.any ?? []).flat()]) {
+        if (String(fact?.fact) !== 'FIGHTERS') continue;
+        const params = fact?.params ?? {};
+        if (params.adjacentTo != null && params.terrain == null) {
+          total += wAdjacent;
+          if (mine.some(entry => neighbors.has(String(entry.currentPosition)))) met += wAdjacent;
+          continue;
+        }
+        if (params.areaOf != null) {
+          total += wArea;
+          const sameArea =
+            hero?.currentPosition != null && area.has(cell) && cell !== String(hero.currentPosition);
+          if (sameArea) met += wArea;
+          continue;
+        }
+        if (params.terrain != null) {
+          total += wTerrain;
+          const wanted = String(params.terrain);
+          if (terrains.has(wanted) || (state.map?.nodes ?? []).some(entry => {
+            if (!(entry.neighbors ?? []).map(String).includes(cell)) return false;
+            const list = Array.isArray(entry.terrain) ? entry.terrain : [entry.terrain];
+            return list.filter(Boolean).map(String).includes(wanted);
+          })) {
+            met += wTerrain;
+          }
+        }
+      }
+    }
+  }
+  if (total <= 0) return 0;
+
+  return power * SETUP_STEP * (met / total);
+};
+
+/**
+ * **Стык земель как место смерти** (`junctionValue`, Ева, «Девять жизней»). Вернуться после гибели она
+ * может только в клетку **той же области** (`CELLS { areaOfCell: '$death' }`), поэтому клетка на стыке
+ * двух-трёх земель открывает выбор области, а вместе с ним и клетку для возврата. Надбавка считается
+ * только герою и только пока возврат возможен (`value.js: canReturn`): тело на стыке не оживает, а без
+ * жетона жизнь одна. При `junctionValue = 0` — ноль.
+ */
+const JUNCTION_STEP = 1;
+
+const junctionCellBonus = (state, playerId, fighter, cellId, weights) => {
+  const power = Math.max(0, Number(weights?.junctionValue) || 0);
+  if (power <= 0 || fighter == null || String(fighter.type) !== 'hero') return 0;
+  if (!canReturn(playerOf(state, playerId))) return 0;
+  const node = (state.map?.nodes ?? []).find(entry => String(entry.id) === String(cellId));
+  const terrains = nodeAllTerrains(node).length;
+
+  return power * JUNCTION_STEP * Math.min(2, Math.max(0, terrains - 1));
+};
+
+/**
  * Вес клетки для переноса своего бойца: тот же набор понятий, что у шага, но **другая цена** — перенос не
  * тратит маршрут, поэтому клетку оцениваем саму по себе (`teleportWeight`): выйти из-под удара можно и
  * без того, чтобы «доставать дальше» (мечнику это недоступно, а телепорту — нет), а срезанный путь
@@ -372,7 +476,9 @@ export const cellPlacementWeight = (state, playerId, fighter, cellId, weights) =
       guard: body ? guardValue(state, playerId, cell, { skip: fighter.id }) : 0,
       exposed: exposureValue(state, playerId, cell),
       shortcut: Math.max(0, hereDistance - distance),
-    }),
+      // подготовка под карту из руки (M7): клетка, делающая условие выполнимым, дороже
+      setup: handSetupBonus(state, playerId, fighter, cell, weights),
+    }) + junctionCellBonus(state, playerId, fighter, cellId, weights),
   );
 };
 
@@ -403,19 +509,20 @@ const swapPairOf = (state, playerId, targeting, candidateFighterId) => {
   return a && b ? [a, b] : null;
 };
 
-/** Прирост позиции от обмена: вес обоих бойцов на чужих клетках минус вес на своих. */
 /**
  * Прирост позиции от обмена — **взвешенный по типу бойца**: герой дороже помощника. Обмен меняет местами
  * двух своих, и «позиция» у них не равная валюта: герой решает партию, а тело помощника — расход. Поэтому
- * прирост считается по каждому бойцу отдельно и умножается на его вес (`SWAP_HERO` 2,5 / `SWAP_BODY` 0,5):
- * увезти Дороти из-под удара дороже, чем подставить Тото. `BOT_GENE_SWAPHERO=0` возвращает прежнюю
- * одностороннюю шкалу, где оба бойца весили одинаково.
+ * прирост считается по каждому бойцу отдельно и умножается на его вес из набора (`swapHero` 2,5 /
+ * `swapBody` 0,5): увезти Дороти из-под удара дороже, чем подставить Тото. Прежняя односторонняя шкала —
+ * это значения 1/1 в наборе, а не отдельный выключатель.
  */
 export const swapDelta = (state, playerId, weights, [a, b]) => {
   if (a.currentPosition == null || b.currentPosition == null) return 0;
-  const asymmetric = gene('swaphero', Number(weights?.swaphero) ?? 1) > 0;
+  // прирост позиции взвешивается по типу бойца: увезти героя дороже, чем подставить тело
   const worthOf = fighter =>
-    !asymmetric ? 1 : String(fighter.type) === 'hero' ? SWAP_HERO : SWAP_BODY;
+    String(fighter.type) === 'hero'
+      ? Number(weights?.swapHero) || SWAP_HERO
+      : Number(weights?.swapBody) || SWAP_BODY;
   const moved = (first, second) =>
     worthOf(first) *
       (cellPlacementWeight(state, playerId, first, second.currentPosition, weights) -
@@ -427,11 +534,110 @@ export const swapDelta = (state, playerId, weights, [a, b]) => {
   return moved(a, b);
 };
 
+/** Сколько «стоит» один ход чужого удара по герою в шкале обмена (M6, `swapThreat`). */
+const SWAP_THREAT_STEP = 3;
+
+/**
+ * Танковая часть обмена (`swapThreat`) и экстренный выход (`swapEmergency`), M6.
+ *
+ * `swapThreat` — подставить тело под удар: ценность растёт с опасностью клетки героя (`exposureValue`,
+ * 0…1). `swapEmergency` — то же, но когда иначе не спастись: рука пуста (играть нечем) или это последнее
+ * действие хода (уйти шагом уже не успеем). Оба гена читаются из набора; пока сиды нулевые — ноль.
+ */
+export const swapThreatWorth = (state, playerId, weights, pair) => {
+  const threat = Math.max(0, Number(weights?.swapThreat) || 0);
+  const emergency = Math.max(0, Number(weights?.swapEmergency) || 0);
+  if ((threat <= 0 && emergency <= 0) || pair == null) return 0;
+  const hero = pair.find(fighter => String(fighter.type) === 'hero');
+  if (hero?.currentPosition == null) return 0;
+  const exposure = exposureValue(state, playerId, hero.currentPosition);
+  if (!(exposure > 0)) return 0;
+
+  let value = threat * SWAP_THREAT_STEP * exposure;
+  const hand = ((state.players ?? []).find(player => String(player.id) === String(playerId))?.hand
+    ?.cards ?? []).length;
+  const starved = hand <= 1;
+  const lastAction = remainingActions(state) <= 1;
+  if (emergency > 0 && (starved || lastAction)) value += emergency * exposure * SWAP_THREAT_STEP;
+  return value;
+};
+
+/** Цена одного шага «тело впереди героя» в шкале обмена — та же, что у танковой части (`SWAP_THREAT_STEP`). */
+const PAIR_TANK_STEP = 3;
+
+/**
+ * **Танковая пара** (`pairTank`, Дороти с Тото): кто примет следующий удар.
+ *
+ * `swapThreat` подставляет тело под удар **сейчас** — когда клетка героя уже простреливается. Это другая
+ * ось: пара стоит так, чтобы к герою шли **через тело**. Обмен местами переставляет их, поэтому значение —
+ * разница «насколько тело впереди героя до и после». Впереди — значит ближе к чужому герою (он и есть цель,
+ * за которой победа): путь к Дороти через Тото длиннее на это расстояние, и первым под удар попадает тело.
+ *
+ * Против дальника приём бесполезен: он достаёт Дороти не подходя, поэтому дальность соперника входит
+ * множителем (`genes-design.md`: «`pairTank` × дальность соперника»). При `pairTank = 0` — ноль.
+ */
+export const pairTankWorth = (state, playerId, weights, pair) => {
+  const power = Math.max(0, Number(weights?.pairTank) || 0);
+  if (power <= 0 || pair == null) return 0;
+  const hero = pair.find(fighter => String(fighter.type) === 'hero');
+  const body = pair.find(fighter => String(fighter.type) !== 'hero');
+  if (hero == null || body == null) return 0;
+  if (hero.currentPosition == null || body.currentPosition == null) return 0;
+  // пара — только своя: обмен с чужим бойцом («Бригадир» Евы) считает свою выгоду иначе
+  const ownerOf = fighter =>
+    String(fighterWithOwner(state, fighter.id)?.player?.id ?? '') === String(playerId);
+  if (!ownerOf(hero) || !ownerOf(body)) return 0;
+
+  const foe = nearestFoeHero(state, playerId);
+  const foeCell = foe?.fighter?.currentPosition;
+  if (foeCell == null) return 0;
+  const range = effectiveAttackRange(foe.fighter);
+  const rangeFactor = Math.max(0, Math.min(1, (3 - range) / 2));
+  if (rangeFactor <= 0) return 0;
+
+  const front = (heroCell, bodyCell) =>
+    Math.max(
+      -1,
+      Math.min(
+        1,
+        (distanceBetween(state, heroCell, foeCell) - distanceBetween(state, bodyCell, foeCell)) / 3,
+      ),
+    );
+  // обмен меняет бойцов местами: считаем, насколько пара станет «тело впереди» по сравнению с сейчас
+  const gain =
+    front(body.currentPosition, hero.currentPosition) -
+    front(hero.currentPosition, body.currentPosition);
+
+  return power * PAIR_TANK_STEP * rangeFactor * gain;
+};
+
 /**
  * Насколько выгодно выселить **чужого** бойца на клетку (перенос врага телепортом): под мои удары — да,
  * далеко от своего героя — да, на **свою** стихию врага — нет. Раньше такие окна весили `weights.pick`,
  * то есть врага ставили куда попало.
  */
+/** План Б без Тото (M8): тело с группой `toto` мертво, а его карты ещё в колоде. */
+export const planBOf = (state, playerId) => {
+  if (aliveSiblings(state, playerId, 'toto') > 0) return null;
+  // герой без Тото (у всех, кроме Дороти) режим не получает: привязанных карт нет
+  if (tiedCardsRemaining(state, playerId, 'toto') <= 0) return null;
+  const defense = rewardOf(state, playerId, 'noTotoDefense');
+  const draw = rewardOf(state, playerId, 'noTotoDraw');
+  const aggression = rewardOf(state, playerId, 'noTotoAggression');
+  if (defense <= 0 && draw <= 0 && aggression <= 0) return null;
+  return { defense, draw, aggression };
+};
+
+/** Ген героя для решений без весов (оценки, которые считаются до выбора политики). */
+const rewardOf = (state, playerId, key) => {
+  try {
+    const value = genesOf(String(heroIdOfState(state, playerId) ?? ''))?.[key];
+    return Number.isFinite(value) ? value : 0;
+  } catch {
+    return 0;
+  }
+};
+
 export const banishValue = (state, playerId, foe, cellId) => {
   const cell = Number(cellId);
   const myReach = fightersOf(state, playerId).filter(
@@ -448,8 +654,11 @@ export const banishValue = (state, playerId, foe, cellId) => {
       : Math.min(3, distanceBetween(state, cell, theirHero.currentPosition));
   const theirAffinity = owner ? new Set(terrainAffinity(owner.player.heroId)) : new Set();
   const badForThem = onAffinity(state, cell, theirAffinity) ? -0.5 : 0;
+  // выселение на **мою** землю (M7c): там играют мои карты от стихии, и клетка для врага хуже
+  const myAffinity = new Set(terrainAffinity(heroIdOfState(state, playerId)));
+  const myTerrain = onAffinity(state, cell, myAffinity) ? rewardOf(state, playerId, 'banishToTerrain') : 0;
 
-  return myReach + isolation * 0.4 + badForThem;
+  return myReach + isolation * 0.4 + badForThem + myTerrain * 0.6;
 };
 
 /** Сброс карты кормит ресурс героя (метка осколка Снежной королевы) — это вложение, а не трата. */
@@ -475,6 +684,26 @@ const averageAttackStrength = (state, playerId) => {
 
   const total = cards.reduce((sum, card) => sum + Math.max(0, Number(card.value) || 0), 0);
   return total / cards.length;
+};
+
+/**
+ * **Разгон осколков** (`accelerateShard`, Снежная королева). Пока ресурс героя ниже порога, сыгранная
+ * карта с его меткой — это ещё и шаг ресурса: карта уходит в сброс, а осколки считаются именно по сбросу
+ * (`bot/play/resources.js`). Надбавка входит в вес карты, поэтому «сыграть метку» конкурирует с ударом
+ * числом, а не надеждой, и заканчивается, как только порог взят. При `accelerateShard = 0` — ноль.
+ */
+export const shardRushBonus = (state, playerId, card, weights) => {
+  const power = Math.max(0, Number(weights?.accelerateShard) || 0);
+  if (power <= 0 || card == null) return 0;
+  const player = playerOf(state, playerId);
+  const resource = resourceOf(player);
+  // порог взят — ускорять нечего; ресурса-метки у героя нет — надбавка не его
+  if (!(resource.need > 0) || resource.ready >= resource.need) return 0;
+  const wanted = resourceTags(player?.heroId);
+  if (wanted.size === 0) return 0;
+  const tags = cardTags(card);
+
+  return [...wanted].some(tag => tags.has(tag)) ? power : 0;
 };
 
 /**
@@ -559,16 +788,18 @@ export const placementWeight = (state, playerId, fighter, cellId, weights) => {
   return Math.max(0.2, 1 + power * (guard - PLACE_FAR * far - crowd) + anchor);
 };
 
-/** Действия на расстановке: поставить бойца на подсветку — и по весу клетки, — либо подтвердить. */ const placementActions =
-  (state, playerId, weights) => {
-    const options = [];
+/** Действия на расстановке: поставить бойца на подсветку — и по весу клетки, — либо подтвердить. */
+const placementActions = (state, playerId, weights, weightsOf = null) => {
+  const options = [];
 
-    for (const fighter of fightersOf(state, playerId)) {
-      if (fighter.currentPosition != null) continue;
-      const ui = runUi(state, playerId, { selectedFighterId: fighter.id });
-      for (const cellId of ui.highlightedCellIds ?? []) {
-        options.push({
-          weight: placementWeight(state, playerId, fighter, cellId, weights),
+  for (const fighter of fightersOf(state, playerId)) {
+    if (fighter.currentPosition != null) continue;
+    const ui = runUi(state, playerId, { selectedFighterId: fighter.id });
+    // вес клетки — по роли бойца: герой и тело получат разные наборы, когда это включит M6
+    const mine = weightsOf == null ? weights : weightsOf(fighter);
+    for (const cellId of ui.highlightedCellIds ?? []) {
+      options.push({
+        weight: placementWeight(state, playerId, fighter, cellId, mine) + handSetupBonus(state, playerId, fighter, cellId, mine),
           action: {
             type: 'PICK',
             kind: 'cell',
@@ -659,6 +890,27 @@ const reachFrom = (state, playerId, cellId, range) =>
   enemiesOf(state, playerId).filter(
     enemy => distanceBetween(state, cellId, enemy.currentPosition) <= range,
   ).length;
+
+/**
+ * Классификация шага «отход»: выйти из-под удара. Обычно отход засчитывается, только если с новой клетки
+ * мы тоже достаём врага — «уйти, откуда бьёшь». Без запаса карт бить нечем, поэтому при `hand <= 1`
+ * отход разрешён и вне своей дистанции: иначе такие клетки не попадают в перечень, и бот стоит под
+ * ударом, «завершая перемещение» с весом `movePassIdle`.
+ */
+export const isEscapeStep = ({
+  improves = false,
+  threatenedNow = 0,
+  threatenedThere = 0,
+  reachThere = 0,
+  distance = 0,
+  best = 0,
+  starving = false,
+} = {}) =>
+  !improves &&
+  threatenedNow > 0 &&
+  threatenedThere === 0 &&
+  (reachThere > 0 || starving) &&
+  distance > best;
 
 /** Ближе этого чужой герой считается подошедшим: тогда тело встаёт в проход (перекрытие пути). */
 const HERO_ALERT = 3;
@@ -786,7 +1038,13 @@ const stillWanted = cards =>
     ),
   );
 
-const movementActions = (state, playerId, movement, weights, { afterCard = false } = {}) => {
+const movementActions = (
+  state,
+  playerId,
+  movement,
+  weights,
+  { afterCard = false, weightsOf = null } = {},
+) => {
   noteTurn(state);
   const options = [];
   const affinity = affinityOf(state, playerId);
@@ -810,13 +1068,51 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
   const lastAction = remainingActions(state) <= 1;
   let usefulStep = false;
   let holdHere = false;
+  // зона контроля (M7c): сколько врагов в области моих карт — одинаково для всех клеток хода
+  const areaFoes = enemiesInArea(state, playerId);
+  // лучшее перекрытие среди своих тел на текущих клетках: «закончить перемещение» в проходе — тоже ход
+  let wallGuard = 0;
+  let wallRoute = 0;
+  // пустая рука: бить нечем, поэтому отход разрешён и вне своей дистанции (см. `isEscapeStep`)
+  const starving = playerCards(state, playerId).length <= 1;
+  // враг бьёт дальше нас: догнать важнее, чем сохранить карту (надбавка `boostChase`)
+  const myRange = Math.max(
+    0,
+    ...fightersOf(state, playerId).map(entry => effectiveAttackRange(entry)),
+  );
+  const foeRanged = enemiesOf(state, playerId).some(entry => effectiveAttackRange(entry) > myRange);
+  // усиление движения: свои карты с бонусом; у перемещения от эффекта усиления нет, и второе усиление
+  // за действие движок тоже не даёт (`movement.bonusUsed`) — ровно те же условия, что у фазы
+  const boostIds =
+    movement?.source == null && movement?.bonusUsed !== true ? bonusCardIds(state, playerId) : [];
+  // клетки карты по id: цена стыка земель (`junctionValue`) и подготовки (`handSetup`) считается на шаг,
+  // поэтому индекс строится один раз на окно, а не линейным поиском на каждую клетку
+  const nodesById = mapIndexOf(state.map?.nodes);
+  // вернуться после гибели может только герой, и только пока жетон цел (`value.js: canReturn`)
+  const heroReturns = canReturn(playerOf(state, playerId));
+  const setupMemo = new Map();
+  /**
+   * Окно эффекта «переместите **одного из двух**» (`oneOf`: «Помилование» Анубиса, «Золотая шапка»):
+   * шаг второго бойца откатывает первого на исходную клетку (`shared/actions/movement.js:
+   * rollbackOtherFighter`). Бот об этом не знал и квитался между ними: Амат шаг, Анубис шаг (Амат
+   * откатилась), Амат шаг… — окно не закрывалось, партия против компьютера не доходила до конца.
+   * Поэтому после первого шага двигать можно только того, кого уже повели; выбор остаётся до него.
+   */
+  const oneOfActive =
+    movement?.oneOf === true && movement?.activeFighterId != null
+      ? String(movement.activeFighterId)
+      : null;
 
   for (const fighterId of movementFighters(state, playerId, movement)) {
+    // «одного из двух»: второй боец откатил бы первого — не предлагаем его вовсе (см. `oneOfActive`)
+    if (oneOfActive != null && String(fighterId) !== oneOfActive) continue;
     const fighter = fightersOf(state, playerId).find(
       entry => String(entry.id) === String(fighterId),
     );
     if (!fighter) continue;
     const ui = runUi(state, playerId, { selectedFighterId: fighterId });
+    // вес — по роли бойца: тело получит свой набор, когда это включит M6; пока `weightsOf` отдаёт то же
+    const fighterWeights = weightsOf == null ? weights : weightsOf(fighter);
     const range = effectiveAttackRange(fighter);
     // позиция тела: помощник — это в первую очередь перекрытие прохода к герою, а не «ещё один стрелок»;
     // хрупкому телу (2–3 hp) стоять под чужими стволами незачем. Герой ведёт себя как раньше
@@ -826,7 +1122,7 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
     // помощник, ушедший вперёд, ценен ещё и как **место, куда прыгнет герой** (m00944, профиль `anchor`).
     // Признак дешёвый — сокращение дистанции до врага: полная цена клетки (`cellPlacementWeight`) звала
     // BFS на каждом узле поиска и растягивала партию до минут.
-    const anchorPower = body ? Math.max(0, Number(weights?.anchor) || 0) : 0;
+    const anchorPower = body ? Math.max(0, Number(fighterWeights?.anchor) || 0) : 0;
     const anchorFrom =
       anchorPower > 0
         ? fightersOf(state, playerId).find(
@@ -839,7 +1135,16 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
         : distanceToNearestEnemy(state, playerId, anchorFrom.currentPosition);
     // перекрытие считаем **приростом**: шаг в проход стоит премии, а перетаптывание между равными
     // клетками прохода — ничего (иначе помощник кружил по коридору весь ход)
-    const guardHere = body ? guardValue(state, playerId, fighter.currentPosition) : 0;
+    // `skip: fighter.id` — иначе ценность перекрытия у **занятой** клетки нулевая: `guardValue` считает
+    // прирост пути, ставя тело на пустое место, а своё тело уже стоит. С `skip` клетка оценивается так,
+    // как будто тело на неё только встаёт, — это и есть ценность текущей стены
+    const guardHere = body
+      ? guardValue(state, playerId, fighter.currentPosition, { skip: fighter.id })
+      : 0;
+    // та же клетка, но по чужому герою: тело на его маршруте к дешёвым бойцам стоит отдельной премии
+    const foeRouteHere = body ? routeBlockValue(state, playerId, fighter.currentPosition) : 0;
+    wallGuard = Math.max(wallGuard, guardHere);
+    wallRoute = Math.max(wallRoute, foeRouteHere);
     // занятые клетки и признак транзита: на занятой клетке боец стоит только во время прохода,
     // и с неё обязан уйти любым шагом
     const takenCells = occupiedCellIds(state, fighter.id);
@@ -897,12 +1202,16 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
       // выйти из-под удара: сейчас по нам достают, а с новой клетки — уже нет, и мы оттуда бьём.
       // Считаются **все** враги, а не ближайший: иначе бот кайтит помощника с дальностью 1 и
       // подставляется под героя с дальностью 3 (на этом поиск и зацикливался).
-      const away =
-        !improves &&
-        hereThreat > 0 &&
-        threatenedBy(state, playerId, cell) === 0 &&
-        reachFrom(state, playerId, cell, range) > 0 &&
-        distance > best;
+      // Без карт (`starving`) уходить можно и вне своей дистанции — бить всё равно нечем.
+      const away = isEscapeStep({
+        improves,
+        threatenedNow: hereThreat,
+        threatenedThere: threatenedBy(state, playerId, cell),
+        reachThere: reachFrom(state, playerId, cell, range),
+        distance,
+        best,
+        starving,
+      });
       const closer = !inRange && !improves && !away && distance < best;
       const kind = improves ? 'step' : away ? 'away' : closer ? 'closer' : 'idle';
       // «качели» лечим здесь: отход, который боец делает не первый раз за ход, стоит почти ничего
@@ -950,8 +1259,10 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
         anchorFrom == null ? 0 : anchorPower * Math.max(0, anchorHere - distance);
       let weight = noProgress
         ? 0
-        : movementWeight(weights, {
+        : movementWeight(fighterWeights, {
             kind,
+            // сколько врагов в области моих карт: клетка в такой области бьёт по площади (M7c)
+            area: areaFoes,
             affinity: ownGround,
             guard: guardGain,
             cluster: crowd,
@@ -971,6 +1282,25 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
           }) *
           shrink *
           pursuit;
+
+      // Подготовка под карту из руки (`handSetup`, «собрать пару заранее»): клетка, после которой условие
+      // карты (свой рядом, своя область, земля цели) выполнится, стоит премии. Считается только шагу, у
+      // которого уже есть цена: «шаг в никуда» по-прежнему не предлагается (m02668). Ответ — по бойцу и
+      // клетке, поэтому мемо на окно: `handSetupBonus` разбирает правила карт руки
+      if (weight > 0) {
+        const key = `${fighter.id}:${cell}`;
+        if (!setupMemo.has(key)) {
+          setupMemo.set(key, handSetupBonus(state, playerId, fighter, cell, fighterWeights));
+        }
+        weight += setupMemo.get(key);
+      }
+      // Стык земель (`junctionValue`, Ева): умереть на многоцветной клетке выгодно — возврат откроет
+      // выбор области. Надбавка — та же, что у переноса (`cellPlacementWeight`), и только герою
+      if (weight > 0 && !body && heroReturns) {
+        const terrains = nodeAllTerrains(nodesById.get(String(cell))).length;
+        weight += Math.max(0, Number(fighterWeights?.junctionValue) || 0) *
+          Math.min(2, Math.max(0, terrains - 1));
+      }
 
       if (weight > 0 && !body) weight *= stillFactor;
       if (weight > 0) weight += anchor;
@@ -1044,9 +1374,58 @@ const movementActions = (state, playerId, movement, weights, { afterCard = false
         .map(entry => clusterAt(state, playerId, entry.currentPosition, entry.id)),
     );
     options.push({
-      weight: holdWeight(weights, { useful: usefulStep, good: holdHere, cluster: crowdedHere }),
+      weight: holdWeight(weights, {
+        useful: usefulStep,
+        good: holdHere,
+        cluster: crowdedHere,
+        guard: wallGuard,
+        foeRoute: wallRoute,
+      }),
       action: { type: 'UI_OK' },
     });
+  }
+
+  // усиление движения: карта с бонусом расширяет радиус (`SET_MOVEMENT bonus`, `shared/phases/movement.js`).
+  // **Последнее, на что тратят карты** (правило владельца): это исключение, а не правило. Предлагается
+  // только сбросом того, что и так уйдёт, — карта без живого бойца или самая слабая в переполненной руке.
+  // Карты-эффекты не тратятся никогда, пока их боец жив: их свойства — ресурс комбинации («Золотая
+  // шапка» — это ход на 4 клетки сквозь врагов, а не +3 к шагу). «Нет другого пути» сюда не входит:
+  // бот дойдёт шагами или подождёт сближения — карты на дорогу не тратятся.
+  if (boostIds.length > 0) {
+    const hand = playerCards(state, playerId);
+    const economy = handContext(state, playerId);
+    const worthOf = card => {
+      const full = cardById(card.id) ?? card;
+      const promise = cardPromise(full, state, playerId, { context: economy });
+      const effect = effectWorth(full, state, playerId, { context: economy });
+      return Math.max(
+        0,
+        (Number(promise?.worth) || 0) + (Number(effect?.value) || 0),
+        card.value != null ? Number(card.value) || 0 : 0,
+      );
+    };
+    const worths = new Map(
+      hand.map(card => [String(card.instanceId ?? card.id), worthOf(card)]),
+    );
+    const overLimit = economy.hand >= economy.limit;
+    const minWorth = Math.min(...worths.values(), 0);
+    for (const cardId of boostIds) {
+      const card = hand.find(entry => String(entry.instanceId ?? entry.id) === String(cardId));
+      if (!card) continue;
+      const worth = worths.get(String(cardId)) ?? 0;
+      // карта без живого бойца всё равно уйдёт; в переполненной руке усиление берёт только самую слабую
+      const dead = !hasFighterForCard(state, playerId, card);
+      const weakest = overLimit && worth <= minWorth + 0.05;
+      const forced = dead || (String(card.type) !== 'effect' && weakest);
+      if (!forced) continue;
+      // сброс бесплатный: карта всё равно ушла бы, поэтому её польза в цену не входит
+      const weight = boostWeight({ bonus: card.bonus, combat: 0, ranged: foeRanged });
+      if (weight <= 0) continue;
+      options.push({
+        weight,
+        action: { type: 'PICK', kind: 'card', id: String(cardId) },
+      });
+    }
   }
 
   return options;
@@ -1114,7 +1493,10 @@ const forcedDraw = (state, playerId, options) => {
  * карта, — обратный порядок (замечание владельца: «скидывает карты атаки, которыми надо бить»,
  * `game_mx0fkuc1_44w11w`).
  */
-const discardKeepScore = (card, { promise, effect, defenseStock }) => {
+const discardKeepScore = (
+  card,
+  { promise, effect, potential = 0, defenseStock, hybridFlex = 1, dead = false, disposal = 0 },
+) => {
   const type = String(card?.type ?? '');
   const value = Math.max(0, Number(card?.value) || 0);
   const bonus = Math.max(0, Number(card?.bonus) || 0);
@@ -1122,11 +1504,15 @@ const discardKeepScore = (card, { promise, effect, defenseStock }) => {
   let keep = value + bonus * 0.5;
   if (type === 'defense') keep += 3;
   if (type === 'attack') keep += 1;
-  if (type === 'hybrid') keep += 1.5;
+  if (type === 'hybrid') keep += 1.5 * Math.max(0, Number(hybridFlex) || 0);
   keep += Math.max(0, Number(promise?.worth) || 0);
   keep += Math.max(0, Number(effect?.value) || 0);
+  // карта, чьё условие пока не выполнено, но близко: её копят под комбинацию, а не сбрасывают первой
+  keep += Math.max(0, Number(potential) || 0);
   // последний щит не выбрасывают: без него герой ловит весь урон следующего хода
   if ((type === 'defense' || type === 'hybrid') && Number(defenseStock) <= 1) keep += KEEP_DEFENSE;
+  // мёртвая карта (боец, к которому она привязана, погиб) сбрасывается первой (M7)
+  if (dead) keep *= Math.max(0.05, 1 - Math.max(0, Number(disposal) || 0));
   return keep;
 };
 
@@ -1135,18 +1521,26 @@ const discardKeepScore = (card, { promise, effect, defenseStock }) => {
  * Так бот не выкидывает козырь ради того, чтобы влезть в лимит, и не остаётся без атаки на следующем
  * ходу (из-за этого Дороти «ходила» добором и обменом вместо удара по воронам).
  */
-const handLimitActions = (state, playerId, economy) => {
+const handLimitActions = (state, playerId, economy, weights = null) => {
   const cards = playerCards(state, playerId);
+  const disposal = Math.max(0, Number(weights?.deadCardDisposal) || 0);
+  const hybridFlex = Number(weights?.hybridFlex ?? 1);
   const scored = (runUi(state, playerId).playableCardIds ?? [])
     .map(id => {
       const card = cards.find(entry => String(entry.instanceId ?? entry.id) === String(id));
       if (!card) return null;
+      const group = String(cardById(card.id)?.fighter ?? '');
       return {
         id,
         keep: discardKeepScore(card, {
           promise: cardPromise(card, state, playerId, { context: economy }),
           effect: effectWorth(card, state, playerId, { context: economy }),
+          potential: cardPotential(card, state, playerId, { context: economy }),
           defenseStock: Number(economy.defenses) + Number(economy.deckDefenses),
+          hybridFlex,
+          disposal,
+          // привязка к группе, которой на поле не осталось: карта мертва
+          dead: group !== '' && aliveSiblings(state, playerId, group) === 0,
         }),
       };
     })
@@ -1158,6 +1552,55 @@ const handLimitActions = (state, playerId, economy) => {
     weight: entry.keep <= cheapest + 1e-9 ? 1 : 0,
     action: { type: 'PICK', kind: 'card', id: entry.id },
   }));
+};
+
+/**
+ * **Щит, купленный сбросом карты** (`barrierTrade`, Снежная королева). «Хрустальный барьер» открывает в
+ * бою окно `SET_COMBAT { op: 'choice', effect: 'discard' }`: сбросить карту из руки — значение карты
+ * станет 4. Раньше это окно оценивало только цену карты, а прирост числа боя в решение не входил вовсе:
+ * щит был бесплатным и невидимым. Ген задаёт, сколько веса стоит единица значения боя, — при
+ * `barrierTrade` 1,5 и щите +2 карта дешевеет на 3, и сильную бот придержит, а слабую отдаст.
+ *
+ * Щит читается из правил самой карты, открывшей окно (`picked` → `SET_COMBAT { op: 'value' }`), а не из
+ * id: так же работает любая будущая карта с этим механизмом. При `barrierTrade = 0` — ноль.
+ */
+export const combatDiscardShield = (state, playerId, weights) => {
+  const power = Math.max(0, Number(weights?.barrierTrade) || 0);
+  const combat = state.combat;
+  const choice = combat?.choice;
+  if (power <= 0 || choice == null || choice.effect !== 'discard') return 0;
+  if (String(choice.playerId) !== String(playerId)) return 0;
+  const mine = String(combat.attackerPlayerId) === String(playerId);
+  const played = mine ? combat.attackCard : combat.defenseCard;
+  const definition = cardById(played?.id ?? String(played ?? ''));
+  const rules = definition?.rules ?? [];
+  // окно узнаётся по правилу, которое его открыло: писать это в ген нельзя, механика — свойство карты
+  const opens = rules.some(rule =>
+    (rule.then ?? []).some(
+      action => action.action === 'SET_COMBAT' && action.op === 'choice' && action.effect === 'discard',
+    ),
+  );
+  if (!opens) return 0;
+
+  const field = mine ? Number(combat.attackValue) || 0 : Number(combat.defenseValue) || 0;
+  let shield = 0;
+  for (const rule of rules) {
+    if (rule.moment !== 'picked') continue;
+    for (const action of rule.then ?? []) {
+      if (action.action !== 'SET_COMBAT' || action.op !== 'value') continue;
+      const to = Number(action.to);
+      const delta = Number(action.delta);
+      // `to` — «значение станет N», `delta` — «прибавить N»: и то и другое — щит, купленный картой
+      const gain = Number.isFinite(to)
+        ? Math.max(0, to - field)
+        : Number.isFinite(delta)
+          ? Math.max(0, delta)
+          : 0;
+      shield = Math.max(shield, gain);
+    }
+  }
+
+  return power * shield;
 };
 
 export const actionsFor = (
@@ -1176,6 +1619,26 @@ export const actionsFor = (
     style,
     skipAllowed,
   });
+  /**
+   * Перебор руки: карта сверх лимита всё равно уйдёт в сброс в конце хода, поэтому сыграть её — дешевле,
+   * чем потерять. Надбавка к игре карты растёт с излишком; лишние карты тратятся на атаку, эффект или
+   * шаг с ударом, а не сбрасываются впустую. Это и есть «ширина руки»: против Снежной лимит падает до 5,
+   * и бот начинает разгружать руку делом.
+   */
+  const me = playerOf(state, playerId);
+  const surplus = Math.max(
+    0,
+    (me?.hand?.cards ?? []).length - (Number(me?.handLimit) || rules.maxHandSize),
+  );
+  if (surplus > 0 && Number(gene('overflow', 1)) > 0) {
+    // против давления на руку сброс излишка ещё дороже: карта уйдёт в сброс не только по лимиту
+    const pressure = Number(threatOf(state, playerId)?.handPressure) || 0;
+    const factor = 1 + CARD_OVERFLOW_BONUS * surplus * (1 + pressure);
+    for (const entry of options) {
+      if (entry.action?.kind !== 'card') continue;
+      entry.weight = (Number(entry.weight) || 0) * factor;
+    }
+  }
   // пустая рука при живой колоде — добор, а не пас (правило владельца, m00010 п.5/7)
   const forced = forcedDraw(state, playerId, options);
   if (forced != null) return forced;
@@ -1284,7 +1747,14 @@ const enumerateActions = (
 ) => {
   if (state.hook === 'gameStart') {
     // на расстановке от ситуации нужен только стиль и герой: веса и профиль живут в `placementWeight`
-    return placementActions(state, playerId, weightsFor(policy, { style, heroId: heroIdOfState(state, playerId) }));
+    return placementActions(state, playerId, weightsFor(policy, { style, heroId: heroIdOfState(state, playerId) }), fighter =>
+      weightsFor(policy, {
+        style,
+        heroId: heroIdOfState(state, playerId),
+        fighterId: fighter.id,
+        role: roleOf(fighter),
+      }),
+    );
   }
 
   // Итог битвы ждёт кнопки «Закрыть»: без неё действие не закончено и ход не передаётся — закрываем
@@ -1321,17 +1791,36 @@ const enumerateActions = (
     // партия без боя (`deal`, §43)
     inFight: state.lastCombat != null,
   };
+  // признаки M4: чужая рука, область героя, кто под ударом, плотность, выходы и узкие места
+  Object.assign(situation, stateFeatures(state, playerId));
+  // план Б без Тото (M8): тело с группой `toto` погибло — обмен недоступен, игра меняет характер
+  situation.planB = planBOf(state, playerId);
+  // матчап-признаки (M9): дальник у врага и заморозка своих
+  situation.matchup = threatOf(state, playerId);
+  // против соперника, который наказывает широкую руку, целимся ниже лимита: добор замолкает раньше,
+  // и рука не переполняется к его ходу. Доза 0..1 задаёт, насколько близко к лимиту держаться
+  if (situation.matchup?.handPressure > 0) {
+    situation.handTarget = Math.max(
+      2,
+      Number(situation.handLimit) - 2 * situation.matchup.handPressure,
+    );
+  }
   const ui = runUi(state, playerId);
   // экономика руки считается один раз на решение: добор оценивается по тому, сколько карт влезает в лимит,
   // а зовётся это на каждую карту каждого перечисления (в том числе в доигрываниях поиска)
   const economy = handContext(state, playerId);
+  // Риск отмены — вместе с экономикой: его читают обещания карт и умений (`cards.js: effectWorth`).
+  // Раньше там стоял `gene('cancel', 0)` с дефолтом 0, то есть скидка не включалась никогда, пока не
+  // выставят переменную среды, — хотя политика `cancel` (1) её уже оплачивает (§87)
+  economy.cancelRisk =
+    Number(weightsFor(proposalPolicy(policy), situation).cancel) > 0
+      ? cancelRiskOf(state, playerId)
+      : 0;
   // запас защит кладём в ситуацию: от него зависит вес атаки гибридом (`policy.js: stockFactor`)
   situation.defenseStock = economy.defenses + economy.deckDefenses;
   // Конец хода, рука сверх лимита: сбрасываем дешёвое, а не то, что сильнее бьёт. Общий перебор
   // давал обратный порядок — атака сильной карты тем выше, чем больше её число.
-  if (ui.phase === 'handLimit') {
-    return handLimitActions(state, playerId, economy);
-  }
+  if (ui.phase === 'handLimit') return handLimitActions(state, playerId, economy, weightsFor(policy, situation));
   const pickWeight = () => weightsFor(policy, situation).pick;
   /**
    * Вес клика по бойцу: чужой — оценка цели, свой — равно (`pick`). `attacker` включает выбор **своего**
@@ -1349,7 +1838,9 @@ const enumerateActions = (
         importance: assistantImportance(owner, found.fighter.group),
       });
     }
-    return targetWeight(found.fighter, weights);
+    return targetWeight(found.fighter, weights, {
+      importance: assistantImportance(found.player.heroId, found.fighter.group),
+    });
   };
   /**
    * Вес клика по **своему** бойцу в окне способности: окно платит выбранным бойцом и что-то за это даёт
@@ -1384,6 +1875,13 @@ const enumerateActions = (
    */
   const optionPickWeight = (weights, choice) => {
     const source = state.targeting?.source ?? state.effect?.source ?? null;
+    // Окно боя, где варианты — карты **своей** руки («Хрустальный барьер»): сброс покупает щит, поэтому
+    // цена варианта — цена карты минус щит (`barrierTrade`), а не «клик по любому варианту»
+    const shield =
+      String(choice?.zone ?? '') === 'hand' ? combatDiscardShield(state, playerId, weights) : 0;
+    if (shield > 0) {
+      return Math.max(0.01, cardCostWeight({ bonus: choice?.bonus }, weights) - shield);
+    }
     // экономика руки: вариант с добором при полной руке сжигает карту колоды, а не играет её
     const base = optionWeight(
       optionWorth(sourceDefinition(state, playerId, source), choice?.optionId, economy),
@@ -1394,8 +1892,9 @@ const enumerateActions = (
     if (choice.value == null && choice.bonus == null) return base;
     const zone = String(choice.zone ?? '');
     const mine = String(choice.ownerId ?? '') === String(playerId);
-    // чужая рука — выбить самую дорогую; своя колода — взять самую дорогую
-    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine)) return base;
+    // чужая рука — выбить самую дорогую; своя колода — взять самую дорогую; сброс — вернуть самую
+    // полезную («Обряд бальзамирования», M7b: раньше бралась первая, потому что зона не входила в список)
+    if (!(zone === 'deck' && mine) && !(zone === 'hand' && !mine) && zone !== 'discard') return base;
     const worth = Math.max(0, Number(choice.value) || 0) + Math.max(0, Number(choice.bonus) || 0);
 
     return base * (1 + power * Math.min(1, worth / 8));
@@ -1455,6 +1954,11 @@ const enumerateActions = (
       targeting.kind === 'fighters' ? swapPairOf(state, playerId, targeting, null) : null;
     // прирост позиции считается один раз на окно: у обмена фиксированная пара, а не «какой боец выбран»
     const swapWorth = swap ? swapDelta(state, playerId, weights, swap) : 0;
+    // танковая часть и экстренный выход (M6): обмен не только «позиция», но и «кто примет удар»
+    const swapTank = swap ? swapThreatWorth(state, playerId, weights, swap) : 0;
+    // танковая пара (M11): тело впереди героя — к нему идут через Тото, а не к Дороти
+    const swapPair = swap ? pairTankWorth(state, playerId, weights, swap) : 0;
+    const swapGain = swapWorth + swapTank + swapPair;
     /** Отметка кандидата ключом окна: у клеток cellId, у вариантов optionId, иначе fighterId. */
     const candidateId = candidate =>
       String(
@@ -1474,7 +1978,7 @@ const enumerateActions = (
         weight:
           targeting.kind === 'fighters'
             ? swap
-              ? swapWeight(weights, { delta: swapWorth })
+              ? swapWeight(weights, { delta: swapGain })
               : skillPickWeight(weights, targeting, candidate.fighterId) *
                 sacrificeFactor(state, playerId, targeting, candidate.fighterId, weights)
             : targeting.kind === 'options'
@@ -1499,7 +2003,7 @@ const enumerateActions = (
     if (targeting.required !== true) {
       // обмен без прироста позиции не делаем: у бесплатного обмена база равна весу отказа, и на нулевом
       // приросте бот менялся «наугад» каждый ход (Дороти с Тото топталась на месте вместо удара)
-      const refuse = swap && swapWorth <= 0 ? weights.pick * 2 : weights.pick;
+      const refuse = swap && swapGain <= 0 ? weights.pick * 2 : weights.pick;
       options.push({ weight: refuse, action: { type: 'UI_OK' } });
     }
     // «Пламя преисподней»: дух — плата за действие, и при двух духах один лишний — умение будет и
@@ -1520,6 +2024,9 @@ const enumerateActions = (
     const left = remainingActions(state);
     return movementActions(state, playerId, state.movement, weightsFor(policy, situation), {
       afterCard: total > 0 && left < total,
+      // роль бойца — для M6: тела получат свой набор (`BODY_GENES`), герой — свой
+      weightsOf: fighter =>
+        weightsFor(policy, { ...situation, fighterId: fighter.id, role: roleOf(fighter) }),
     });
   }
 
@@ -1539,11 +2046,16 @@ const enumerateActions = (
     };
     const options = (ui.playableCardIds ?? []).map(cardId => {
       const card = hand.find(entry => String(entry.instanceId ?? entry.id) === String(cardId));
+      // сброс карты в бою даёт её бонус к атаке (M5c): «Град стрел» и подобные платят не только ценой
+      // карты, но и прибавкой к числу — без этого выгода считалась нулевой и сбрасывали первую попавшуюся
+      const bonusGain =
+        Math.max(0, Number(card?.bonus) || 0) * (Number(weights?.cardValue) || 0);
       return {
-        weight: cardCostWeight(card, weights, {
-          fuels: fuelsResource(card, situation.resourceTags),
-          own: ownWorth(card),
-        }),
+        weight:
+          cardCostWeight(card, weights, {
+            fuels: fuelsResource(card, situation.resourceTags),
+            own: ownWorth(card),
+          }) + bonusGain,
         action: { type: 'PICK', kind: 'card', id: cardId },
       };
     });
@@ -1576,6 +2088,8 @@ const enumerateActions = (
           important:
             String(target.fighter.type) === 'hero' ||
             assistantImportance(target.player.heroId, target.fighter.group) >= BODY_KEY,
+          // ценность тела из набора (M6): сколько стоит потерять именно этого бойца
+          value: bodyValueOf(state, target.player.id, target.fighter),
         }
       : null;
     // обещание карты считается только политикой, которая его оплачивает (`condition`): у эталонов
@@ -1594,6 +2108,8 @@ const enumerateActions = (
           strength: promise?.strength,
           save,
           cancels: cancelsOf.has(String(card?.id)),
+          // послебоевые эффекты карты (M5b): обещание считается с ними, вес защиты — тоже
+          promiseWorth: promise?.worth,
         }),
         action: { type: 'PICK', kind: 'card', id: cardId },
       };
@@ -1607,7 +2123,11 @@ const enumerateActions = (
       }
     }
     if (ui.controls?.ok?.enabled) {
-      options.push({ weight: weights.defendPass, action: { type: 'UI_OK' } });
+      // гейт паса (M7): смертельный удар пасовать нельзя — это не «сэкономить карту», а отдать бойца;
+      // вес не обнуляется, чтобы действие оставалось легальным, но и не выигрывает у защиты
+      const lethal = save != null && Number(threat) >= Number(save.hp);
+      const passWeight = Number(weights.defendPass) || 0;
+      options.push({ weight: lethal ? passWeight * 0.1 : passWeight, action: { type: 'UI_OK' } });
     }
     return options;
   }
@@ -1683,7 +2203,19 @@ const enumerateActions = (
    * польза гасится на неё. Считается только политикой, которая за обещание платит (`cancel` > 0) —
    * роллаут поиска и эталоны живут без этого подсчёта и без его цены.
    */
-  const cancelRisk = (Number(weights.cancel) || 0) > 0 ? cancelRiskOf(state, playerId) : 0;
+  const cancelRisk = (Number(weights.cancel) || 0) > 0 ? economy.cancelRisk : 0;
+  // чип-урон против лечения: сила лечения соперника из досье × доза «лечит» — удар ниже этого почти пуст
+  const foeHealPower =
+    Math.max(
+      0,
+      ...(state?.players ?? [])
+        .filter(player => String(player.id) !== String(playerId))
+        .map(player =>
+          player?.heroId == null
+            ? 0
+            : Number(capabilitiesOf(String(player.heroId)).healPower) || 0,
+        ),
+    ) * (Number(threatOf(state, playerId)?.heal) || 0);
 
   const options = playable.map(cardId => {
     const card = cards.find(entry => String(entry.instanceId ?? entry.id) === String(cardId));
@@ -1706,8 +2238,11 @@ const enumerateActions = (
       const permanent =
         (gene('noreturn', Number(weights.noreturn) || 0) > 0 && permanentCard(card) ? 1 : 0) *
         (Number(weights.noreturn) || 0);
+      // вето «свойство не сработает» (вес 0) надбавка за метку не снимает: играть карту ради осколка,
+      // когда она не делает ничего, — это тот же сброс, только действием
+      const weight = Math.max(0, base - keep - permanent);
       return {
-        weight: Math.max(0, base - keep - permanent),
+        weight: weight > 0 ? weight + shardRushBonus(state, playerId, card, weights) : 0,
         action: { type: 'PICK', kind: 'card', id: cardId },
       };
     }
@@ -1716,30 +2251,32 @@ const enumerateActions = (
       ? promised(card, state, playerId, { target: reachable, context: economy })
       : null;
     return {
-      weight: attackWeight(card, weights, {
-        weakness,
-        average,
-        strength: promise?.strength,
-        promise: promise?.worth,
-        deferred: promise?.deferred ?? 0,
-        hp: attackerHp,
-        threat: counterThreat,
-        fuel: situation.fuel,
-        rivalFuel: situation.rivalFuel,
-        round: situation.round,
-        actionsLeft: situation.actionsLeft,
-        inFight: situation.inFight,
-        enemyHp: weakness,
-        enemyType: reachable?.type ?? null,
-        enemyImportant: reachable?.important ?? 0,
-        material,
-        rivalHand,
-        stock: situation.defenseStock,
-        rivalCards: rivalHand,
-        attackerType,
-        attackerImportant,
-        cancelRisk,
-      }),
+      weight:
+        attackWeight(card, weights, {
+          weakness,
+          average,
+          strength: promise?.strength,
+          promise: promise?.worth,
+          deferred: promise?.deferred ?? 0,
+          hp: attackerHp,
+          threat: counterThreat,
+          fuel: situation.fuel,
+          rivalFuel: situation.rivalFuel,
+          round: situation.round,
+          actionsLeft: situation.actionsLeft,
+          inFight: situation.inFight,
+          enemyHp: weakness,
+          enemyType: reachable?.type ?? null,
+          enemyImportant: reachable?.important ?? 0,
+          material,
+          rivalHand,
+          stock: situation.defenseStock,
+          rivalCards: rivalHand,
+          attackerType,
+          attackerImportant,
+          cancelRisk,
+          healPower: foeHealPower,
+        }) + shardRushBonus(state, playerId, card, weights),
       action: { type: 'PICK', kind: 'card', id: cardId },
     };
   });

@@ -35,7 +35,7 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-const state = () => {
+const state = ({ foes = [] } = {}) => {
   const s = createState({
     phase: PHASES.turnEnd,
     actionsLeft: 0,
@@ -64,7 +64,8 @@ const state = () => {
         deck: zone([]),
         hand: zone([]),
         discard: zone([]),
-        fighters: [unit('beta', 13, 13)],
+        // врагов на карте нет: танковой части (`swapThreat`) взяться не от чего
+        fighters: foes,
       },
     ],
     turn: { index: 3, playerId: '0', actedRound: ['0'] },
@@ -85,5 +86,15 @@ describe('обмен Дороти с Тото: отказ при нулевом 
     expect(refuse).toBeTruthy();
     expect(swaps.length).toBe(2);
     expect(refuse.weight).toBeGreaterThan(Math.max(...swaps.map(entry => entry.weight)));
+  });
+
+  it('герой под ударом: обмен получает танковую надбавку (M6)', () => {
+    // враг бьёт на 3 и стоит рядом с Дороти: обмен телом принимает удар, и это уже выгоднее отказа
+    const threat = state({ foes: [unit('beta', 13, 16, { attackRange: 3 })] });
+    const options = actionsFor(threat, '0', { policy: 'trade' });
+    const refuse = options.find(entry => entry.action.type === 'UI_OK');
+    const swaps = options.filter(entry => entry.action.type === 'PICK');
+    expect(swaps.length).toBe(2);
+    expect(Math.max(...swaps.map(entry => entry.weight))).toBeGreaterThan(refuse.weight);
   });
 });

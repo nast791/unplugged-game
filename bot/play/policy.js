@@ -42,6 +42,7 @@
  * закрытой карты атаки.
  */
 import { profileOf } from './hero-profiles.js';
+import { projectHero, bodyGenesOf } from './genome.js';
 
 /**
  * Основа «жадного»: числа этапа §12–§14 (рука, добор, цена карты, сила карты в бою, свойства, цель).
@@ -104,7 +105,40 @@ const greedyBase = ({ canAttack = false, hand = 3, canDraw = true } = {}) => {
     // мои удары и подальше от своих (m02358)
     teleport: 1.5,
     swap: 1,
+    // обмен «герой дороже помощника»: прирост позиции взвешивается по типу бойца (Дороти)
+    swapHero: 2.5,
+    swapBody: 0.5,
+    // танковая часть обмена и экстренный выход (M6): по умолчанию выключены, сиды — в профиле героя
+    swapThreat: 0,
+    swapEmergency: 0,
     banish: 1,
+    // модель урона и цены действия (M5): единица урона, скачок за снятие, цена действия и её предел
+    damageHp: 2,
+    damageKill: 2.5,
+    actionValue: 3,
+    actionMarginal: 0,
+    // рука и запас защит (M7): цель запаса и отношение к нему, гибкость гибрида, мёртвая карта
+    reserveTarget: 3,
+    reserveLow: 0,
+    reserveHigh: 0,
+    reservePreserve: 0,
+    hybridFlex: 1,
+    hybridSpend: 0,
+    deadCardDisposal: 0,
+    // каталог M7c: сброс чужой карты, зона контроля, чужое выселение на мою землю, снятие защиты
+    discardWorth: 1,
+    areaControl: 0,
+    banishToTerrain: 0,
+    defenseStrip: 1,
+    // подготовка под карту из руки (M7): сила подготовки и вес каждого вида позиционного условия
+    handSetup: 0,
+    setupAdjacent: 2,
+    setupSameArea: 2,
+    setupTargetTerrain: 2,
+    // план Б без Тото (M8): множители к защите, добору и атаке; 0 — режим выключен
+    noTotoDefense: 0,
+    noTotoDraw: 0,
+    noTotoAggression: 0,
   };
 };
 
@@ -123,6 +157,91 @@ const NO_POSITION = {
   banish: 0,
 };
 
+/** Признаки позиции самой жадной политики: набор героя строится уже вместе с ними. */
+const GREEDY_POSITION = { stepAway: 7, hold: 4, terrain: 5, fatigue: 1 };
+
+/** Герои с набором: пул и эталон. */
+export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva', 'medusa'];
+
+/**
+ * Наборы героев: **база плюс профиль**, разложенные по ключам схемы (`genome.js: projectHero`).
+ * Собираются один раз при загрузке: профиль — тоже гены, и держать его отдельным слоем на каждый вызов
+ * незачем. Порядок наложения тот же, что был у `applyProfile`: база → позиция жадной → профиль героя.
+ */
+const rawOfHero = heroId => situation => {
+  const raw = { ...greedyBase(situation), ...GREEDY_POSITION };
+  const profile = profileOf(heroId);
+  return profile == null ? raw : { ...raw, ...profile };
+};
+
+export const HERO_GENES = Object.fromEntries(
+  GENOME_HEROES.map(heroId => [heroId, projectHero(rawOfHero(heroId))]),
+);
+
+/**
+ * Какие ключи у героя были **в базе и профиле**: только они попадают в рабочие веса. Схема шире — в ней
+ * есть гены будущих механизмов, и нулевой ключ, которого раньше не было, не должен подменять значение по
+ * умолчанию (`weights?.place ?? 1`): ноль вместо «не задано» менял бы расстановку у всех героев.
+ */
+const rawKeysOf = heroId =>
+  new Set([
+    ...Object.keys({ ...greedyBase({}), ...GREEDY_POSITION }),
+    ...Object.keys(profileOf(heroId) ?? {}),
+    'cardAttack',
+    'cardIdle',
+    'drawStarving',
+    'drawAttack',
+    'drawIdle',
+  ]);
+
+const HERO_RAW_KEYS = Object.fromEntries(GENOME_HEROES.map(heroId => [heroId, rawKeysOf(heroId)]));
+
+/** Ситуационные ветки набора: `card`, `draw` и надбавка `drawShort` к добору. */
+const fromSet = (genes, situation) => {
+  // `pick` и `stepIdle` — не гены, а единицы базы: первый задаёт вес любого клика, второй запрещает
+  // топтание. Держим их константами рядом с набором, чтобы вес не терялся при сборке из схемы.
+  const weights = { pick: 1, stepIdle: 0 };
+  for (const [key, value] of Object.entries(genes)) {
+    if (value !== 0) weights[key] = value;
+  }
+  const raw = HERO_RAW_KEYS[situation?.heroId];
+  if (raw != null) {
+    for (const key of raw) {
+      if (Object.hasOwn(genes, key)) weights[key] = genes[key];
+    }
+  }
+  const canAttack = situation?.canAttack === true;
+  const hand = Number(situation?.hand) || 0;
+  const canDraw = situation?.canDraw !== false;
+  weights.card = canAttack ? genes.cardAttack : genes.cardIdle;
+  weights.draw = canDraw && hand <= 1 ? genes.drawStarving : canAttack ? genes.drawAttack : genes.drawIdle;
+  const extra = Number(situation?.actionsLeft) || 0;
+  // `drawShort` накладывает `applyProfile` в конце (для составных политик правило то же)
+  return weights;
+};
+
+/** Веса героя из набора; без набора (тесты, незнакомый герой) — честная общая база. */
+const heroSet = situation => {
+  const id = situation?.heroId;
+  const genes = id != null ? HERO_GENES[id] : null;
+  return genes == null ? { ...greedyBase(situation), ...GREEDY_POSITION } : fromSet(genes, situation);
+};
+
+/**
+ * Набор по роли: `hero` — герой, `body:<группа>` — тело. Неизвестная роль падает громко: молча
+ * подставить чужой набор значит потерять саму идею «у каждого своя рука».
+ */
+export const genesOf = (heroId, role = 'hero') => {
+  if (role === 'hero') {
+    const genes = HERO_GENES[String(heroId)];
+    if (genes == null) throw new Error(`genome: нет набора героя «${heroId}»`);
+    return genes;
+  }
+  const group = String(role).startsWith('body:') ? String(role).slice(5) : null;
+  if (group == null) throw new Error(`genome: неизвестная роль «${role}»`);
+  return bodyGenesOf(group);
+};
+
 /**
  * Переключатели генов через переменные среды: `BOT_GENE_<ИМЯ>=0` выключает ген, `=число` задаёт его
  * значение. Нужно для замеров: вклад каждого гена меряется отдельно, без правок кода между прогонами
@@ -130,17 +249,31 @@ const NO_POSITION = {
  * среды нет, там гены всегда проектные.
  */
 const envGenes = {};
+// имя гена и имя переменной сравниваются без регистра и подчёркиваний: `BOT_GENE_STEP_AWAY` и
+// `BOT_GENE_STEPAWAY` задают `stepAway` — иначе в волнах нельзя было менять camelCase-гены без правок кода
+const envKey = name => String(name).replace(/_/g, '').toLowerCase();
 if (typeof process !== 'undefined' && process?.env) {
   for (const [name, value] of Object.entries(process.env)) {
     const found = /^BOT_GENE_([A-Z_]+)$/.exec(name);
     if (found == null) continue;
     const number = Number(value);
-    if (Number.isFinite(number)) envGenes[found[1].toLowerCase()] = number;
+    if (Number.isFinite(number)) envGenes[envKey(found[1])] = number;
   }
 }
 
 /** Значение гена: переменная среды важнее проектного. */
-export const gene = (name, fallback) => (envGenes[name] != null ? envGenes[name] : fallback);
+export const gene = (name, fallback) =>
+  envGenes[envKey(name)] != null ? envGenes[envKey(name)] : fallback;
+
+/**
+ * `BOT_GENE_HERO=<id>` ограничивает переопределения `BOT_GENE_*` одним героем: без него волна меняла
+ * одноимённый ген у **обеих** сторон матрицы, и дельта мерила «все сразу», а не вклад героя.
+ */
+const onlyHero =
+  typeof process !== 'undefined' && process?.env?.BOT_GENE_HERO
+    ? String(process.env.BOT_GENE_HERO)
+    : null;
+const envAllowed = situation => onlyHero == null || String(situation?.heroId) === onlyHero;
 
 /** Запас чужой колоды, с которого начинается «бомба истощения»: одну карту он доберёт и останется пустым. */
 const BOMB_FUEL = 1;
@@ -210,20 +343,14 @@ export const policies = {
    * - **усталость**: колода не перетасовывается, поэтому на исходе колоды добор — это будущие 2 урона
    *   истощения, и «маневр просто так» при полной руке невыгоден (`fatigue`).
    */
-  greedy: situation => ({
-    ...greedyBase(situation),
-    stepAway: 7,
-    hold: 4,
-    terrain: 5,
-    fatigue: 1,
-  }),
+  greedy: situation => heroSet(situation),
 
   /**
    * Тот же жадный **без признаков позиции и усталости** — эталон этапа §13–§14: карты и свойства
    * оцениваются, а дистанция, стихия и запас колоды — нет. Нужен, чтобы замер §15 показывал вклад
    * именно новых признаков.
    */
-  cards: situation => ({ ...greedyBase(situation), ...NO_POSITION }),
+  cards: situation => applyProfile({ ...heroSet(situation), ...NO_POSITION }, situation),
 
   /**
    * Жадный, который читает **свои же правила карты**: «Погребальный звон» — это 6, пока Анубис не
@@ -243,15 +370,20 @@ export const policies = {
    */
   pressure: situation => {
     const base = greedyBase(situation);
-    return {
-      ...base,
-      attack: base.attack * 1.3,
-      draw: base.draw * 0.6,
-      stepCloser: base.stepCloser * 1.4,
-      stepAway: 0,
-      hold: 0,
-      pass: Math.max(0.5, base.pass * 0.5),
-    };
+    return applyProfile(
+      {
+        // давление считается от **сырой** базы: в наборе есть позиционные гены (`terrain`, `fatigue`),
+        // которых у `pressure` раньше не было, и они сдвинули бы замер «давление против жадного»
+        ...base,
+        attack: base.attack * 1.3,
+        draw: base.draw * 0.6,
+        stepCloser: base.stepCloser * 1.4,
+        stepAway: 0,
+        hold: 0,
+        pass: Math.max(0.5, base.pass * 0.5),
+      },
+      situation,
+    );
   },
 
   /**
@@ -286,8 +418,9 @@ export const policies = {
     // удержание дистанции дорожают — пусть тратит карту на шаг. `BOT_GENE_BOMB=0` выключает.
     // Запас передаётся **как есть**: неизвестный (нет числа) — это не «ноль карт», бомбы нет.
     const bomb = bombPressure({ fuel, rivalFuel: Number(situation?.rivalFuel) });
-    return {
-      ...base,
+    return applyProfile(
+      {
+        ...sited,
       attack: base.attack * press * Math.max(BOMB_ATTACK_FLOOR, 1 - BOMB_ATTACK * bomb),
       stepCloser:
         base.stepCloser *
@@ -347,8 +480,6 @@ export const policies = {
       foeroom: gene('foeroom', 1),
       // Приговорённый важный помощник уходит в тыл (Амат, ворона): шаг **от** врага получает премию.
       flee: gene('flee', 1),
-      // Обмен «герой дороже помощника»: прирост позиции взвешивается по типу бойца (Дороти).
-      swaphero: gene('swaphero', 1),
       // Выбор карты из чужой руки: брать самую дорогую для соперника, а не первую (Снежная королева).
       foecard: gene('foecard', 1),
       // Карта с `noReturn` («Зал суда») уходит из партии навсегда — ранняя трата дороже напечатанной.
@@ -366,35 +497,39 @@ export const policies = {
       resonance: gene('resonance', 1),
       // Прибавка за номер действия (`AP { action }`): объявлять карту раньше её окна — потеря обещания.
       defer: gene('defer', 1),
-    };
+      },
+      situation,
+    );
   },
 
   /**
-   * Доигрывающая политика для поиска: тот же `greedy`, но с усиленной атакой. Нужна, чтобы роллаут видел
-   * бой, а не перетягивание: с осторожной политикой поиск откладывает невыгодный размен, и партия тянется
-   * до истощения (бесплатного паса в игре нет — каждый маневр сжигает карту колоды). Сама боевая политика
-   * остаётся `greedy` — агрессия нужна только для оценки последствий.
+   * Доигрывающая политика для поиска. **Множителя атаки больше нет** (фаза 2, `.docs/bot-genes/genes-design.md` §2):
+   * агрессивность роллаута — это `attack` набора героя, иначе эволюция двигала бы два числа про одну ось,
+   * а фитнес считался бы сквозь смещённую симуляцию. Замер: без `×3` партии короче (медиана 163 → 138),
+   * истощений нет, победы не падают.
    *
-   * **Позиционные гены в симуляции** (`.docs/bot-strategies.md` п. 5). Раньше роллаут шёл без
-   * `stepAway`/`hold`/`terrain`/`fatigue`: шаг «из-под удара» в симуляции не предлагался вовсе (вес 0 =
-   * «не предлагаем»), поэтому поиск **не предвидел** кайт и бомбу истощения — он видел их только весом
-   * варианта у корня. Теперь кайт и удержание позиции живут и в доигрывании: цены взяты у `trade`
-   * (тот же шаг, что у живой политики). `BOT_GENE_ROLLOUTPOS=0` возвращает прежнее поведение.
+   * Остались только темп и позиция: добор дешевле, пас дешевле, а `stepAway`/`hold`/`terrain`/`fatigue`
+   * берутся у набора героя (`rolloutpos` — выключатель для замера).
    */
   aggressive: situation => {
     const base = greedyBase(situation);
     const sited = policies.greedy(situation);
     const position = gene('rolloutpos', 1);
-    return {
-      ...base,
-      attack: base.attack * 3,
-      draw: Math.max(1, base.draw * 0.5),
-      stepAway: sited.stepAway * 0.75 * position,
-      hold: sited.hold * position,
-      terrain: sited.terrain * position,
-      fatigue: sited.fatigue * position,
-      pass: Math.max(0.5, base.pass * 0.5),
-    };
+    return applyProfile(
+      {
+        // агрессивность роллаута — это `attack` набора героя, без множителя: второй руль на ту же ось
+        // заставлял эволюцию оптимизировать «силу при агрессивной симуляции», а не силу бота (§2, фаза 2)
+        ...sited,
+        attack: Number(sited.attack) || Number(base.attack) || 0,
+        draw: Math.max(1, base.draw * 0.5),
+        stepAway: sited.stepAway * 0.75 * position,
+        hold: sited.hold * position,
+        terrain: sited.terrain * position,
+        fatigue: sited.fatigue * position,
+        pass: Math.max(0.5, base.pass * 0.5),
+      },
+      situation,
+    );
   },
 
   /**
@@ -537,18 +672,129 @@ export const policies = {
 export const policyNames = Object.keys(policies);
 
 /**
+ * Переопределения `BOT_GENE_*` поверх готовых весов: ген, который есть в наборе, получает значение из
+ * среды. Так волна меряет **любой** ключ набора, а не только профильный (`applyProfile` перекрывает
+ * только ключи пака). Без переменных среды объект возвращается как есть.
+ */
+const withEnvGenes = (weights, situation) => {
+  if (!envAllowed(situation)) return weights;
+  let next = null;
+  for (const name of Object.keys(weights)) {
+    const value = envGenes[envKey(name)];
+    if (value == null) continue;
+    if (next == null) next = { ...weights };
+    next[name] = value;
+  }
+  return next ?? weights;
+};
+
+/**
  * Веса политики по имени, готовому объекту весов или функции от ситуации (так тюнер проверяет
  * кандидатов). Неизвестное имя — ошибка: молча подставлять `random` нельзя, иначе опечатка в флаге
  * тихо меняет смысл метрик.
  */
 export const weightsFor = (policy, situation = {}) => {
-  if (typeof policy === 'function') return applyProfile(policy(situation), situation);
-  if (policy != null && typeof policy === 'object') return applyProfile(policy, situation);
+  const wrapped = weights => withBody(withMatchup(withPlanB(weights, situation), situation), situation);
+  if (typeof policy === 'function')
+    return wrapped(withEnvGenes(applyProfile(policy(situation), situation), situation));
+  if (policy != null && typeof policy === 'object')
+    return wrapped(withEnvGenes(applyProfile(policy, situation), situation));
   const factory = policies[policy ?? 'random'];
   if (!factory) {
     throw new Error(`политика "${policy}" (нужны ${policyNames.join(' | ')})`);
   }
-  return applyProfile(factory(situation), situation);
+  return wrapped(withEnvGenes(applyProfile(factory(situation), situation), situation));
+};
+
+/**
+ * План Б без Тото (M8): тело с группой `toto` погибло — обмен через всю карту недоступен, и игра меняет
+ * характер: защита картой дороже, добор дешевле (колода без пяти копий), атака осторожнее. Множители —
+ * из набора героя, решение «включать ли» принимает `decide.js` по состоянию и кладёт в `situation.planB`.
+ */
+const withPlanB = (weights, situation) => {
+  const plan = situation?.planB;
+  if (plan == null) return weights;
+  const next = { ...weights };
+  if (plan.defense > 0) next.defend = (Number(next.defend) || 0) * (1 + plan.defense);
+  if (plan.draw > 0) next.draw = (Number(next.draw) || 0) * (1 + plan.draw);
+  if (plan.aggression > 0) {
+    next.attack = (Number(next.attack) || 0) * Math.max(0.2, 1 - plan.aggression);
+  }
+  return next;
+};
+
+/** Против дальника сближение пешком дешевеет, а перенос и обмен дорожают (M9). */
+const KITE_CLOSER = 0.5;
+const TELEPORT_RANGED = 1.5;
+const SWAP_RANGED = 1.3;
+const SWAP_FROZEN = 0.5;
+/** Соперник наказывает широкую руку (читает её, режет лимит): добор дешевле, рука держится ниже. */
+const HAND_PRESSURE_DRAW = 0.65;
+/** Рой и лечение: тело — материал, добивание важнее темпа. */
+const SWARM_FINISH = 1.25;
+const HEAL_FINISH = 1.2;
+/** Статусы (ослепление, заморозка): запас защиты дороже. */
+const STATUS_RESERVE = 1.2;
+
+/**
+ * Матчап-множители (M9): против дальника бот не идёт в его дистанцию пешком — сближается переносом и
+ * обменом. Заморозка запрещает перенос и обмен (`forbids: ['move','teleport']`), поэтому обмен под ней
+ * дешевеет — **кроме паков, чей обмен объявлен с `ignoreForbids`** (умение Дороти: «никакие запреты на
+ * телепортацию на него не действуют»): там обмен остаётся рабочим и скидки не получает, иначе бот
+ * недооценивал бы единственный доступный ему обмен (§89).
+ *
+ * С §83 профиль соперника берётся **из его пака** (`decide.js: threatOf`: досье плюс доза): давит на руку,
+ * водит рой, лечит, раздаёт статусы. Меняются только ключи, которые у героя уже есть: `undefined` — это
+ * «не задано», и подставлять туда число нельзя.
+ */
+const withMatchup = (weights, situation) => {
+  const matchup = situation?.matchup;
+  if (matchup == null) return weights;
+  // слой выключается геном: `BOT_GENE_MATCHUP=0` — A/B «адаптер вкл/выкл» без правки файла
+  if (!(Number(gene('matchup', 1)) > 0)) return weights;
+  const next = { ...weights };
+  const scale = (key, factor) => {
+    const value = Number(next[key]);
+    if (!Number.isFinite(value)) return;
+    next[key] = value * factor;
+  };
+  if (matchup.ranged === true) {
+    scale('stepCloser', KITE_CLOSER);
+    scale('teleport', TELEPORT_RANGED);
+    scale('swap', SWAP_RANGED);
+  }
+  if (matchup.frozen === true) {
+    if (matchup.swapFree !== true) scale('swap', SWAP_FROZEN);
+    scale('teleport', SWAP_FROZEN);
+  }
+  // дозы 0..1: одна копия угрозы — слабее, все на месте — полный множитель
+  const doseOf = value => Math.max(0, Math.min(1, Number(value) || 0));
+  const handPressure = doseOf(matchup.handPressure);
+  const swarm = doseOf(matchup.swarm);
+  const heal = doseOf(matchup.heal);
+  const status = doseOf(matchup.status);
+  if (handPressure > 0) scale('draw', 1 - (1 - HAND_PRESSURE_DRAW) * handPressure);
+  if (swarm > 0) scale('finish', 1 + (SWARM_FINISH - 1) * swarm);
+  if (heal > 0) scale('finish', 1 + (HEAL_FINISH - 1) * heal);
+  if (status > 0) scale('reserveTarget', 1 + (STATUS_RESERVE - 1) * status);
+  return next;
+};
+
+/**
+ * Тело берёт свои числа из `BODY_GENES` (M6). Накладывается **после** политики и профиля: движение
+ * помощника — отдельные 18 ключей (стена, отход, заслон), а всё остальное (рука, карты, цели) остаётся
+ * от набора героя — тело карт не играет.
+ */
+const withBody = (weights, situation) => {
+  const role = situation?.role == null ? '' : String(situation.role);
+  if (!role.startsWith('body:')) return weights;
+  let body = null;
+  try {
+    body = bodyGenesOf(role.slice(5));
+  } catch {
+    return weights;
+  }
+  return body == null ? weights : { ...weights, ...body };
 };
 
 /** Надбавка к добору, когда действий больше, чем карт: лишнее действие — это тоже добор. */
@@ -570,7 +816,8 @@ const applyProfile = (weights, situation) => {
   const merged = { ...weights };
   for (const [name, value] of Object.entries(profile)) {
     if (name === 'drawShort') continue;
-    merged[name] = envGenes[name] != null ? envGenes[name] : Number(value);
+    const override = envGenes[envKey(name)];
+    merged[name] = override != null && envAllowed(situation) ? override : Number(value);
   }
   // лишнее действие обесценивает добор на сближении: рука пуста — добор из «пропуска» становится
   // топливом для этого действия (правило героя, а не общее: у остальных такая же ситуация тоже бывает,
@@ -602,6 +849,20 @@ export const cardCostWeight = (card, weights, { fuels = false, own = 0 } = {}) =
   if (fuels && Number(weights?.cardValue) > 0) return cost;
   const keep = gene('stock', 1) > 0 ? Math.max(0, Number(own) || 0) * STOCK_OWN : 0;
   return Math.max(1, cost - (Number(card?.bonus) || 0) - keep);
+};
+
+/**
+ * **Усиление движения**: сколько стоит потратить карту на радиус (`SET_MOVEMENT bonus`). Сделка
+ * `bonus × цена клетки` против `combatValue` карты: мёртвая карта (боец ушёл) объявить нельзя, её
+ * `combatValue = 0`, поэтому она бустится всегда. `ranged` — враг бьёт дальше нас: догнать важнее, чем
+ * сохранить карту (`boostchase`). Оба гена читаются через `BOT_GENE_*`, пока их нет в наборе.
+ */
+export const boostWeight = ({ bonus = 0, combat = 0, ranged = false } = {}) => {
+  const power = Math.max(0, gene('boost', 1));
+  if (power <= 0) return 0;
+  const chase = ranged ? 1 + Math.max(0, gene('boostchase', 2)) : 1;
+  const gain = Math.max(0, Number(bonus) || 0) * power * chase;
+  return Math.max(0, gain - Math.max(0, Number(combat) || 0));
 };
 
 /**
@@ -681,6 +942,7 @@ export const attackWeight = (
     attackerImportant = 0,
     cancelRisk = 0,
     deferred = 0,
+    healPower = 0,
   } = {},
 ) => {
   const attack = Number(weights?.attack) || 0;
@@ -702,8 +964,14 @@ export const attackWeight = (
   });
   // порог перевеса по здоровью: при явном перевесе партию упрощают — давим, а не берегём карту
   const leadGain = leadFactor(weights, material ?? {});
+  // чужая рука пуста: удар вернее — карты на ответ у соперника нет (ген `handPunch`, Анубис и Снежная)
+  const handPunch = Number(weights?.handPunch) || 0;
+  const punchGain =
+    handPunch > 0 && Number.isFinite(Number(rivalHand)) && Number(rivalHand) <= 1
+      ? 1 + handPunch * 0.25
+      : 1;
   if (worth <= 0 || average <= 0)
-    return Math.max(0, (attack + premium) * stockGain * leadGain - deferredLoss);
+    return Math.max(0, (attack + premium) * stockGain * leadGain * punchGain - deferredLoss);
 
   const kills = weakness > 0 && effective >= weakness;
   const useful = kills ? Math.min(effective, weakness) : effective;
@@ -828,7 +1096,7 @@ export const attackWeight = (
   const overkillGene = Math.max(1, gene('overkill', Number(weights?.overkill) || 0) || 1);
   const wasteWeight = enemyType == null || String(enemyType) === 'hero' ? 1 : overkillGene;
 
-  return Math.max(
+  const weight = Math.max(
     0,
     (attack *
       (1 + scale) *
@@ -843,13 +1111,18 @@ export const attackWeight = (
       dealGain *
       focusGain *
       stockGain *
-      leadGain -
+      leadGain *
+      punchGain -
       (attack * worth * waste * wasteWeight) / Math.max(1, average) / 2) /
       Math.max(1, cost) +
       finishGain +
       premium -
       deferredLoss,
   );
+  // чип-урон против лечения: удар не сильнее их лечения за ход — карта уходит почти впустую
+  const strike = Math.max(0, Number(strength ?? printed) || 0);
+  if (healPower > 0 && strike > 0 && strike <= healPower) return weight * CHIP_ATTACK;
+  return weight;
 };
 
 /**
@@ -863,7 +1136,7 @@ export const attackWeight = (
 export const defenseWeight = (
   card,
   weights,
-  { threat = 0, strength = null, save = null, cancels = false } = {},
+  { threat = 0, strength = null, save = null, cancels = false, promiseWorth = 0 } = {},
 ) => {
   const defend = Number(weights?.defend) || 0;
   const worth = Number(weights?.cardValue) || 0;
@@ -875,14 +1148,20 @@ export const defenseWeight = (
   const keep =
     saveFactor(weights, save, threat) *
     cancelKeepFactor(weights, { cancels, save, threat, effective });
-  if (worth <= 0) return defend * keep;
+  // послебоевые эффекты защиты (M5b): «Мстительный джинн» платит уроном атакующему, и без этой
+  // добавки карта с эффектом весила ровно столько же, сколько равная ей без него
+  const extra = Math.max(0, Number(promiseWorth) || 0) * (Number(weights?.effect) || 0);
+  if (worth <= 0) return (defend + extra) * keep;
 
-  if (threat <= 0) return (defend + worth * effective) * keep;
+  if (threat <= 0) return (defend + extra + worth * effective) * keep;
 
   return (
     Math.max(
       0,
-      defend + worth * Math.min(effective, threat) - worth * Math.max(0, effective - threat),
+      defend +
+        extra +
+        worth * Math.min(effective, threat) -
+        worth * Math.max(0, effective - threat),
     ) * keep
   );
 };
@@ -897,10 +1176,12 @@ export const defenseWeight = (
 const saveFactor = (weights, save, threat) => {
   const body = gene('defendbody', Number(weights?.defendBody) || 0);
   if (body <= 0 || save == null || save.type !== 'assistant') return 1;
-  if (save.important === true) return 1 + body;
+  // ценность тела из набора (M6): важный боец защищается тем охотнее, чем дороже его потеря
+  const value = Math.max(0.2, Number(save.value) || 1);
+  if (save.important === true) return 1 + body * value;
 
   const doomed = Number(threat) > 0 && Number(threat) >= (Number(save.hp) || 0);
-  return Math.max(0.05, 1 - body * (doomed ? 1 : 0.7));
+  return Math.max(0.05, 1 - body * value * (doomed ? 1 : 0.7));
 };
 
 /**
@@ -922,12 +1203,19 @@ export const optionWeight = (worth, weights) => {
  * Здоровье и тип чужого бойца открыты любому клиенту — это не чтение чужой руки, а то же, что видит
  * игрок на доске. Свой боец (выбор атакующего) сюда не попадает: за него отвечает `pick`.
  */
-export const targetWeight = (fighter, weights) => {
+/** Важность чужого помощника (0..1, `assistantImportance`): снять Амат или ворону дороже, чем тело. */
+const TARGET_IMPORTANT = 0.5;
+
+/** Доля веса атаки, чей удар не сильнее лечения соперника за ход: чип-урон почти не считается. */
+const CHIP_ATTACK = 0.35;
+
+export const targetWeight = (fighter, weights, { importance = 0 } = {}) => {
   if (!fighter) return Number(weights?.pick) || 1;
   const hp = Number(fighter.currentHp) || 0;
-  if (hp <= 3) return Number(weights?.finish) || 1;
+  const bonus = 1 + Math.max(0, Number(importance) || 0) * TARGET_IMPORTANT;
+  if (hp <= 3) return (Number(weights?.finish) || 1) * bonus;
   if (fighter.type === 'hero') return Number(weights?.heroTarget) || 1;
-  return Number(weights?.target) || 1;
+  return (Number(weights?.target) || 1) * bonus;
 };
 
 /**
@@ -958,6 +1246,8 @@ export const movementWeight = (
     foeRoute = 0,
     foeRoom = 0,
     flee = 0,
+    // сколько врагов в области моих карт (M7c): стоять там, где мои карты бьют по площади, выгоднее
+    area = 0,
   } = {},
 ) => {
   // топтание на месте стоит 0 и в предложении не участвует, но встать на **свою** стихию — не топтание:
@@ -995,12 +1285,26 @@ export const movementWeight = (
   // дотла»), поэтому стоять вплотную к своим — риск. Включается профилем героя (`spread`): у остальных
   // паков такой механики соперника в разборе не было
   const crowd = spreadWeight(weights) * CROWD_STEP * Math.max(0, Number(cluster) || 0);
+  // зона контроля: клетка в области, где мои карты бьют по нескольким врагам сразу
+  const zone =
+    Math.max(0, Number(weights?.areaControl) || 0) *
+    AREA_CONTROL_STEP *
+    Math.max(0, Number(area) || 0);
 
   return Math.max(
     0,
-    ((Number(base) || 0) + bonus + cover - risk) * contact + ground + route + room + rear - crowd,
+    ((Number(base) || 0) + bonus + cover - risk) * contact +
+      ground +
+      route +
+      room +
+      rear +
+      zone -
+      crowd,
   );
 };
+
+/** Премия за каждого врага в области моих карт (`areaControl`, M7c). */
+export const AREA_CONTROL_STEP = 0.8;
 
 /** Сила штрафа за пачку: во сколько единиц веса обходится **каждый** свой боец вплотную к клетке. */
 export const CROWD_STEP = 2.5;
@@ -1027,7 +1331,7 @@ export const TELEPORT_RISK = 2;
 
 export const teleportWeight = (
   weights,
-  { kind = 'idle', affinity = false, guard = 0, exposed = 0, shortcut = 0 } = {},
+  { kind = 'idle', affinity = false, guard = 0, exposed = 0, shortcut = 0, setup = 0 } = {},
 ) => {
   // Своя база, а не `movementWeight`: у шага «топтание» и «уход» весят 0 (иначе бот топчется), а у
   // переноса 0 значил бы «отказ выгоднее любого выхода из-под удара» — окно закрывалось бы первым
@@ -1051,8 +1355,10 @@ export const teleportWeight = (
     gene('teleport', Number(weights?.teleport) ?? 1) *
     Math.max(0, Number(shortcut) || 0) *
     TELEPORT_SHORTCUT;
+  // подготовка под карту из руки (M7): клетка, делающая позиционное условие выполнимым
+  const prep = Math.max(0, Number(setup) || 0);
 
-  return Math.max(0, TELEPORT_BASE + reach + terrain + cover - risk + cut);
+  return Math.max(0, TELEPORT_BASE + reach + terrain + cover - risk + cut + prep);
 };
 
 /**
@@ -1087,13 +1393,18 @@ export const banishWeight = (weights, { value = 0 } = {}) => {
  */
 export const holdWeight = (
   weights,
-  { useful = false, good = false, affinity = false, cluster = 0 } = {},
+  { useful = false, good = false, affinity = false, cluster = 0, guard = 0, foeRoute = 0 } = {},
 ) => {
   const base = useful ? weights?.movePass : weights?.movePassIdle;
   const bonus = good || affinity ? Number(weights?.hold) || 0 : 0;
   const crowd = spreadWeight(weights) * CROWD_STEP * Math.max(0, Number(cluster) || 0);
+  // «закончить перемещение» в проходе — не бездействие: тело, которое уже стоит на чужом маршруте,
+  // держит стену. Без этой премии шаг (база `step`) всегда перевешивал, и дух/гарпия уходили из коридора.
+  const cover =
+    (Number(weights?.guard) || 0) * Math.max(0, Number(guard) || 0) +
+    (Number(weights?.foeguard) || 0) * Math.max(0, Number(foeRoute) || 0);
 
-  return Math.max(0, (Number(base) || 0) + bonus - crowd);
+  return Math.max(0, (Number(base) || 0) + bonus + cover - crowd);
 };
 
 /**
@@ -1141,11 +1452,11 @@ export const FATIGUE_MARGIN = 6;
  */
 export const drawWeight = (
   weights,
-  { fuel = FATIGUE_MARGIN, hand = 3, handLimit = 7, amount = 1 } = {},
+  { fuel = FATIGUE_MARGIN, hand = 3, handLimit = 7, handTarget = null, amount = 1 } = {},
 ) => {
   const draw = Number(weights?.draw) || 0;
   const fatigue = Number(weights?.fatigue) || 0;
-  const choke = chokeFactor(weights, { hand, handLimit, amount });
+  const choke = chokeFactor(weights, { hand, handLimit, handTarget, amount });
   if (fatigue <= 0 || hand <= 1 || fuel >= FATIGUE_MARGIN) return draw * choke;
 
   return draw * Math.max(0, fuel / FATIGUE_MARGIN) ** fatigue * choke;
@@ -1164,10 +1475,12 @@ export const drawWeight = (
  */
 const CHOKE_FLOOR = 0.05;
 
-const chokeFactor = (weights, { hand = 3, handLimit = 7, amount = 1 } = {}) => {
+const chokeFactor = (weights, { hand = 3, handLimit = 7, handTarget = null, amount = 1 } = {}) => {
   const choke = Number(weights?.choke) || 0;
   if (choke <= 0 || amount <= 0) return 1;
-  const room = Math.max(0, Number(handLimit) - Number(hand));
+  // цель по руке: против соперника, который наказывает широкую руку, держим ниже лимита
+  const limit = Number(handTarget) > 0 ? Number(handTarget) : Number(handLimit);
+  const room = Math.max(0, limit - Number(hand));
 
   return Math.max(CHOKE_FLOOR, 1 - choke * Math.max(0, 1 - room / amount));
 };
@@ -1213,6 +1526,8 @@ export const KEEP_DEFENSE = 3;
 /** Насколько гибрид в атаку дешевеет при пустом запасе защит и полной чужой руке; пол — `STOCK_FLOOR`. */
 const STOCK_ATTACK = 0.5;
 const STOCK_FLOOR = 0.25;
+/** Премия за избыток защит: гибрид в атаку при запасе выше цели (`reserveHigh`). */
+const RESERVE_HIGH_STEP = 0.15;
 
 /** Насколько своя механика карты (отмена, добор, лечение) поднимает её цену в окне «карту тратят». */
 const STOCK_OWN = 0.5;
@@ -1288,10 +1603,23 @@ export const stockFactor = (weights, { stock = null, hybrid = false, rivalCards 
   const power = gene('stock', 1);
   if (!(power > 0) || !hybrid) return 1;
   const left = Number(stock);
-  if (!Number.isFinite(left) || left >= KEEP_DEFENSE) return 1;
+  if (!Number.isFinite(left)) return 1;
+  // запас считает запас защит, а гены задают **отношение** к нему (M7): цель запаса, глубина наказания
+  // за нехватку, премия за избыток и осторожность (`reservePreserve` — цена ошибки последним щитом)
+  const target = Math.max(0, Number(weights?.reserveTarget ?? KEEP_DEFENSE));
+  const low = Math.max(0, Number(weights?.reserveLow) || 0);
+  const high = Math.max(0, Number(weights?.reserveHigh) || 0);
+  const preserve = Math.max(0, Number(weights?.reservePreserve) || 0);
+  if (left >= target) {
+    // избыток защит: гибрид можно тратить смелее, но только когда запас явно выше цели
+    if (high <= 0 || left - target < 2) return 1;
+    return 1 + high * RESERVE_HIGH_STEP;
+  }
   if ((Number(rivalCards) || 0) < 3) return 1;
 
-  return Math.max(STOCK_FLOOR, 1 - STOCK_ATTACK * power);
+  const depth = Math.max(0, (target - left) / Math.max(1, target));
+  const strength = STOCK_ATTACK * power * (1 + preserve) * (1 + low * depth);
+  return Math.max(STOCK_FLOOR, 1 - strength);
 };
 
 /** Доля признака в 0…1: премии шага приходят нормализованными, но округления их не гарантируют. */

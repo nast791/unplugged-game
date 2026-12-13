@@ -134,8 +134,10 @@ describe('ресурсы героя', () => {
   it('метки карты совпадают с ресурсом героя: у Снежной королевы это осколок', () => {
     expect([...resourceTags('snow-queen')]).toEqual(['shard']);
     expect([...cardTags(cardById('snow-queen_06'))]).toEqual(['shard']);
-    // у Анубиса ресурс — предмет «пелена», меток на картах нет
+    // у Анубиса ресурс — предмет «пелена» и тег весов; в Set обязан попасть id тега, а не `[object Object]`
     expect([...resourceTags('anubis')]).toContain('shroud');
+    expect([...resourceTags('anubis')]).toContain('scales');
+    expect([...resourceTags('anubis')]).not.toContain('[object Object]');
     expect(cardTags(cardById('anubis_01')).size).toBe(0);
   });
 });
@@ -182,7 +184,8 @@ describe('обещание карты: условия её же правил', (
 
     // порог «рука 4+» включил сброс ещё одной карты: ровно одна карта сброса
     expect(fat).toBeGreaterThan(thin);
-    expect(fat - thin).toBeCloseTo(1.5, 5);
+    // сброс при руке 4 стоит вдвое дешевле базовых 1,5 (`discardWorth`, M7c: карту всё равно сожжёт лимит)
+    expect(fat - thin).toBeCloseTo(0.75, 5);
   });
 
   it('Анубис: «Немой приговор» бьёт на 7, только когда рука врага пуста', () => {

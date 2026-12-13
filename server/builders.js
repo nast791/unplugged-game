@@ -88,6 +88,9 @@ export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
     // лимит руки героя из пака (`limitHand`): обязательное поле, эффект может временно перебить его
     // через `player.handLimit` (`SET_HAND_LIMIT`)
     limitHand: Number(pack.limitHand) || null,
+    // лимит действий героя из пака (`limitActions`): столько действий в его ходу (`turn.actionsTotal`);
+    // карты и способности могут временно изменить это число через `SET_ACTIONS`
+    limitActions: Number(pack.limitActions) || rules.actionsPerTurn,
     skill: pack.skill ?? null,
     placementReady: false,
     numberedHeroCommitted: false,
@@ -172,13 +175,20 @@ export const buildHeroSummary = pack => {
   if (!pack) return null;
   const cards = (pack.cards ?? []).map(card => ({
     id: card.id,
-    name: card.name ?? card.id,
+    // заголовок карты: у контента это `title`, `name` оставлен для совместимости
+    name: card.title ?? card.name ?? card.id,
+    title: card.title ?? card.name ?? card.id,
     type: card.type ?? 'attack',
-    value: Number(card.value) || 0,
+    // у эффекта значения нет — null, иначе лейбл карты покажет 0
+    value: card.value == null ? null : Number(card.value) || 0,
     bonus: Number(card.bonus) || 0,
     text: card.text ?? '',
     quantity: Number(card.quantity) || 1,
     fighter: card.fighter ?? null,
+    // метки колоды: теги, земли и статусы заданы в карте явно (`cards.js`), ничего не выводим
+    tags: (card.tags ?? []).map(String),
+    terrains: (card.terrains ?? []).map(String),
+    statuses: (card.statuses ?? []).map(String),
   }));
 
   return {
@@ -186,6 +196,10 @@ export const buildHeroSummary = pack => {
     name: pack.name ?? pack.id,
     lore: pack.lore ?? '',
     color: pack.color ?? null,
+    // лимит руки из пака: флажок карточки героя (`HeroFlag`), в партии эффект может его перебить
+    limitHand: Number(pack.limitHand) || null,
+    // лимит действий из пака: базовое число флажка и `turn.actionsTotal` в начале хода героя
+    limitActions: Number(pack.limitActions) || rules.actionsPerTurn,
     // номер героя в сетке гексов страницы героев (порядок задаёт пак, `num` в его `index.js`);
     // у пака без номера — null, и сетка уводит такого героя в конец по алфавиту
     num: Number.isFinite(pack.num) ? pack.num : null,
@@ -207,6 +221,11 @@ export const buildHeroSummary = pack => {
       defeat: heroImageUrl(pack.id, pack.images?.defeat),
     },
     terrainAffinity: pack.terrainAffinity ?? [],
+    // теги колоды с человеческими названиями: `[{ id, name }]`, карты ссылаются на `id`
+    tags: pack.tags ?? [],
+    // вкладка «Тактика»: роль/стиль и ключевые приёмы героя (текст задаёт пак)
+    tactics: pack.tactics ?? null,
+    difficulty: Number(pack.difficulty) || null,
     skill: pack.skill ? { title: pack.skill.title ?? 'Умение', text: pack.skill.text ?? '' } : null,
     fighters: [
       ...(pack.heroes ?? []).map(fighter => summaryFighter(fighter, 'hero', pack.id)),
@@ -216,7 +235,11 @@ export const buildHeroSummary = pack => {
       id: item.id,
       name: item.name ?? item.id,
       count: Number(item.count) || 1,
-      state: item.state ?? null,
+      // карточка героя показывает витринное состояние (`summaryState`), а не стартовое из партии:
+      // у осколков Снежной королевы это «собраны», у пелены Анубиса состояние и так совпадает
+      state: item.summaryState ?? item.state ?? null,
+      // стартовое состояние копий в партии: по нему живой режим понимает, что уже «собрано»
+      startState: item.state ?? null,
       kind: item.kind ?? 'icon',
       src: item.src ?? item.icon ?? null,
       color: item.color ?? null,

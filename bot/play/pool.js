@@ -59,11 +59,15 @@ export const cardById = cardId => cardsById.get(String(cardId)) ?? null;
  * Метки, которые кормят ресурс героя: у Снежной королевы осколок — это метка `shard` на карте, а её
  * предмет-табло называется так же. Карта с такой меткой в сбросе не топливо, а вложение.
  */
-export const resourceTags = heroId =>
-  new Set([
-    ...(heroes[heroId]?.tags ?? []).map(String),
+export const resourceTags = heroId => {
+  // теги героя — объекты `[{ id, name }]`: ресурсу нужен только `id`; строки оставляем для старых паков
+  const tagId = tag => String(tag?.id ?? tag);
+
+  return new Set([
+    ...(heroes[heroId]?.tags ?? []).map(tagId),
     ...(heroes[heroId]?.items ?? []).map(item => String(item.id)),
   ]);
+};
 
 /**
  * Стихии героя из паспорта: на них он играет сильнее (карты проверяют стихию фактами, а политике это

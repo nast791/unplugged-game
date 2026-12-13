@@ -23,13 +23,38 @@
             <th
               scope="row"
               class="text-16 py-12 pr-8 text-left break-words"
-              :class="row.type === 'hero' ? 'font-medium' : 'font-normal'"
+              :class="[row.type === 'hero' ? 'font-medium' : 'font-normal', nameTone(row)]"
             >
               {{ row.name }}<span v-if="row.count > 1" class="text-dim"> ×{{ row.count }}</span>
             </th>
-            <td class="text-16 px-4 py-12 text-center lining-nums">{{ row.hp }}</td>
-            <td class="text-16 px-4 py-12 text-center lining-nums">{{ row.attack }}</td>
-            <td class="text-16 px-4 py-12 text-center lining-nums">{{ row.move }}</td>
+
+            <td class="text-16 px-4 py-12 text-center lining-nums">
+              <template v-if="props.live">
+                <span :class="hpTone(row)">{{ row.hp.current }}</span>
+                <span class="text-dim"> / {{ row.hp.total }}</span>
+              </template>
+              <template v-else>{{ row.hp.total }}</template>
+            </td>
+
+            <td class="text-16 px-4 py-12 text-center lining-nums">
+              <template v-if="props.live">
+                <span :class="row.attack.current === row.attack.base ? 'text-ink' : 'text-info'">
+                  {{ row.attack.current }}
+                </span>
+                <span class="text-dim"> / {{ row.attack.base }}</span>
+              </template>
+              <template v-else>{{ row.attack.base }}</template>
+            </td>
+
+            <td class="text-16 px-4 py-12 text-center lining-nums">
+              <template v-if="props.live">
+                <span :class="row.move.current === row.move.base ? 'text-ink' : 'text-info'">
+                  {{ row.move.current }}
+                </span>
+                <span class="text-dim"> / {{ row.move.base }}</span>
+              </template>
+              <template v-else>{{ row.move.base }}</template>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -39,39 +64,49 @@
 
 <script setup>
 // Карточка героя - Таблица характеристик
+import { HEALTH_THRESHOLDS } from '~/constants/health.js';
 import { useUI } from '~/composables/ui/useUI';
 
 const props = defineProps({
+  /** Строки модели (см. `useHeroCardModel`): боец на строку, со своими числами. */
   fighters: { type: Array, default: () => [] },
+  /**
+   * `true` — карточка в партии: каждая копия помощника своей строкой, здоровье «текущее / общее»,
+   * удар и шаг показывают отклонение от паспортного. `false` — витрина страницы героев.
+   */
+  live: { type: Boolean, default: false },
 });
 
 const { styles: panel } = useUI('heroPanel');
 
-const rowOf = fighter => ({
-  key: `${fighter.type}-${fighter.id}`,
-  name: fighter.name ?? fighter.id,
-  hp: Number(fighter.hp) || 0,
-  attack: Number(fighter.attackRange) || 1,
-  move: Number(fighter.move) || 0,
-  count: Number(fighter.count) || 1,
-  type: fighter.type,
-});
-
 const rows = computed(() => {
-  const list = props.fighters ?? [];
-  const heroes = list.filter(fighter => fighter.type === 'hero').map(rowOf);
-  // одинаковые помощники — одной строкой с количеством, разные — своими строками
-  const assistants = new Map();
+  if (props.live) return props.fighters;
 
-  for (const fighter of list.filter(fighter => fighter.type === 'assistant')) {
-    const row = assistants.get(fighter.id);
-    if (row) {
-      row.count += Number(fighter.count) || 1;
+  const list = [];
+  for (const fighter of props.fighters ?? []) {
+    if (fighter.type !== 'assistant') {
+      list.push({ ...fighter, count: 1 });
       continue;
     }
-    assistants.set(fighter.id, rowOf(fighter));
-  }
 
-  return [...heroes, ...assistants.values()];
+    // одинаковые помощники на витрине — одной строкой с количеством
+    const same = list.find(entry => entry.type === 'assistant' && entry.group === fighter.group);
+    if (same) {
+      same.count += 1;
+      continue;
+    }
+    list.push({ ...fighter, count: 1 });
+  }
+  return list;
 });
+
+const nameTone = row => (row.dead ? 'text-dim' : 'text-ink');
+
+const hpTone = row => {
+  const total = Number(row.hp.total) || 1;
+  const percent = (Number(row.hp.current) / total) * 100;
+  if (percent <= HEALTH_THRESHOLDS.low) return 'text-danger';
+  if (percent <= HEALTH_THRESHOLDS.mid) return 'text-gold';
+  return 'text-success';
+};
 </script>

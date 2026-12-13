@@ -1,5 +1,6 @@
 import { heroes } from '../../server/content/index.js';
 import { cancelCardIds, cardById, cardTypeById } from './pool.js';
+import { capabilitiesOf } from './capabilities.js';
 
 /**
  * Подсчёт карт: что бот ещё **не видел** у соперника. Список колоды героя открыт, открыт и сброс,
@@ -190,43 +191,152 @@ export const remainingCount = (state, playerId, cardId) =>
   );
 
 /**
- * **Вероятность, что у соперника в руке есть отмена** (`.docs/bot-strategies.md` п. 5, `.docs/hero-balance.md`
- * §74). Бот не видит чужой руки, но видит её **размер** и точный остаток колоды (`unseenOf`), поэтому
- * вопрос решается подсчётом: сколько карт-отмен ещё не вышло и какова вероятность, что хотя бы одна из них
- * попала в руку из `handSize` карт.
- *
- * Считается по гипергеометрическому распределению (без возвращения): вероятность «ни одной отмены в руке»
- * = произведение `(cards − left − i) / (cards − i)` по `i` от 0 до `handSize − 1`. Порог `minHand` — 3:
- * в руке из одной-двух карт ответа может не быть по определению, и обещание гасить не за что.
- *
- * Ноль — отмен у него не осталось (или рука меньше порога): тогда обещание карты стоит полной цены.
+ * Гипергеометрическая вероятность, что хотя бы одна из `left` невидимых копий попала в руку из `handSize`
+ * карт (без возвращения): «ни одной» = произведение `(cards − left − i) / (cards − i)`.
  */
-export const cancelRiskOf = (state, playerId, { minHand = 3 } = {}) => {
+const handHitRisk = (cards, handSize, left) => {
+  const total = Math.max(0, Number(cards) || 0);
+  const hand = Math.max(0, Number(handSize) || 0);
+  const worth = Math.max(0, Number(left) || 0);
+  if (total <= 0 || hand <= 0 || worth <= 0) return 0;
+
+  let miss = 1;
+  for (let index = 0; index < hand; index += 1) {
+    const rest = total - index;
+    if (rest <= 0) return 1;
+    miss *= Math.max(0, rest - worth) / rest;
+  }
+
+  return Math.max(0, Math.min(1, 1 - miss));
+};
+
+/**
+ * Общая оболочка по соперникам: `leftOf(player, unseen)` — сколько нужных копий у него ещё может быть,
+ * `minHand` — с какой руки вопрос имеет смысл. Берётся худший из соперников (максимум риска).
+ */
+const riskOfOpponents = (state, playerId, { leftOf, minHand }) => {
   let risk = 0;
 
   for (const { player, unseen } of remainingOf(state, playerId).opponents) {
     if (unseen.handSize < Math.max(1, Number(minHand) || 1)) continue;
-    const ids = cancelCardIds(player.heroId);
-    if (ids.size === 0) continue;
-    let left = 0;
-    for (const id of ids) left += unseen.pooled.get(id) ?? 0;
-    const total = unseen.cards;
-    if (left <= 0 || total <= 0) continue;
-
-    let miss = 1;
-    for (let index = 0; index < unseen.handSize; index += 1) {
-      const rest = total - index;
-      if (rest <= 0) {
-        miss = 0;
-        break;
-      }
-      miss *= Math.max(0, rest - left) / rest;
-    }
-    risk = Math.max(risk, 1 - miss);
+    const left = Math.max(0, Number(leftOf(player, unseen)) || 0);
+    if (left <= 0) continue;
+    risk = Math.max(risk, handHitRisk(unseen.cards, unseen.handSize, left));
   }
 
   return Math.max(0, Math.min(1, risk));
 };
+
+/**
+ * **Вероятность, что у соперника в руке есть отмена** (`.docs/bot-strategies.md` п. 5, `.docs/hero-balance.md`
+ * §74). Бот не видит чужой руки, но видит её **размер** и точный остаток колоды (`unseenOf`), поэтому
+ * вопрос решается подсчётом: сколько карт-отмен ещё не вышло и какова вероятность, что хотя бы одна из них
+ * попала в руку из `handSize` карт. Порог `minHand` — 3: в руке из одной-двух карт ответа может не быть по
+ * определению, и обещание гасить не за что.
+ *
+ * Ноль — отмен у него не осталось (или рука меньше порога): тогда обещание карты стоит полной цены.
+ */
+export const cancelRiskOf = (state, playerId, { minHand = 3 } = {}) =>
+  riskOfOpponents(state, playerId, {
+    minHand,
+    leftOf: (player, unseen) => {
+      const ids = cancelCardIds(player.heroId);
+      if (ids.size === 0) return 0;
+      let left = 0;
+      for (const id of ids) left += unseen.pooled.get(id) ?? 0;
+      return left;
+    },
+  });
+
+/**
+ * **Вероятность летального удара в его руке**: сколько у соперника ещё не вышло карт атаки (или гибрида),
+ * чьего **печатного** числа хватает на остаток моего героя, и какова вероятность, что хотя бы одна из них
+ * уже в руке. Это цена **опции**, а не «удар в этот ход»: дальность, позиция и остаток действий не
+ * учитываются, условные прибавки карт (`cardPromise`) тоже — как у `cancelRiskOf` и `expectedAttack`.
+ *
+ * Порог руки — **1**, а не 3: рука из одной карты — это как раз когда удар в ней почти наверняка, и
+ * обнулять риск там нельзя. Ноль — у героя нет остатка hp или добивающих карт у соперника не осталось.
+ */
+export const lethalRiskOf = (state, targetPlayerId, { minHand = 1 } = {}) => {
+  const target =
+    (state?.players ?? []).find(player => String(player.id) === String(targetPlayerId)) ?? null;
+  const hero = (target?.fighters ?? []).find(fighter => String(fighter.type) === 'hero');
+  const hp = Math.max(0, Number(hero?.currentHp) || 0);
+  if (hp <= 0) return 0;
+
+  return riskOfOpponents(state, String(targetPlayerId), {
+    minHand,
+    leftOf: (player, unseen) => {
+      let left = 0;
+      for (const [cardId, copies] of unseen.pooled) {
+        const type = types.get(cardId);
+        if (type !== 'attack' && type !== 'hybrid') continue;
+        if ((valueById.get(cardId) ?? 0) < hp) continue;
+        left += copies;
+      }
+      return left;
+    },
+  });
+};
+
+/**
+ * Угроза одного соперника: `heroId` ограничивает подсчёт его паком. Ноль — соперник не тот: цены
+ * (`bot/play/prices.js`) считают каждую угрозу отдельно, иначе в столе на четырёх максимальный риск
+ * одного умножался бы на мощь всех.
+ */
+const onlyRival = (player, heroId) =>
+  heroId == null || String(player?.heroId) === String(heroId);
+
+/**
+ * **Вероятность статуса определённого вида** (`frozen`, `blinded`): у них разная потеря, поэтому цена
+ * (`bot/play/prices.js`) считает каждый вид отдельно. Источник помечен видом при разборе пака
+ * (`capabilities.js: scanRules`).
+ */
+export const statusRiskOfKind = (
+  state,
+  targetPlayerId,
+  statusId,
+  { minHand = 1, heroId = null } = {},
+) =>
+  riskOfOpponents(state, String(targetPlayerId), {
+    minHand,
+    leftOf: (player, unseen) => {
+      if (!onlyRival(player, heroId)) return 0;
+      const sources = capabilitiesOf(String(player?.heroId ?? ''))?.threats?.status?.sources ?? [];
+      let left = 0;
+      for (const source of sources) {
+        if (String(source.status ?? '') !== String(statusId)) continue;
+        left += unseen.pooled.get(String(source.id)) ?? 0;
+      }
+      return left;
+    },
+  });
+
+/** **Вероятность лечения в его руке**: сколько копий лечащих карт ещё не вышло (цена — `prices.js`). */
+export const healRiskOf = (state, targetPlayerId, { minHand = 1, heroId = null } = {}) =>
+  riskOfOpponents(state, String(targetPlayerId), {
+    minHand,
+    leftOf: (player, unseen) => {
+      if (!onlyRival(player, heroId)) return 0;
+      const sources = capabilitiesOf(String(player?.heroId ?? ''))?.threats?.heal?.sources ?? [];
+      let left = 0;
+      for (const source of sources) left += unseen.pooled.get(String(source.id)) ?? 0;
+      return left;
+    },
+  });
+
+/** **Вероятность давления на руку**: карты и лимиты, которые наказывают мою широкую руку (цена — `prices.js`). */
+export const pressureRiskOf = (state, targetPlayerId, { minHand = 1, heroId = null } = {}) =>
+  riskOfOpponents(state, String(targetPlayerId), {
+    minHand,
+    leftOf: (player, unseen) => {
+      if (!onlyRival(player, heroId)) return 0;
+      const sources = capabilitiesOf(String(player?.heroId ?? ''))?.threats?.handPressure?.sources ?? [];
+      let left = 0;
+      for (const source of sources) left += unseen.pooled.get(String(source.id)) ?? 0;
+      return left;
+    },
+  });
 
 /**
  * Ожидаемое **усиление** карты соперника по остатку его колоды — то же, что `expectedAttack` для числа.

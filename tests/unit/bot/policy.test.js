@@ -405,6 +405,47 @@ describe('политики: выбор действия', () => {
     );
   });
 
+  it('защита с послебоевым эффектом весит больше равной без него (M5b)', () => {
+    const greedy = weightsFor('greedy', { heroId: 'ifrit', hand: 3, canDraw: true });
+    const card = { value: 2, bonus: 1 };
+    const plain = defenseWeight(card, greedy, { threat: 3, strength: 4 });
+    const withEffect = defenseWeight(card, greedy, {
+      threat: 3,
+      strength: 4,
+      promiseWorth: 2,
+    });
+
+    expect(withEffect).toBeGreaterThan(plain);
+    // без гена эффекта (`effect` = 0) разницы нет — механизм выключается числом
+    const noEffect = weightsFor('economy', { heroId: 'ifrit', hand: 3, canDraw: true });
+    expect(
+      defenseWeight(card, noEffect, { threat: 3, strength: 4, promiseWorth: 2 }),
+    ).toBe(defenseWeight(card, noEffect, { threat: 3, strength: 4 }));
+  });
+
+  it('зона контроля: клетка в области, где бьют по нескольким врагам, дороже (M7c)', () => {
+    const base = weightsFor('greedy', { heroId: 'medusa', hand: 3, canDraw: true });
+    const plain = movementWeight({ ...base, areaControl: 1 }, { kind: 'step' });
+    const crowded = movementWeight({ ...base, areaControl: 1 }, { kind: 'step', area: 2 });
+    const off = movementWeight({ ...base, areaControl: 0 }, { kind: 'step', area: 2 });
+    expect(crowded).toBeGreaterThan(plain);
+    expect(off).toBe(plain);
+  });
+
+  it('запас защит: цель, глубина и избыток из набора (M7)', () => {
+    const base = weightsFor('greedy', { heroId: 'dorothy', hand: 3, canDraw: true });
+    const rivalCards = 5;
+    const atZero = stockFactor(base, { stock: 0, hybrid: true, rivalCards });
+    // осторожность и глубина наказания делают трату последнего щита ещё дороже
+    const careful = { ...base, reserveLow: 1, reservePreserve: 1 };
+    expect(stockFactor(careful, { stock: 0, hybrid: true, rivalCards })).toBeLessThan(atZero);
+    // избыток защит — гибрид в атаку дешевле: вес выше единицы
+    const rich = { ...base, reserveTarget: 2, reserveHigh: 1 };
+    expect(stockFactor(rich, { stock: 5, hybrid: true, rivalCards })).toBeGreaterThan(1);
+    // не гибрид и полная цель — множителя нет
+    expect(stockFactor(rich, { stock: 5, hybrid: false, rivalCards })).toBe(1);
+  });
+
   it('вариант свойства: полезный предпочитается, пустая трата ресурса не предлагается', () => {
     const greedy = weightsFor('greedy', { hand: 3, canDraw: true });
 
@@ -481,6 +522,20 @@ describe('политики: выбор действия', () => {
     // «закончить, когда идти некуда» и «закончить, когда есть куда» остаются разными весами
     expect(holdWeight(greedy, { useful: true })).toBeLessThan(holdWeight(greedy, {}));
     expect(holdWeight(cards, { good: true })).toBe(holdWeight(cards, {}));
+  });
+
+  it('стена: «закончить перемещение» в проходе стоит перекрытия (`guard`/`foeguard`)', () => {
+    const greedy = weightsFor('greedy', { hand: 3, canDraw: true });
+    const base = holdWeight(greedy, { useful: true });
+    const wall = holdWeight(greedy, { useful: true, guard: 0.5, foeRoute: 0.5 });
+
+    expect(wall).toBeGreaterThan(base);
+    // премия считается по генам, а не константой: вдвое больше перекрытия — вдвое больше премии
+    expect(
+      holdWeight(greedy, { useful: true, guard: 1, foeRoute: 1 }) - base,
+    ).toBeCloseTo(2 * (wall - base), 5);
+    // без перекрытия поведение прежнее
+    expect(holdWeight(greedy, { useful: true, guard: 0, foeRoute: 0 })).toBe(base);
   });
 
   it('усталость: на исходе колоды добор дешевеет, но пустая рука важнее запаса', () => {
@@ -902,8 +957,9 @@ describe('позиция в роллауте: кайт и бомба истощ�
     expect(rollout.hold).toBeGreaterThan(0);
     expect(rollout.terrain).toBeGreaterThan(0);
     expect(rollout.fatigue).toBeGreaterThan(0);
-    // агрессия роллаута осталась: бой он всё равно ценит выше живой политики
-    expect(rollout.attack).toBeGreaterThan(live.attack);
+    // агрессивность роллаута — это `attack` набора героя, без множителя: второй руль на ту же ось
+    // заставлял эволюцию оптимизировать «силу при агрессивной симуляции» (фаза 2, §2)
+    expect(rollout.attack).toBe(weightsFor('greedy', situation).attack);
     // а кайт в симуляции не дороже живого: доигрывание всё-таки агрессивнее
     expect(rollout.stepAway).toBeLessThanOrEqual(live.stepAway);
     // обещание карт в роллаут не входит: там своя цена и своя скорость
@@ -1139,5 +1195,25 @@ describe('жертва последнего духа', () => {
 
     expect(clickWeight(many, 'ash0')).toBeGreaterThanOrEqual(skipOf(many));
     expect(clickWeight(last, 'ash0')).toBeLessThan(skipOf(last));
+  });
+});
+
+describe('геном: набор героя — источник для всех политик', () => {
+  it('профиль героя сильнее множителей составных политик', () => {
+    const situation = { heroId: 'dorothy', hand: 3, canDraw: true, canAttack: false, fuel: 10, rivalFuel: 12 };
+    for (const policy of ['greedy', 'cards', 'conditions', 'pressure', 'trade', 'aggressive', 'search', 'net']) {
+      const weights = weightsFor(policy, situation);
+      // профиль Дороти: stepAway 4, guard 4, anchor 1 — их не перемножает ни `trade`, ни `pressure`
+      expect(weights.stepAway, policy).toBe(4);
+      expect(weights.guard, policy).toBe(4);
+      expect(weights.anchor, policy).toBe(1);
+    }
+  });
+
+  it('без героя политика падает обратно на общую базу, а не на чужой набор', () => {
+    const weights = weightsFor('trade', { hand: 3, canDraw: true });
+    // в общей базе нет ни `anchor`, ни профильных ключей: они появляются только с набором героя
+    expect(weights.anchor).toBeUndefined();
+    expect(weights.stepAway).toBeGreaterThan(0);
   });
 });

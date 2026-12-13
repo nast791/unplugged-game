@@ -5,9 +5,7 @@
         {{ props.title }}
       </span>
 
-      <AButton variant="ghost" icon :aria-label="props.closeLabel" @click="closeModal(props.name)">
-        <Icon name="lucide:x" class="size-24" aria-hidden="true" />
-      </AButton>
+      <AClose :label="props.closeLabel" @click="closeModal(props.name)" />
     </template>
 
     <slot />
@@ -20,7 +18,7 @@
 
 <script setup>
 // Окно стопки карт
-import AButton from '~/components/atoms/AButton.vue';
+import AClose from '~/components/atoms/AClose.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import { closeModal } from '~/composables/ui/useModal.js';
 

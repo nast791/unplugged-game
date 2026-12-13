@@ -1,10 +1,13 @@
 import avatar from '~/ui/avatar.js';
 import button from '~/ui/button.js';
 import checkbox from '~/ui/checkbox.js';
+import checkboxDeck from '~/ui/checkbox-deck.js';
 import checkboxGroup from '~/ui/checkbox-group.js';
+import close from '~/ui/close.js';
 import dropdown from '~/ui/dropdown.js';
 import heroArt from '~/ui/hero-art.js';
 import heroCardTabs from '~/ui/hero-card-tabs.js';
+import heroFlag from '~/ui/hero-flag.js';
 import heroItem from '~/ui/hero-item.js';
 import heroPanel from '~/ui/hero-panel.js';
 import hexagon from '~/ui/hexagon.js';
@@ -27,10 +30,13 @@ export default defineAppConfig({
     avatar,
     button,
     checkbox,
+    checkboxDeck,
     checkboxGroup,
+    close,
     dropdown,
     heroArt,
     heroCardTabs,
+    heroFlag,
     heroItem,
     heroPanel,
     hexagon,

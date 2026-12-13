@@ -54,6 +54,7 @@ export const createMetrics = (cardTypes = cardTypeById()) => ({
   cards: {}, // heroId → id карты → { type, plays, empty, options, fires, value }
   skills: {}, // heroId → { opens, picks, fires }
   items: {}, // heroId → группа предмета → { active, changes, states }
+  revives: {}, // heroId → сколько раз жетон жизни потрачен (возврат после гибели, §87)
   lastSkillKey: null, // разобранная отметка умения: срабатывание считается один раз
   lastPick: null, // окно, в котором сделан выбор: окно одной цели закрывается вместе с ним
 });
@@ -341,6 +342,11 @@ const noteItems = (metrics, before, after) => {
       if (state != null) target.states.add(state);
       if (previous != null && state != null && previous !== state) target.changes += 1;
       if (state === 'active' || previous === 'active') target.active = true;
+      // жетон жизни активен → потрачен: у Евы это и есть возврат после гибели (других трат в паке нет).
+      // Счётчик нужен, чтобы сверять с ним эффект цены возврата (`value.js: lifeOptionOf`, §87)
+      if (group === 'life' && previous === 'active' && state === 'inactive') {
+        metrics.revives[heroId] = (metrics.revives[heroId] ?? 0) + 1;
+      }
     }
   }
 };
@@ -421,7 +427,15 @@ export const coverageOf = logs => {
  * `cards`, `skills`, `items` — те же счётчики итогом по серии, в `heroes[heroId]` — по герою.
  */
 export const summarizeMetrics = reports => {
-  const totals = { games: 0, steps: 0, deaths: 0, decidedByFirstBlood: 0, turns: 0, fullTurns: 0 };
+  const totals = {
+    games: 0,
+    steps: 0,
+    deaths: 0,
+    decidedByFirstBlood: 0,
+    turns: 0,
+    fullTurns: 0,
+    revives: 0,
+  };
   const heroes = {};
   const cards = {};
   const skills = { opens: 0, picks: 0, fires: 0, applied: 0 };
@@ -458,11 +472,16 @@ export const summarizeMetrics = reports => {
         cards: {},
         skills: { opens: 0, picks: 0, fires: 0, applied: 0 },
         items: {},
+        revives: 0,
       });
 
       row.games += 1;
       if (heroId === winner) row.wins += 1;
       row.steps += report.steps;
+      // возвраты после гибели: с ними сверяется цена опции (`value.js: lifeOptionOf`, §87)
+      const revives = Number(metrics.revives?.[heroId]) || 0;
+      row.revives += revives;
+      totals.revives += revives;
       const damage = metrics.damage[heroId] ?? { dealt: 0, taken: 0 };
       row.dealt += damage.dealt;
       row.taken += damage.taken;

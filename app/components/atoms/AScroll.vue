@@ -81,25 +81,38 @@ const measure = element => {
     top,
     atTop: top <= 1,
     atBottom: top + height >= total - 1,
+    scrollable: total > height + 1,
   });
 };
 
 const onScroll = event => measure(event.currentTarget);
 
 let resizeObserver = null;
+let mutationObserver = null;
 
 onMounted(async () => {
   await nextTick();
   measure(viewportElement.value);
 
-  if (typeof ResizeObserver === 'undefined' || !viewportElement.value) return;
-  resizeObserver = new ResizeObserver(() => measure(viewportElement.value));
-  resizeObserver.observe(viewportElement.value);
-  const content = viewportElement.value.firstElementChild;
-  if (content) resizeObserver.observe(content);
+  if (typeof ResizeObserver !== 'undefined' && viewportElement.value) {
+    resizeObserver = new ResizeObserver(() => measure(viewportElement.value));
+    resizeObserver.observe(viewportElement.value);
+    const content = viewportElement.value.firstElementChild;
+    if (content) resizeObserver.observe(content);
+  }
+
+  // контент может менять высоту без изменения размера обёртки (например, фильтры колоды):
+  // пересчитываем прокрутку, чтобы фейд «есть ещё внизу» не висел на пустом экране
+  if (typeof MutationObserver !== 'undefined' && viewportElement.value) {
+    mutationObserver = new MutationObserver(() => measure(viewportElement.value));
+    mutationObserver.observe(viewportElement.value, { childList: true, subtree: true });
+  }
 });
 
-onBeforeUnmount(() => resizeObserver?.disconnect());
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  mutationObserver?.disconnect();
+});
 
-defineExpose({ viewportElement });
+defineExpose({ viewportElement, remeasure: () => measure(viewportElement.value) });
 </script>

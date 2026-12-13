@@ -139,6 +139,21 @@ describe('метрики: предметы', () => {
     expect(metrics.items.anubis.coil).toMatchObject({ active: true, changes: 2 });
     expect([...metrics.items.anubis.coil.states].sort()).toEqual(['active', 'inactive']);
   });
+  it('потраченный жетон жизни считается возвратом (§87)', () => {
+    const metrics = createMetrics(types);
+    const before = state([
+      player('eva', { items: [{ id: 'life', group: 'life', state: 'active' }] }),
+    ]);
+    const after = state([
+      player('eva', { items: [{ id: 'life', group: 'life', state: 'inactive' }] }),
+    ]);
+
+    noteTransition(metrics, snapshotHp(before), after, 1);
+    expect(metrics.revives.eva).toBe(1);
+    // повторное «потрачено → потрачено» не считается
+    noteTransition(metrics, snapshotHp(after), after, 2);
+    expect(metrics.revives.eva).toBe(1);
+  });
 });
 
 describe('метрики: сводка и профиль', () => {

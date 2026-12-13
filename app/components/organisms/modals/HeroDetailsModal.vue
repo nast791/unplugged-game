@@ -1,75 +1,68 @@
 <template>
-  <div
-    v-if="heroId"
-    ref="root"
-    class="bg-app/85 backdrop-blur-8 fixed inset-0 z-40 flex items-center justify-center p-16"
-    tabindex="-1"
-    @click="close"
-    @keydown="onKeydown"
+  <AModal
+    name="heroDetails"
+    :title="heroName"
+    :close-btn="false"
+    :ui="{
+      modal_content:
+        'w-auto max-w-none max-h-none overflow-visible border-0 bg-transparent p-0 shadow-none',
+      modal_header: 'block p-0',
+    }"
   >
-    <section
-      class="border-line rounded-6 bg-surface text-ink flex h-[92dvh] w-[92dvw] max-w-1600 flex-col overflow-hidden border-2 shadow-2xl"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="heroName"
-      @click.stop
-    >
-      <header class="border-line flex items-center justify-between gap-16 border-b-2 px-24 py-12">
-        <span class="text-22 font-semibold tracking-[0.02em] uppercase">{{ heroName }}</span>
-        <AButton
-          variant="ghost"
-          icon
-          class="-mt-4"
-          aria-label="Закрыть карточку героя"
-          @click="close"
-        >
-          <Icon name="lucide:x" class="size-44" aria-hidden="true" />
-        </AButton>
-      </header>
+    <template #header>
+      <div
+        class="hero-card-scale hero-card-modal-w hero-card-h text-ink rounded-6 bg-gradient-to-br from-info/25 via-white/10 to-pink/25 p-2 shadow-2xl"
+      >
+        <div class="bg-app/55 flex h-full min-h-0 flex-col overflow-hidden rounded-5 backdrop-blur-16">
+          <HeroCardContent v-if="card" :hero="card" live :show-lock="false">
+            <template #actions>
+              <AClose :label="`Закрыть карточку героя: ${heroName}`" @click="close" />
+            </template>
+          </HeroCardContent>
 
-      <div class="min-h-0 flex-1">
-        <ALoader v-if="pending" class="h-full" />
+          <ALoader v-else-if="pending" class="h-full" />
 
-        <p v-else-if="error" class="text-16 text-danger p-24">
-          Карточка героя не загрузилась — партия идёт дальше, попробуйте открыть ещё раз.
-        </p>
-
-        <HeroDetails v-else-if="hero" :hero="hero" class="h-full" />
+          <p v-else class="text-16 text-danger p-24">
+            Карточка героя не загрузилась — партия идёт дальше, попробуйте открыть ещё раз.
+          </p>
+        </div>
       </div>
-    </section>
-  </div>
+    </template>
+  </AModal>
 </template>
 
 <script setup>
-// ??
-import AButton from '~/components/atoms/AButton.vue';
+// Окно героя в партии: та же карточка, что на странице героев, но с живыми числами места.
+import AClose from '~/components/atoms/AClose.vue';
 import ALoader from '~/components/atoms/ALoader.vue';
-import HeroDetails from '~/components/game/HeroDetails.vue';
+import AModal from '~/components/atoms/AModal.vue';
+import HeroCardContent from '~/components/molecules/heroes/HeroCardContent.vue';
 import { useHeroQuery } from '~/composables/api/heroes.js';
+import { useGameView } from '~/composables/game/useGameView.js';
+import { heroCardModel, heroViewFromPack } from '~/composables/ui/useHeroCardModel.js';
 import { closeModal, useModalPayload } from '~/composables/ui/useModal.js';
 
+// пейлоад — id места (= id героя): `HeroRail` открывает окно по клику на гекс
 const heroId = useModalPayload('heroDetails');
 
-const root = ref(null);
-const {
-  data: hero,
-  isPending: pending,
-  isError: error,
-} = useHeroQuery(() => String(heroId.value ?? ''));
+// сводка пака грузится только когда окно открыто: закрытое окно в партии никуда не ходит
+const { data: hero, isPending: pending } = useHeroQuery(() => String(heroId.value ?? ''));
 
-const heroName = computed(() => hero.value?.name || String(heroId.value ?? ''));
+const { view } = useGameView();
+const player = computed(
+  () =>
+    (view.value?.players ?? []).find(entry => String(entry.id) === String(heroId.value)) ?? null,
+);
+
+// живой режим включается только когда место уже в проекции: до этого карточка не должна
+// показывать героя павшим
+const card = computed(() =>
+  heroCardModel(heroViewFromPack(hero.value), {
+    live: player.value,
+    actionsTotal: view.value?.actionsTotal,
+  }),
+);
+const heroName = computed(() => card.value?.name || String(heroId.value ?? ''));
 
 const close = () => closeModal('heroDetails');
-
-watch(heroId, async id => {
-  if (!id) return;
-  await nextTick();
-  root.value?.focus?.();
-});
-
-onBeforeUnmount(() => closeModal('heroDetails'));
-
-const onKeydown = event => {
-  if (event.key === 'Escape') close();
-};
 </script>

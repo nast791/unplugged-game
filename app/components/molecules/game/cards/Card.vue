@@ -19,6 +19,7 @@
         :mode="props.mode"
         :highlight="props.highlight"
         :collapsed="hiddenArt"
+        :owner-label="props.ownerLabel"
       />
     </div>
 
@@ -77,6 +78,9 @@ const props = defineProps({
   valueChanged: { type: Boolean, default: false },
 
   mode: { type: String, default: 'hand' },
+
+  // подпись владельца для карт вне партии: на странице героя сессии нет, имя бойца передаёт колода
+  ownerLabel: { type: String, default: '' },
 
   // тон рамки: `active` — золото, `defense` — карта на защите в окне битвы (цвет роли)
   tone: { type: String, default: 'active' },

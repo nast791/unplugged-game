@@ -72,6 +72,19 @@ const putCards = (player, name, cards) => {
   setZoneCards(player, name, zone);
 };
 
+/**
+ * До `limit` ключей из списка в случайном порядке последовательности партии: так `move { random: true }`
+ * берёт карту не «первую в списке», а случайную — «замешайте 1 случайную карту с осколком».
+ */
+const pickRandomKeys = (partyState, keys, limit) => {
+  const pool = [...keys];
+  const picked = [];
+  while (picked.length < limit && pool.length > 0) {
+    picked.push(pool.splice(randomValue(partyState) % pool.length, 1)[0]);
+  }
+  return picked;
+};
+
 /** Истощение: за карту, которой не нашлось в колоде, платят все бойцы игрока на поле — герой и помощники. */
 const exhaust = (partyState, player) => {
   const fighterIds = (player.fighters ?? [])
@@ -92,8 +105,9 @@ const exhaust = (partyState, player) => {
  * условия другого правила не переносится (правила независимы, `shared/helpers/base.js: playerByRole`).
  * Добор обязательный: если колода кончилась, за каждую недостающую
  * карту все бойцы игрока на поле — герой и помощники — получают rules.exhaustionDamage (истощение).
- * Сброс колоду не перетасовывает. `random: true` берёт карту из зоны случайно (последовательность партии,
- * helpers/random.js) — так работает «сбрасывает 1 случайную карту»: игрок её не выбирает.
+ * Сброс колоду не перетасовывает. `random: true` берёт карту случайно (последовательность партии,
+ * helpers/random.js): у `discard` — из зоны, у `move` — из списка `cardIds`. Так работает «сбрасывает
+ * 1 случайную карту» и «замешайте 1 случайную карту с осколком»: игру не выбирает ни игрок, ни порядок сброса.
  * Переносом discard → deck | hand закрываются эффекты «вернуть карту из сброса» (верх колоды — конец массива).
  * `cardIds` / `cardId` — ключи карт или объекты факта (`CARDS`, `HAND`): из объекта берётся его `cardId`.
  * `remember` — ключ служебного транзиента `state._remember`: сброшенная карта кладётся туда целиком,
@@ -157,9 +171,11 @@ export const SET_CARDS = (partyState, action = {}) => {
     const to = zoneName(action.to);
     const cardIds = cardIdsOf(action);
     if (cardIds.length === 0) throw new Error('SET_CARDS: move требует cardIds');
-    // count ограничивает перенос: «замешайте 3 карты с осколком» берёт первые три из списка
+    // count ограничивает перенос: «замешайте 3 карты с осколком» берёт первые три из списка,
+    // а `random: true` выбирает их сама последовательность партии — «замешайте 1 случайную карту»
     const limit = action.count == null ? cardIds.length : Math.max(0, Number(action.count) || 0);
-    const moving = cardIds.slice(0, limit);
+    const moving =
+      action.random === true ? pickRandomKeys(partyState, cardIds, limit) : cardIds.slice(0, limit);
     if (to === 'hand' && from === 'discard') {
       // карту с пометкой `noReturn` сброс не отдаёт назад («Зал суда» Анубиса): из колоды её
       // взять можно (это не возврат), а из сброса — уже нет

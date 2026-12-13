@@ -125,6 +125,8 @@ export const createGame = (body, { testId, testSeed } = {}) => {
     buildPlayer(slot, HEROES[slot.heroId], seatIndex, mapState, rng),
   );
   const id = testId ?? `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  // до первого turnStart бюджет хода — по лимиту действий первого героя (запасной — правило)
+  const initialActions = Number(players[0]?.limitActions) || rules.actionsPerTurn;
 
   const state = {
     id,
@@ -134,8 +136,8 @@ export const createGame = (body, { testId, testSeed } = {}) => {
     turn: {
       index: 0,
       playerId: null,
-      actionsTotal: rules.actionsPerTurn,
-      actionsLeft: rules.actionsPerTurn,
+      actionsTotal: initialActions,
+      actionsLeft: initialActions,
       bonus: { movement: 0, attack: 0, defense: 0, actions: 0 },
       actedRound: [],
     },

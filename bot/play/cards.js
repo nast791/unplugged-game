@@ -4,9 +4,10 @@ import { fighterMatchesCard } from '#shared/helpers/cards.js';
 import { remainingActions } from '#shared/helpers/turn.js';
 import { resolveVars } from '#shared/helpers/vars.js';
 import { bonusOutcomes, expectedBonus, expectedRuleShare } from './counting.js';
-import { blockedDistances, cellDistances } from './actionFeatures.js';
+import { blockedDistances, cellDistances, distanceBetween } from './actionFeatures.js';
+import { heroAreaCells } from './features.js';
 import { cardById } from './pool.js';
-import { gene } from './policy.js';
+import { gene, genesOf } from './policy.js';
 
 /**
  * Оценка **своих** карт и умений: что свойство даёт и чем платит. Единица — примерно одна карта или
@@ -49,6 +50,23 @@ const healthDelta = resolved => {
   if (resolved?.delta != null) return num(resolved.delta);
   const damage = num(resolved?.damage);
   return damage === 0 ? 0 : -Math.abs(damage);
+};
+
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+/**
+ * Ген героя, который сейчас решает (M5). Картам нужны числа из набора (`damageHp`, `damageKill`,
+ * `actionValue`, `actionMarginal`), а `weights` в оценку карты не передаются — `situation` строится выше.
+ * Берём набор по `heroId` игрока; нет набора — общее значение (нулевой дифф для тестов без героя).
+ */
+const heroGene = (state, playerId, key, fallback = 0) => {
+  const heroId = (state?.players ?? []).find(player => String(player.id) === String(playerId))?.heroId;
+  try {
+    const value = heroId == null ? undefined : genesOf(String(heroId))?.[key];
+    return Number.isFinite(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
 };
 
 /**
@@ -106,6 +124,14 @@ export const handContext = (state, playerId) => {
     // так же, как до появления жизненного цикла действия
     actionsLeft: remainingActions(state),
     turnMine: mine != null && String(state?.turn?.playerId) === key,
+    // числа героя для оценки карт (M5): урон, добивание, цена действия и его предельная стоимость
+    genes: (() => {
+      try {
+        return mine?.heroId == null ? null : genesOf(String(mine.heroId));
+      } catch {
+        return null;
+      }
+    })(),
     // стол: обещание карты читает цель (`SET_STATUS` по дальнику, `statusOnPass` у перемещения)
     board: players.flatMap(player =>
       (player?.fighters ?? []).map(fighter => ({
@@ -311,23 +337,37 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     // действие — самая дорогая валюта партии: за него платят картой
     case 'SET_ACTIONS': {
       const delta = num(resolved.delta);
+      // цена действия и его предельная стоимость — из набора героя (M5): обнулённые действия стоят
+      // не «по 3», а по `actionValue`, а каждое следующее сверх первого — ещё и `actionMarginal`
+      const actionValue = Math.max(0, Number(context?.genes?.actionValue ?? 3));
+      const marginal = Math.max(0, Number(context?.genes?.actionMarginal ?? 0));
+      const worthOf = count => actionValue * count + actionValue * marginal * Math.max(0, count - 1);
       // `to` — сколько действий **останется** (`SET_ACTIONS { to: 0 }` — «закончите ход оппонента»):
       // ценность — снятые действия активного игрока, и она есть только в чужой ход
       const to = resolved.to == null ? null : num(resolved.to);
       if (to != null && context != null) {
         const removed = Math.max(0, Number(context.actionsLeft) - to);
         if (removed === 0) return {};
-        return context.turnMine === true ? { cost: 3 * removed } : { value: 3 * removed };
+        return context.turnMine === true ? { cost: worthOf(removed) } : { value: worthOf(removed) };
       }
       if (!delta) return {};
-      return delta > 0 ? { value: 3 * delta } : { cost: 3 * Math.abs(delta) };
+      return delta > 0 ? { value: worthOf(delta) } : { cost: worthOf(Math.abs(delta)) };
     }
 
     case 'SET_CARDS': {
       if (action.op === 'draw') return drawWorth(amount, side, context);
-      // сброс чужой руки — польза, своей — цена; сброс с колоды дешевле (верхняя карта и так ушла бы)
+      // сброс чужой руки — польза, своей — цена; сброс с колоды дешевле (верхняя карта и так ушла бы).
+      // Цена зависит от **размера** чужой руки (`discardWorth`, M7c): при пустой руке сбрасывать нечего,
+      // при полной сброс дешевле — карту всё равно сожгут лимитом
       if (action.op === 'discard') {
-        if (isOpponent(side)) return { value: 1.5 * amount };
+        if (isOpponent(side)) {
+          const power = Math.max(0, Number(context?.genes?.discardWorth ?? 1));
+          const handSize = context?.rivalHand;
+          // без сведений о руке множителя нет: «неизвестно» — не «пусто»
+          const scale =
+            handSize == null ? 1 : handSize <= 0 ? 0 : clamp(1 + (2 - handSize) / 4, 0.5, 1.5);
+          return { value: 1.5 * amount * power * scale };
+        }
         return { cost: (action.from === 'deck' ? 0.5 : 1.5) * amount };
       }
       // перекладывание из сброса в колоду: у Снежной королевы сброс — это **счётчик осколков**, и карта,
@@ -361,23 +401,45 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
     case 'SET_HEALTH': {
       const delta = healthDelta(resolved);
       if (!delta) return {};
+      // площадь: цель — список. Разрешённый список считаем напрямую, неразрешённый `$foes` —
+      // по столу (`context.board`), иначе окно свойства платило за одну цель вместо трёх
+      const ids = resolved?.fighterIds;
+      let targets = Array.isArray(ids) ? Math.max(1, ids.length) : 1;
+      if (
+        typeof ids === 'string' &&
+        ['$foes', '$enemies', '$heroes', '$targets', '$pickedFighters', '$pair', '$group'].includes(ids) &&
+        Array.isArray(context?.board)
+      ) {
+        const mine = !isOpponent(side);
+        targets = Math.max(
+          1,
+          context.board.filter(entry => (mine ? entry.mine === true : entry.mine === false)).length,
+        );
+      }
+      // урон чужому — по цене единицы из набора (M5); скачок за снятие добавляет `listHealthWorth`,
+      // где остаток здоровья цели известен
+      const damageHp = Math.max(0, Number(context?.genes?.damageHp ?? 2)) * targets;
       if (isOpponent(side)) {
-        return delta < 0 ? { value: 2 * Math.abs(delta) } : { cost: 1 * delta };
+        return delta < 0 ? { value: damageHp * Math.abs(delta) } : { cost: 1 * delta };
       }
       if (side === 'self' || side === 'teammate') {
-        return delta > 0 ? { value: 1 * delta } : { cost: 1 * Math.abs(delta) };
+        return delta > 0 ? { value: targets * delta } : { cost: 1 * Math.abs(delta) };
       }
-      return { value: 0.5 * Math.abs(delta) };
+      return { value: 0.5 * targets * Math.abs(delta) };
     }
 
     // правка боя: «значение карты становится N» и отмена свойств противника
     case 'SET_COMBAT': {
       if (action.op === 'cancelEffects') return { value: 3 };
       // защитник выбрасывает выложенную карту и обязан ответить **другой** защитой или гибридом; нет
-      // второй — его защита 0. Цена падает с размером его руки: из двух карт одна уже сыграна в бой
+      // второй — его защита 0. Цена падает с размером его руки: из двух карт одна уже сыграна в бой.
+      // `defenseStrip` (M7c) — насколько снятие защиты ценится сверх этого: у врага с запасом защит
+      // выложенная карта обнуляется, и это дороже простого сброса из руки
       if (action.op === 'replaceDefense') {
         const hand = Math.max(0, Number(context?.rivalHand) || 0);
-        return { value: hand <= 2 ? 3 : 1.5 };
+        const strip = Math.max(0, Number(context?.genes?.defenseStrip ?? 1));
+        const stock = Math.max(0, Number(context?.defenses) || 0);
+        return { value: (hand <= 2 ? 3 : 1.5) * strip + (stock >= 2 ? 1.5 * strip : 0) };
       }
       if (action.op === 'value') {
         const delta = num(resolved.delta);
@@ -856,6 +918,11 @@ const listHealthWorth = (state, playerId, resolved) => {
   const ids = Array.isArray(resolved?.fighterIds) ? resolved.fighterIds : null;
   if (!delta || !ids?.length) return null;
 
+  // модель урона (M5): единица урона стоит `damageHp`, снятие бойца — ещё `damageKill`.
+  // Урон сверх остатка hp не платится: духу с 1 hp второй урон ничего не добавляет
+  const damageHp = Math.max(0, heroGene(state, playerId, 'damageHp', 2));
+  const damageKill = Math.max(0, heroGene(state, playerId, 'damageKill', 0));
+
   let value = 0;
   let cost = 0;
   for (const entry of ids) {
@@ -863,14 +930,20 @@ const listHealthWorth = (state, playerId, resolved) => {
     if (id == null) continue;
     const owner = ownerOf(state, id);
     const mine = owner == null || String(owner.id) === String(playerId);
+    const fighter = (owner?.fighters ?? []).find(entry2 => String(entry2.id) === String(id));
+    const hp = Number(fighter?.currentHp) || 0;
+    const maxHp = Number(fighter?.hp) || hp;
     if (mine) {
-      if (delta > 0) value += delta;
-      else {
-        const hp = fighterHpOf(owner, id);
+      if (delta > 0) {
+        // лечение сверх недостающего здоровья сгорает: выбрать его нельзя, а лечить полного — трата карты
+        value += Math.max(0, Math.min(delta, maxHp - hp));
+      } else {
         cost += hp > 0 ? Math.min(Math.abs(delta), hp) : Math.abs(delta);
       }
     } else if (delta < 0) {
-      value += 2 * Math.abs(delta);
+      const effective = hp > 0 ? Math.min(Math.abs(delta), hp) : Math.abs(delta);
+      value += damageHp * effective;
+      if (hp > 0 && Math.abs(delta) >= hp) value += damageKill;
     } else {
       cost += delta;
     }
@@ -1132,8 +1205,110 @@ export const effectWorth = (card, state, playerId, { target = null, context = nu
     value += picked.value ?? 0;
     cost += picked.cost ?? 0;
   }
+  // соперник может отменить свойство (`cancelRiskOf`): обещание стоит меньше на вероятность отмены.
+  // В атаке это уже учтено (`attackWeight`), здесь — для эффектов и умений. Риск приходит **из контекста**
+  // (`decide.js` кладёт его в `handContext`): без этого здесь стоял `gene('cancel', 0)`, у которого дефолт
+  // 0, — и скидка не работала никогда, пока не выставят переменную среды (§87)
+  const cancelRisk = Math.max(0, Math.min(1, Number(context?.cancelRisk) || 0));
+  if (cancelRisk > 0) value *= Math.max(0, 1 - cancelRisk);
 
   return { value, cost, fires, known: cardRules.length > 0, ruleFires };
+};
+
+/**
+ * Потенциал карты: чего стоит правило, условие которого **сейчас не выполнено**, если оно выполнится
+ * позже. В цену розыгрыша не входит — сейчас карта ничего не сделает; это цена **держать её в руке**,
+ * чтобы карта-комбинация не уходила первой при сбросе (правило владельца: копить свойства и подстраивать
+ * условия).
+ *
+ * Считается как ценность действий правила «при выполненном условии» × близость условия. Близость —
+ * по самому трудному из условий: рука против порога, дистанция до «рядом», область героя; незнакомое
+ * условие — 0,3. Потолок — половина: будущее дешевле готового.
+ */
+const POTENTIAL_DISCOUNT = 0.5;
+
+/** Близость одного условия к выполнению: 1 — выполнится следующим действием, 0 — далеко. */
+const factCloseness = (fact, state, playerId, economy) => {
+  const params = fact?.params ?? {};
+  const name = String(fact?.fact ?? '');
+  if (name === 'HAND') {
+    const enemy = String(params.of ?? '') === '$enemy';
+    const size = enemy ? Number(economy.rivalHand) || 0 : Number(economy.hand) || 0;
+    const min = num(params.min);
+    const max = num(params.max);
+    if (min > 0) return size >= min ? 1 : Math.max(0, size / min);
+    if (max > 0) return size <= max ? 1 : Math.max(0, max / Math.max(1, size));
+    return 0.5;
+  }
+  if (name === 'FIGHTERS') {
+    const mine =
+      (state?.players ?? []).find(player => String(player.id) === String(playerId))?.fighters ?? [];
+    const live = mine.filter(
+      fighter => (Number(fighter.currentHp) || 0) > 0 && fighter.currentPosition != null,
+    );
+    if (params.adjacentTo != null) {
+      const target = (state?.players ?? [])
+        .flatMap(player => player.fighters ?? [])
+        .find(
+          fighter =>
+            String(fighter.id) === String(params.adjacentTo) ||
+            String(fighter.group ?? '') === String(params.adjacentTo),
+        );
+      if (target?.currentPosition == null || live.length === 0) return 0.2;
+      const best = Math.min(
+        ...live.map(fighter => distanceBetween(state, fighter.currentPosition, target.currentPosition)),
+      );
+      return best <= 1 ? 1 : best === 2 ? 0.6 : best === 3 ? 0.3 : 0.1;
+    }
+    if (params.areaOf != null) {
+      const area = new Set(heroAreaCells(state, playerId).map(String));
+      if (area.size === 0) return 0.2;
+      if (live.some(fighter => area.has(String(fighter.currentPosition)))) return 1;
+      const best = Math.min(
+        ...live.flatMap(fighter =>
+          [...area].map(cell => distanceBetween(state, fighter.currentPosition, Number(cell))),
+        ),
+      );
+      return best <= 1 ? 0.7 : best === 2 ? 0.4 : 0.2;
+    }
+    return 0.3;
+  }
+  if (name === 'COMBAT') return 0.2;
+  return 0.3;
+};
+
+/** Близость условия правила: все `when` — минимум, группы `any` — «хотя бы одна». */
+const ruleCloseness = (rule, state, playerId, economy) => {
+  const all = (rule?.when ?? []).map(fact => factCloseness(fact, state, playerId, economy));
+  for (const group of rule?.any ?? []) {
+    const facts = Array.isArray(group) ? group : [group];
+    all.push(Math.max(...facts.map(fact => factCloseness(fact, state, playerId, economy))));
+  }
+  return all.length === 0 ? 0 : Math.min(...all);
+};
+
+/** Потенциал карты; `context` — уже посчитанный `handContext` (зовётся на каждую карту сброса). */
+export const cardPotential = (card, state, playerId, { context = null } = {}) => {
+  const economy = context ?? handContext(state, playerId);
+  let total = 0;
+  for (const rule of card?.rules ?? []) {
+    const checked = conditionsFor({ ...rule, card }, state, playerId, {});
+    if (checked.ok) continue;
+    const closeness = ruleCloseness(rule, state, playerId, economy);
+    if (closeness <= 0) continue;
+    let worth = 0;
+    for (const action of rule.then ?? []) {
+      let resolved = action;
+      try {
+        resolved = resolveVars({ ...action }, checked.vars ?? {});
+      } catch {
+        resolved = action;
+      }
+      worth += Math.max(0, num(actionWorth(action, varSides(rule), resolved, economy)?.value));
+    }
+    total += worth * closeness;
+  }
+  return total * POTENTIAL_DISCOUNT;
 };
 
 /**

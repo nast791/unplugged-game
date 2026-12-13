@@ -48,6 +48,8 @@ const props = defineProps({
   mode: { type: String, default: 'hand' },
   highlight: { type: Array, default: () => [] },
   collapsed: { type: Boolean, default: false },
+  /** Готовая подпись владельца: вне партии сессии нет, имя бойца передаёт вызывающая сторона. */
+  ownerLabel: { type: String, default: '' },
 });
 
 const { cardFighterLabel } = useGameSession();
@@ -65,5 +67,7 @@ const titleInset = computed(() => (props.card.bonus || props.mode !== 'hand' ? '
 const options = computed(() => props.card.options ?? []);
 
 const capitalize = text => (text ? text[0].toUpperCase() + text.slice(1) : text);
-const ownerLabel = computed(() => capitalize(cardFighterLabel(props.card)));
+const ownerLabel = computed(() =>
+  capitalize(props.ownerLabel) || capitalize(cardFighterLabel(props.card)),
+);
 </script>

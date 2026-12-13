@@ -12,6 +12,7 @@ import {
   actionsFor,
   banishValue,
   cellPlacementWeight,
+  pairTankWorth,
   swapDelta,
 } from '../../../bot/play/decide.js';
 import { assistantImportance } from '../../../bot/play/pool.js';
@@ -416,9 +417,12 @@ describe('обмен: герой дороже помощника', () => {
     const heroDelta = placed(dorothy, 3) - placed(dorothy, 1);
     const bodyDelta = placed(pup, 1) - placed(pup, 3);
 
-    const symmetric = swapDelta(built, '0', { ...weights, swaphero: 0 }, [dorothy, pup]);
+    // прежняя односторонняя шкала — это не выключатель, а значения 1/1 в наборе
+    const symmetric = swapDelta(built, '0', { ...weights, swapHero: 1, swapBody: 1 }, [dorothy, pup]);
     const asymmetric = swapDelta(built, '0', weights, [dorothy, pup]);
 
+    expect(weights.swapHero).toBe(SWAP_HERO);
+    expect(weights.swapBody).toBe(SWAP_BODY);
     expect(symmetric).toBeCloseTo(heroDelta + bodyDelta, 6);
     expect(asymmetric).toBeCloseTo(SWAP_HERO * heroDelta + SWAP_BODY * bodyDelta, 6);
   });
@@ -503,5 +507,152 @@ describe('Анубис: шаг против карты «не двигался»
 
   it('с «Карой стража» в руке шаг дешевле, чем с «Чёрным зеркалом»', () => {
     expect(bestStep(['anubis_01'])).toBeLessThan(bestStep(['anubis_04']));
+  });
+});
+
+/**
+ * Танковая пара Дороти и Тото (`pairTank`, M11): обмен переставляет их местами, и «кто примет следующий
+ * удар» — это не то же самое, что `swapThreat` (тот платит, когда клетка героя уже простреливается).
+ * Здесь считается конфигурация: тело впереди героя, значит к Дороти идут **через Тото**.
+ */
+describe('танковая пара: тело впереди героя', () => {
+  const weights = weightsFor('trade', { heroId: 'dorothy' });
+
+  /** Дороти и Тото в коридоре 1—2—3—4—5, чужой герой на 5. */
+  const pairState = (dorothyCell, totoCell, { range = 1 } = {}) =>
+    createState({
+      map: corridorMap,
+      players: [
+        {
+          ...slot('0', [
+            unit('dorothy', 'hero', dorothyCell, 13, { attackRange: 1 }),
+            unit('toto', 'assistant', totoCell, 6, { group: 'toto' }),
+          ]),
+          heroId: 'dorothy',
+        },
+        {
+          ...slot('1', [unit('rival', 'hero', 5, 16, { attackRange: range })]),
+          heroId: 'ifrit',
+        },
+      ],
+    });
+
+  const pair = state => [state.players[0].fighters[0], state.players[0].fighters[1]];
+
+  it('герой впереди тела: обмен ставит Тото под удар и стоит своих денег', () => {
+    const state = pairState(4, 3);
+    const worth = pairTankWorth(state, '0', weights, pair(state));
+
+    // до обмена Дороти ближе (1) Тото (2), после — наоборот; шаг пары стоит 2,5 × 3 × 1 за 2/3 шага
+    expect(weights.pairTank).toBe(2.5);
+    expect(worth).toBeCloseTo(5, 6);
+  });
+
+  it('тело уже впереди: обмен меняет его на героя, и это минус', () => {
+    const state = pairState(3, 4);
+    expect(pairTankWorth(state, '0', weights, pair(state))).toBeLessThan(0);
+  });
+
+  it('против дальника тело впереди бесполезно, а с нулевым геном — ноль', () => {
+    const ranged = pairState(4, 3, { range: 3 });
+    expect(pairTankWorth(ranged, '0', weights, pair(ranged))).toBe(0);
+    const state = pairState(4, 3);
+    const flat = { ...weights, pairTank: 0 };
+    expect(pairTankWorth(state, '0', flat, pair(state))).toBe(0);
+  });
+});
+
+/**
+ * Стык земель как место смерти (`junctionValue`, Ева): возврат после гибели ограничен **областью** клетки
+ * гибели, поэтому многоцветная клетка открывает выбор области (`decide.js: junctionCellBonus`). Надбавка
+ * платится только герою и только пока жетон возврата жив — иначе это был бы плюс за цвет клетки.
+ */
+describe('стык земель: где умирать', () => {
+  /** Линия 1—2—3: клетка 2 — стык пустыни и льда. */
+  const junctionMap = {
+    id: 'junction',
+    nodes: [
+      { id: 1, neighbors: [2], terrain: 'desert' },
+      { id: 2, neighbors: [1, 3], terrain: ['desert', 'ice'] },
+      { id: 3, neighbors: [2], terrain: 'ice' },
+    ],
+  };
+
+  const evaState = ({ life = true, withBody = false } = {}) =>
+    createState({
+      map: junctionMap,
+      players: [
+        {
+          id: '0',
+          name: '0',
+          order: 1,
+          heroId: 'eva',
+          placementReady: true,
+          deck: zone([]),
+          hand: zone([]),
+          discard: zone([]),
+          items: life ? [{ id: 'life', group: 'life', state: 'active', count: 1 }] : [],
+          fighters: [
+            unit('eva', 'hero', 1, 9, { attackRange: 1, move: 3 }),
+            ...(withBody ? [unit('pup', 'assistant', 3, 2, { group: 'crows' })] : []),
+          ],
+        },
+        {
+          ...slot('1', [unit('rival', 'hero', 3, 13, { attackRange: 1 })]),
+          heroId: 'ifrit',
+        },
+      ],
+    });
+
+  const eva = state => state.players[0].fighters.find(fighter => fighter.id === 'eva');
+  const weights = weightsFor('trade', { heroId: 'eva' });
+  const flat = { ...weights, junctionValue: 0 };
+
+  it('клетка-стык дороже на силу гена, обычная — нет', () => {
+    const state = evaState();
+    expect(weights.junctionValue).toBe(1.5);
+    const junction =
+      cellPlacementWeight(state, '0', eva(state), 2, weights) -
+      cellPlacementWeight(state, '0', eva(state), 2, flat);
+    const plain =
+      cellPlacementWeight(state, '0', eva(state), 1, weights) -
+      cellPlacementWeight(state, '0', eva(state), 1, flat);
+
+    // две земли — одна лишняя, значит одна ступень гена
+    expect(junction).toBeCloseTo(1.5, 6);
+    expect(plain).toBeCloseTo(0, 6);
+  });
+
+  it('без жетона возврата надбавки нет: умирать на стыке некуда', () => {
+    const state = evaState({ life: false });
+    expect(cellPlacementWeight(state, '0', eva(state), 2, weights)).toBeCloseTo(
+      cellPlacementWeight(state, '0', eva(state), 2, flat),
+      6,
+    );
+  });
+
+  it('тело стык не оплачивает: оно не возвращается', () => {
+    const state = evaState({ withBody: true });
+    const body = state.players[0].fighters.find(fighter => fighter.id === 'pup');
+    expect(cellPlacementWeight(state, '0', body, 2, weights)).toBeCloseTo(
+      cellPlacementWeight(state, '0', body, 2, flat),
+      6,
+    );
+  });
+
+  /**
+   * «Выбрать, где умереть» делается **шагом**, а не переносом: до этой правки `junctionValue` работал только
+   * у клетки телепорта, поэтому Ева шла на стык мимо — цена шага стык не видела.
+   */
+  it('шаг на стык дороже, пока жетон возврата жив', () => {
+    const stepWeight = ({ life }) => {
+      const state = evaState({ life });
+      state.movement = { playerId: '0', budget: 1 };
+      const options = actionsFor(state, '0', { policy: 'trade' });
+      return options.find(option => Number(option.action.id) === 2)?.weight ?? 0;
+    };
+
+    // та же клетка, тот же герой: разница — только живой жетон возврата и сила гена
+    expect(stepWeight({ life: true }) - stepWeight({ life: false })).toBeCloseTo(1.5, 6);
   });
 });

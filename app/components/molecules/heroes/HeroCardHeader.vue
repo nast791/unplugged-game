@@ -1,6 +1,9 @@
 <template>
-  <header class="shrink-0">
-    <div class="flex items-end justify-between gap-24 px-24 pt-24">
+  <header class="relative shrink-0">
+    <div
+      class="flex items-end justify-between gap-24 px-24 pt-24"
+      :class="props.actions ? 'pr-64' : ''"
+    >
       <div class="flex items-center gap-12 pb-20">
         <h1
           class="text-26 leading-none font-normal tracking-[0.12em] break-words text-white uppercase"
@@ -8,7 +11,11 @@
           {{ name }}
         </h1>
 
-        <span v-if="locked" class="text-dim inline-flex shrink-0" aria-label="Герой закрыт">
+        <span
+          v-if="props.showLock && locked"
+          class="text-dim inline-flex shrink-0"
+          aria-label="Герой закрыт"
+        >
           <Icon name="lucide:lock" class="size-24" aria-hidden="true" />
         </span>
       </div>
@@ -20,6 +27,10 @@
         indicator
         class="min-w-0"
       />
+    </div>
+
+    <div v-if="props.actions" class="absolute top-15 right-16">
+      <slot name="actions" />
     </div>
 
     <span
@@ -37,6 +48,10 @@ import { useHero } from '~/composables/ui/useHero.js';
 
 const props = defineProps({
   hero: { type: Object, required: true },
+  /** Замок у имени: на витрине страницы он есть у закрытых копий, в окне партии — не нужен. */
+  showLock: { type: Boolean, default: true },
+  /** Есть кнопка в углу шапки (крестик окна): под неё освобождается место справа от вкладок. */
+  actions: { type: Boolean, default: false },
 });
 
 const { name, locked } = useHero(() => props.hero);

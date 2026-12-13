@@ -35,7 +35,7 @@ const evaState = ({ terrains = ['water', 'desert', 'water', 'forest'], evaCell =
   me.fighters = [
     {
       id: 'eva',
-      name: 'Ева (Евлентий)',
+      name: 'Ева',
       type: 'hero',
       group: null,
       move: eva.heroes[0].move,

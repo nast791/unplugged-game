@@ -38,8 +38,7 @@ const fightersOnCell = (partyState, cellId) => {
  * маршрут достраивается кратчайшим путём по тем же клеткам, что и подсветка (`blockedCellsForStep`).
  */
 const stepRoute = (partyState, movement, playerId, fighter, cellId) => {
-  const player = findPlayer(partyState, playerId);
-  if (!player) return null;
+  if (!findPlayer(partyState, playerId)) return null;
 
   return pathInRadius(
     partyState.map?.nodes ?? [],
@@ -47,7 +46,7 @@ const stepRoute = (partyState, movement, playerId, fighter, cellId) => {
     cellId,
     movement.origins?.[String(fighter.id)] ?? fighter.currentPosition,
     movementBudget(fighter, movement),
-    blockedCellsForStep(partyState, player, fighter.id, movement),
+    blockedCellsForStep(partyState, fighter.id, movement),
   );
 };
 

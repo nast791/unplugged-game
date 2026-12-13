@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureNames, featuresOf } from '../../../bot/play/value.js';
+import { deathAreaOf, featureNames, featuresOf } from '../../../bot/play/value.js';
 import { createState } from '../../fixtures/state.js';
 
 /**
@@ -167,5 +167,76 @@ describe('признаки листа про сроки и важность по
     });
     state.players[1].heroId = 'medusa';
     expect(feature(state, '0', 'keyBodies')).toBeCloseTo(0.5);
+  });
+});
+
+/**
+ * Срок временной стихии и возврат после гибели. Временную землю снимает конец хода того, кто её
+ * поставил (`shared/actions/terrain.js`), поэтому одна и та же добавка значит разное: поставленная в
+ * этот ход — «на один ход», поставленная раньше — уже позиция на следующий ход. У Евы лист не видел,
+ * сколько жизней осталось и где ей выгодно умирать (область возврата).
+ */
+describe('признаки листа про срок добавки и возврат после гибели', () => {
+  const temporary = (state, cell, owner) => {
+    state.map = {
+      ...state.map,
+      nodes: state.map.nodes.map(node =>
+        node.id === cell
+          ? { ...node, extraTerrain: ['desert'], ...(owner == null ? {} : { extraTerrainBy: owner }) }
+          : node,
+      ),
+    };
+  };
+
+  it('добавка, поставленная в этот ход, гаснет; поставленная раньше — переживёт конец хода', () => {
+    const { state } = stateOf();
+    state.turn = { ...state.turn, playerId: '0' };
+    // Анубис на пустыне, добавку поставил тот, чей ход идёт: она гаснет на ближайшем конце хода
+    temporary(state, 1, '0');
+    expect(feature(state, '0', 'tempTerrain')).toBeCloseTo(0.5);
+    expect(feature(state, '0', 'tempTerrainKept')).toBeCloseTo(0);
+
+    // та же добавка, но поставленная не сейчас: конец этого хода её не снимает
+    const kept = stateOf();
+    kept.state.turn = { ...kept.state.turn, playerId: '0' };
+    temporary(kept.state, 1, '1');
+    expect(feature(kept.state, '0', 'tempTerrain')).toBeCloseTo(0);
+    expect(feature(kept.state, '0', 'tempTerrainKept')).toBeCloseTo(0.5);
+    // с чужой стороны это та же добавка, и она тоже «переживёт ход»: у Ифрита она в `foeTempTerrainKept`
+    expect(feature(kept.state, '1', 'foeTempTerrain')).toBeCloseTo(0);
+    expect(feature(kept.state, '1', 'foeTempTerrainKept')).toBeCloseTo(-0.5);
+  });
+
+  it('область возврата: функция осталась для политики, но в листе её нет', () => {
+    // линия пустыни 1—2—3—4: Ева на 1, враг на 4 с дальностью 1 — клетка 3 под ударом, 2 свободна
+    const map = {
+      id: 'eva-area',
+      nodes: [
+        { id: 1, neighbors: [2], terrain: 'desert' },
+        { id: 2, neighbors: [1, 3], terrain: 'desert' },
+        { id: 3, neighbors: [2, 4], terrain: 'desert' },
+        { id: 4, neighbors: [3], terrain: 'desert' },
+      ],
+    };
+    const state = createState({ map });
+    state.players[0].heroId = 'eva';
+    state.players[0].fighters = [
+      state.players[0].fighters.find(fighter => fighter.type === 'hero'),
+    ];
+    state.players[0].fighters[0].currentPosition = 1;
+    state.players[1].fighters = [state.players[1].fighters.find(f => f.type === 'hero')];
+    state.players[1].fighters[0].currentPosition = 4;
+    state.players[1].fighters[0].attackRange = 1;
+
+    // в признаках листа её нет: как признак она дважды выучилась в минус (§86)
+    expect(featureNames).not.toContain('deathArea');
+    expect(featureNames).not.toContain('livesLeft');
+    expect(featureNames).not.toContain('junction');
+
+    // сама функция живёт для политики: без жетона возврата умирать некуда — ноль
+    expect(deathAreaOf(state, state.players[0])).toBe(0);
+    state.players[0].items = [{ id: 'life', group: 'life', state: 'active', count: 1 }];
+    // свободна только клетка 2 (3 и 4 под ударом, 1 занята) — из шести это 1/6
+    expect(deathAreaOf(state, state.players[0])).toBeCloseTo(1 / 6);
   });
 });

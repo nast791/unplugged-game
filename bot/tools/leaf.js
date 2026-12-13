@@ -19,7 +19,7 @@
 import { playDuel } from '../play/duel.js';
 import { assistantImportance } from '../play/pool.js';
 import { leafScore } from '../play/search.js';
-import { featureNames, featuresOf, mechanicLoss, scaleOf, scoreOf } from '../play/value.js';
+import { featureNames, featuresOf, outsideWorth, scaleOf, scoreOf } from '../play/value.js';
 import trainedWeights from '../play/value-weights.js';
 
 const numberArg = (name, fallback = null) => {
@@ -115,8 +115,8 @@ let viewerId = '';
 /**
  * Сырая сумма модели до `tanh`. `scoreOf` сжимает её в `[-1, 1]`, и в решённой позиции (|сумма| > 3)
  * производная гаснет: любые ходы получают одинаковую оценку. Поэтому мерить надо до сжатия, иначе
- * проба показывает шум сжатия, а не оценку. В сумму входит и выключатель пака (`mechanicLoss`): это её
- * часть, хотя и не выученная.
+ * проба показывает шум сжатия, а не оценку. В сумму входят и члены вне весов (`outsideWorth`:
+ * `mechanicLoss` и перебор руки): это её часть, хотя и не выученная.
  */
 const rawOf = state => {
   const features = featuresOf(state, viewerId);
@@ -124,7 +124,7 @@ const rawOf = state => {
     (total, name, index) => total + (Number(trainedWeights[name]) || 0) * features[index],
     0,
   );
-  return weighted + mechanicLoss(state, viewerId);
+  return weighted + outsideWorth(state, viewerId);
 };
 const net = state => scoreOf(state, viewerId, trainedWeights);
 const manual = state => leafScore(state, viewerId);

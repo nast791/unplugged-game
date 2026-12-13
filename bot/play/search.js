@@ -1,4 +1,5 @@
 import { runAction } from '#shared/publicApi.js';
+import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { cellDistances } from './actionFeatures.js';
 import { stillnessWeight } from './axes.js';
@@ -173,6 +174,15 @@ const leafRaw = (mine, others) => {
   const sum = pick => others.reduce((total, player) => total + pick(player), 0);
   const deck = player => zoneCards(player?.deck).length;
   const thin = player => Math.max(0, 5 - deck(player));
+  /**
+   * Перебор руки: карты сверх лимита уйдут в сброс в конце хода, то есть потеряются. Свои — минус,
+   * чужие — плюс: их перебор нам выгоден. Без этого лист не различал «сыграть карту» и «сбросить её».
+   */
+  const handOver = player =>
+    Math.max(
+      0,
+      zoneCards(player?.hand).length - (Number(player?.handLimit) || rules.maxHandSize),
+    );
   const assistants = player =>
     (player?.fighters ?? [])
       .filter(fighter => fighter.type === 'assistant')
@@ -189,6 +199,7 @@ const leafRaw = (mine, others) => {
     (progress(mine) - sum(progress)) * 0.15 +
     (ready(mine) - sum(ready)) * 0.2 +
     (assistants(mine) - sum(assistants)) / 24 +
+    (handOver(mine) - sum(handOver)) * 0.15 +
     (still(mine) - sum(still)) * stillness
   );
 };

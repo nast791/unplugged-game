@@ -10,7 +10,7 @@
 
     <div
       v-if="!props.collapsed"
-      class="rounded-br-6 absolute top-0 left-0 z-20 flex w-38 flex-col items-center gap-2 bg-gradient-to-b from-transparent to-black/15 p-4"
+      class="rounded-br-6 absolute top-0 left-0 z-20 flex w-38 flex-col items-center gap-2 p-4"
       :class="type.plate"
       data-card-plate
     >

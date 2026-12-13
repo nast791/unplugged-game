@@ -18,11 +18,27 @@ describe('buildHeroSummary', () => {
       expect(summary.name).toBeTruthy();
       expect(summary.lore).toBeTruthy();
       expect(summary.fighters.some(fighter => fighter.type === 'hero')).toBe(true);
+      // лимиты героя — часть карточки: рука и бюджет действий в ходу (сейчас 7 и 2 у всех)
+      expect(summary.limitHand).toBeGreaterThan(0);
+      expect(summary.limitActions).toBeGreaterThan(0);
       expect(summary.cards.length).toBeGreaterThan(0);
       // колода героя — ровно 30 копий (AGENTS §6), страница показывает это число игроку
       expect(summary.deckSize).toBe(30);
       expect(summary.fighters.every(fighter => fighter.hp >= 0 && fighter.move >= 0)).toBe(true);
     }
+  });
+
+  it('метки карт берутся из самого контента, а не выводятся из правил', () => {
+    const promises = buildHeroSummary(heroes.ifrit).cards.find(card => card.id === 'ifrit_11');
+    // «Три обещания»: лава задана явно, хотя в правилах terrain нет — раньше такой карты не было в фильтре
+    expect(promises.terrains).toEqual(['lava']);
+
+    const bite = buildHeroSummary(heroes.eva).cards.find(card => card.id === 'eva_02');
+    expect(bite.statuses).toEqual(['blinded']);
+
+    const plain = buildHeroSummary(heroes.medusa).cards[0];
+    expect(plain.terrains).toEqual([]);
+    expect(plain.statuses).toEqual([]);
   });
 
   it('правила карт наружу не уходят: странице нужны только тексты', () => {
@@ -51,10 +67,16 @@ describe('buildHeroSummary', () => {
     expect(shard.count).toBe(12);
     expect(shard.states?.find(state => state.id === 'collected')?.label).toBe('собраны');
     expect(shard.description).toBeTruthy();
+    // карточка показывает витринное состояние из пака, а не стартовое состояние партии
+    expect(shard.state).toBe('collected');
+    // стартовое состояние остаётся рядом: по нему живой режим считает собранные осколки
+    expect(shard.startState).toBe('ice');
 
     const shroud = buildHeroSummary(heroes.anubis).items.find(item => item.id === 'shroud');
     expect(shroud.display).toBe(null);
     expect(shroud.states?.find(state => state.id === 'active')?.label).toBe('активна');
+    // витринное состояние не задано — карточка берёт стартовое
+    expect(shroud.state).toBe('active');
   });
 
   it('рубашка колоды отдаётся адресом, когда объявлена в паке', () => {

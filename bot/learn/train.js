@@ -25,19 +25,11 @@
  */
 import { writeFileSync } from 'node:fs';
 import { matchups, heroIds as pool, referenceHeroIds } from '../play/pool.js';
-import { runSampleGames } from './parallel.js';
+import { collectRows, loadRows, saveRows } from './collect.js';
+import { accuracyOf, emptyWeights, fit, dotOf, percentileOf, scaleOfRows } from './model.js';
+import { numberArg, stringArg } from './args.js';
 import { baseFeatureNames, featureNames } from '../play/value.js';
 import { projectPair } from '../play/matchups.js';
-
-const numberArg = (name, fallback) => {
-  const found = process.argv.find(value => value.startsWith(`--${name}=`));
-  const value = found == null ? Number.NaN : Number(found.slice(name.length + 3));
-  return Number.isFinite(value) ? value : fallback;
-};
-const stringArg = (name, fallback) => {
-  const found = process.argv.find(value => value.startsWith(`--${name}=`));
-  return found == null ? fallback : found.slice(name.length + 3);
-};
 
 const games = Math.max(1, numberArg('games', 300));
 const epochs = Math.max(1, numberArg('epochs', 400));
@@ -69,22 +61,26 @@ const specs = Array.from({ length: games }, (_, index) => {
 });
 
 const started = Date.now();
-const rows = [];
 // партии идут порциями: так прогресс виден и в прогоне воркерами, и в одном процессе
 const chunkSize = Math.max(1, numberArg('chunk', 25));
-
-for (let start = 0; start < specs.length; start += chunkSize) {
-  const part = specs.slice(start, start + chunkSize);
-  const collected = await runSampleGames(part, { workers, sampleEvery });
-  for (const samples of collected) rows.push(...(samples ?? []));
-  console.log(
-    `  партий ${Math.min(start + chunkSize, specs.length)}/${specs.length}, позиций ${rows.length}`,
-  );
-}
+/** Кэш строк (`--rows=<файл>`): позиции играются один раз, а фитов на них бывает несколько. */
+const rowsPath = stringArg('rows', null);
+const cached = rowsPath == null ? null : loadRows(rowsPath);
+const rows =
+  cached ??
+  (await collectRows(specs, {
+    workers,
+    sampleEvery,
+    chunkSize,
+    log: message => console.log(message),
+  }));
+if (cached == null && rowsPath != null && rows.length > 0) saveRows(rowsPath, rows);
 
 console.log(
-  `позиций ${rows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
-    `(воркеров ${workers > 0 ? workers : 'по умолчанию'}, эталоны ${referenceHeroIds.join(', ')} в выборке)`,
+  cached == null
+    ? `позиций ${rows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
+      `(воркеров ${workers > 0 ? workers : 'по умолчанию'}, эталоны ${referenceHeroIds.join(', ')} в выборке)`
+    : `позиций ${rows.length} из кэша ${rowsPath} (партии не игрались)`,
 );
 if (rows.length === 0) {
   console.error('нет данных: партии не дошли до конца');
@@ -95,39 +91,56 @@ if (rows.length === 0) {
 const holdout = rows.filter((_, index) => index % 5 === 0);
 const train = rows.filter((_, index) => index % 5 !== 0);
 
-const weights = Object.fromEntries(featureNames.map(name => [name, 0]));
-const sigmoid = value => 1 / (1 + Math.exp(-value));
-const dot = features =>
-  featureNames.reduce((total, name, index) => total + weights[name] * features[index], 0);
-const accuracy = set =>
-  set.length === 0
-    ? 0
-    : set.filter(row => (dot(row.features) > 0 ? 1 : 0) === row.label).length / set.length;
-
-for (let epoch = 0; epoch < epochs; epoch += 1) {
-  for (const row of train) {
-    const error = sigmoid(dot(row.features)) - row.label;
-    featureNames.forEach((name, index) => {
-      weights[name] -= rate * (error * row.features[index] + l2 * weights[name]);
-    });
-  }
-  if ((epoch + 1) % 100 === 0) {
+const weights = fit(train, featureNames, {
+  epochs,
+  rate,
+  l2,
+  weights: emptyWeights(featureNames),
+  onEpoch: (epoch, trained) => {
+    if (epoch % 100 !== 0) return;
     console.log(
-      `  эпоха ${epoch + 1}: обучение ${(accuracy(train) * 100).toFixed(1)}%, ` +
-        `проверка ${(accuracy(holdout) * 100).toFixed(1)}%`,
+      `  эпоха ${epoch}: обучение ${(accuracyOf(train, featureNames, trained) * 100).toFixed(1)}%, ` +
+        `проверка ${(accuracyOf(holdout, featureNames, trained) * 100).toFixed(1)}%`,
     );
-  }
-}
+  },
+});
 
 console.log('\nвеса базовых признаков:');
 for (const name of featureNames.filter(entry => !entry.includes(':') && !entry.includes('@'))) {
   console.log(`  ${name}: ${weights[name].toFixed(3)}`);
 }
+/**
+ * **Парный A/B смещения** (§89). Число «54,4% → 59,6%» из §88.1 сравнивало две **разные** выборки
+ * (133 784 и 129 932 позиции) — то есть два фита на двух наборах, и разница могла быть свойством набора.
+ * Здесь те же строки, тот же шаг и штраф: отличается только множитель смещения, поэтому число честное.
+ * Стоит два дополнительных фита и не требует ни одной лишней партии.
+ */
+const paired = [0, 0.5].map(offsetScale => {
+  const variant = fit(train, featureNames, {
+    epochs,
+    rate,
+    l2,
+    offsetScale,
+    weights: emptyWeights(featureNames),
+  });
+  return {
+    offsetScale,
+    checked: accuracyOf(holdout, featureNames, variant, offsetScale),
+  };
+});
+console.log(
+  '\nпарный A/B смещения (те же строки, отличается только множитель): ' +
+    paired
+      .map(row => `×${row.offsetScale} → ${(row.checked * 100).toFixed(1)}%`)
+      .join(', ') +
+    `, ×1 → ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%`,
+);
 console.log(
   `\nвеса героев (${featureNames.length - baseFeatureNames.length} признаков) — в bot/play/value-weights.js`,
 );
 console.log(
-  `\nитог: обучение ${(accuracy(train) * 100).toFixed(1)}%, проверка ${(accuracy(holdout) * 100).toFixed(1)}% ` +
+  `\nитог: обучение ${(accuracyOf(train, featureNames, weights) * 100).toFixed(1)}%, ` +
+    `проверка ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}% ` +
     `(позиций ${train.length} / ${holdout.length})`,
 );
 
@@ -138,14 +151,14 @@ console.log(
  * позиций из десяти попадают в `tanh(±1,5)`, где производная ещё живая (`> 0,12`), а не 1%, как при
  * прежних 77% позиций за границей 3.
  */
-const percentile = (sorted, share) =>
-  sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
-const stored = holdout.map(row => Math.abs(2 * dot(row.features))).sort((left, right) => left - right);
-const scale = Math.max(0.5, Math.round((percentile(stored, 0.9) / 1.5) * 1000) / 1000);
+const stored = holdout
+  .map(row => Math.abs(2 * dotOf(featureNames, weights, row.features) + (Number(row.offset) || 0)))
+  .sort((left, right) => left - right);
+const scale = scaleOfRows(holdout, featureNames, weights);
 const beyond = (values, limit) =>
   ((values.filter(value => value > limit).length / Math.max(1, values.length)) * 100).toFixed(1);
 console.log(
-  `\nтемпература листа: 90-й процентиль |суммы| ${percentile(stored, 0.9).toFixed(2)} → scale ${scale}; ` +
+  `\nтемпература листа: 90-й процентиль |суммы| ${percentileOf(stored, 0.9).toFixed(2)} → scale ${scale}; ` +
     `позиций с |сумма| > 3: ${beyond(stored, 3)}% до калибровки, ${beyond(stored.map(value => value / scale), 3)}% после`,
 );
 
@@ -163,7 +176,9 @@ writeFileSync(
     '/**',
     ' * Веса оценки (`bot/play/value.js`), обученные `bot/learn/train.js` на трассах поиска.',
     ` * Выборка: ${train.length} позиций обучения и ${holdout.length} проверки, точность на удержанных`,
-    ` * позициях ${(accuracy(holdout) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
+    ` * позициях ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
+    ' * Члены вне весов (`bot/play/value.js: outsideWorth`) входят в обучение смещением, а не весом:',
+    ' * их считает лист, а тренер прибавляет к сумме перед сигмоидой (§88).',
     ' * `scale` — температура сжатия листа (`bot/play/value.js: scaleOf`): сырая сумма делится на неё.',
     ' */',
     'export default {',
@@ -204,7 +219,7 @@ const meta = {
   positions: rows.length,
   train: train.length,
   holdout: holdout.length,
-  accuracy: Math.round(accuracy(holdout) * 1000) / 1000,
+  accuracy: Math.round(accuracyOf(holdout, featureNames, weights) * 1000) / 1000,
   // температура сжатия той же модели: `bot/play/matchups.js: pairScore` берёт её отсюда, чтобы проекция
   // пары давала то же число, что полный вектор (`bot/play/value.js: scaleOf`)
   scale,

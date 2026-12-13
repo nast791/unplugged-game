@@ -73,24 +73,16 @@
 
     <ConfirmModal />
 
-    <DefeatModal
-      :open="kind === WINDOWS.defeat || kind === WINDOWS.defeatFinal"
+    <ResultsModal
+      :open="kind != null"
+      :mode="kind"
       :results="results"
-      :ids="defeatIds"
+      :ids="resultIds"
       :hero="defeatHero"
       :winner="winner"
       :timeout="defeatReason === 'timeout'"
-      :finished="kind === WINDOWS.defeatFinal"
       :can-watch="canWatch"
       @watch="watchGame"
-      @leave="onLeaveGame"
-    />
-
-    <GameOverModal
-      :open="kind === WINDOWS.final"
-      :results="finalResults"
-      :ids="finalIds"
-      :winner="winner"
       @leave="onLeaveGame"
     />
 
@@ -116,11 +108,10 @@ import HeroRail from '~/components/organisms/game/HeroRail.vue';
 import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
 import TopActions from '~/components/organisms/game/TopActions.vue';
 import ConfirmModal from '~/components/organisms/modals/ConfirmModal.vue';
-import DefeatModal from '~/components/organisms/modals/DefeatModal.vue';
 import GameMenu from '~/components/organisms/modals/GameMenu.vue';
-import GameOverModal from '~/components/organisms/modals/GameOverModal.vue';
 import HeroDetailsModal from '~/components/organisms/modals/HeroDetailsModal.vue';
 import ProfileModal from '~/components/organisms/modals/ProfileModal.vue';
+import ResultsModal from '~/components/organisms/modals/ResultsModal.vue';
 import SettingsModal from '~/components/organisms/modals/SettingsModal.vue';
 import { useGameAi } from '~/composables/game/useGameAi.js';
 import { railShown, stageClockLabel } from '~/composables/game/useGameHelpers.js';
@@ -348,12 +339,10 @@ const {
 
 const allIds = computed(() => (finalResults.value?.players ?? []).map(entry => entry.playerId));
 
-// в окне поражения — только мои герои, в варианте «поражение = конец партии» — общая вкладка и все
-const defeatIds = computed(() =>
-  kind.value === WINDOWS.defeatFinal ? ['total', ...allIds.value] : myIds.value,
+// пока партия идёт, окно поражения показывает только мои места; в конце — «Общее» и все герои
+const resultIds = computed(() =>
+  kind.value === WINDOWS.defeat ? myIds.value : ['total', ...allIds.value],
 );
-
-const finalIds = computed(() => ['total', ...allIds.value]);
 
 const onLeaveGame = async () => {
   close();

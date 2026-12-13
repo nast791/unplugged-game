@@ -26,7 +26,7 @@ describe('useHero', () => {
 
   it('большой арт героя перекрывает обычный портрет', () => {
     const view = useHero(() => ({
-      name: 'Ева (Евлентий)',
+      name: 'Ева',
       portrait: '/eva.webp',
       heroPortrait: '/hero.webp',
     }));
@@ -36,7 +36,7 @@ describe('useHero', () => {
 
   it('отдельный кадр гекса перекрывает обычный портрет', () => {
     const view = useHero(() => ({
-      name: 'Ева (Евлентий)',
+      name: 'Ева',
       portrait: '/eva.webp',
       hexPortrait: '/eva-hex.webp',
     }));

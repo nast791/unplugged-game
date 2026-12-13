@@ -60,8 +60,7 @@ vi.mock('~/composables/api/backgrounds.js', async () => {
   return { useBackgrounds: useBackgroundsMock };
 });
 // окна итогов партии: их открывает `useGameOver` (сессия и профиль Nuxt), здесь важен только v-if
-vi.mock('~/components/organisms/modals/DefeatModal.vue', () => ({ default: panel('defeat') }));
-vi.mock('~/components/organisms/modals/GameOverModal.vue', () => ({ default: panel('gameover') }));
+vi.mock('~/components/organisms/modals/ResultsModal.vue', () => ({ default: panel('results') }));
 vi.mock('~/composables/game/useGameOver.js', async () => {
   const { computed: makeComputed, ref: makeRef } = await import('vue');
   return {

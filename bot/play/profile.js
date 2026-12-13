@@ -287,11 +287,13 @@ const profileBlock = profile => {
 
 /** Итог серии короткой строкой: умения, предметы и то, что ни разу не пригодилось. */
 export const seriesLines = summary => {
-  const { skills, items, silentCards, silentSkills, silentItems, cards } = summary;
+  const { skills, items, totals, silentCards, silentSkills, silentItems, cards } = summary;
   const lines = [
     `  умения и предметы: окон ${skills.opens}, с выбором ${skills.picks}, ` +
       `само ${skills.fires}; предметы активны в ${items.activeGames} партиях, смен ${items.changes}`,
   ];
+  // возвраты после гибели — счётчик, с которым сверяется цена жетона (`value.js: lifeOptionOf`, §87)
+  if ((totals?.revives ?? 0) > 0) lines.push(`  возвратов после гибели: ${totals.revives}`);
 
   if (silentSkills.length > 0) {
     const names = silentSkills.map(heroId => heroName(heroId));

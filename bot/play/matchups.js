@@ -15,7 +15,7 @@
  * веса остаются общими — парная матрица честно говорит, что знает только пару.
  */
 import generated from './matchup-weights.js';
-import { baseFeatureNames, featuresOf, mechanicLoss, scaleOf } from './value.js';
+import { baseFeatureNames, featuresOf, outsideWorth, scaleOf } from './value.js';
 
 /** Полный список пар, для которых есть посчитанные веса (пусто — обучение ещё не писáло артефакт). */
 export const matchupPairs = (table = generated) =>
@@ -80,9 +80,10 @@ export const pairScore = (state, viewerId, table = generated) => {
   baseFeatureNames.forEach((name, index) => {
     total += (Number(pair.weights?.[name]) || 0) * base[index];
   });
-  // выключатель пака — тот же член, что в `scoreOf` (`bot/play/value.js: mechanicLoss`): проекция обязана
-  // давать то же число, что полная модель
-  total += mechanicLoss(state, viewerId);
+  // члены вне весов — те же, что в `scoreOf` (`bot/play/value.js: outsideWorth`): проекция обязана давать
+  // то же число, что полная модель. Раньше здесь был только `mechanicLoss`, а `handOverflowLoss` жил
+  // в одной функции и расходился с матрицей на позициях перебора руки
+  total += outsideWorth(state, viewerId);
 
   // та же температура, что у полной модели (`bot/play/value.js: scaleOf`): иначе `pairScore` и `scoreOf`
   // разойдутся не на округлении, а на сжатии

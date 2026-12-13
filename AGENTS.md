@@ -48,6 +48,7 @@
 | Возможности карт по типам | `.docs/card-capabilities.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
 | Оси героев для бота | `.docs/hero-bot-axes.md` |
+| Гены бота: схема, решения, волны, наборы героев и тел | `.docs/bot-genes/README.md` |
 | Журнал работ по героям: замечания, правки бота, замеры | `.docs/hero-bot-work.md` |
 | Стратегии живых игроков: что из них умеет бот, что нет и почём | `.docs/bot-strategies.md` |
 | Справочники по референсам | `.docs/reference-heroes.md`, `.docs/reference-stats.md`, `.docs/reference-skills.md` |
@@ -76,7 +77,7 @@
 | `shared/facts/` | факты для условий правил (`CELLS`, `FIGHTERS`, `run.js`) |
 | `shared/actions/` | универсальные экшены |
 | `shared/constants/` | хуки, моменты, правила, места, видимость полей; `ui.js` — константы интерфейса (пункты меню, вкладки карточки героя), `hints.js` — словарь текстов подсказок партии (один ключ на подсказку фазы, `.docs/engine.md`); **`tuning.js` — меняемые числа и тона: таймауты, правила партии, лимиты, длительности анимаций, фоны гексов по владельцам мест (`HEX_PLATE_COLOR`…`_4`)** (правило владельца, m01732: всё в одном месте, чтобы не искать по файлам; `rules.js` собирает `rules` из `RULES`, а `app/constants/animation.js` ре-экспортирует `ANIMATION_DURATIONS`). Земель здесь нет: движок знает `terrain` как строку, палитра — контент `server/content/terrains` |
-| `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры); `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
+| `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры); `heroDifficulty.js` — балл сложности героя и шкала 1–5; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
 | `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js`; `season/index.js` — текущий сезон (номер, название, описание), клиент берёт его с `/api/content/season`; `tips/index.js` — советы лобби (строки под меню), клиент берёт их с `/api/content/tips` |
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `api/` (Nitro) |
@@ -90,7 +91,7 @@
 | `public/fonts/*.woff2` | вариативные шрифты интерфейса (Manrope 200–800: кириллица, латиница и расширенные разрезы) — **файлы проекта, а не пакет**: `@font-face` с `unicode-range` в `app/assets/styles.css`, прелоад и кэш папки — `nuxt.config.ts`; пакетов `@fontsource-variable/*` в проекте нет |
 | `app/svg/*.svg` | SVG интерфейса (импортируются как компоненты): `app/svg/brand/` — знак (пиксельная сетка 3×3) и логотип со словом в кривых, собирают `tests/support/bake-wordmark.py` (логотип) и `bake-brand.mjs` (знак и иконки); прошлый знак — `app/svg/brand/legacy/`. В `public/` остаются только те SVG/PNG, что браузер берёт по URL: `favicon*`, `icon-{192,512}.png` |
 | `bot/` | `play/` (игра), `learn/` (обучение), `tools/` (замеры) — карта `bot/README.md` |
-| `tests/support/` | проба плиток (`bake-tiles.mjs`), превью текстур (`pattern-preview.mjs`), тон фона для обводок поля (`image-tone.mjs`), **конвертер растров в WebP (`to-webp.mjs`)** — в репо только WebP, `.docs/illustrations.md`, сводки (`deck-stats.mjs`, `reference-stats.mjs`), клиентский прогон стола (`hotseat-ui.js`: настоящая сессия и панели, клики по подсветке), браузерный обход партии (`hotseat-browser.mjs`: Chrome, клики по канве, скриншоты) |
+| `tests/support/` | проба плиток (`bake-tiles.mjs`), превью текстур (`pattern-preview.mjs`), тон фона для обводок поля (`image-tone.mjs`), **конвертер растров в WebP (`to-webp.mjs`)** — в репо только WebP, `.docs/illustrations.md`, сводки (`deck-stats.mjs`, `reference-stats.mjs`) и сложность героев (`hero-difficulty.mjs`), клиентский прогон стола (`hotseat-ui.js`: настоящая сессия и панели, клики по подсветке), браузерный обход партии (`hotseat-browser.mjs`: Chrome, клики по канве, скриншоты) |
 | `.docs/`, `TODO`, `.refs/` | документация и задачи; `.refs/` — только для чтения глазами |
 
 ## 5. Команды
@@ -112,6 +113,9 @@ $env:SEARCH_TIME='400'; node bot/tools/matrix.js --games=30 --workers=20 --polic
 # `stats.js` — легаси A/B политик; для винрейтов героев не используем.
 node bot/tools/think.js --time=1000 --samples=5          # проба хода с бюджетом времени (тот же код, что в браузере); --turn=0 — лист по глубине вместо «думать ход целиком»
 node bot/learn/train.js --games=1500 --epochs=300 --workers=12 --chunk=60   # обучение оценки (.docs/hero-balance.md §18)
+node bot/tools/offset-ab.js --games=1500 --policy=trade    # парный A/B смещения: один сбор, фиты на одних строках (§89)
+node bot/tools/gates.js --games=30 --out=.workbuddy/gates/on.json   # перебор решений: меняет ли гейт BOT_GENE_* выбор листа (§89); сравнение — --compare=a.json,b.json
+node bot/tools/axis-info.js --games=300    # признак против цены: добавляет к 133 признакам handRisk и цену давления, сравнивает точность (§90)
 # Ученик и Python-тренер удалены (m03565, .docs/hero-balance.md §64): команд `rank.js`, `trainer/*` и политики `qprior` больше нет;
 # замеры идут живым ботом — `matrix.js` политикой `search` с выученным листом (.docs/hero-balance.md §62–§63).
 node tests/support/bake-tiles.mjs            # проба плиток всех земель → PNG в temp
@@ -122,6 +126,7 @@ node tests/support/pattern-preview.mjs       # превью текстур → P
 node tests/support/to-webp.mjs <файлы…>      # растр → WebP рядом с исходником (в репо только WebP, .docs/illustrations.md)
 node tests/support/reference-stats.mjs       # сводка по колодам → .docs/reference-stats.md
 node tests/support/deck-stats.mjs            # сводка по нашим колодам → .docs/hero-balance.md §8
+node tests/support/hero-difficulty.mjs       # сложность героев: метрики пака, расчёт 1–5 и что стоит в index.js
 node node_modules\prettier\bin\prettier.cjs --write <файлы…>
 pnpm docs:check                               # документация: каждый файл есть в карте, frontmatter, живые ссылки
 node node_modules\nuxt\bin\nuxt.mjs build    # ожидаем BUILD_EXIT=0

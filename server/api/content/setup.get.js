@@ -4,7 +4,7 @@ import { maps, selectableHeroes } from '../../content/index.js';
 /**
  * Что можно выбрать в лобби: карты и герои берутся из контента (`server/content`), поэтому клиенту
  * не нужно знать их список — раньше он был захардкожен и пережил удаление героя. Герои-эталоны
- * (`selectableHeroes`) в лобби не попадают: играбельны четыре наших.
+ * (`selectableHeroes`) в лобби не попадают: играбельны пять наших.
  */
 export default defineEventHandler(() => ({
   maps: [

@@ -23,7 +23,8 @@ description: Новая карта или правка её текста, чис
 задача, даже если фраза выглядит описательной.
 
 1. **Сверь каждое поле** с картой в `server/content/heroes/<id>/cards.js`: `id`, `title`, `type`, `value`,
-   `bonus`, `quantity`, `fighter`, `tags`, `noReturn`, `options`. Строка `text` сверяется по словам, а не
+   `bonus`, `quantity`, `fighter`, `tags`, `terrains`, `statuses`, `noReturn`, `options`. `terrains` и
+   `statuses` — явные метки для фильтров колоды: id из палитр, если карта взаимодействует с землёй/статусом. Строка `text` сверяется по словам, а не
    по смыслу: «игрока из этой битвы» и «противника» — разные формулировки, берётся присланная.
 2. **Сверь текст с правилами.** Каждое число и условие из `text` обязано быть в `rules`: «+1», «2 карты»,
    «стоя не двигался», «один раз», «навсегда». Расхождение «текст обещает — правило не делает» и есть
@@ -52,7 +53,7 @@ description: Новая карта или правка её текста, чис
 6. **Вето «впустую».** Карта-эффект предлагается, только если её розыгрыш меняет состояние: `effectBrings` в `shared/cards/run.js` сравнивает форк до и после, фильтр — `shared/phases/choose.js: playableEffectCardIds`. Карта без результата в предложение не попадает — это правило, а не дефект.
 7. **`noReturn: true`** — карта уходит в сброс навсегда; нужно там, где повтор усилил бы текст.
 8. **Текст.** Метки — `CARD_MOMENT_PREFIXES` (`app/constants/cards.js`): «МГНОВЕННО:», «ВО ВРЕМЯ БИТВЫ:», «ПОСЛЕ БИТВЫ:», «НАЧАЛО ХОДА:», «КОНЕЦ ХОДА:». Словарь — `.docs/hero-algorithm.md:491`: «область», «битва», не «зона» и не «бой». Карта-эффект приставки момента не несёт. Отрисовка — `.docs/cards-ui.md`.
-9. **Тест правила** — `tests/unit/cards/<герой>_<NN>.test.js`: состояние из `tests/fixtures/state.js`, прогон через `runAction`/`runUi` из `shared/publicApi.js`. Состояние с правилом «первое действие» собирается через `declareAction()`: движок уже списал объявленное действие, и фикстура «полный остаток» проверяет состояние, которого в бою не бывает.
+9. **Тест правила** — `tests/unit/cards/<герой>_<NN>.test.js`, **обязателен**: карта без файла теста не готова, а правка чисел, типа или момента карты правит её тест в том же заходе (`.docs/testing.md`). Состояние из `tests/fixtures/state.js`, прогон через `runAction`/`runUi` из `shared/publicApi.js`. Состояние с правилом «первое действие» собирается через `declareAction()`: движок уже списал объявленное действие, и фикстура «полный остаток» проверяет состояние, которого в бою не бывает.
 10. **Соседи.** Карта не должна разыгрываться впустую — `tests/unit/cards/effect-offer.test.js` и
     `.docs/hero-balance.md` §35. Менялось что-то в карте или умении — дальше обязательна сверка бумаги.
 
@@ -71,7 +72,8 @@ description: Новая карта или правка её текста, чис
 | открытые вопросы | §9 | вопрос закрыт решением — строка удаляется |
 
 - Правило действует и на **умение** (`server/content/heroes/<id>/index.js`): поменялся эффект или момент —
-  правь раздел про умение и «Стратегию бота», иначе паспорт описывает старую механику.
+  правь раздел про умение, «Стратегию бота» и `tests/unit/skills/<герой>.test.js`, иначе паспорт описывает
+  старую механику, а тест — старые правила.
 - Пометки **«в коде иначе»** в паспорте — первые кандидаты на удаление: если код догнал замысел, пометка
   врёт, и её снимают вместе с правкой.
 - Порядок проекта: расхождение кода и текста — ошибка **в тексте**, и правится текст (`.docs/README.md`);
@@ -89,11 +91,16 @@ description: Новая карта или правка её текста, чис
 
 ```powershell
 node node_modules\vitest\vitest.mjs run tests/unit/cards/<герой>_<NN>.test.js --pool=threads
+node node_modules\vitest\vitest.mjs run tests/unit/content/cards-coverage.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/cards/effect-offer.test.js --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/content/ --pool=threads
+node tests/support/hero-difficulty.mjs
 node bot/tools/run.js --seeds=200 --heroes=<id>,medusa
 node tests/support/deck-stats.mjs
 ```
+
+- Правила карты или умения изменились — пересчитай сложность героя (`node tests/support/hero-difficulty.mjs`)
+  и обнови `difficulty` в `index.js`, если расчёт ушёл больше чем на 1 (`.docs/hero-algorithm.md` §5).
 
 - Только текст: `tests/unit/client/card-text.test.js` (метки моментов и слово «битва», `.docs/engine.md:269`), `tests/unit/cards/text-paraphrase.test.js` (запрещённые обороты оригинала), `tests/unit/content/card-names.test.js`; правила не менялись — тест карты не нужен.
 - Числа или правила: тест карты плюс тесты соседей, плюс паспорт и — если менялась стратегия — `tests/unit/bot/plans.test.js`.

@@ -7,31 +7,75 @@ import { computed, defineComponent, h, ref } from 'vue';
  * Шторка героя живёт **на экране партии**, а не внутри полосы с рукой (`pages/game.vue`), и открывается
  * записью в реестре модалок (`openModal('heroDetails', playerId)` из карточки героя).
  *
- * Так её и проверяем: пейлоад — единственный вход, закрытие убирает запись из реестра. Проверять это
- * обязательно, потому что полоса **прячется, пока открыт любой оверлей** (`isAnyModalOpen`), и шторка,
- * лежащая внутри полосы, снимала бы сама себя: открылась — полоса исчезла — шторка размонтировалась —
- * полоса вернулась (и пересоздала руку со слайдером).
+ * Здесь проверяется связка «реестр → пейлоад → карточка»: без записи окна нет, запись открывает героя из
+ * пейлоада, смена пейлоада меняет героя, закрытие убирает запись. Сам каркас окна (оверлей, Esc, фокус) —
+ * атом `AModal`, поэтому в тесте он подменён шторкой, которая, как и настоящий, живёт по реестру.
  *
- * `HeroDetailsModal.vue` — SFC приложения: `computed`/`ref`/`watch`/`nextTick` приходят автоимпортами Nuxt,
- * в тесте кладём их в `globalThis` до импорта компонента (так же, как `player-card.test.js`).
+ * `HeroDetailsModal.vue` — SFC приложения: `computed`/`ref` приходят автоимпортами Nuxt, в тесте кладём
+ * их в `globalThis` до импорта компонента (так же, как `player-card.test.js`).
  */
 globalThis.computed = computed;
 globalThis.ref = ref;
-globalThis.watch = (await import('vue')).watch;
-globalThis.nextTick = (await import('vue')).nextTick;
-
-const HEROES = {
-  medusa: { name: 'Медуза' },
-  anubis: { name: 'Анубис' },
-};
 
 vi.mock('~/composables/api/heroes.js', async () => {
-  const { computed, ref, toValue } = await import('vue');
+  const { computed: makeComputed, ref: makeRef, toValue } = await import('vue');
+  const HEROES = {
+    medusa: {
+      id: 'medusa',
+      name: 'Медуза',
+      fighters: [{ id: 'medusa', name: 'Медуза', type: 'hero', hp: 10, move: 2, attackRange: 1 }],
+      items: [],
+      terrainAffinity: [],
+      statuses: [],
+    },
+    anubis: {
+      id: 'anubis',
+      name: 'Анубис',
+      fighters: [{ id: 'anubis', name: 'Анубис', type: 'hero', hp: 15, move: 2, attackRange: 2 }],
+      items: [],
+      terrainAffinity: [],
+      statuses: [],
+    },
+  };
   return {
     useHeroQuery: id => ({
-      data: computed(() => HEROES[String(toValue(id) ?? '')] ?? null),
-      isPending: ref(false),
-      isError: ref(false),
+      data: makeComputed(() => HEROES[String(toValue(id) ?? '')] ?? null),
+      isPending: makeRef(false),
+      isError: makeRef(false),
+    }),
+  };
+});
+
+vi.mock('~/composables/game/useGameView.js', async () => {
+  const { ref: makeRef } = await import('vue');
+  return { useGameView: () => ({ view: makeRef(null) }) };
+});
+
+/** Каркас-атом: тот же контракт, что у `AModal` — видно только то, что лежит в реестре. */
+vi.mock('~/components/atoms/AModal.vue', async () => {
+  const vue = await import('vue');
+  const { useIsModalOpen } = await import('~/composables/ui/useModal.js');
+
+  return {
+    default: defineComponent({
+      name: 'AModal',
+      props: {
+        name: { type: String, default: '' },
+        title: { type: String, default: '' },
+        closeBtn: { type: Boolean, default: true },
+        ui: { type: Object, default: () => ({}) },
+      },
+      setup(props, { slots }) {
+        const open = useIsModalOpen(() => props.name);
+        return () =>
+          open.value
+            ? h(
+                'section',
+                { role: 'dialog', 'aria-modal': 'true', 'aria-label': props.title },
+                [slots.header?.(), slots.default?.()],
+              )
+            : null;
+      },
     }),
   };
 });
@@ -42,22 +86,32 @@ const { closeAllModals, closeModal, getModalPayload, isModalOpen, openModal } =
 const { default: HeroDetailsModal } =
   await import('../../../app/components/organisms/modals/HeroDetailsModal.vue');
 
-/** Тело шторки (описание героя) и её кнопки в тесте не нужны — проверяем только открытие и закрытие. */
+/** Тело карточки в тесте не нужно — важны только кнопки в слоте действий. */
 const stub = name =>
   defineComponent({
     name,
     setup(_props, { slots }) {
-      return () => h('div', { 'data-stub': name }, slots.default?.());
+      return () =>
+        h('div', { 'data-stub': name }, [slots.default?.(), slots.actions?.()]);
     },
   });
+
+const buttonStub = defineComponent({
+  name: 'AClose',
+  props: { label: { type: String, default: 'Закрыть' } },
+  setup(props, { emit }) {
+    return () =>
+      h('button', { 'aria-label': props.label, onClick: event => emit('click', event) });
+  },
+});
 
 const mountSheet = () =>
   mount(HeroDetailsModal, {
     global: {
       stubs: {
-        AButton: stub('AButton'),
+        AClose: buttonStub,
         ALoader: stub('ALoader'),
-        HeroDetails: stub('HeroDetails'),
+        HeroCardContent: stub('HeroCardContent'),
         NuxtIcon: stub('NuxtIcon'),
       },
     },
@@ -72,7 +126,6 @@ describe('HeroDetailsModal: открытие и закрытие через ре
     const wrapper = mountSheet();
 
     expect(dialog(wrapper).exists()).toBe(false);
-    expect(wrapper.html()).toBe('<!--v-if-->');
   });
 
   it('запись в реестре открывает шторку героя из пейлоада', async () => {
@@ -98,7 +151,19 @@ describe('HeroDetailsModal: открытие и закрытие через ре
     expect(dialog(wrapper).attributes('aria-label')).toBe('Анубис');
   });
 
-  it('закрытие убирает и шторку, и запись в реестре — полоса возвращается', async () => {
+  it('крестик в карточке закрывает шторку и убирает запись', async () => {
+    const wrapper = mountSheet();
+
+    openModal('heroDetails', 'medusa');
+    await wrapper.vm.$nextTick();
+    await wrapper.find('[data-stub="HeroCardContent"] button').trigger('click');
+    await wrapper.vm.$nextTick();
+
+    expect(dialog(wrapper).exists()).toBe(false);
+    expect(isModalOpen('heroDetails')).toBe(false);
+  });
+
+  it('закрытие через реестр снимает и шторку, и пейлоад — полоса возвращается', async () => {
     const wrapper = mountSheet();
 
     openModal('heroDetails', 'medusa');
@@ -109,29 +174,5 @@ describe('HeroDetailsModal: открытие и закрытие через ре
     expect(dialog(wrapper).exists()).toBe(false);
     expect(isModalOpen('heroDetails')).toBe(false);
     expect(getModalPayload('heroDetails')).toBeUndefined();
-  });
-
-  it('клик по подложке закрывает шторку', async () => {
-    const wrapper = mountSheet();
-
-    openModal('heroDetails', 'medusa');
-    await wrapper.vm.$nextTick();
-    await wrapper.trigger('click');
-
-    expect(dialog(wrapper).exists()).toBe(false);
-    expect(isModalOpen('heroDetails')).toBe(false);
-  });
-
-  it('Escape закрывает шторку, а клик по самой карточке героя — нет', async () => {
-    const wrapper = mountSheet();
-
-    openModal('heroDetails', 'medusa');
-    await wrapper.vm.$nextTick();
-    await dialog(wrapper).trigger('click');
-    expect(dialog(wrapper).exists()).toBe(true);
-
-    await dialog(wrapper).trigger('keydown', { key: 'Escape' });
-    expect(dialog(wrapper).exists()).toBe(false);
-    expect(isModalOpen('heroDetails')).toBe(false);
   });
 });

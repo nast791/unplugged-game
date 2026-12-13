@@ -28,7 +28,7 @@ vi.mock('~/composables/ui/useUI.js', async importOriginal => {
 
 vi.mock('~/composables/api/heroes.js', async () => {
   const nameOf = id =>
-    ({ anubis: 'Анубис', dorothy: 'Дороти', eva: 'Ева (Евлентий)' })[String(id)] ?? null;
+    ({ anubis: 'Анубис', dorothy: 'Дороти', eva: 'Ева' })[String(id)] ?? null;
   return {
     useHeroArt: () => ({ nameOf, imageOf: () => null, artOf: () => null }),
   };
@@ -244,6 +244,6 @@ describe('сводка партии: вкладки', () => {
       },
     });
 
-    expect(tabLabels(wrapper)).toEqual(['Общее', 'Анубис', 'Ева (Евлентий)']);
+    expect(tabLabels(wrapper)).toEqual(['Общее', 'Анубис', 'Ева']);
   });
 });

@@ -31,6 +31,22 @@ describe('core: turnStart', () => {
     expect(next.round).toBe(1);
   });
 
+  it('бюджет хода берётся из limitActions героя, а не из общих правил', () => {
+    const base = createState();
+    const state = createState({
+      phase: PHASES.turnStart,
+      players: [
+        { ...player(base, '0'), limitActions: 3 },
+        { ...player(base, '1'), limitActions: 2 },
+      ],
+      turn: { index: 0, playerId: null, actionsLeft: 0, actedRound: [] },
+    });
+
+    const next = runLifecycle(state);
+    expect(next.turn.playerId).toBe('0');
+    expect(ap(next)).toBe(3);
+  });
+
   it('второй turnStart: следующий игрок, круг ещё не закрыт (round тот же)', () => {
     const state = createState({
       phase: PHASES.turnStart,

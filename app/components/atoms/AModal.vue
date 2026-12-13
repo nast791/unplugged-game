@@ -19,9 +19,9 @@
             <h2 :class="styles.modal_title">{{ props.title }}</h2>
           </slot>
 
-          <DialogClose v-if="props.closeBtn" :class="styles.modal_close" aria-label="Закрыть">
+          <DialogClose v-if="props.closeBtn" as-child>
             <slot name="close">
-              <Icon name="lucide:x" class="size-32!" aria-hidden="true" />
+              <AClose />
             </slot>
           </DialogClose>
         </header>
@@ -53,6 +53,7 @@ import {
   DialogTitle,
   VisuallyHidden,
 } from 'reka-ui';
+import AClose from '~/components/atoms/AClose.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { useUI } from '~/composables/ui/useUI';
 import {

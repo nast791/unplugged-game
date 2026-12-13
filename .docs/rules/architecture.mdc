@@ -117,7 +117,7 @@ shared/
   cards/run.js             # advanceCombat (очередь эффектов боя), runCombatPicked (ветки выбранного эффекта), runEffectMoment
   lifecycle/registry.js   # единственный список мигрированных hooks
   lifecycle/gameStart.js, turnStart.js, turn.js, turnEnd.js, gameEnd.js
-  helpers/base.js, board.js, cards.js, combat.js, turn.js, placement.js, vars.js
+  helpers/base.js, board.js, cards.js, combat.js, turn.js, placement.js, vars.js, heroDifficulty.js
   phases/run.js            # activePhaseOf + runPhase: фазы берём у хука, реестра фаз нет
   phases/pickNumHero.js, place.js,
   phases/handLimit.js, choose.js, movement.js, attack.js, defense.js, waiting.js, finished.js

@@ -19,7 +19,7 @@ description: Правка движка: где живёт правило, фаз
 4. **Факт.** `shared/facts/<домен>.js`, реестр — `shared/facts/registry.js`; факт — чистая функция от `state`, без побочек.
 5. **Проекция.** `shared/constants/state.js` (`stateFields`, `playerFields`) и `server/party.js` (`projectTargeting`, `projectMovement`, `projectCombat`): новое поле попадает в проекцию и в тест, иначе клиент и бот его не увидят.
 6. **Константы.** Числа — `shared/constants/tuning.js`; моменты — `moments.js`; хуки — `hooks.js`. Не хардкодить в правиле то, что уже лежит в константах.
-7. **Тесты.** `tests/unit/core/*` (правила, факты, ход, форк) и `tests/unit/phases/*`; новое поведение — отдельный тест рядом, а не в чужом файле.
+7. **Тесты.** Действие — по файлу на экшен: `tests/unit/actions/<имя-экшена>.test.js` (обязателен, страж — `tests/unit/actions/registry.test.js`); правила, факты, ход, форк — `tests/unit/core/*`; фазы — `tests/unit/phases/*`. Новое поведение — отдельный тест рядом, а не в чужом файле (`.docs/testing.md`).
 8. **Неизменность.** Новую правимую ветку состояния провести через `shared/helpers/fork.js`, затем `tests/unit/core/immutability.test.js`.
 9. **Фаззинг и сборка.** Пара, стол, полный набор, `nuxt build` — движок и есть та системная правка, ради которой всё это гоняется (`AGENTS.md` §6).
 
@@ -45,6 +45,7 @@ description: Правка движка: где живёт правило, фаз
 ## Проверки
 
 ```powershell
+node node_modules\vitest\vitest.mjs run tests/unit/actions/ --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/core/ --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/phases/ --pool=threads
 node node_modules\vitest\vitest.mjs run tests/unit/core/immutability.test.js --pool=threads

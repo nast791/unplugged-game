@@ -6,6 +6,32 @@
  * `line` — тон второй тонкой рамки; его же берут разделитель под заголовком карты и бегунок скролла
  * (`--card-line` в `Card.vue`). `glow` — цвет и альфы трёх слоёв ореола (ближний, средний, дальний).
  */
+import { CARD_TYPE_COLORS } from './cards.js';
+
+/**
+ * Обводка карты в колоде героя: цвет лейбла типа, но светлее и с заметным градиентом — верх
+ * подсвечен, низ уходит в глубину; по кромке чуть прозрачности, чтобы не выглядело однотонно.
+ */
+const CARD_TONES = Object.fromEntries(
+  Object.entries(CARD_TYPE_COLORS).map(([type, { light, deep }]) => {
+    const top = `color-mix(in srgb, ${light} 42%, #ffffff 58%)`;
+    const bottom = `color-mix(in srgb, ${deep} 78%, #ffffff 22%)`;
+    const gradient = `linear-gradient(color-mix(in srgb, ${top} 96%, transparent), color-mix(in srgb, ${bottom} 96%, transparent))`;
+
+    return [
+      `card-${type}`,
+      {
+        line: `color-mix(in srgb, ${light} 45%, transparent)`,
+        gradient,
+        light,
+        deep,
+        solid: deep,
+        glow: { tone: light, alphas: [30, 18, 9] },
+      },
+    ];
+  }),
+);
+
 export const FRAME_TONES = {
   active: {
     line: 'rgba(242, 210, 154, 0.2)',
@@ -24,6 +50,7 @@ export const FRAME_TONES = {
     solid: '#22d3ee',
     glow: { tone: 'var(--color-info)', alphas: [85, 65, 40] },
   },
+  ...CARD_TONES,
   disabled: {
     line: 'color-mix(in srgb, var(--color-dim) 28%, transparent)',
     gradient:

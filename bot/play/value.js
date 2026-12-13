@@ -1,4 +1,5 @@
-import { assistantImportance, heroIds } from './pool.js';
+import { assistantImportance, cardById, heroIds } from './pool.js';
+import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange, fighterStatuses, hasStatus } from '#shared/constants/statuses.js';
 import { nodeExtraTerrains } from '#shared/helpers/placement.js';
 import { remainingActions } from '#shared/helpers/turn.js';
@@ -10,7 +11,10 @@ import {
   resourceSteps,
 } from './resources.js';
 import { fragileMechanic, mechanicLossWeight } from './axes.js';
-import { BODY_KEY } from './policy.js';
+import { BODY_KEY, gene } from './policy.js';
+import { lethalRiskOf } from './counting.js';
+import { appliedStatusOf, handPressureOf, healOf, threatenedStatusOf } from './prices.js';
+import { threatOf, capabilitiesOf } from './capabilities.js';
 import { heroes } from '../../server/content/index.js';
 import { cellDistances } from './actionFeatures.js';
 
@@ -52,9 +56,20 @@ import { cellDistances } from './actionFeatures.js';
  * **Карты эффектов в сбросе и руке (m04079).** «Зал суда» Анубиса бьёт в лицо ровно по числу эффектов
  * в сбросе, а рука — запас таких ударов: `discardEffects` и `handEffects`.
  *
- * Признаков стало 127: 43 базовых, 12 индикаторов, 72 взаимодействия с героем. Последние шесть (§75):
+ * Признаков стало 133: 49 базовых, 12 индикаторов, 72 взаимодействия с героем. Последние шесть (§75):
  * `tempTerrain`/`foeTempTerrain` — временная стихия (до конца хода), `statusShort`/`statusLong` — статусы
- * по сроку снятия, `keyBodies`/`foeKeyBodies` — живые важные помощники (Амат, вороны, Тото).
+ * по сроку снятия, `keyBodies`/`foeKeyBodies` — живые важные помощники (Амат, вороны, Тото). Ещё два
+ * (`tempTerrainKept`/`foeTempTerrainKept`) — срок добавки: гаснет в конце этого хода или переживёт его.
+ *
+ * **Возврат после гибели — не признак, а вычисляемая часть `heroHp` (§87).** Признаки `livesLeft`,
+ * `deathArea` и `junction` из листа убраны: они трижды выучились в минус, потому что «возврат доступен»
+ * коррелирует со смертью (§80). Цена жетона собирается: `lifeOptionOf` = запас из правил пака × (1 +
+ * вероятность летального удара у соперника), и складывается с живым hp в `heroHp`.
+ *
+ * **Угрозы соперника — цены, а не признаки (§88–§89).** `swarmGap`, `statusDamage`, `chipLoss`,
+ * `handOverflowRisk` и `handRisk` сняты: их веса переворачивались между прогонами (§84 → §86 → §87), а
+ * `chipLoss` был тождественно нулевым. Рой, статусы (будущие и **уже наложенные**), лечение и давление на
+ * руку считаются в действиях (`bot/play/prices.js`), и знак у них зафиксирован ценой, а не обучением.
  *
  * **Матрица матчапов (§20).** Для каждой пары «мой герой против этого соперника» из этой же модели
  * считается проекция (`bot/play/matchups.js`): внутри пары индикаторы постоянны, поэтому оценка сводится к
@@ -91,11 +106,15 @@ const sum = (list, pick) => list.reduce((total, entry) => total + pick(entry), 0
 const hpSum = player =>
   sum(player?.fighters ?? [], fighter => Math.max(0, Number(fighter.currentHp) || 0));
 
-const heroHp = player =>
+/**
+ * Здоровье героя **на поле** — без запаса возврата: жетон жизни это не «ещё hp», а **опция** вернуться
+ * после гибели, и её цену считает `lifeOptionOf` (форма зависит от того, добивает ли его рука).
+ */
+const heroHpOf = player =>
   sum(
     (player?.fighters ?? []).filter(fighter => fighter.type === 'hero'),
     fighter => Math.max(0, Number(fighter.currentHp) || 0),
-  ) + lifeReserve(player);
+  );
 
 const alive = player =>
   (player?.fighters ?? []).filter(fighter => (Number(fighter.currentHp) || 0) > 0).length;
@@ -291,16 +310,30 @@ const freeAffinityCells = (state, me) => {
  * стихии»). Временную стихию ставит карта (`SET_CELL_TERRAIN`) и снимает конец хода ставившего
  * (`shared/actions/terrain.js`), поэтому стоять на ней — выгода на один ход, а не позиция. Лист видел
  * стихию только как «своя земля» (`terrainStand`) и не различал, постоянная она или до конца хода.
+ *
+ * Срок считается по владельцу добавки (`extraTerrainBy`): её снимает конец хода того, кто поставил.
+ * Значит добавка, поставленная **в этот же ход**, гаснет на ближайшем конце хода (`now`), а поставленная
+ * не сейчас — переживёт его и достанется моему следующему ходу (`kept`). Это разные вещи: лава под
+ * ударом нужна в свой ход (Ифрит), а лёд, который дожил до моего хода, — уже позиция (Снежная).
  */
 const onTemporaryTerrain = (state, player) => {
+  const out = { now: 0, kept: 0 };
   const affinity = affinityOf(player);
-  if (affinity.size === 0) return 0;
+  if (affinity.size === 0) return out;
   const nodes = state.map?.nodes ?? [];
-  return (player?.fighters ?? []).filter(fighter => {
-    if ((Number(fighter.currentHp) || 0) <= 0 || fighter.currentPosition == null) return false;
+  const turnId = state.turn?.playerId == null ? null : String(state.turn.playerId);
+
+  for (const fighter of player?.fighters ?? []) {
+    if ((Number(fighter.currentHp) || 0) <= 0 || fighter.currentPosition == null) continue;
     const node = nodes.find(entry => String(entry.id) === String(fighter.currentPosition));
-    return nodeExtraTerrains(node).some(terrain => affinity.has(String(terrain)));
-  }).length;
+    if (!nodeExtraTerrains(node).some(terrain => affinity.has(String(terrain)))) continue;
+    const owner = node?.extraTerrainBy;
+    // добавку без владельца снимает любой конец хода — для листа она тоже «до конца этого хода»
+    if (owner == null || (turnId != null && String(owner) === turnId)) out.now += 1;
+    else out.kept += 1;
+  }
+
+  return out;
 };
 
 /**
@@ -338,13 +371,10 @@ const keyBodies = player => {
 };
 
 /**
- * **Жетон жизни — это запас здоровья, а не счётчик смертей** (Ева, «Девять жизней»). Правило пака
- * возвращает героя с `hp` (`REVIVE_FIGHTER` в `picked`), поэтому активный жетон стоит ровно эти hp и
- * входит в `heroHp` — по той же выученной цене за hp, что и живое здоровье.
- *
- * Прежний признак `lives` считал жетоны числом и делил на 8: один жетон давал 0,125 признака, а модель
- * выучила ему **отрицательный** вес (−0,144 в §80) — она видела не броню, а уже случившуюся смерть.
- * Цену второй жизни задаёт пак, а не регрессия (§72, `mechanicLoss`), поэтому здесь нет выученного веса.
+ * **Возврат берётся из правил пака, а не из регрессии**: `REVIVE_FIGHTER { hp }` в умении или предмете
+ * героя — единственный источник числа (Ева: 9 hp). Цена опции считается в `lifeOptionOf`: запас ×
+ * (1 + вероятность летального удара), поэтому выученного веса у жетона нет (§80: признак «жетон есть»
+ * выучивался в −0,144, потому что видел не броню, а уже случившуюся смерть).
  */
 const reviveHpCache = new Map();
 const reviveHpOf = heroId => {
@@ -370,7 +400,7 @@ const reviveHpOf = heroId => {
 };
 
 /** Сколько здоровья вернёт активный жетон жизни героя: `count` жетонов × hp возврата из правил пака. */
-const lifeReserve = player =>
+export const lifeReserveOf = player =>
   (player == null ? 0 : lifeTokens(player) * reviveHpOf(player.heroId));
 
 /** Активные жетоны жизни героя: у Евы один, стартует активным, после возврата гаснет навсегда. */
@@ -380,14 +410,88 @@ const lifeTokens = player =>
   ).length;
 
 /**
- * **Стык стихий под героем**: на клетке с двумя-тремя стихиями возврат после гибели открывает выбор
- * области (`CELLS { areaOfCell }`), то есть смерть становится сменой позиции. Признак общий: он ничего
- * не знает про Еву, а значит работает и для будущего героя с таким же умением.
+ * **Жетон возврата — опция, а не «ещё hp»** (Ева, «Девять жизней»). Пока жетон жив, смертельный удар
+ * возвращает героя с `reviveHpOf` hp из правил пака, и цена этой опции **собирается**, а не выучивается:
+ *
+ * ```
+ * lifeOption = запас × (1 + lethalRisk),   запас = жетоны × reviveHp
+ * ```
+ *
+ * - **единица — hp модели**: опция складывается с живым здоровьем в признаке `heroHp` (там же деление
+ *   на 8), поэтому жетон стоит цену тех hp, которые вернёт, а не свободную константу — правило проекта
+ *   «цену, которую задаёт пак, обучению не отдаём» (`reviveHp` читается из `REVIVE_FIGHTER { hp }`);
+ * - **`lethalRisk`** — вероятность, что в его руке есть карта, которой хватает на мой остаток hp
+ *   (`counting.js: lethalRiskOf`): у смерти жетон дороже сам собой, без формулы от моего здоровья.
+ *   Дальность и остаток действий не входят — это цена **стоячей** опции, она не сгорает в конце хода.
+ *
+ * Гейт `BOT_GENE_LIFEOPT` переключает **форму**: по умолчанию цена плоская (запас по цене hp, мир A),
+ * `BOT_GENE_LIFEOPT=1` добавляет множитель вероятности. Так решено после §87: замер четырёх рук не
+ * показал разницы за шумом (±17,9 п.п.), поэтому боевой остаётся более простая форма.
  */
-const heroJunction = (state, player) => {
+export const lifeOptionOf = (state, player) => {
+  const reserve = lifeReserveOf(player);
+  if (reserve <= 0) return 0;
+  const risk =
+    Number(gene('lifeopt', 0)) > 0 ? 1 + lethalRiskOf(state, player?.id ?? '') : 1;
+
+  return reserve * risk;
+};
+
+/** Здоровье героя вместе с опцией возврата — то, чем `heroHp` входит в признаки (÷8 в `featuresOf`). */
+const liveHeroHp = (state, player) => heroHpOf(player) + lifeOptionOf(state, player);
+
+/**
+ * **Герой ещё может вернуться после гибели**: правила его пака умеют `REVIVE_FIGHTER` (Ева, «Девять
+ * жизней»), и жетон возврата не потрачен. Это выключатель для политики (клетка-стык дороже,
+ * `bot/play/decide.js: junctionCellBonus`), а не запас: цену опции считает `lifeOptionOf`.
+ */
+export const canReturn = player => reviveHpOf(player?.heroId) > 0 && lifeTokens(player) > 0;
+
+/**
+ * **Область возврата** (Ева, «Девять жизней»): вернуться после гибели можно только в клетку **той же
+ * области**, где герой погиб (`CELLS { areaOfCell: '$death' }`). Значит место смерти — это выбор клетки
+ * для возврата, и умирать стоит там, где область большая и где есть свободные клетки вне чужой дальности.
+ *
+ * В признаки листа **не входит**: как признак он дважды выучился в минус (позиции с возвратом — это
+ * позиции у смерти, §86). Функция оставлена для политики: премия клетки-стыка (`junctionCellBonus`) со
+ * временем будет считаться **приростом** этого числа, как `guardValue` считает прирост пути.
+ */
+export const deathAreaOf = (state, player) => {
+  if (!canReturn(player)) return 0;
   const hero = (player?.fighters ?? []).find(fighter => String(fighter.type) === 'hero');
   if (hero?.currentPosition == null) return 0;
-  return Math.max(0, cellTerrainList(state, hero.currentPosition).length - 1);
+  const area = new Set(cellTerrainList(state, hero.currentPosition));
+  if (area.size === 0) return 0;
+
+  // Клетки области собираются одним проходом по карте, а угроза проверяется картой расстояний (кэш по
+  // клетке): на вызов — ни одного BFS, а все дальности чужих бойцов уже посчитаны для других признаков
+  const areaCells = [];
+  const occupied = occupiedCellIds(state);
+  for (const node of state.map?.nodes ?? []) {
+    const cellId = String(node.id);
+    if (occupied.has(cellId)) continue;
+    const terrains = Array.isArray(node.terrain) ? node.terrain : [node.terrain];
+    if (terrains.some(terrain => area.has(String(terrain)))) areaCells.push(cellId);
+  }
+  if (areaCells.length === 0) return 0;
+
+  const foes = [];
+  for (const owner of state.players ?? []) {
+    if (String(owner.id) === String(player?.id)) continue;
+    for (const foe of liveFighters(owner)) {
+      foes.push({ cell: foe.currentPosition, range: effectiveAttackRange(foe) });
+    }
+  }
+
+  let safe = 0;
+  for (const cellId of areaCells) {
+    const threatened = foes.some(
+      foe => (cellDistances(state, foe.cell).get(cellId) ?? 99) <= foe.range,
+    );
+    if (!threatened) safe += 1;
+  }
+
+  return Math.min(1, safe / 6);
 };
 
 /**
@@ -474,6 +578,28 @@ export const mechanicLoss = (state, viewerId) => {
   return -lostOf(mine) + sum(others, lostOf);
 };
 
+/** Сколько стоит карта сверх лимита: она уйдёт в сброс в конце хода, то есть потеряется. */
+const HAND_OVER_PENALTY = 0.15;
+
+/**
+ * Перебор руки — отдельный член оценки, а не признак: лимит урезают карты соперника (Снежная королева —
+ * до 5), а выученный вес признака `handLimit` равен нулю, потому что обучение такого не видело. Свои
+ * лишние карты — минус, чужие — плюс: их перебор нам выгоден. Без этого лист `net` не различал
+ * «сыграть карту» и «сбросить её».
+ */
+export const handOverflowLoss = (state, viewerId) => {
+  const players = state?.players ?? [];
+  const key = String(viewerId);
+  const overOf = player =>
+    Math.max(
+      0,
+      (player?.hand?.cards ?? []).length - (Number(player?.handLimit) || rules.maxHandSize),
+    );
+  const mine = players.find(player => String(player.id) === key) ?? null;
+  const others = players.filter(player => String(player.id) !== key);
+  return (sum(others, overOf) - overOf(mine)) * HAND_OVER_PENALTY;
+};
+
 /**
  * Признаки позиции **глазами `viewerId`**: всё в разнице «наше минус их», поэтому знак модели читается
  * как «насколько мне лучше». Порядок признаков фиксирован: он же порядок весов в `bot/play/value-weights.js`.
@@ -517,14 +643,26 @@ export const baseFeatureNames = [
   'handTagged', // карты с метками в руке: весы Анубиса, осколки Снежной королевы
   'rivalLimit', // лимит руки соперника: перебор считается по его лимиту, а не по семёрке
   'actionsLeft', // остаток действий в моём ходу: ход уже потрачен или ещё нет
-  'tempTerrain', // мои бойцы на ВРЕМЕННОЙ стихии своей земли: выгода на один ход, а не позиция
-  'foeTempTerrain', // чужие бойцы на своей временной стихии: то же с их стороны (лавой Ифрита)
+  'tempTerrain', // мои бойцы на ВРЕМЕННОЙ стихии, которая гаснет в конце ЭТОГО хода
+  'foeTempTerrain', // то же с их стороны (лавой Ифрита): выгода им на один ход, а не позиция
   'statusShort', // статусы со сроком `turnEnd`: живут до ближайшего конца хода
   'statusLong', // статусы со сроком `ownerTurnEnd`: живут до конца хода владельца бойца
   'keyBodies', // мои живые важные помощники (Амат, вороны, Тото): на них держится механика пака
   'foeKeyBodies', // их важные помощники: снять такого — сломать механику их пака
-  'junction', // стихий под моим героем: на стыке возврат после гибели открывает выбор области
   'blindEdge', // ослеплённые чужие бойцы с потерянной дальностью: снятое преимущество дальника
+  // зачем руке быть широкой: максимум порогов `HAND { min }` по своим картам и запас над ним.
+  // Без них лист учил «широкая рука плоха», и условия вроде «Грызёт за пятки» (+2 при руке ≥ 4)
+  // спорили с оценкой: у героя свой вес руки появлялся заплаткой (`hand@герой`), а признак — общий
+  'handNeed',
+  'handSlack',
+  // давление соперника на руку — **не признак**, а цена (`prices.js: handPressureOf`): вес `handRisk`
+  // гулял по знаку между прогонами (−0,54 → +0,03 → −0,41 → −0,558), поэтому мера — карта, а не вес
+  // угрозы соперника (рой, статусы) — **не признаки**, а вычисляемые цены (`outsideWorth`): вес этих
+  // осей трижды переворачивался между прогонами (§84/§86/§87), поэтому мера — действие, а знак — цена
+  // срок временной стихии (п. 4 списка «стратегии без гена»): `tempTerrain` — добавка, которая погаснет в
+  // конце этого хода, а эти два — та, что переживёт его и достанется следующему ходу владельца
+  'tempTerrainKept',
+  'foeTempTerrainKept',
 ];
 
 /** Признаки, которые у разных архетипов значат разное: для каждого героя модель учит их вес отдельно. */
@@ -558,6 +696,44 @@ export const featureNames = [
   ...heroIds.flatMap(heroId => conditionedFeatures.map(name => `${name}@${heroId}`)),
 ];
 
+/**
+ * Зачем руке быть широкой: максимум порогов `HAND { min }` по **своим** картам (`of` нет или свой).
+ * «Грызёт за пятки» требует руку ≥ 4, «Ведро воды» смотрит на чужую — она сюда не входит.
+ * Порог карты — свойство контента, поэтому кэшируется по id: лист считается тысячи раз за партию.
+ */
+const handNeedCache = new Map();
+const handNeedOfCard = cardId => {
+  const key = String(cardId ?? '');
+  if (handNeedCache.has(key)) return handNeedCache.get(key);
+  let need = 0;
+  for (const rule of cardById(key)?.rules ?? []) {
+    for (const fact of [...(rule.when ?? []), ...(rule.any ?? []).flat()]) {
+      if (String(fact?.fact) !== 'HAND') continue;
+      const params = fact?.params ?? {};
+      if (params.of != null || params.min == null) continue;
+      need = Math.max(need, Number(params.min) || 0);
+    }
+  }
+  handNeedCache.set(key, need);
+  return need;
+};
+
+const handNeedOf = player => {
+  if (player == null) return 0;
+  let need = 0;
+  for (const card of player.hand?.cards ?? []) {
+    need = Math.max(need, handNeedOfCard(card?.id));
+  }
+  return need;
+};
+
+/** Запас руки над её надобностью: > 0 — хватает, < 0 — нет. Ноль, если картам ширина не нужна. */
+const handSlackOf = player => {
+  const need = handNeedOf(player);
+  if (need <= 0) return 0;
+  return Math.max(-1, Math.min(1, (cards(player, 'hand') - need) / 4));
+};
+
 const baseIndexOf = Object.fromEntries(baseFeatureNames.map((name, index) => [name, index]));
 
 export const featuresOf = (state, viewerId) => {
@@ -574,7 +750,8 @@ export const featuresOf = (state, viewerId) => {
   const combat = combatFeatures(state, key);
 
   const base = [
-    diff(heroHp) / 8,
+    // здоровье героя вместе с опцией возврата: жетон — это запас hp × (1 + риск летального удара)
+    diff(player => liveHeroHp(state, player)) / 8,
     diff(hpSum) / 24,
     diff(alive) / 2,
     diff(player => cards(player, 'hand')) / limit,
@@ -617,16 +794,22 @@ export const featuresOf = (state, viewerId) => {
     diff(player => Number(player.handLimit ?? limit)) / limit,
     remainingActions(state) / Math.max(1, Number(state.turn?.actionsTotal ?? 1)),
     // сроки: временная стихия и статусы считаются отдельно от постоянных — они «на ход», а не позиция
-    diff(player => onTemporaryTerrain(state, player)) / 2,
-    -sum(others, player => onTemporaryTerrain(state, player)) / 2,
+    diff(player => onTemporaryTerrain(state, player).now) / 2,
+    -sum(others, player => onTemporaryTerrain(state, player).now) / 2,
     diff(player => statusesByClock(player).short) / 2,
     diff(player => statusesByClock(player).long) / 2,
     diff(keyBodies) / 2,
     -sum(others, player => keyBodies(player)) / 2,
-    // стихии под моим героем: стык стихий — это выбор области при возврате после гибели
-    diff(player => heroJunction(state, player)) / 2,
     // ослепление: чужие бойцы с потерянной дальностью — моё преимущество, своё — потеря
     sum(others, player => blindedEdge(player)) / 2 - blindedEdge(mine) / 2,
+    // рука: сколько ей нужно и хватает ли; давление соперника на руку — цена в `outsideWorth`
+    handNeedOf(mine) / 5,
+    handSlackOf(mine),
+    // угрозы соперника — цены в `outsideWorth` (`swarmPriceOf`, `statusPriceOf`, `prices.js`), а не
+    // признаки: у выученных весов этих осей знак переворачивался между прогонами (§84/§86/§87)
+    // временная стихия со сроком: та, что переживёт конец этого хода, — уже позиция, а не «на один ход»
+    diff(player => onTemporaryTerrain(state, player).kept) / 2,
+    -sum(others, player => onTemporaryTerrain(state, player).kept) / 2,
   ];
 
   const myHero = String(mine?.heroId ?? '');
@@ -665,6 +848,10 @@ const baseDefaults = {
   terrainFoe: -0.4,
   distance: 0.2,
   discard: 0.3,
+  // рука: пока лист не обучен, «нужна широкая» — плюс, «рука шире нужного» — осторожно; давление на
+  // руку — цена (`prices.js`), поэтому веса у него нет
+  handNeed: 0.5,
+  handSlack: 0.3,
 };
 
 /**
@@ -675,6 +862,136 @@ export const defaultWeights = Object.fromEntries(
   featureNames.map(name => [name, baseDefaults[name] ?? 0]),
 );
 
+/**
+ * Цена одного действия в **сырых** единицах листа. Умолчание взято тем же, что базовый вес
+ * `mechanicLoss` (`axes.js`), чтобы ручные цены жили в одной шкале; ни hp-вес, ни признак в него не входят,
+ * поэтому от ретрейна цена не переворачивается.
+ *
+ * Гейт `BOT_GENE_ACTIONRAW` меняет шкалу **всех** цен сразу. Это кривая чувствительности (§89.6): по
+ * переворотам решений видно, весит ли цена вообще и где она насыщается, но «правильна» ли 1,2 этим
+ * счётом не проверяется — больше переворотов не значит лучше.
+ */
+const ACTION_RAW = (() => {
+  const value = Number(gene('actionraw', 1.2));
+  return Number.isFinite(value) && value > 0 ? value : 1.2;
+})();
+
+/** Дешёвое тело («рой»): 1–2 hp — снимается любой площадкой, но каждое требует своего действия. */
+const SWARM_HP = 2;
+
+/**
+ * **Рой как цена** (`swarmPriceOf`): сколько действий мне нужно **сверх одного**, чтобы снять его дешёвые
+ * тела. Мера — действие, а не выученный вес:
+ *
+ * ```
+ * need     = Σ ceil(hp_i / мой удар)        // удар — средний по картам атаки моего пака (досье)
+ * capacity = 1 + площадь                    // тел за действие: удар и площадная карта
+ * цена     = −ACTION_RAW × max(0, need − capacity)
+ * ```
+ *
+ * У героя с площадной картой (`demands.area`, считается по фактам и картам пака) ёмкость выше, поэтому
+ * рой дешевле — и это различие из пака, а не из регрессии. Знак фиксирован: это потеря, а не «что он умеет».
+ */
+export const swarmPriceOf = (state, player) => {
+  const playerId = String(player?.id ?? '');
+  const others = (state?.players ?? []).filter(entry => String(entry.id) !== playerId);
+  const bodies = others.flatMap(owner =>
+    (owner?.fighters ?? []).filter(
+      fighter =>
+        String(fighter.type) === 'assistant' &&
+        (Number(fighter.currentHp) || 0) > 0 &&
+        (Number(fighter.currentHp) || 0) <= SWARM_HP,
+    ),
+  );
+  if (bodies.length === 0) return 0;
+
+  const caps = capabilitiesOf(String(player?.heroId ?? ''));
+  const strike = Math.max(1, Number(caps.attack) || 3);
+  const area = Math.max(0, Number(caps.demands?.area) || 0);
+  const need = bodies.reduce(
+    (total, body) => total + Math.ceil((Number(body.currentHp) || 0) / strike),
+    0,
+  );
+  const extra = Math.max(0, need - (1 + area));
+
+  return extra > 0 ? -ACTION_RAW * extra : 0;
+};
+
+/**
+ * **Статусы как цена** (`statusPriceOf`): сколько действий он у меня отнимает **в будущем**. Шанс —
+ * вероятность, что карта этого статуса есть у него в руке (`counting.js: statusRiskOfKind`, из его
+ * остатка); потеря — из реестра статусов и моего пака (`prices.js: statusLossOf`): запрет движения
+ * (шаг и переносы), у дальника — шаг сближения, у любой боевой карты в руке — `cardValueDelta`.
+ *
+ * Формула «дальность выше 1 и шаг выше 2» (§88) считала функцию **героя**, а не правила статуса: у
+ * Дороти она давала ноль и на заморозку, и на ослепление, хотя заморозка забирает у неё шаг. Теперь
+ * потеря считается по `forbids`/`cardValueDelta` реестра, а не по двум числам паспорта.
+ */
+export const statusPriceOf = (state, player) => {
+  const actions = threatenedStatusOf(state, player);
+  return actions > 0 ? -ACTION_RAW * actions : 0;
+};
+
+/** **Применённые** статусы: сколько действий у меня уже отнято (`prices.js: appliedStatusOf`). */
+export const appliedStatusPriceOf = (state, player) => {
+  const actions = appliedStatusOf(player);
+  return actions > 0 ? -ACTION_RAW * actions : 0;
+};
+
+/** **Лечение соперника**: сколько моих действий отменяет его лечение (`prices.js: healOf`). */
+export const healPriceOf = (state, player) => {
+  const actions = healOf(state, player);
+  return actions > 0 ? -ACTION_RAW * actions : 0;
+};
+
+/** **Давление на руку**: сколько моих карт и здоровья он отнимает за ход (`prices.js: handPressureOf`). */
+export const handPressurePriceOf = (state, player) => {
+  const actions = handPressureOf(state, player);
+  return actions > 0 ? -ACTION_RAW * actions : 0;
+};
+
+/**
+ * **Члены вне выученных весов** — цена, которую задаёт не регрессия, а правила пака или подсчёт (правило
+ * проекта: «цену, которую задаёт пак, обучению не отдаём», §72/§80).
+ *
+ * Одна функция на две оценки — `scoreOf` (полный вектор) и `pairScore` (проекция на пару, `matchups.js`):
+ * член, добавленный только в одну из них, молча расходится с другой, и матрица матчапов врёт. Так и жил
+ * `handOverflowLoss`: в `scoreOf` он был, в `pairScore` его не было, а тест этого не видел, потому что в
+ * проверяемых позициях рука ни разу не перебрала лимит (исправлено в §87).
+ *
+ * - `mechanicLoss` — хрупкая механика пака погасла (пелена Анубиса), цена из `axes.js`;
+ * - `handOverflowLoss` — карты сверх лимита уйдут в сброс; гейт `BOT_GENE_OVERFLOW`;
+ * - `swarmPriceOf` — рой, который я не сниму за действие; гейт `BOT_GENE_SWARMPRICE`;
+ * - `statusPriceOf` — действия, которые у меня отнимут его статусы; гейт `BOT_GENE_STATUSPRICE`;
+ * - `appliedStatusPriceOf` — действия, которые статусы уже отняли; гейт `BOT_GENE_STATUSNOW` (§89);
+ * - `healPriceOf` — отменённые им удары; гейт `BOT_GENE_HEALPRICE` (§89);
+ * - `handPressurePriceOf` — карты и здоровье, которые я теряю за широкую руку; гейт `BOT_GENE_HANDPRICE`
+ *   (§89, заменил признак `handRisk`).
+ *
+ * Цены `prices.js` приходят **потерей** (сколько действий, ≥ 0), поэтому входят со знаком минус: так
+ * `diff` читается одинаково во всех членах — «у меня больше, чем у него».
+ *
+ * Жетон возврата здесь **не считается**: он входит в признак `heroHp` через `lifeOptionOf` (это
+ * вычисляемая величина той же единицы, что hp, поэтому она живёт в признаке, а не отдельным членом).
+ */
+export const outsideWorth = (state, viewerId) => {
+  let total = mechanicLoss(state, viewerId);
+  if (Number(gene('overflow', 1)) > 0) total += handOverflowLoss(state, viewerId);
+
+  const key = String(viewerId);
+  const players = state?.players ?? [];
+  const mine = players.find(player => String(player.id) === key) ?? null;
+  const others = players.filter(player => String(player.id) !== key);
+  const diff = pick => (mine == null ? 0 : pick(state, mine)) - sum(others, player => pick(state, player));
+  if (Number(gene('swarmprice', 1)) > 0) total += diff(swarmPriceOf);
+  if (Number(gene('statusprice', 1)) > 0) total += diff(statusPriceOf);
+  if (Number(gene('statusnow', 1)) > 0) total += diff(appliedStatusPriceOf);
+  if (Number(gene('healprice', 1)) > 0) total += diff(healPriceOf);
+  if (Number(gene('handprice', 1)) > 0) total += diff(handPressurePriceOf);
+
+  return total;
+};
+
 /** Оценка позиции моделью: скалярное произведение признаков на веса, сжатое в те же `[-1, 1]`. */
 export const scoreOf = (state, viewerId, weights = defaultWeights) => {
   if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
@@ -684,8 +1001,7 @@ export const scoreOf = (state, viewerId, weights = defaultWeights) => {
   for (let index = 0; index < featureNames.length; index += 1) {
     total += (Number(weights?.[featureNames[index]]) || 0) * features[index];
   }
-  // выключатель пака: потеря движка — отдельный член, а не разница признаков (§72)
-  total += mechanicLoss(state, viewerId);
+  total += outsideWorth(state, viewerId);
 
   return clamp(Math.tanh(total / scaleOf(weights)));
 };

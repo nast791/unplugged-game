@@ -31,6 +31,12 @@ export const TOOLTIPS = {
     card: () => 'Наведение — показать карту, ЛКМ — разыграть, ПКМ — открыть подробно',
   },
 
+  heroFlag: {
+    actions: () => 'Лимит действий: сколько действий можно объявить за ход',
+    hand: () =>
+      'Лимит руки: если в конце хода в руке больше карт, лишние придётся сбросить',
+  },
+
   profile: {
     currency: ({ label }) => `Игровая валюта: ${label}`,
   },
@@ -39,10 +45,6 @@ export const TOOLTIPS = {
   },
   footer: {
     age: () => 'Возрастной рейтинг',
-  },
-
-  heroDetails: {
-    item: ({ description }) => String(description ?? ''),
   },
 
   tableSetup: {

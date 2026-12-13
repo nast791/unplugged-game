@@ -3,6 +3,9 @@ export default {
     'inline-flex items-center justify-center gap-8 rounded-4 border-2 border-transparent px-20 py-10 text-18 font-medium transition-colors select-none disabled:cursor-not-allowed disabled:opacity-40',
   button_primary: 'bg-accent text-app hover:bg-accent-hover',
   button_secondary: 'border-line bg-surface/70 text-ink hover:border-dim',
+  // золотая кнопка в духе табов: тонкая золотая рамка и мягкий градиент вместо акцентной заливки
+  button_gold:
+    'border border-gold-soft/70 bg-gradient-to-b from-gold-light/40 via-gold-soft/20 to-gold-soft/8 px-24 py-12 text-20 font-normal text-ink hover:border-gold-soft hover:from-gold-light/45 hover:via-gold-soft/25 hover:to-gold-soft/12',
   button_ghost: 'text-dim hover:text-ink',
   button_menu:
     'border-line/60 text-ink/80 hover:border-accent hover:bg-accent hover:text-app focus-visible:border-accent focus-visible:bg-accent focus-visible:text-app h-52 py-0 w-full',

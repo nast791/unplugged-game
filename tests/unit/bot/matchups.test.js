@@ -59,14 +59,19 @@ describe('проекция модели на пару', () => {
 });
 
 describe('записанный артефакт матчапов', () => {
-  it('описывает все упорядоченные пары и те же базовые признаки', () => {
+  it('описывает все упорядоченные пары и те базовые признаки, на которых обучен лист', () => {
     const pairs = matchupPairs();
     expect(pairs.length).toBeGreaterThanOrEqual(30);
 
+    // Артефакт — проекция **обученных** весов, поэтому в нём ровно те признаки, что есть в
+    // `value-weights.js`. Признак, добавленный после обучения, весит ноль
+    // (`bot/play/value.js: scoreOf` читает отсутствующее как 0), и матрица его не знает до
+    // переучивания — тогда как обученные признаки обязаны совпадать один в один.
+    const trained = baseFeatureNames.filter(name => name in trainedWeights);
     for (const { mine, rival } of pairs) {
       const pair = pairWeights(mine, rival);
       expect(Object.keys(pair.weights).sort(), `${mine} против ${rival}`).toEqual(
-        [...baseFeatureNames].sort(),
+        [...trained].sort(),
       );
       expect(Number.isFinite(pair.constant)).toBe(true);
     }
@@ -98,5 +103,29 @@ describe('записанный артефакт матчапов', () => {
     });
 
     expect(checked).toBeGreaterThan(20);
+  });
+
+  /**
+   * Члены **вне выученных весов** (`value.js: outsideWorth`) обязаны входить в обе оценки. Раньше
+   * `handOverflowLoss` жил только в `scoreOf`, а `pairScore` его не знал — и матрица молча расходилась с
+   * моделью на позициях перебора руки. Здесь проверяется именно такая позиция: 9 карт при лимите 7.
+   */
+  it('перебор руки считается одинаково моделью и матрицей', () => {
+    const position = lastPosition('anubis', 'medusa');
+    const state = structuredClone(position.state);
+    const me = state.players.find(player => String(player.id) === position.playerId);
+    me.handLimit = 7;
+    me.hand = {
+      visibility: [],
+      cards: Array.from({ length: 9 }, (_, index) => ({
+        id: 'anubis_01',
+        instanceId: `overflow_${index}`,
+      })),
+    };
+
+    const projected = pairScore(state, position.playerId);
+    const full = scoreOf(state, position.playerId, trainedWeights);
+    expect(projected).not.toBeNull();
+    expect(projected).toBeCloseTo(full, 3);
   });
 });

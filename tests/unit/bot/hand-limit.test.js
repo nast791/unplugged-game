@@ -48,7 +48,9 @@ describe('сброс руки: дешёвое уходит, козырь ост�
     const options = actionsFor(state, '0', { policy: 'trade' });
     const weightOf = id => options.find(entry => entry.action.id === `${id}_1`)?.weight ?? null;
 
-    expect(weightOf('weak')).toBe(1);
+    // надбавка за перебор руки (`CARD_OVERFLOW_BONUS`) умножает вес **всех** карт одинаково, поэтому
+    // проверяется порядок: предлагается ровно одна — самая дешёвая, остальные получают вес 0
+    expect(weightOf('weak')).toBeGreaterThan(0);
     expect(weightOf('strong')).toBe(0);
     expect(weightOf('def1')).toBe(0);
     expect(weightOf('mid1')).toBe(0);

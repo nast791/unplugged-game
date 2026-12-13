@@ -1,10 +1,34 @@
 import { TOOLTIPS } from '~/constants/tooltips.js';
 
 export const CARD_TYPES = {
-  attack: { label: 'Атака', icon: 'lucide:swords', plate: 'bg-danger' },
-  defense: { label: 'Защита', icon: 'lucide:shield', plate: 'bg-info' },
-  hybrid: { label: 'Гибрид', icon: 'lucide:shuffle', plate: 'bg-violet' },
-  effect: { label: 'Эффект', icon: 'game-icons:magic-palm', plate: 'bg-[#FFA05C]' },
+  attack: {
+    label: 'Атака',
+    icon: 'lucide:swords',
+    plate: 'bg-gradient-to-b from-[#B82739] to-[#C62C3D]',
+  },
+  defense: {
+    label: 'Защита',
+    icon: 'lucide:shield',
+    plate: 'bg-gradient-to-b from-[#2A8AAC] to-[#37A0BE]',
+  },
+  hybrid: {
+    label: 'Гибрид',
+    icon: 'lucide:shuffle',
+    plate: 'bg-gradient-to-b from-[#7E57BD] to-[#8A54BD]',
+  },
+  effect: {
+    label: 'Эффект',
+    icon: 'game-icons:magic-palm',
+    plate: 'bg-gradient-to-b from-[#F69662] to-[#F89F6C]',
+  },
+};
+
+/** Цвета лейблов по типам: из них же строится градиентная обводка карты в колоде героя. */
+export const CARD_TYPE_COLORS = {
+  attack: { light: '#B82739', deep: '#C62C3D' },
+  defense: { light: '#2A8AAC', deep: '#37A0BE' },
+  hybrid: { light: '#7E57BD', deep: '#8A54BD' },
+  effect: { light: '#F69662', deep: '#F89F6C' },
 };
 
 export const CARD_TYPE_ORDER = ['attack', 'defense', 'hybrid', 'effect'];

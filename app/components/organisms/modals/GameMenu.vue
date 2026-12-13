@@ -14,15 +14,7 @@
           Меню партии
         </h2>
 
-        <AButton
-          variant="ghost"
-          icon
-          class="-mr-5 size-34 p-0 text-[#c4c0b7] hover:text-white"
-          aria-label="Вернуться в партию"
-          @click="closeGameMenu()"
-        >
-          <Icon name="lucide:x" class="size-24! [stroke-width:1.5]" aria-hidden="true" />
-        </AButton>
+        <AClose label="Вернуться в партию" @click="closeGameMenu()" />
       </header>
 
       <div class="party-menu-divider mx-24 h-2 shrink-0" aria-hidden="true" />
@@ -58,6 +50,7 @@
 <script setup>
 // Меню игры
 import AButton from '~/components/atoms/AButton.vue';
+import AClose from '~/components/atoms/AClose.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { askConfirm } from '~/composables/ui/useConfirm.js';

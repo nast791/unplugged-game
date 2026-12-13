@@ -214,6 +214,7 @@ describe('метрики: свод по серии', () => {
       decidedByFirstBlood: 1,
       turns: 0,
       fullTurns: 0,
+      revives: 0,
     });
     expect(heroes.anubis.games).toBe(2);
     expect(heroes.anubis.wins).toBe(1);

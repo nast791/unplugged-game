@@ -60,9 +60,9 @@ git commit -m "docs: описать уровни проверок и рабоч�
 | Тексты карт, подсказки, тултипы          | тест затронутого файла (`tests/unit/cards/`, `tests/unit/content/hints.test.js`)                    |
 | Композабл клиента (`app/composables/`)   | unit-тест затронутого файла (`tests/unit/client/`)                                                  |
 | Экран партии и панели                    | `tests/scenarios/hotseat-ui.test.js` с `$env:UI_SEEDS='10'`; канва — `hotseat-browser.mjs`          |
-| Движок (`shared/`)                       | его unit-тесты + `tests/unit/core/immutability.test.js` + `node bot/tools/run.js --seeds=200`       |
+| Движок (`shared/`)                       | его unit-тесты (`tests/unit/actions/` — по файлу на экшен, `tests/unit/core/`) + `tests/unit/core/immutability.test.js` + `node bot/tools/run.js --seeds=200` |
 | Генератор, земли, старты                | `tests/unit/content/generator.test.js` + `tests/scenarios/hotseat.test.js`                          |
-| Контент героя или колоды                 | `tests/unit/cards/`, `tests/unit/content/`, `tests/unit/skills/` + `pnpm test:matrix -- --games=20` |
+| Контент героя или колоды                 | `tests/unit/cards/` (по файлу на карту), `tests/unit/content/`, `tests/unit/skills/` + `pnpm test:matrix -- --games=20` |
 | Бот (`bot/`)                             | `tests/unit/bot/` + `bot/tools/stall.js`, `waste.js`, `matrix.js`                                   |
 | `nuxt.config.ts`, зависимости            | полный набор + сборка `node node_modules\nuxt\bin\nuxt.mjs build`                                   |
 | `.docs/`, `AGENTS.md`                    | ничем: проверяем, что команды и пути в тексте живые                                                 |
