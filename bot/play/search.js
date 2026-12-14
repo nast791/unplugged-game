@@ -479,9 +479,49 @@ export const searchBudget = () => {
     // читают его, поэтому в матче «версия против версии» артефакт обязан быть у каждой стороны свой
   };
 };
-/** Оценка листа: ручная формула (`leafScore`), она же с геометрией (`position`), линейная модель (`net`) или её проекция (`matchup`). */
+/**
+ * «Пустышка» для контроля цены (§95): нейтральное число в `[-amplitude/2, +amplitude/2]`, выведенное из
+ * состояния (не из ГПСЧ поиска — иначе он сдвинул бы ход игры). Детерминировано: одна позиция — одно
+ * число, разные позиции дают разные. Хеш — по полям, которые меняются между позициями: ход, здоровье и
+ * клетки бойцов, размеры зон.
+ */
+const placeboOf = (state, viewerId, { amplitude = 0 } = {}) => {
+  const range = Math.max(0, Number(amplitude) || 0);
+  if (range <= 0) return 0;
+  let hash = 2166136261;
+  const mix = value => {
+    hash ^= Number(value) | 0;
+    hash = Math.imul(hash, 16777619);
+  };
+  mix(Number(state?.turn?.index) || 0);
+  mix(String(viewerId).length);
+  for (const player of state?.players ?? []) {
+    mix(String(player?.heroId ?? '').length);
+    for (const fighter of player?.fighters ?? []) {
+      mix(Number(fighter?.currentHp) || 0);
+      mix(Number(fighter?.currentPosition) || 0);
+    }
+    mix(Number(player?.hand?.cards?.length) || 0);
+    mix(Number(player?.deck?.cards?.length) || 0);
+    mix(Number(player?.discard?.cards?.length) || 0);
+  }
+  return ((hash >>> 0) / 4294967296 - 0.5) * range;
+};
+/**
+ * Оценка листа: ручная формула (`leafScore`), она же с геометрией (`position`), линейная модель (`net`) или
+ * её проекция (`matchup`).
+ *
+ * `budget.prices === false` — **проба** (§94): лист считается без цен, при том же бюджете и том же ГПСЧ.
+ * Так сравнивается «поиск с ценами» и «поиск без цен» на одном состоянии; поведение по умолчанию не
+ * меняется (undefined — цены как настроены генами).
+ */
 const evaluate = (state, viewerId, budget) => {
-  if (budget.evaluation === 'net') return scoreOf(state, viewerId, trainedWeights);
+  const probe = budget.prices === false ? { prices: false } : {};
+  if (Array.isArray(budget.skipPrices) && budget.skipPrices.length > 0) probe.skip = budget.skipPrices;
+  // «пустышка» (§95): нейтральное число той же амплитуды, что цена, — чтобы отличить «цена информативна»
+  // от «лист в этой позиции недалеко от ничьей». Детерминировано от состояния: ГПСЧ поиска не трогаем
+  if (budget.placebo != null) probe.placebo = placeboOf(state, viewerId, budget.placebo);
+  if (budget.evaluation === 'net') return scoreOf(state, viewerId, trainedWeights, probe);
   if (budget.evaluation === 'matchup') {
     // веса пары из артефакта (`bot/play/matchups.js`); пары нет — считаем ручной формулой, а не догадкой
     return pairScore(state, viewerId) ?? leafScore(state, viewerId);

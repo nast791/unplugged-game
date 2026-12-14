@@ -116,6 +116,11 @@ node bot/learn/train.js --games=1500 --epochs=300 --workers=12 --chunk=60   # о
 node bot/tools/offset-ab.js --games=1500 --policy=trade    # парный A/B смещения: один сбор, фиты на одних строках (§89)
 node bot/tools/gates.js --games=30 --out=.workbuddy/gates/on.json   # перебор решений: меняет ли гейт BOT_GENE_* выбор листа (§89); сравнение — --compare=a.json,b.json
 node bot/tools/axis-info.js --games=300    # признак против цены: добавляет к 133 признакам handRisk и цену давления, сравнивает точность (§90)
+node bot/tools/search-probe.js --games=40 --states=160 --iterations=24 --perturb=budget   # доходит ли цена до сыгранного действия: детерминированный поиск, плечи «цены/без цен/placebo/контроль» (§94–§96)
+node bot/tools/search-probe.js --balanced=1 --states=900 --iterations=24   # то же по парам: квота 30 состояний на пару «герой × враг» (§96.1)
+node bot/tools/prep-ceiling.js --games=40   # потолок подготовки: в какой доле решений вариант вообще может появиться (§95.3)
+node bot/tools/sq-stats.js --hero=snow-queen --games=30 --workers=12   # разрез побед героя: место, соперник, исход (§96.4)
+node bot/tools/drag-check.js --games=1 --workers=12   # проверка затяжки: длина, доля первых убийств, пасы; второй запуск с BOT_GENE_PRICES=0 (§97.2)
 # Ученик и Python-тренер удалены (m03565, .docs/hero-balance.md §64): команд `rank.js`, `trainer/*` и политики `qprior` больше нет;
 # замеры идут живым ботом — `matrix.js` политикой `search` с выученным листом (.docs/hero-balance.md §62–§63).
 node tests/support/bake-tiles.mjs            # проба плиток всех земель → PNG в temp

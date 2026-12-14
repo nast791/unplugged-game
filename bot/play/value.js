@@ -968,32 +968,56 @@ export const handPressurePriceOf = (state, player) => {
  * - `handPressurePriceOf` — карты и здоровье, которые я теряю за широкую руку; гейт `BOT_GENE_HANDPRICE`
  *   (§89, заменил признак `handRisk`).
  *
+ * Все пять гасятся одним зонтиком `BOT_GENE_PRICES=0` (`priceOn`, §93.5): в замерах «цены выключены» —
+ * одно имя, чтобы плечо не оказалось пустым молча.
+ *
  * Цены `prices.js` приходят **потерей** (сколько действий, ≥ 0), поэтому входят со знаком минус: так
  * `diff` читается одинаково во всех членах — «у меня больше, чем у него».
  *
  * Жетон возврата здесь **не считается**: он входит в признак `heroHp` через `lifeOptionOf` (это
  * вычисляемая величина той же единицы, что hp, поэтому она живёт в признаке, а не отдельным членом).
  */
-export const outsideWorth = (state, viewerId) => {
+/** Пять цен: их общий список нужен и зонтику `BOT_GENE_PRICES=0`, и тесту «зонтик равен всем пяти». */
+export const PRICE_GATES = ['swarmprice', 'statusprice', 'statusnow', 'healprice', 'handprice'];
+
+/**
+ * Включена ли цена: имя гена важнее зонтика только в одну сторону — `BOT_GENE_PRICES=0` гасит **все
+ * пять** сразу (§93.5). Зонтик заведён после двух случаев, когда плечо замера оказывалось пустым, а
+ * число выглядело правдоподобно: одно имя для «цен нет» исключает такую ошибку по построению.
+ * `lookup` — та же функция гена, но её можно подменить в тесте: гены читаются из окружения при загрузке
+ * модуля, поэтому другого способа проверить зонтик юнит-тестом нет.
+ */
+export const priceOn = (name, lookup = gene) =>
+  Number(lookup('prices', 1)) > 0 && Number(lookup(name, 1)) > 0;
+
+export const outsideWorth = (state, viewerId, { prices = null, placebo = 0, skip = [] } = {}) => {
   let total = mechanicLoss(state, viewerId);
   if (Number(gene('overflow', 1)) > 0) total += handOverflowLoss(state, viewerId);
+
+  // `prices: false` — проба «цены выключены» без переменной окружения (для дампов: `gap` без цен на той
+  // же позиции, §93.1). По умолчанию работает зонтик `BOT_GENE_PRICES` и свои гены
+  const on = name => (prices === false ? false : priceOn(name)) && !skip.includes(name);
 
   const key = String(viewerId);
   const players = state?.players ?? [];
   const mine = players.find(player => String(player.id) === key) ?? null;
   const others = players.filter(player => String(player.id) !== key);
   const diff = pick => (mine == null ? 0 : pick(state, mine)) - sum(others, player => pick(state, player));
-  if (Number(gene('swarmprice', 1)) > 0) total += diff(swarmPriceOf);
-  if (Number(gene('statusprice', 1)) > 0) total += diff(statusPriceOf);
-  if (Number(gene('statusnow', 1)) > 0) total += diff(appliedStatusPriceOf);
-  if (Number(gene('healprice', 1)) > 0) total += diff(healPriceOf);
-  if (Number(gene('handprice', 1)) > 0) total += diff(handPressurePriceOf);
+  if (on('swarmprice')) total += diff(swarmPriceOf);
+  if (on('statusprice')) total += diff(statusPriceOf);
+  if (on('statusnow')) total += diff(appliedStatusPriceOf);
+  if (on('healprice')) total += diff(healPriceOf);
+  if (on('handprice')) total += diff(handPressurePriceOf);
+
+  // `placebo` — «пустышка» той же амплитуды, что цена (§95): нейтральное число, не несущее информации.
+  // Прибавляется к той же сумме, что и цены, чтобы placebo жил в тех же единицах
+  total += Number(placebo) || 0;
 
   return total;
 };
 
 /** Оценка позиции моделью: скалярное произведение признаков на веса, сжатое в те же `[-1, 1]`. */
-export const scoreOf = (state, viewerId, weights = defaultWeights) => {
+export const scoreOf = (state, viewerId, weights = defaultWeights, options = {}) => {
   if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
 
   const features = featuresOf(state, viewerId);
@@ -1001,7 +1025,7 @@ export const scoreOf = (state, viewerId, weights = defaultWeights) => {
   for (let index = 0; index < featureNames.length; index += 1) {
     total += (Number(weights?.[featureNames[index]]) || 0) * features[index];
   }
-  total += outsideWorth(state, viewerId);
+  total += outsideWorth(state, viewerId, options);
 
   return clamp(Math.tanh(total / scaleOf(weights)));
 };

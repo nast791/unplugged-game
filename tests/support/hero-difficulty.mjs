@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { suggestedHeroDifficulty } from '../../shared/helpers/heroDifficulty.js';
 
@@ -16,6 +16,11 @@ const loadPacks = async () => {
   const ids = readdirSync(heroesDir, { withFileTypes: true })
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
+    .filter(
+      name =>
+        existsSync(new URL(`${name}/index.js`, heroesDir)) &&
+        existsSync(new URL(`${name}/cards.js`, heroesDir)),
+    )
     .sort();
   const packs = [];
   for (const id of ids) {
