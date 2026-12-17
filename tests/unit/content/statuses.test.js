@@ -263,6 +263,29 @@ describe('срок статуса: до конца текущего хода и 
     expect(hasStatus(beta, 'blinded')).toBe(false);
   });
 
+  it('`ownerNextTurnEnd` переживает свой ход и снимается в конце следующего хода владельца', () => {
+    const state = createState({ turn: { index: 5, playerId: '0' } });
+    const alpha = state => player(state, '0').fighters.find(fighter => fighter.id === 'alpha');
+
+    SET_STATUS(state, {
+      playerId: '0',
+      fighterIds: ['alpha'],
+      status: 'frozen',
+      value: true,
+      until: 'ownerNextTurnEnd',
+    });
+    expect(alpha(state).statuses.frozen).toEqual({ until: 'ownerNextTurnEnd', atTurn: 5 });
+
+    // конец своего же хода статус не снимает, ход противника — тоже
+    expect(releaseStatuses(alpha(state), { playerId: '0', ownerId: '0', turnIndex: 5 })).toEqual([]);
+    expect(releaseStatuses(alpha(state), { playerId: '1', ownerId: '0', turnIndex: 6 })).toEqual([]);
+    // конец следующего хода владельца — снимает
+    expect(releaseStatuses(alpha(state), { playerId: '0', ownerId: '0', turnIndex: 7 })).toEqual([
+      'frozen',
+    ]);
+    expect(hasStatus(alpha(state), 'frozen')).toBe(false);
+  });
+
   it('неизвестный срок — ошибка, а не молчаливое «до конца хода»', () => {
     const state = createState();
 

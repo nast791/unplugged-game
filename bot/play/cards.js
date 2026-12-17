@@ -138,6 +138,15 @@ export const handContext = (state, playerId) => {
         id: String(fighter.id),
         ownerId: String(player.id),
         mine: String(player.id) === key,
+        // чья сторона: слепота своих и союзников — цена, а не польза (Ева, «Сюрприз в тапках»)
+        side:
+          String(player.id) === key
+            ? 'self'
+            : mine?.team != null &&
+                player?.team != null &&
+                String(player.team) === String(mine.team)
+              ? 'teammate'
+              : 'opponent',
         type: String(fighter.type ?? ''),
         range: Number(fighter.attackRange) || 1,
         // шаг нужен цене заморозки: заморозка отнимает именно его (и телепорт) до конца хода цели
@@ -239,7 +248,7 @@ const SIDE_ROLES = ['self', 'opponent', 'enemy', 'teammate'];
 const sideOf = (action, sides) => {
   if (action.side != null) return String(action.side);
   // `of: 'opponent'` — это сторона, а не переменная: так правила зовут противника, не заводя переменную
-  // («Ледяное зеркало» Снежной королевы). Без этой ветки сброс чужой карты читался как сброс своей.
+  // («Клёв в темноте» Снежной королевы). Без этой ветки сброс чужой карты читался как сброс своей.
   if (action.of != null && SIDE_ROLES.includes(String(action.of))) return String(action.of);
   const refs = [action.fighterIds, action.fighters, action.of, action.cardIds]
     .flatMap(value => (Array.isArray(value) ? value : [value]))
@@ -334,6 +343,15 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
   const amount = count(resolved.count ?? resolved.value ?? resolved.delta);
 
   switch (action.action) {
+    // бонус следующего удара: ценность та же, что у прибавки к значению боя — половина за пункт.
+    // `attack` тратится один раз в `resolveCombat`; остальные поля пока только форма.
+    case 'SET_TURN_BONUS': {
+      const key = String(action.key ?? '');
+      const delta = num(resolved.delta);
+      if (key !== 'attack' || !delta) return {};
+      return delta > 0 ? { value: 0.5 * delta } : { cost: 0.5 * Math.abs(delta) };
+    }
+
     // действие — самая дорогая валюта партии: за него платят картой
     case 'SET_ACTIONS': {
       const delta = num(resolved.delta);
@@ -369,6 +387,15 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
           return { value: 1.5 * amount * power * scale };
         }
         return { cost: (action.from === 'deck' ? 0.5 : 1.5) * amount };
+      }
+      if (action.op === 'destroy') {
+        // безвозвратная потеря карты из сброса — та же цена, что у сброса из руки; ген `discardWorth`
+        // уже применяется к сбросу карты, поэтому «Печать Маат» больше не оценивается константой
+        if (isOpponent(side)) {
+          const power = Math.max(0, Number(context?.genes?.discardWorth ?? 1));
+          return { value: 1.5 * amount * power };
+        }
+        return { cost: 1.5 * amount };
       }
       // перекладывание из сброса в колоду: у Снежной королевы сброс — это **счётчик осколков**, и карта,
       // ушедшая из него, роняет порог её карт. «Кристальный резонанс» платил за это плюсом 0,5, то есть
@@ -440,6 +467,13 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
         const strip = Math.max(0, Number(context?.genes?.defenseStrip ?? 1));
         const stock = Math.max(0, Number(context?.defenses) || 0);
         return { value: (hand <= 2 ? 3 : 1.5) * strip + (stock >= 2 ? 1.5 * strip : 0) };
+      }
+      if (action.op === 'swapValues') {
+        const mine = Number(context?.combatMine) || 0;
+        const theirs = Number(context?.combatTheirs) || 0;
+        // знак обязателен: чужая карта сильнее — разница в нашу пользу, слабее — обмен ухудшает
+        // нашу карту; нулевая оценка вредного обмена заставляла играть «Зеркало» в минус
+        return { value: 0.5 * (theirs - mine) };
       }
       if (action.op === 'value') {
         const delta = num(resolved.delta);
@@ -513,33 +547,44 @@ const actionWorth = (action, sides, resolved = action, context = null) => {
         .filter(Boolean);
       const board = context?.board ?? [];
       const targets = ids.length > 0 ? board.filter(entry => ids.includes(entry.id)) : [];
+      const enemyTargets = targets.filter(entry => String(entry.side ?? 'opponent') === 'opponent');
+      const friendlyTargets = targets.filter(entry => {
+        const side = String(entry.side ?? '');
+        return side === 'self' || side === 'teammate';
+      });
+      const rangeLoss = entry => Math.min(2, Math.max(0, Number(entry.range) - 1));
 
       // заморозка отнимает шаг и телепорт до конца хода цели, поэтому цена — по тому, что она теряет:
       // герой с шагом 3 теряет больше, чем тело с шагом 1 (m02201). Без цели — «примерно герой»
       if (status === 'frozen') {
         if (targets.length === 0) return { value: 2 };
-        const frozen = targets.reduce(
-          (total, entry) =>
-            total + (entry.type === 'hero' ? Math.min(3, 1 + 0.5 * Math.max(2, entry.move)) : 1),
-          0,
-        );
-        return { value: frozen };
+        const costOf = entry =>
+          entry.type === 'hero' ? Math.min(3, 1 + 0.5 * Math.max(2, entry.move)) : 1;
+        const gain = enemyTargets.reduce((total, entry) => total + costOf(entry), 0);
+        const cost = friendlyTargets.reduce((total, entry) => total + costOf(entry), 0);
+        return { value: Math.max(0, gain - cost) };
       }
       if (status !== 'blinded') return { value: 0.5 };
 
       // слепота — ещё и вход в связку: под неё в руке может лежать карта, которая без статуса слабее.
-      // Считается и без цели: обещание карты цели ещё не знает, а связка в руке уже известна
-      const setup = Math.min(2, BLIND_SETUP * blindFollowUps(context?.handIds));
+      // Считается и без цели: обещание карты цели ещё не знает, а связка в руке уже известна.
+      // Свои и союзники — цена: их дальность и значение тоже падают, а связка работает по чужому.
+      const setup =
+        enemyTargets.length === 0 && targets.length > 0
+          ? 0
+          : Math.min(2, BLIND_SETUP * blindFollowUps(context?.handIds));
       if (targets.length === 0) return { value: 0.5 + setup };
 
       // дальность выше 1 — у цели есть что терять: 2 на единицу преимущества, но не больше 2 с цели.
       // Плюс «−1 к значению карт» (m02401): каждый бой с ослеплённым идёт в её пользу на единицу, а боёв
       // за раунд статуса бывает полтора-два — берём 1 на цель
-      const lost = targets.reduce(
-        (total, entry) => total + Math.min(2, Math.max(0, entry.range - 1)),
-        0,
-      );
-      return { value: Math.max(0.5, lost + BLIND_VALUE * targets.length) + setup };
+      const gain =
+        enemyTargets.reduce((total, entry) => total + rangeLoss(entry), 0) +
+        BLIND_VALUE * enemyTargets.length;
+      const cost =
+        friendlyTargets.reduce((total, entry) => total + rangeLoss(entry), 0) +
+        BLIND_VALUE * friendlyTargets.length;
+      return { value: Math.max(0, gain - cost) + setup };
     }
 
     // окно выбора само по себе ничего не даёт: его исход считает правило момента `picked`
@@ -806,8 +851,8 @@ const conditionsFor = (
       const params = fact.params ?? {};
       // `COMBAT { player: 'opponent' }, var: 'enemy'` — это не свойство боя, а **чья рука**: в дуэли
       // соперник один, и его рука видна по размеру. Без этой подстановки факт вырезался (боя ещё нет),
-      // переменная терялась, и условия на чужую руку не срабатывали никогда — «Немой приговор» (рука ≤1 →
-      // 4 урона герою) и «Печать Маат» (рука ≥4 → сброс) стоили одинаково при руке 1 и 5
+      // переменная терялась, и условия на чужую руку не срабатывали никогда — «Немой приговор» (рука ≤2 →
+      // 4 урона герою) стоил одинаково при руке 1 и 5
       if (
         fact.var != null &&
         String(params.player ?? '') === 'opponent' &&
@@ -888,8 +933,35 @@ const conditionsFor = (
   };
 
   if (!usable) return { ok: false, vars: {}, pending: false };
-  const conditions = { when: strip(rule?.when), any: (rule?.any ?? []).map(strip) };
+  const when = strip(rule?.when);
   if (!usable) return { ok: false, vars: {}, pending: false };
+
+  // Ветки «или» разбираем отдельно: неизвестное в одной ветке («победили» до боя) не должно гасить
+  // соседнюю известную («цель уже под Ослеплением»). Неизвестную ветку отбрасываем, как ветку без
+  // аргументов; если известных не осталось — условие не выполнено. Переменные ветки не текут в соседние.
+  const any = [];
+  const allBranches = rule?.any ?? [];
+  for (const branch of allBranches) {
+    const savedBound = { ...bound };
+    const savedPending = pending;
+    usable = true;
+    pending = false;
+    const kept = strip(branch);
+    const branchUsable = usable;
+    const branchPending = pending;
+    for (const key of Object.keys(bound)) delete bound[key];
+    Object.assign(bound, savedBound);
+    usable = true;
+    pending = savedPending;
+    if (!branchUsable) continue;
+    any.push(kept);
+    if (branchPending) pending = true;
+  }
+  if (allBranches.length > 0 && any.length === 0) {
+    return { ok: false, vars: {}, pending: false };
+  }
+
+  const conditions = { when, any };
   const result = runConditions(state, conditions, { playerId, vars: bound });
 
   return { ok: result.ok, vars: result.vars, pending: result.ok && pending };
@@ -1063,6 +1135,31 @@ const movementStatusWorth = (action, state, playerId, card) => {
  * урон равен числу карт эффектов в сбросе) читался нулём, и карта обещала 1 урон вместо числа.
  * Сторону по-прежнему выводит исходный шаг: в подставленном вместо `$переменной` уже стоит id бойца.
  */
+/**
+ * Условия `picked`-правила, не зависящие от выбранной цели. Нужны картам вроде «Зелёных очков»:
+ * без проверки `pickedWorth` обещал бы урон даже без соседа. Проверяем только простые `FIGHTERS`
+ * без переменных: остальные условия до выбора цели не доказать, их не трогаем и оставляем правило
+ * активным.
+ */
+const pickedRuleFeasible = (rule, engine) => {
+  if (engine?.state == null) return true;
+  const withoutPicked = facts => (facts ?? []).filter(fact => String(fact?.fact) !== 'PICKED');
+  const when = withoutPicked(rule?.when);
+  const any = (rule?.any ?? []).map(withoutPicked);
+  const facts = [...when, ...any.flat()];
+  if (facts.length === 0) return true;
+  if (any.some(branch => branch.length === 0)) return true;
+  if (facts.some(fact => String(fact?.fact) !== 'FIGHTERS')) return true;
+  if (facts.some(fact => JSON.stringify(fact ?? {}).includes('$'))) return true;
+  try {
+    return Boolean(
+      runConditions(engine.state, { when, any }, { playerId: engine.playerId }).ok,
+    );
+  } catch {
+    return true;
+  }
+};
+
 const pickedSteps = (rule, engine) => {
   const steps = rule.then ?? [];
   if (engine?.state == null) return steps;
@@ -1119,6 +1216,7 @@ const pickedWorth = (card, context, engine = null) => {
   for (const rule of card?.rules ?? []) {
     if (String(rule?.moment) !== 'picked') continue;
     if (pickedOptions(rule).length > 0) continue;
+    if (!pickedRuleFeasible(rule, engine)) continue;
     const sides = varSides(rule);
     for (const fact of rule.when ?? []) {
       const name = String(fact?.var ?? '');
@@ -1334,9 +1432,15 @@ export const cardPromise = (
   playerId,
   { target = null, open = false, context = null } = {},
 ) => {
-  let strength = attackStrength(card);
+  const nextAttack =
+    String(state?.turn?.playerId ?? '') === String(playerId) &&
+    ['attack', 'hybrid'].includes(String(card?.type))
+      ? Math.max(0, Number(state?.turn?.bonus?.attack) || 0)
+      : 0;
+  let strength = attackStrength(card) + nextAttack;
   let worth = 0;
   let deferred = 0;
+  let windows = 0;
   const economy = context ?? handContext(state, playerId);
 
   /**
@@ -1419,10 +1523,24 @@ export const cardPromise = (
     }
     if (!fired) continue;
 
+    if (
+      (rule.then ?? []).some(
+        action => String(action?.action) === 'SET_TARGETING' && String(action?.op) === 'open',
+      )
+    ) {
+      windows += 1;
+    }
     deferred += waiting;
     if (ruleTo > 0) strength = Math.max(strength, ruleTo);
     strength += rulePlus;
     worth += ruleWorth;
+  }
+
+  // Окно выбора на карте боя: его ветка `picked` — такая же польза карты, как у эффектной
+  // («Пирожочек» берёт две карты из трёх). Без этого боевое обещание видело только 4/2.
+  if (windows > 0 && gene('picked', 1) > 0) {
+    const picked = pickedWorth(card, economy, { state, playerId });
+    worth += picked.value ?? 0;
   }
 
   return { strength, worth, deferred };

@@ -46,7 +46,7 @@ const forkZone = zone => {
   return { ...zone, cards: Array.isArray(zone.cards) ? [...zone.cards] : zone.cards };
 };
 
-/** Игрок: правятся бойцы, павшие, предметы (состояние копии), счётчики и три зоны карт. */
+/** Игрок: правятся бойцы, павшие, предметы (состояние копии), счётчики и зоны карт. */
 const forkPlayer = player => ({
   ...player,
   fighters: forkList(player.fighters),
@@ -58,6 +58,7 @@ const forkPlayer = player => ({
   hand: forkZone(player.hand),
   deck: forkZone(player.deck),
   discard: forkZone(player.discard),
+  destroyed: forkZone(player.destroyed),
 });
 
 /** Бой: правится сам объект, очередь свойств и паузы выбора (бонус, сброс, замена защиты). */

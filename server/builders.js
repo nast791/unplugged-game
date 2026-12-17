@@ -119,6 +119,10 @@ export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
       visibility: structuredClone(stacks.find(s => s.name === 'discard').visibility),
       cards: [],
     },
+    destroyed: {
+      visibility: structuredClone(stacks.find(s => s.name === 'destroyed').visibility),
+      cards: [],
+    },
   };
 };
 

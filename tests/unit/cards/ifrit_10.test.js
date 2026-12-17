@@ -100,14 +100,15 @@ describe('карта ifrit_10 «Пепельный ветер»', () => {
       quantity: 2,
       fighter: 'ifrit',
     });
-    // четыре тира по числу **мёртвых** духов: бюджет 5 / 4 / 3 / 2 — «мёртвых + 2»
+    // четыре тира по числу **мёртвых** духов: бюджет 4 / 4 / 3 / 2 — «мёртвых + 2, но не больше 4»
     expect(card.rules.map(rule => rule.when[0].params)).toEqual([
       { side: 'self', group: 'ash', min: 0, max: 0 },
       { side: 'self', group: 'ash', min: 1, max: 1 },
       { side: 'self', group: 'ash', min: 2, max: 2 },
       { side: 'self', group: 'ash', min: 3, max: 3 },
     ]);
-    expect(card.rules.map(rule => rule.then[0].budget)).toEqual([5, 4, 3, 2]);
+    expect(card.rules.map(rule => rule.then[0].budget)).toEqual([4, 4, 3, 2]);
+    expect(card.text).toContain('но не больше 4');
     for (const rule of card.rules) {
       expect(rule.then[0]).toMatchObject({
         action: 'SET_MOVEMENT',
@@ -173,13 +174,13 @@ describe('карта ifrit_10 «Пепельный ветер»', () => {
     expect(movementDestinations(played, '0', 'ifrit')).toEqual(['2']);
   });
 
-  it('духов нет — мёртвых трое, бюджет 5: за спину врага встать всё равно можно', () => {
+  it('духов нет — мёртвых трое, но бюджет ограничен 4: за спину врага встать всё равно можно', () => {
     const state = buildState({ spirits: [] });
     player(state, '0').lost = [1, 2, 3].map(deadSpirit);
 
     const played = play(state);
 
-    expect(played.movement.movementBudget ?? played.movement.budget).toBe(5);
+    expect(played.movement.movementBudget ?? played.movement.budget).toBe(4);
     // первый шаг — на клетку врага, второй — дальше за ним
     const onto = step(played, '2');
     expect(String(fighterOf(onto, '0', 'ifrit').currentPosition)).toBe('2');

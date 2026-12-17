@@ -130,11 +130,11 @@ const enemyCards = () => [
     optionId: 'mirror_1',
     cardId: 'mirror_1',
     id: 'mirror',
-    title: 'Ледяное зеркало',
+    title: 'Клёв в темноте',
     type: 'attack',
     value: 3,
     bonus: 2,
-    text: 'ВО ВРЕМЯ БИТВЫ: Сбросьте карту из руки противника.',
+    text: 'ПОСЛЕ БИТВЫ: Если ворона победила, посмотрите руку игрока из этой битвы и выберите из неё 1 карту — оппонент сбрасывает её.',
     zone: 'hand',
     ownerId: 'medusa',
   },
@@ -220,7 +220,7 @@ describe('окно руки выбирает карту из руки', () => {
     choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
     const wrapper = mount(HandWindow);
 
-    expect(titlesOf(wrapper)).toEqual(['Ледяное зеркало', 'Хрустальный барьер']);
+    expect(titlesOf(wrapper)).toEqual(['Клёв в темноте', 'Хрустальный барьер']);
     expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Медуза');
     // карта, которую выбирают, не выглядит закрытой: замок рисуют только недоступным
     expect(

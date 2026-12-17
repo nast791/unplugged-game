@@ -167,8 +167,9 @@ resolve → close), `targeting` (выбор цели), `lastCombat`/`lastBonus` 
 **Порядок боя** (`shared/cards/run.js` → `advanceCombat`, вызывает `phases/defense.js`):
 1. на `stage = reveal` разыгрываются `immediately` и `duringCombat` — числа меняет
    `SET_COMBAT { op: 'value', side, delta }` или `{ op: 'value', side, to }` (только участник боя, значение не ниже
-   0; `to` задаёт число целиком — так пишется свойство «считайте атаку этой карты равной 5»), поэтому формула
-   считается после обоих эффектов;
+   0; `to` задаёт число целиком — так пишется свойство «считайте атаку этой карты равной 5»; необязательный
+   `floor` ограничивает снижение `delta` этим полом), а `SET_COMBAT { op: 'swapValues' }` меняет значения
+   выложенных карт местами (атака ↔ защита; нужны обе карты), поэтому формула считается после обоих эффектов;
 2. `SET_COMBAT reveal` лишь подтверждает вскрытие и переводит бой к расчёту, затем `resolve`: числа, урон,
    победитель (`lastCombat`);
 3. на `stage = close` разыгрывается `afterCombat` — эффекты видят готовый итог боя;
@@ -369,10 +370,10 @@ resolve → close), `targeting` (выбор цели), `lastCombat`/`lastBonus` 
 | UI_BACK        | moves.js       | active phase → `back.onPress` (если есть) |
 | SET_FIGHTER_CELL | fighter.js   | `{ fighterId, cellId, start? }` — позиция бойца: расстановка и шаг |
 | SET_ACTIONS    | base.js        | `{ playerId, delta }` — действия хода |
-| SET_CARDS      | cards.js       | `{ playerId \| of, op: draw\|discard\|move\|put, random?, … }` — зоны карт |
+| SET_CARDS      | cards.js       | `{ playerId \| of, op: draw\|discard\|destroy\|move\|bottom\|put\|shuffle, random?, … }` — зоны карт (destroyed — отдельная стопка уничтоженных, в `ZONES` не входит) |
 | SET_HEALTH     | health.js      | `{ fighterId \| fighterIds, delta }` — урон/лечение |
 | SET_MOVEMENT   | movement.js    | `{ op: open\|step\|bonus\|close }` |
-| SET_COMBAT     | combat.js      | `{ op: open\|attacker\|target\|defense\|reveal\|value\|cancelEffects\|choice\|pick\|skip\|resolve\|close\|cancel }` |
+| SET_COMBAT     | combat.js      | `{ op: open\|attacker\|target\|defense\|replaceDefense\|reveal\|value\|swapValues\|cancelEffects\|choice\|pick\|skip\|resolve\|close\|cancel }` |
 | SET_TARGETING  | targeting.js   | `{ op: open\|pick\|close, kind: fighters\|cells\|options, auto? }` (у варианта бывает `disabled`) |
 | SET_ITEM       | items.js       | `{ group \| itemId, from?, to, count? }` — состояние копий предмета |
 | SET_REVEAL     | reveal.js      | `{ op: open\|discard, of, count? }` — раскрыть карты колоды игрока (публично) / сбросить их владельцу |

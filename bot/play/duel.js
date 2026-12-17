@@ -52,6 +52,7 @@ export const signature = state =>
       player.hand?.cards?.length ?? 0,
       player.deck?.cards?.length ?? 0,
       player.discard?.cards?.length ?? 0,
+      player.destroyed?.cards?.length ?? 0,
     ]),
     items: (state.players ?? []).map(player => (player.items ?? []).map(item => item.state)),
     // расстановка: подтверждение кнопкой «ОК» меняет только эти два флага — без них шаг

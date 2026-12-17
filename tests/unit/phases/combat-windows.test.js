@@ -234,6 +234,14 @@ describe('окна эффектов боя', () => {
         playerId: '1',
       }),
     ).toThrow(/меньше 0/);
+    const floored = SET_COMBAT(boosted, {
+      op: 'value',
+      side: 'attack',
+      delta: -99,
+      floor: 0,
+      playerId: '0',
+    });
+    expect(floored.combat.attackValue).toBe(0);
     expect(() =>
       SET_COMBAT(boosted, {
         op: 'value',

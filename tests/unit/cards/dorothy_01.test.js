@@ -109,7 +109,10 @@ const freeze = (state, playerId, fighterId) => {
 
 describe('карта dorothy_01 «Тото отвлекает»', () => {
   it('описана правилами, момент — из списка', () => {
-    // обмен и действие — одно свойство, поэтому одна ветка; «обмен не сложился» — вторая
+    expect(card.text).toBe(
+      'ПОСЛЕ БИТВЫ: Получите 1 дополнительное действие. Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото.',
+    );
+    // действие безусловно; обмен — отдельная ветка с проверкой, что оба бойца на поле и не заморожены
     expect(card.rules).toHaveLength(2);
     for (const rule of card.rules) {
       expect(rule.moment).toBe('afterCombat');
@@ -117,17 +120,12 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
     }
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({ type: 'attack', value: 4, bonus: 4, fighter: 'dorothy' });
-    expect(card.rules[0].then.map(step => step.action)).toEqual(['SWAP_FIGHTERS', 'SET_ACTIONS']);
-    // обмен сложился — одно действие; обмен не сложился (нет кого-то из пары или он заморожен) — два
-    expect(card.rules[0].then[1]).toEqual({ action: 'SET_ACTIONS', delta: 1 });
-    expect(card.rules[1].then).toEqual([{ action: 'SET_ACTIONS', delta: 2 }]);
-    expect(card.rules[1].any).toHaveLength(4);
-    // «Тото или боец противника уже не на поле» — `max` пишется на самом факте
-    expect(card.rules[1].any[0][0]).toMatchObject({
-      fact: 'FIGHTERS',
-      params: { group: 'toto' },
-      max: 0,
+    expect(card.rules[0]).toMatchObject({ text: 'Получите 1 дополнительное действие.' });
+    expect(card.rules[0].then).toEqual([{ action: 'SET_ACTIONS', delta: 1 }]);
+    expect(card.rules[1]).toMatchObject({
+      text: 'Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото.',
     });
+    expect(card.rules[1].then).toEqual([{ action: 'SWAP_FIGHTERS', a: 'toto', b: '$foe' }]);
   });
 
   it('после боя меняет Бету и Тото местами и даёт дополнительное действие', () => {
@@ -151,12 +149,12 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
     expect(remainingActions(after)).toBe(2);
   });
 
-  it('Тото заморожен — обмена нет и краха нет, карта даёт 2 действия', () => {
+  it('Тото заморожен — обмена нет и краха нет, но действие карта даёт', () => {
     const after = battle(freeze(buildState({ totoCell: 1 }), '0', 'toto'));
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(remainingActions(after)).toBe(3);
+    expect(remainingActions(after)).toBe(2);
   });
 
   it('боец противника заморожен — тоже без обмена и без краха', () => {
@@ -164,10 +162,10 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(remainingActions(after)).toBe(3);
+    expect(remainingActions(after)).toBe(2);
   });
 
-  it('Тото убит — обмена нет, но карта даёт 2 действия вместо 1', () => {
+  it('Тото убит — обмена нет, но карта всё равно даёт действие', () => {
     const state = killToto(buildState({ totoCell: 1 }));
     expect(fighterOf(state, '0', 'toto')).toBeUndefined();
     expect(player(state, '0').lost.map(entry => entry.id)).toEqual(['toto']);
@@ -175,16 +173,16 @@ describe('карта dorothy_01 «Тото отвлекает»', () => {
     const after = battle(state);
 
     expect(Number(fighterOf(after, '1', 'beta').currentPosition)).toBe(3);
-    // карта стоила действие и вернула два: 2 − 1 + 2
-    expect(remainingActions(after)).toBe(3);
+    // карта стоила действие и вернула одно: 2 − 1 + 1
+    expect(remainingActions(after)).toBe(2);
   });
 
-  it('боец противника погиб в бою — обмена нет, тоже 2 действия', () => {
+  it('боец противника погиб в бою — обмена нет, но действие карта даёт', () => {
     const after = battle(buildState({ assistantHp: 1 }));
 
     // помощник в 1 hp не пережил бой (атака 4), меняться не с кем
     expect(fighterOf(after, '1', 'harpies_1')).toBeUndefined();
     expect(Number(fighterOf(after, '0', 'toto').currentPosition)).toBe(1);
-    expect(remainingActions(after)).toBe(3);
+    expect(remainingActions(after)).toBe(2);
   });
 });

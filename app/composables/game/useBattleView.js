@@ -197,8 +197,25 @@ const stepResultParts = step => {
   if (!chosen.length && step.picked?.length) {
     parts.push({ text: `выбрано «${step.picked.join('», «')}»` });
   }
+  // выбранная карта тут же ушла в сброс — это тот же факт, второй раз его не печатаем
+  const chosenAliases = chosen.map(card => {
+    const aliases = new Set();
+    for (const value of [card?.key, card?.cardId, card?.optionId, card?.id]) {
+      if (value != null && value !== '') aliases.add(String(value));
+    }
+    return { aliases, consumed: false };
+  });
   for (const card of step.discarded ?? []) {
-    if (card.title) parts.push(cardLine('в сброс ушла карта ', card));
+    if (!card.title) continue;
+    const key = card.key == null ? '' : String(card.key);
+    const known = key
+      ? chosenAliases.find(entry => !entry.consumed && entry.aliases.has(key))
+      : null;
+    if (known) {
+      known.consumed = true;
+      continue;
+    }
+    parts.push(cardLine('в сброс ушла карта ', card));
   }
   // раскрытую карту показывает результат её свойства, а не отдельная плашка сбоку
   for (const reveal of step.reveal ?? []) {

@@ -59,6 +59,13 @@ describe('adaptPartyView: проекция сервера → view клиент�
     expect(after.discard).toHaveLength(1);
     expect(after.discardCount).toBe(1);
 
+    // уничтоженные — тоже публичная стопка: её видит и владелец, и соперник
+    state.players[0].destroyed.cards.push(state.players[0].deck.cards.pop());
+    const withDestroyed = adaptPartyView(view(state, second.id));
+    const buried = withDestroyed.players.find(p => String(p.id) === String(first.id));
+    expect(buried.destroyed).toHaveLength(1);
+    expect(buried.destroyedCount).toBe(1);
+
     // карты колоды не едут никому, пока правило их не раскрыло: у клиента от колоды только число
     expect(mine.deck).toEqual([]);
     expect(mine.deckVisible).toBe(false);

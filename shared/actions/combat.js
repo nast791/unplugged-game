@@ -308,7 +308,8 @@ const revealCombat = partyState => {
  * Сторона — числом (`attack` | `defense`) или картой боя (`self` | `opponent` | `attacker` | `defender`):
  * «карта оппонента» — это защита, если я атакую, и атака, если атакуют меня.
  * Уже добавленные к числу бонусы при этом сохраняются — правило меняет только само число карты.
- * params: { op: 'value', side, delta?, to? }
+ * `floor` — необязательная нижняя граница для `delta`: без неё уход ниже нуля остаётся ошибкой.
+ * params: { op: 'value', side, delta?, to?, floor? }
  */
 const setCombatValue = (partyState, action) => {
   const combat = combatAt(partyState, 'reveal');
@@ -338,12 +339,43 @@ const setCombatValue = (partyState, action) => {
     throw new Error('SET_COMBAT: нужен ненулевой delta или to');
   }
 
+  const floor = action.floor == null ? null : Number(action.floor);
+  if (floor != null && (!Number.isFinite(floor) || floor < 0)) {
+    throw new Error('SET_COMBAT: floor должно быть неотрицательным числом');
+  }
+
   const next = (Number(combat[field]) || 0) + delta;
   if (next < 0) {
-    throw new Error(`SET_COMBAT: ${side} не может стать меньше 0`);
+    if (floor == null) throw new Error(`SET_COMBAT: ${side} не может стать меньше 0`);
+    combat[field] = Math.max(floor, next);
+    return partyState;
   }
 
   combat[field] = next;
+  return partyState;
+};
+
+/**
+ * Обмен значений карт боя: «Ледяное зеркало» Снежной королевы — значения атаки и защиты меняются
+ * местами, когда боец оппонента стоит на льду. Бой уже вскрыт, но ещё не посчитан (`stage = reveal`),
+ * поэтому оба числа берутся из `combat`; карты боя должны быть выложены.
+ */
+const swapCombatValues = (partyState, action) => {
+  const combat = combatAt(partyState, 'reveal');
+
+  const playerId = playerIdOf(partyState, action);
+  if (playerId == null || !isCombatParticipant(partyState, playerId)) {
+    throw new Error('SET_COMBAT: менять значения боя может только его участник');
+  }
+
+  if (combat.attackCard == null || combat.defenseCard == null) {
+    throw new Error('SET_COMBAT: для обмена значениями нужны обе карты боя');
+  }
+
+  const attack = Number(combat.attackValue) || 0;
+  const defense = Number(combat.defenseValue) || 0;
+  combat.attackValue = defense;
+  combat.defenseValue = attack;
   return partyState;
 };
 
@@ -652,9 +684,29 @@ const skipCombatChoice = (partyState, action) => {
   return closeCombatChoice(partyState, used > 0 ? 'applied' : 'declined');
 };
 
+/**
+ * Следующая атака активного игрока получает отложенный бонус хода (`SET_TURN_BONUS { key: 'attack' }`).
+ * Применяем после всех `duringCombat`-свойств: это бонус игрока поверх итогового значения карты, а не
+ * её свойство; отмена свойств его не снимает. Тратится один раз и только на атаку этого же хода.
+ */
+const applyTurnAttackBonus = (partyState, combat) => {
+  const bonus = Number(partyState.turn?.bonus?.attack) || 0;
+  if (bonus <= 0 || String(partyState.turn?.playerId) !== String(combat.attackerPlayerId)) return;
+  combat.attackValue = Math.max(0, (Number(combat.attackValue) || 0) + bonus);
+  partyState.turn = {
+    ...partyState.turn,
+    bonus: {
+      ...(partyState.turn?.bonus ?? {}),
+      attack: 0,
+    },
+  };
+};
+
 /** Числа боя и урон. Точка врезки эффектов «после битвы». */
 const resolveCombat = partyState => {
   const combat = combatAt(partyState, 'resolve');
+
+  applyTurnAttackBonus(partyState, combat);
 
   const outcome = combatOutcome({
     attackValue: combat.attackValue,
@@ -797,8 +849,9 @@ const cancelCombat = (partyState, action) => {
 
 /**
  * SET_COMBAT — бой: объявление (open → attacker → target), защита (defense), вскрытие (reveal),
- * правка числа эффектом боя (value), отмена эффектов карты противника (cancelEffects),
- * выбор эффекта (choice → pick | skip), числа и урон (resolve), закрытие боя (close) и отмена (cancel).
+ * правка числа эффектом боя (value), обмен значений карт (swapValues), отмена эффектов карты противника
+ * (cancelEffects), выбор эффекта (choice → pick | skip), числа и урон (resolve), закрытие боя (close)
+ * и отмена (cancel).
  * params: { op, playerId?, cardId?, fighterId?, side?, delta?, to?, effect?, actor?, candidates?, optional?, max?, source? }
  */
 export const SET_COMBAT = (partyState, action = {}) => {
@@ -810,6 +863,7 @@ export const SET_COMBAT = (partyState, action = {}) => {
   if (op === 'replaceDefense') return replaceDefense(partyState, action);
   if (op === 'reveal') return revealCombat(partyState);
   if (op === 'value') return setCombatValue(partyState, action);
+  if (op === 'swapValues') return swapCombatValues(partyState, action);
   if (op === 'cancelEffects') return cancelCombatEffects(partyState, action);
   if (op === 'choice') return openCombatChoice(partyState, action);
   if (op === 'pick') return pickCombatChoice(partyState, action);
@@ -818,7 +872,7 @@ export const SET_COMBAT = (partyState, action = {}) => {
   if (op === 'close') return closeCombat(partyState);
   if (op === 'cancel') return cancelCombat(partyState, action);
   throw new Error(
-    `SET_COMBAT: op "${op}" (нужны open | attacker | target | defense | replaceDefense | reveal | value | cancelEffects | choice | pick | skip | resolve | close | cancel)`,
+    `SET_COMBAT: op "${op}" (нужны open | attacker | target | defense | replaceDefense | reveal | value | swapValues | cancelEffects | choice | pick | skip | resolve | close | cancel)`,
   );
 };
 

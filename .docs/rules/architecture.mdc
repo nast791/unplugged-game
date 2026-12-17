@@ -91,7 +91,7 @@ alwaysApply: true
 shared/
   core.js                 # runLifecycle, runAction, runPhase, runUi
   actions/base.js      # SET_ACTIONS
-  actions/cards.js     # SET_CARDS (draw | discard | move | put)
+  actions/cards.js     # SET_CARDS (draw | discard | destroy | move | bottom | put | shuffle)
   actions/health.js    # SET_HEALTH
   actions/fighter.js   # SET_FIGHTER_CELL (расстановка и шаг)
   actions/movement.js  # SET_MOVEMENT (open | step | bonus | close), бюджет и список бойцов от эффекта

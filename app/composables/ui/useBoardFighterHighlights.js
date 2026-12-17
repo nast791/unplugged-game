@@ -23,7 +23,7 @@ export const EFFECT_TONE = {
 
 /**
  * Обводка выбора — насыщенный градиент в три стопа (решение владельца):
- * светлое золото `#f2d29a` → `--color-accent-bright` `#ff8f60` → красный `--color-danger` `#df301c`.
+ * светлое золото `#f2d29a` → `--color-accent-bright` `#ff8f60` → красный `#df301c`.
  */
 export const SELECTED_GRADIENT = {
   gold: FRAME_TONES.active.solid,

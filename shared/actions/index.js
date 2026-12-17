@@ -1,5 +1,5 @@
 export { commonMoves, UI_OK, UI_BACK, UI_CLOSE_BATTLE, RESIGN } from './moves.js';
-export { SET_ACTIONS, SET_RESIGNED } from './base.js';
+export { SET_ACTIONS, SET_TURN_BONUS, SET_RESIGNED } from './base.js';
 export { SET_CARDS } from './cards.js';
 export { SET_HEALTH } from './health.js';
 export { SET_FIGHTER_CELL } from './fighter.js';
@@ -17,7 +17,7 @@ export { SET_SKILL } from './skill.js';
 export { SET_CELL_TERRAIN } from './terrain.js';
 export { SET_REMEMBER } from './remember.js';
 
-import { SET_ACTIONS, SET_RESIGNED } from './base.js';
+import { SET_ACTIONS, SET_TURN_BONUS, SET_RESIGNED } from './base.js';
 import { SET_CARDS } from './cards.js';
 import { SET_COMBAT } from './combat.js';
 import { SET_FIGHTER_CELL } from './fighter.js';
@@ -40,6 +40,7 @@ export const actions = {
   SET_FIGHTER_CELL,
   SWAP_FIGHTERS,
   SET_ACTIONS,
+  SET_TURN_BONUS,
   SET_RESIGNED,
   SET_CARDS,
   SET_HEALTH,

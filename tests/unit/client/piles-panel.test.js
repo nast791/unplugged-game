@@ -80,4 +80,14 @@ describe('молекула PilesPanel', () => {
     expect(zone(empty, 'discard').attributes('disabled')).toBeDefined();
     expect(zone(mountPanel(), 'hand').attributes('disabled')).toBeUndefined();
   });
+
+  it('окно сброса открывается и при одних уничтоженных картах', async () => {
+    const wrapper = mountPanel({ discardCount: 0, destroyedCount: 1 });
+    const button = zone(wrapper, 'discard');
+
+    expect(button.attributes('disabled')).toBeUndefined();
+    await button.trigger('click');
+
+    expect(wrapper.emitted('open')).toEqual([['discard']]);
+  });
 });

@@ -70,7 +70,6 @@
   --color-gold-pale: #f7e2a6;
   --color-gold-light: #f2d29a;
   --color-gold-soft: #d8b47c;
-  --color-danger: #df301c;
   --color-success: #349948;
   --font-display: 'Manrope Variable', 'sans-serif';
   --default-transition-duration: 0.3s;
@@ -255,10 +254,10 @@
 
   .lobby-backdrop {
     background:
-      radial-gradient(120% 90% at 78% 26%, rgb(224 138 46 / 14%), transparent 62%),
-      radial-gradient(70% 60% at 88% 12%, rgb(34 211 238 / 12%), transparent 60%),
-      radial-gradient(80% 70% at 6% 88%, rgb(217 70 239 / 12%), transparent 66%),
-      linear-gradient(160deg, #0d1116 0%, #12161b 45%, #0b0e13 100%);
+      radial-gradient(85% 65% at 50% 0%, rgb(196 204 214 / 10%), transparent 64%),
+      radial-gradient(100% 85% at 82% 24%, rgb(150 160 172 / 7%), transparent 62%),
+      radial-gradient(80% 70% at 10% 88%, rgb(110 118 128 / 9%), transparent 68%),
+      linear-gradient(160deg, #0a0c0e 0%, #131619 48%, #080a0b 100%);
     animation: lobby-drift 44s ease-in-out infinite alternate;
   }
 
@@ -397,7 +396,68 @@
     filter: brightness(1.1);
   }
 
-  .party-menu-item--danger {
+  .participant-card {
+    --participant-border: var(--color-gray);
+    --participant-fill-top: #242d35;
+    --participant-fill-mid: #1c242b;
+    --participant-fill-bottom: #161c22;
+    border-color: transparent;
+    background:
+      linear-gradient(
+          180deg,
+          var(--participant-fill-top) 0%,
+          var(--participant-fill-mid) 48%,
+          var(--participant-fill-bottom) 100%
+        )
+        padding-box,
+      linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--participant-border) 82%, white) 0%,
+          var(--participant-border) 42%,
+          color-mix(in srgb, var(--participant-border) 55%, black) 100%
+        )
+        border-box;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 255, 255, 0.04),
+      0 calc(var(--spacing) * 4) calc(var(--spacing) * 10) rgba(0, 0, 0, 0.22);
+  }
+
+  .participant-card--drag {
+    --participant-border: var(--color-gold-soft);
+    --participant-fill-top: #2f2c24;
+    --participant-fill-mid: #242019;
+    --participant-fill-bottom: #1a1712;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 241, 205, 0.08),
+      0 0 calc(var(--spacing) * 18) rgba(214, 170, 95, 0.18);
+  }
+
+  .participant-card--over {
+    --participant-border: var(--color-gold-light);
+    --participant-fill-top: #342f23;
+    --participant-fill-mid: #262118;
+    --participant-fill-bottom: #1b170f;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 241, 205, 0.1),
+      0 0 calc(var(--spacing) * 22) rgba(214, 170, 95, 0.26);
+  }
+
+  .party-menu-item--gold {
+    --pm-fill-top: #f2bf79;
+    --pm-fill-mid: #b78f52;
+    --pm-fill-bottom: #3d2b0f;
+    --pm-top-glow: rgba(255, 230, 180, 0.72);
+    --pm-border-top: #d1b06e;
+    --pm-border-bottom: #422c0d;
+    --pm-border-glow: rgba(255, 242, 207, 0.92);
+    color: #fbf0d8;
+    text-shadow: 0 calc(var(--spacing) * 1) calc(var(--spacing) * 6) rgba(255, 228, 168, 0.26);
+  }
+
+  .party-menu-item--bronze,
+  .party-menu-item--danger,
+  .lobby-menu-item:hover,
+  .lobby-menu-item:focus-visible {
     background:
       radial-gradient(
           45% 125% at 50% 104%,
@@ -432,7 +492,10 @@
       0 0 calc(var(--spacing) * 21) rgba(170, 45, 30, 0.2);
   }
 
-  .party-menu-item--danger:hover {
+  .party-menu-item--bronze:hover,
+  .party-menu-item--danger:hover,
+  .lobby-menu-item:hover,
+  .lobby-menu-item:focus-visible {
     filter: brightness(1.14);
     box-shadow:
       inset 0 calc(var(--spacing) * 1) 0 rgba(255, 226, 208, 0.16),

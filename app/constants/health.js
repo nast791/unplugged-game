@@ -1,7 +1,7 @@
 export const HEALTH_TONES = {
   ok: { key: 'ok', color: 'var(--color-success)', ring: 'border-success' },
   mid: { key: 'mid', color: 'var(--color-gold)', ring: 'border-gold' },
-  low: { key: 'low', color: 'var(--color-danger)', ring: 'border-danger' },
+  low: { key: 'low', color: 'var(--color-brick)', ring: 'border-brick' },
   down: { key: 'down', color: 'var(--color-line)', ring: 'border-line' },
 };
 

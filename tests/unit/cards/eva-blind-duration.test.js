@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
-import { runEffectMoment } from '#shared/cards/run.js';
 import { SET_STATUS } from '#shared/actions/status.js';
-import { SET_TARGETING } from '#shared/actions/targeting.js';
 import evaCards from '../../../server/content/heroes/eva/cards.js';
 import { createState, fighter, player } from '../../fixtures/state.js';
 
@@ -60,46 +58,34 @@ const endTurn = s => {
 };
 
 describe('Ослепление «Сюрпризом в тапках»: срок — до конца следующего хода Евы', () => {
-  it('переживает ход жертвы, соседей по столу и снимается в конце следующего хода Евы', () => {
+  it('слепит всех в воде, кроме Евы, и статус переживает ходы жертв до конца её следующего хода', () => {
     let s = state();
     s = runAction(s, { type: 'PICK', kind: 'card', id: 'eva_13_1', playerId: 'eva' });
-    expect(s.targeting?.kind).toBe('fighters');
-    s = runAction(s, { type: 'PICK', kind: 'fighter', id: 'anubis', playerId: 'eva' });
 
-    const status = () => player(s, 'anubis').fighters[0].statuses?.blinded;
-    expect(status()).toMatchObject({ until: 'sourceTurnEnd', by: 'eva', atTurn: 4 });
+    // вся карта — вода, одна область: окна нет, слепнут все чужие бойцы, сама Ева — нет
+    expect(s.targeting).toBeFalsy();
+    for (const id of ['anubis', 'snow-queen', 'dorothy']) {
+      expect(player(s, id).fighters[0].statuses.blinded).toMatchObject({
+        until: 'sourceTurnEnd',
+        by: 'eva',
+        atTurn: 4,
+      });
+    }
+    expect(player(s, 'eva').fighters[0].statuses).toBeUndefined();
     // эффект потратил последнее действие: ход уже передан Анубису
     expect(s.turn.playerId).toBe('anubis');
 
     // чужие ходы: Анубис, Снежная, Дороти — статус жив
     for (const next of ['snow-queen', 'dorothy', 'eva']) {
       s = endTurn(s);
-      expect(status()).toBeDefined();
+      expect(player(s, 'anubis').fighters[0].statuses?.blinded).toBeDefined();
       expect(s.turn.playerId).toBe(next);
     }
 
     // дошло до хода Евы: статус ещё висит, пока она не закончит свой ход
     s = endTurn(s);
     expect(s.turn.playerId).toBe('anubis');
-    expect(status()).toBeUndefined();
-  });
-
-  it('срок считается от розыгрыша карты, даже если цель выбрали после передачи хода', () => {
-    let s = state();
-    s = runAction(s, { type: 'PICK', kind: 'card', id: 'eva_13_1', playerId: 'eva' });
-    expect(s.targeting?.source).toBe('eva_13_1');
-    expect(s.effect?.openedTurn).toBe(4);
-
-    // ход уже ушёл следующему, но окно выбора цели ещё висит: игрок нажал позже
-    s.turn = { ...s.turn, playerId: 'snow-queen', index: 5 };
-    SET_TARGETING(s, { op: 'pick', playerId: 'eva', fighterId: 'anubis' });
-    runEffectMoment(s, 'picked');
-
-    expect(player(s, 'anubis').fighters[0].statuses.blinded).toMatchObject({
-      until: 'sourceTurnEnd',
-      by: 'eva',
-      atTurn: 4,
-    });
+    expect(player(s, 'anubis').fighters[0].statuses?.blinded).toBeUndefined();
   });
 
   it('«Шерсть в твоём стакане»: статус переживает ход жертвы, даже если бой доиграли в чужой ход', () => {

@@ -15,6 +15,7 @@
         :value="option.value"
         :label="option.label"
         :disabled="option.disabled"
+        :ui="props.itemUi"
       />
     </slot>
   </RadioGroupRoot>
@@ -36,6 +37,8 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   preset: { type: String, default: 'radioGroup' },
   ui: { type: Object, default: () => ({}) },
+  /** Классы отдельной радиокнопки (`ARadio`): так группа из `options` красит точки/подписи. */
+  itemUi: { type: Object, default: () => ({}) },
 });
 
 const model = defineModel({ default: undefined });

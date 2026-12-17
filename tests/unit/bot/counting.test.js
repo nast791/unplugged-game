@@ -226,4 +226,19 @@ describe('отмены и скрытые числа по остатку коло
     expect(expectedRuleShare(state, '0', { min: 1 })).toBeGreaterThan(0.9);
     expect(expectedRuleShare(state, '0', { min: 3 })).toBeLessThan(1);
   });
+
+  it('уничтоженные копии тоже уходят из остатка колоды', () => {
+    const state = stateOf({ hand: 4 });
+    const rival = player(state, '1');
+    const before = remainingCount(state, '0', 'anubis_05');
+    rival.destroyed = {
+      visibility: [],
+      cards: [
+        fixtureCard({ id: 'anubis_05', instanceId: 'anubis_05_x' }),
+        fixtureCard({ id: 'anubis_05', instanceId: 'anubis_05_y' }),
+      ],
+    };
+
+    expect(remainingCount(state, '0', 'anubis_05')).toBe(Math.max(0, before - 2));
+  });
 });

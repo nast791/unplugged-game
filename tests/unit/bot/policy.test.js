@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runAction, runUi } from '#shared/publicApi.js';
 import { actionsFor } from '../../../bot/play/duel.js';
+import { forcedDraw } from '../../../bot/play/decide.js';
 import {
   attackWeight,
   attackerWeight,
@@ -276,6 +277,28 @@ describe('политики: выбор действия', () => {
     const none = actionsFor(dry, '0', { policy: 'random' });
     expect(none.length).toBe(1);
     expect(isDeck(none[0].action)).toBe(true);
+  });
+
+  it('пустая рука не заставляет кликать колоду, когда действие уже открыто или эффект висит', () => {
+    const options = [{ weight: 1, action: { type: 'PICK', kind: 'deck' } }];
+    const emptyHand = state => {
+      player(state, '0').hand.cards = [];
+      return state;
+    };
+
+    const noActions = emptyHand(attackReady());
+    noActions.turn = { ...noActions.turn, actionsLeft: 0 };
+    expect(forcedDraw(noActions, '0', options)).toBeNull();
+
+    const effectOpen = emptyHand(attackReady());
+    effectOpen.effect = { source: 'medusa_11_1', steps: [{ status: 'pending' }] };
+    expect(forcedDraw(effectOpen, '0', options)).toBeNull();
+
+    const actionOpen = emptyHand(attackReady());
+    actionOpen.action = { playerId: '0', kind: 'effect', number: 1 };
+    expect(forcedDraw(actionOpen, '0', options)).toBeNull();
+
+    expect(forcedDraw(emptyHand(attackReady()), '0', options)).toEqual(options);
   });
 
   it('последняя карта не уходит на последнее действие: добор возвращает карту в руку', () => {

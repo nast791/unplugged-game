@@ -102,23 +102,18 @@ describe('карта ifrit_02 «Клеймо магмы»', () => {
       fighterIds: '$foes',
       delta: -2,
     });
-    expect(card.rules[0].then[1]).toMatchObject({
-      action: 'SET_CARDS',
-      of: '$enemy',
-      op: 'discard',
-      random: true,
-      count: 1,
-    });
+    expect(card.rules[0].then).toHaveLength(1);
+    expect(card.text).not.toContain('сбрасывает');
   });
 
-  it('Ифрит на лаве: после битвы 2 урона бойцу и сброс случайной карты', () => {
+  it('Ифрит на лаве: после битвы 2 урона бойцу, рука врага не трогается', () => {
     const after = battle(buildState({ terrain: 'lava' }));
 
     expect(after.lastCombat.attackValue).toBe(4);
     expect(after.lastCombat.combatDamage).toBe(4);
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(7);
-    expect(player(after, '1').hand.cards).toEqual([]);
-    expect(player(after, '1').discard.cards.map(entry => entry.id)).toEqual(['ifbat']);
+    expect(player(after, '1').hand.cards.map(entry => entry.id)).toEqual(['ifbat']);
+    expect(player(after, '1').discard.cards).toEqual([]);
   });
 
   it('вне лавы свойство не срабатывает: только урон боем', () => {

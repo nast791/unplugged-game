@@ -22,8 +22,8 @@ describe('земли героя: terrainAffinity объявлен известн
     expect(heroes['snow-queen'].terrainAffinity).toEqual(['ice']);
   });
 
-  it('у Ифрита это лава и пустыня: иначе его карты молчат', () => {
-    expect(heroes.ifrit.terrainAffinity).toEqual(['lava', 'desert']);
+  it('у Ифрита это лава: без неё его карты молчат', () => {
+    expect(heroes.ifrit.terrainAffinity).toEqual(['lava']);
   });
 });
 
@@ -32,7 +32,7 @@ describe('земли героя: terrainAffinity объявлен известн
  * в паке видно не в генераторе, а здесь: Ифрит без `terrainAffinity` играл на карте без лавы.
  */
 describe('земля героя доезжает до поля партии', () => {
-  it('партия с Ифритом ставит на карту лаву и пустыню', () => {
+  it('партия с Ифритом ставит на карту лаву', () => {
     createGame(
       {
         mapId: 'generated',
@@ -51,6 +51,6 @@ describe('земля героя доезжает до поля партии', ()
       ),
     );
 
-    expect([...terrains]).toEqual(expect.arrayContaining(['lava', 'desert']));
+    expect([...terrains]).toEqual(expect.arrayContaining(['lava']));
   });
 });

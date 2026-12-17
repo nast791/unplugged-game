@@ -19,7 +19,7 @@ export default [
     rules: [],
   },
   {
-    // наказание за бой на своей земле: урон бойцу и сброс карты из чужой руки
+    // наказание за бой на своей земле: урон бойцу; рука врага больше не трогается
     id: 'ifrit_02',
     title: 'Клеймо магмы',
     type: 'attack',
@@ -28,21 +28,17 @@ export default [
     quantity: 3,
     fighter: 'ifrit',
     terrains: ['lava'],
-    text: 'ПОСЛЕ БИТВЫ: Если Ифрит стоит на клетке с землёй лавы, нанесите бойцу противника из этой битвы 2 урона, оппонент сбрасывает 1 случайную карту.',
+    text: 'ПОСЛЕ БИТВЫ: Если Ифрит стоит на клетке с землёй лавы, нанесите бойцу противника из этой битвы 2 урона.',
     rules: [
       {
         moment: 'afterCombat',
-        text: 'Если Ифрит стоит на клетке с землёй лавы, нанесите бойцу противника из этой битвы 2 урона, оппонент сбрасывает 1 случайную карту.',
+        text: 'Если Ифрит стоит на клетке с землёй лавы, нанесите бойцу противника из этой битвы 2 урона.',
         when: [
           { fact: 'FIGHTERS', params: { fighterIds: ['ifrit'], terrain: 'lava' }, min: 1 },
           { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foes' },
           { fact: 'FIGHTERS', params: { fighterIds: '$foes' }, min: 1 },
-          { fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' },
         ],
-        then: [
-          { action: 'SET_HEALTH', fighterIds: '$foes', delta: -2 },
-          { action: 'SET_CARDS', of: '$enemy', op: 'discard', random: true, count: 1 },
-        ],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$foes', delta: -2 }],
       },
     ],
   },
@@ -178,13 +174,25 @@ export default [
     bonus: 2,
     quantity: 2,
     fighter: 'any',
-    text: 'МГНОВЕННО: Противник сбрасывает 1 случайную карту.',
+    text: 'ВО ВРЕМЯ БИТВЫ: Уменьшите значение карты противника в этой битве на число мёртвых Пепельных духов, но не ниже 0.',
     rules: [
       {
-        moment: 'immediately',
-        text: 'Противник сбрасывает 1 случайную карту.',
-        when: [{ fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' }],
-        then: [{ action: 'SET_CARDS', of: '$enemy', op: 'discard', random: true, count: 1 }],
+        moment: 'duringCombat',
+        text: 'Мёртвых духов 3: значение карты противника уменьшается на 3.',
+        when: [{ fact: 'FIGHTERS', params: { side: 'self', group: 'ash', min: 0, max: 0 } }],
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -3, floor: 0 }],
+      },
+      {
+        moment: 'duringCombat',
+        text: 'Мёртвых духов 2: значение карты противника уменьшается на 2.',
+        when: [{ fact: 'FIGHTERS', params: { side: 'self', group: 'ash', min: 1, max: 1 } }],
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -2, floor: 0 }],
+      },
+      {
+        moment: 'duringCombat',
+        text: 'Мёртвых духов 1: значение карты противника уменьшается на 1.',
+        when: [{ fact: 'FIGHTERS', params: { side: 'self', group: 'ash', min: 2, max: 2 } }],
+        then: [{ action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -1, floor: 0 }],
       },
     ],
   },
@@ -281,19 +289,19 @@ export default [
     bonus: 3,
     quantity: 2,
     fighter: 'ifrit',
-    text: 'Переместите Ифрита: он может пройти на столько клеток, сколько мертвых пепельных духов + 2, в том числе сквозь бойцов противника. Проходя сквозь бойца противника, он крадёт у него 1 здоровье.',
+    text: 'Переместите Ифрита: он может пройти на столько клеток, сколько мертвых пепельных духов + 2, но не больше 4, в том числе сквозь бойцов противника. Проходя сквозь бойца противника, он крадёт у него 1 здоровье.',
     rules: [
       {
-        // все три духа мертвы: 3 + 2 = 5 клеток — ветер работает на пепле
+        // все три духа мертвы: 3 + 2 = 5, но ветер ограничен четырьмя клетками
         moment: 'effect',
-        text: 'Мёртвых духов 3: Ифрит проходит до 5 клеток, в том числе сквозь бойцов противника, и крадёт по 1 здоровью.',
+        text: 'Мёртвых духов 3: Ифрит проходит до 4 клеток, в том числе сквозь бойцов противника, и крадёт по 1 здоровью.',
         when: [{ fact: 'FIGHTERS', params: { side: 'self', group: 'ash', min: 0, max: 0 } }],
         then: [
           {
             action: 'SET_MOVEMENT',
             op: 'open',
             fighters: ['ifrit'],
-            budget: 5,
+            budget: 4,
             throughEnemies: true,
             damageOnPass: 1,
             healOnPass: 1,

@@ -70,7 +70,7 @@ export default [
     quantity: 3,
     fighter: 'eva',
     statuses: ['blinded'],
-    text: 'ПОСЛЕ БИТВЫ: Наложите Ослепление на бойца противника из этой битвы до конца следующего хода Евы. Если это было первое действие Евы в этом ходу, оппонент также сбрасывает 1 случайную карту из руки.',
+    text: 'ПОСЛЕ БИТВЫ: Наложите Ослепление на бойца противника из этой битвы до конца следующего хода Евы. Если это было первое действие Евы в этом ходу, ваша следующая атака в этом ходу получает +2 к значению.',
     rules: [
       {
         moment: 'afterCombat',
@@ -84,25 +84,12 @@ export default [
       },
       {
         // «первое действие» — номер действия хода: `action: 1` (номер живёт в маркере действия, списывать
-        // или сдвигать его в правиле нельзя); сброс бьёт по руке владельца, а не по бойцу: работает и если
-        // боец погиб в битве
+        // или сдвигать его в правиле нельзя); бонус ждёт другую атаку этого же хода и не зависит от того,
+        // выжил ли боец противника
         moment: 'afterCombat',
-        text: 'Если это было первое действие Евы в этом ходу, оппонент также сбрасывает 1 случайную карту.',
-        when: [
-          { fact: 'AP', params: { action: 1 } },
-          { fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' },
-          { fact: 'CARDS', params: { of: '$enemy', zone: 'hand' }, min: 1 },
-        ],
-        then: [
-          {
-            action: 'SET_CARDS',
-            of: '$enemy',
-            op: 'discard',
-            from: 'hand',
-            random: true,
-            count: 1,
-          },
-        ],
+        text: 'Если это было первое действие Евы в этом ходу, ваша следующая атака в этом ходу получает +2 к значению.',
+        when: [{ fact: 'AP', params: { action: 1 } }],
+        then: [{ action: 'SET_TURN_BONUS', key: 'attack', delta: 2 }],
       },
     ],
   },
@@ -226,14 +213,32 @@ export default [
     quantity: 2,
     fighter: 'eva',
     statuses: ['blinded'],
-    text: 'ПОСЛЕ БИТВЫ: Если вы победили или цель под Ослеплением, посмотрите руку оппонента и выберите 1 карту — он сбрасывает её, а вы берёте 1 карту.',
+    text: 'ПОСЛЕ БИТВЫ: Если вы победили или цель под Ослеплением, посмотрите 3 верхние карты своей колоды — две возьмите в руку, одну положите под низ колоды.',
     rules: [
       {
+        // Если в колоде осталась одна карта, «двух из трёх» не набрать — берём её. Правило стоит до
+        // окна: иначе после выбора двух из трёх оно увидело бы одну оставшуюся и добрало её в руку.
         moment: 'afterCombat',
-        text: 'Посмотрите руку оппонента и выберите 1 карту — он сбрасывает её, а вы берёте 1 карту.',
+        text: 'Если в колоде осталась одна карта, возьмите её.',
         when: [
-          { fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' },
-          { fact: 'CARDS', params: { of: '$enemy', zone: 'hand', min: 1 }, var: 'hand' },
+          { fact: 'CARDS', params: { zone: 'deck', limit: 3, min: 1, max: 1 }, var: 'top' },
+        ],
+        any: [
+          [{ fact: 'COMBAT', params: { winner: 'self' } }],
+          [
+            { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
+            { fact: 'FIGHTERS', params: { fighterIds: '$foe', status: 'blinded' }, min: 1 },
+          ],
+        ],
+        then: [{ action: 'SET_CARDS', op: 'draw', count: 1 }],
+      },
+      {
+        // Окно открывается на выбор двух из трёх: кандидаты — верх колоды, как у «Суда молчит» Анубиса.
+        // Ветки `picked` идут сразу за ним — этого требует движок.
+        moment: 'afterCombat',
+        text: 'Посмотрите 3 верхние карты своей колоды и возьмите две из них.',
+        when: [
+          { fact: 'CARDS', params: { zone: 'deck', limit: 3, min: 2 }, var: 'top' },
         ],
         any: [
           [{ fact: 'COMBAT', params: { winner: 'self' } }],
@@ -247,23 +252,39 @@ export default [
             action: 'SET_TARGETING',
             op: 'open',
             kind: 'options',
-            candidates: '$hand',
-            count: 1,
+            candidates: '$top',
+            count: 2,
             required: true,
           },
         ],
       },
       {
         moment: 'picked',
-        text: 'Оппонент сбрасывает выбранную карту, а вы берёте 1 карту.',
-        when: [
-          { fact: 'PICKED', var: 'choice' },
-          { fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' },
-        ],
+        text: 'Возьмите выбранные карты в руку.',
+        when: [{ fact: 'PICKED', var: 'picked' }],
         then: [
-          { action: 'SET_CARDS', of: '$enemy', op: 'discard', cardIds: '$choice' },
-          { action: 'SET_CARDS', op: 'draw', count: 1 },
+          {
+            action: 'SET_CARDS',
+            op: 'move',
+            from: 'deck',
+            to: 'hand',
+            cardIds: '$picked',
+            count: 2,
+          },
         ],
+      },
+      {
+        moment: 'picked',
+        text: 'Оставшуюся карту положите под низ колоды.',
+        when: [
+          { fact: 'PICKED', var: 'picked' },
+          {
+            fact: 'CARDS',
+            params: { zone: 'deck', exclude: '$picked', limit: 1, min: 1 },
+            var: 'rest',
+          },
+        ],
+        then: [{ action: 'SET_CARDS', op: 'bottom', from: 'deck', cardIds: '$rest' }],
       },
     ],
   },
@@ -429,40 +450,20 @@ export default [
     quantity: 2,
     fighter: 'eva',
     statuses: ['blinded'],
-    text: 'Выберите бойца противника в области Евы — он получает Ослепление до конца следующего хода Евы, а его владелец сбрасывает 1 случайную карту из руки.',
+    text: 'Наложите Ослепление на всех бойцов в области Евы, кроме самой Евы, до конца следующего хода Евы.',
     rules: [
       {
         moment: 'effect',
-        text: 'Выберите бойца противника в области Евы — он получает Ослепление до конца следующего хода Евы, а его владелец сбрасывает 1 случайную карту из руки.',
+        text: 'Наложите Ослепление на всех бойцов в области Евы, кроме самой Евы, до конца следующего хода Евы.',
         when: [
-          { fact: 'FIGHTERS', params: { side: 'opponent', areaOf: 'eva' }, var: 'foes', min: 1 },
-        ],
-        then: [
           {
-            action: 'SET_TARGETING',
-            op: 'open',
-            kind: 'fighters',
-            candidates: '$foes',
-            count: 1,
-            required: true,
+            fact: 'FIGHTERS',
+            params: { side: 'any', areaOf: 'eva', excludeFighterIds: ['eva'] },
+            var: 'foes',
+            min: 1,
           },
         ],
-      },
-      {
-        moment: 'picked',
-        text: 'Он получает Ослепление до конца следующего хода Евы, а его владелец сбрасывает случайную карту.',
-        when: [{ fact: 'PICKED', var: 'picked' }],
-        then: [
-          blind('$picked', 'Ослепление до конца следующего хода Евы.'),
-          {
-            action: 'SET_CARDS',
-            of: '$picked',
-            op: 'discard',
-            from: 'hand',
-            random: true,
-            count: 1,
-          },
-        ],
+        then: [blind('$foes', 'Ослепление до конца следующего хода Евы.')],
       },
     ],
   },

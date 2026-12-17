@@ -1,8 +1,8 @@
 /**
  * Карта eva_13 «Сюрприз в тапках» — эффект (bonus 2).
- * Выберите бойца противника в области Евы: он получает Ослепление до конца следующего хода Евы, а его
- * владелец сбрасывает 1 случайную карту из руки.
- * Проверяем: выбор цели, Ослепление и сброс, общую руку владельца, пустую руку и отсутствие целей.
+ * Наложите Ослепление на всех бойцов в области Евы, кроме самой Евы, до конца следующего хода Евы.
+ * Проверяем: всех в области — врагов и союзников, — саму Еву не затрагивает, бойцов вне области не
+ * трогает, без другой фигуры в области карта не предлагается.
  */
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
@@ -46,28 +46,31 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-const slot = (id, name, order, fighters, hand = []) => ({
+const slot = (id, name, order, fighters, handCards = [], extra = {}) => ({
   id,
   name,
   order,
   placementReady: true,
   deck: zone([]),
-  hand: zone(hand),
+  hand: zone(handCards),
   discard: zone([]),
   fighters,
+  ...extra,
 });
 
-/** Две карты в руке владельца цели: одна из них уйдёт в случайный сброс. */
-const foeHand = () => [
-  { id: 'foe_a', instanceId: 'foe_a_1', type: 'attack', value: 4, bonus: 1, fighter: 'beta' },
-  { id: 'foe_b', instanceId: 'foe_b_1', type: 'defense', value: 2, bonus: 1, fighter: 'beta' },
-];
+/**
+ * Ева в области пустыни; Бета — враг, Гамма — союзник в той же команде, Дельта — враг вне области.
+ * `withOthers: false` оставляет в области только Еву.
+ */
+const buildState = ({ withOthers = true, withAlly = true } = {}) => {
+  const enemy = unit('beta', 8, 13, { name: 'Бета' });
+  const outside = unit('delta', 10, 13, { name: 'Дельта' });
+  const ally = unit('gamma', 12, 13, { name: 'Гамма' });
 
-/** Ева держит «Сюрприз в тапках»; `foes` — бойцы противника и их клетки. */
-const buildState = ({ foes = [{ id: 'beta', cell: 8 }], cards = 2 } = {}) => {
-  const state = createState({
+  return createState({
     phase: PHASES.turn,
     map: lineMap,
+    settings: { format: 'teams_2v2' },
     players: [
       slot(
         '0',
@@ -75,34 +78,34 @@ const buildState = ({ foes = [{ id: 'beta', cell: 8 }], cards = 2 } = {}) => {
         1,
         [unit('eva', 9, 9, { name: 'Ева' })],
         [{ ...card, instanceId: 'eva_13_1' }],
+        { team: 'red' },
       ),
       slot(
         '1',
         'Бета',
         2,
-        foes.map(foe => unit(foe.id, foe.cell, 13)),
-        cards === 2 ? foeHand() : [],
+        withOthers ? [enemy, outside] : [outside],
+        [],
+        { team: 'blue' },
       ),
+      ...(withAlly
+        ? [slot('2', 'Гамма', 3, [ally], [], { team: 'red' })]
+        : []),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'], actionsLeft: 2 },
     _enteredHooks: { gameStart: true, turn: true },
   });
-
-  return state;
 };
 
 const play = state =>
   runAction(state, { type: 'PICK', kind: 'card', id: 'eva_13_1', playerId: '0' });
 
-const pickFighter = (state, fighterId) =>
-  runAction(state, { type: 'PICK', kind: 'fighter', id: fighterId, playerId: '0' });
-
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта eva_13 «Сюрприз в тапках»', () => {
-  it('описана окном по бойцам в области Евы: Ослепление и сброс карты его владельцу', () => {
-    expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'picked']);
+  it('описана одним эффектом по всем бойцам в области Евы, кроме неё', () => {
+    expect(card.rules.map(rule => rule.moment)).toEqual(['effect']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card).toMatchObject({
       type: 'effect',
@@ -111,106 +114,56 @@ describe('карта eva_13 «Сюрприз в тапках»', () => {
       quantity: 2,
       fighter: 'eva',
     });
-    // кандидаты — только враги в области Евы
+    // кандидаты — все бойцы области, кроме самой Евы; окна выбора нет
     expect(card.rules[0].when[0]).toMatchObject({
       fact: 'FIGHTERS',
-      params: { side: 'opponent', areaOf: 'eva' },
+      params: { side: 'any', areaOf: 'eva', excludeFighterIds: ['eva'] },
       var: 'foes',
       min: 1,
     });
     expect(card.rules[0].then[0]).toMatchObject({
-      action: 'SET_TARGETING',
-      op: 'open',
-      kind: 'fighters',
-      candidates: '$foes',
-      count: 1,
-      required: true,
+      action: 'SET_STATUS',
+      fighterIds: '$foes',
+      status: 'blinded',
+      value: true,
+      until: 'sourceTurnEnd',
     });
-    expect(card.rules[1].then).toEqual([
-      {
-        action: 'SET_STATUS',
-        fighterIds: '$picked',
-        status: 'blinded',
-        value: true,
-        until: 'sourceTurnEnd',
-        text: 'Ослепление до конца следующего хода Евы.',
-      },
-      {
-        action: 'SET_CARDS',
-        of: '$picked',
-        op: 'discard',
-        from: 'hand',
-        random: true,
-        count: 1,
-      },
-    ]);
+    expect(card.text).not.toContain('сбрасывает');
   });
 
-  it('слепит выбранного бойца в области и сбрасывает случайную карту его владельцу', () => {
+  it('слепит всех в области, включая союзника, но не Еву и не бойца вне области', () => {
     const played = play(buildState());
 
-    // Гамма стоит в воде и в область не входит — выбирать можно только Бету
-    expect(played.targeting).toMatchObject({ kind: 'fighters', required: true });
-    expect(played.targeting.candidates.map(entry => entry.fighterId)).toEqual(['beta']);
-
-    const blinded = pickFighter(played, 'beta');
-
-    expect(fighterOf(blinded, '1', 'beta').statuses.blinded).toMatchObject({
+    expect(played.targeting).toBeFalsy();
+    expect(played.effect).toBeNull();
+    expect(played.turn.actionsLeft).toBe(1);
+    expect(fighterOf(played, '0', 'eva').statuses).toBeUndefined();
+    expect(fighterOf(played, '1', 'beta').statuses.blinded).toMatchObject({
       until: 'sourceTurnEnd',
       by: '0',
       atTurn: 1,
     });
-    expect(hand(player(blinded, '1'))).toHaveLength(1);
-    expect(discard(player(blinded, '1'))).toHaveLength(1);
-    expect(['foe_a', 'foe_b']).toContain(discard(player(blinded, '1'))[0].id);
-    expect(discard(player(blinded, '0')).map(entry => entry.id)).toEqual(['eva_13']);
-    expect(blinded.targeting).toBeFalsy();
-    expect(blinded.effect).toBeNull();
-    expect(blinded.turn.actionsLeft).toBe(1);
+    expect(fighterOf(played, '2', 'gamma').statuses.blinded.until).toBe('sourceTurnEnd');
+    expect(fighterOf(played, '1', 'delta').statuses).toBeUndefined();
+    expect(hand(player(played, '0'))).toHaveLength(0);
+    expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['eva_13']);
   });
 
-  it('двое в области: игрок сам выбирает, кого слепить', () => {
-    const state = buildState({
-      foes: [
-        { id: 'beta', cell: 8 },
-        { id: 'delta', cell: 12 },
-      ],
-    });
+  it('враг в области слепнет, боец вне области — нет; окна выбора нет', () => {
+    const played = play(buildState({ withAlly: false }));
 
-    const played = play(state);
-    expect(played.targeting.candidates.map(entry => entry.fighterId)).toEqual(['beta', 'delta']);
-
-    const blinded = pickFighter(played, 'delta');
-
-    expect(fighterOf(blinded, '1', 'delta').statuses.blinded.until).toBe('sourceTurnEnd');
-    expect(fighterOf(blinded, '1', 'beta').statuses).toBeUndefined();
-    // сброс — из общей руки владельца, она у обоих бойцов одна
-    expect(hand(player(blinded, '1'))).toHaveLength(1);
+    expect(fighterOf(played, '1', 'beta').statuses.blinded.until).toBe('sourceTurnEnd');
+    expect(fighterOf(played, '1', 'delta').statuses).toBeUndefined();
+    // карта одна, окна нет: второй клик не требуется
+    expect(played.targeting).toBeFalsy();
   });
 
-  it('рука владельца пуста: Ослепление ложится, сбрасывать нечего', () => {
-    const played = play(buildState({ cards: 0 }));
-    const blinded = pickFighter(played, 'beta');
-
-    expect(fighterOf(blinded, '1', 'beta').statuses.blinded.until).toBe('sourceTurnEnd');
-    expect(hand(player(blinded, '1'))).toHaveLength(0);
-    expect(discard(player(blinded, '1'))).toHaveLength(0);
-    expect(blinded.turn.actionsLeft).toBe(1);
-  });
-
-  it('в области Евы никого нет: карта не предлагается как эффект', () => {
-    // оба врага вне пустыни: Бета на воде, Гамма в лесу
-    const state = buildState({
-      foes: [
-        { id: 'beta', cell: 10 },
-        { id: 'gamma', cell: 11 },
-      ],
-    });
-
+  it('в области только Ева: карта не предлагается как эффект', () => {
+    const state = buildState({ withOthers: false, withAlly: false });
     const ui = runUi(state, '0');
+
     expect(ui.playableCardIds ?? []).not.toContain('eva_13_1');
     expect(ui.disabledCardIds ?? []).toContain('eva_13_1');
-    // и карта остаётся в руке: расходовать её не на что
     expect(hand(player(state, '0'))).toHaveLength(1);
   });
 });

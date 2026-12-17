@@ -1,7 +1,7 @@
 /**
- * «Кристальный резонанс» (snow-queen_12): эффект; при 5+ осколках наносит 2 урона каждому бойцу
+ * «Кристальный резонанс» (snow-queen_12): эффект; при 2+ осколках наносит 2 урона каждому бойцу
  * противника в области королевы, затем замешивает карту с осколком из сброса в колоду. Тест
- * проверяет урон по области, порог 5, возврат осколка в колоду и случай, когда в области нет
+ * проверяет урон по области, порог 2, возврат осколка в колоду и случай, когда в области нет
  * врагов.
  */
 import { describe, expect, it } from 'vitest';
@@ -71,7 +71,7 @@ const shard = index => card({ id: `shard_${index}`, type: 'hybrid', bonus: 2, ta
  * Королева на 1, два врага и своя ворона — на льду в её области (в варианте с лесом королевы
  * враги оказываются вне её). Осколки лежат в сбросе королевы, колода — две карты.
  */
-const buildState = ({ shards = 5, map = lineMap } = {}) => {
+const buildState = ({ shards = 2, map = lineMap } = {}) => {
   const state = createState({
     phase: PHASES.turn,
     map,
@@ -107,38 +107,38 @@ const fighterOf = (state, playerId, fighterId) =>
 const deckIds = state => deck(player(state, '0')).map(entry => entry.id);
 
 describe('карта snow-queen_12 «Кристальный резонанс»', () => {
-  it('при пяти осколках бьёт на 2 каждого врага в области королевы и возвращает случайный осколок', () => {
-    const after = play(buildState({ shards: 5 }));
+  it('при двух осколках бьёт на 2 каждого врага в области королевы и возвращает случайный осколок', () => {
+    const after = play(buildState({ shards: 2 }));
 
     expect(fighterOf(after, '1', 'ifrit').currentHp).toBe(18);
     expect(fighterOf(after, '1', 'gamma').currentHp).toBe(18);
     // своя ворона в той же области не задета: урон только по бойцам противника
     expect(fighterOf(after, '0', 'crow_1').currentHp).toBe(2);
     // один осколок ушёл из сброса в колоду — не обязательно первый по порядку
-    expect(shardCount(after, '0')).toBe(4);
+    expect(shardCount(after, '0')).toBe(1);
     expect(deckIds(after).filter(id => id.startsWith('shard_'))).toHaveLength(1);
     expect(deckIds(after)).toHaveLength(3);
     expect(ap(after)).toBe(1);
   });
 
-  it('четырёх осколков мало: ни урона, ни замешивания', () => {
-    const after = play(buildState({ shards: 4 }));
+  it('одного осколка мало: ни урона, ни замешивания', () => {
+    const after = play(buildState({ shards: 1 }));
 
     expect(fighterOf(after, '1', 'ifrit').currentHp).toBe(20);
     expect(fighterOf(after, '1', 'gamma').currentHp).toBe(20);
-    expect(shardCount(after, '0')).toBe(4);
+    expect(shardCount(after, '0')).toBe(1);
     expect(deckIds(after)).toEqual(['deck_a', 'deck_b']);
   });
 
   it('врагов в области королевы нет — карта ничего не делает и не предлагается', () => {
     // «затем» относится к той же последовательности: без урона осколок не замешивается
-    const state = buildState({ shards: 5, map: forestQueenMap });
+    const state = buildState({ shards: 2, map: forestQueenMap });
     const ui = runUi(state, '0');
 
     expect(ui.playableCardIds).toEqual([]);
     expect(ui.disabledCardIds).toEqual(['sq12_1']);
 
-    expect(player(state, '0').discard.cards).toHaveLength(5);
+    expect(player(state, '0').discard.cards).toHaveLength(2);
     expect(deckIds(state)).toEqual(['deck_a', 'deck_b']);
   });
 });

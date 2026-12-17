@@ -22,7 +22,7 @@
 
           <ALoader v-else-if="pending" class="h-full" />
 
-          <p v-else class="text-16 text-danger p-24">
+          <p v-else class="text-16 text-brick p-24">
             Карточка героя не загрузилась — партия идёт дальше, попробуйте открыть ещё раз.
           </p>
         </div>

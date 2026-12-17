@@ -3,9 +3,9 @@ import { cancelCardIds, cardById, cardTypeById } from './pool.js';
 import { capabilitiesOf } from './capabilities.js';
 
 /**
- * Подсчёт карт: что бот ещё **не видел** у соперника. Список колоды героя открыт, открыт и сброс,
- * поэтому остаток считается вычитанием: полная колода минус сброс минус карты боя, чья личность уже
- * открыта (после вскрытия — обе, иначе своя). Чужой руки бот при этом не видит: он знает только её
+ * Подсчёт карт: что бот ещё **не видел** у соперника. Список колоды героя открыт, открыты и сброс
+ * с уничтоженными, поэтому остаток считается вычитанием: полная колода минус сброс и уничтоженные
+ * минус карты боя, чья личность уже открыта (после вскрытия — обе, иначе своя). Чужой руки бот при этом не видит: он знает только её
  * **размер** (это открыто и живому игроку) и то, из чего она могла быть набрана.
  *
  * Зачем: без честного остатка не бывает ни оценки угрозы («какое число атаки у него ещё может быть»),
@@ -80,6 +80,7 @@ const unseenCacheOn = () =>
 const sameEntry = (entry, owner, state, viewerId) =>
   entry.owner === owner &&
   entry.discard === owner?.discard?.cards &&
+  entry.destroyed === owner?.destroyed?.cards &&
   entry.hand === owner?.hand?.cards &&
   entry.deck === owner?.deck?.cards &&
   entry.attack === state.combat?.attackCard &&
@@ -115,8 +116,9 @@ export const unseenOf = (state, heroId, viewerId) => {
     else pooled.delete(cardId);
   };
 
-  // сброс открыт всем: то, что уже сыграно, из остатка уходит
+  // сброс и уничтоженные открыты всем: то, что уже ушло из колоды, из остатка уходит
   for (const card of owner?.discard?.cards ?? []) forget(cardIdOf(card));
+  for (const card of owner?.destroyed?.cards ?? []) forget(cardIdOf(card));
 
   const knowledge =
     owner == null ? { seen: [], hidden: 0 } : combatKnowledge(state, viewerId, owner.id);
@@ -136,6 +138,7 @@ export const unseenOf = (state, heroId, viewerId) => {
     heroId,
     owner,
     discard: owner?.discard?.cards,
+    destroyed: owner?.destroyed?.cards,
     hand: owner?.hand?.cards,
     deck: owner?.deck?.cards,
     attack: state.combat?.attackCard,

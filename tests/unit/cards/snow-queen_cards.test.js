@@ -8,8 +8,8 @@ import { ap, card, createState, discard, fighter, hand, player } from '../../fix
 /**
  * Карты пака на движке (`passport.md` §7): «Клёв в темноте» (выбор карты из чужой руки на победе),
  * «Стужа в сердце» (усиление сброшенной карты), «Ледяное копьё» (лёд и порог осколков), «Поцелуй зимы»
- * (добор и лечение на победе), «Холодный расчёт» (смерть от этой карты), «Ледяное зеркало» (чужая рука в окне
- * выбора), «Искажение истины» (отмена свойств с трёх осколков), «Метель из осколков» (проход с уроном) и
+ * (добор и лечение на победе), «Холодный расчёт» (смерть от этой карты), «Ледяное зеркало» (обмен значений
+ * при враге на льду), «Искажение истины» (отмена свойств с трёх осколков), «Метель из осколков» (проход с уроном) и
  * «Вечность» (возврат вороны). Механику проверяют свои тесты движка (`tests/unit/core/`), здесь — что
  * карты пака подключены именно к ней.
  */
@@ -360,79 +360,36 @@ describe('08 «Холодный расчёт»: ворона гибнет от �
   });
 });
 
-describe('09 «Ледяное зеркало»: чужая рука в окне выбора', () => {
-  const mirrorBattle = handCards =>
-    battle({
-      enemyHand: handCards,
-    });
+describe('09 «Ледяное зеркало»: обмен значений при враге на льду', () => {
+  const mirrorBattle = () => {
+    const state = battle();
+    // В этом бою королева (игрок 1) защищается от alpha; на льду должен стоять именно её противник.
+    state.map.nodes.find(node => node.id === 8).terrain = 'ice';
+    return state;
+  };
 
-  it('окно открывается на картах чужой руки, с названиями и ключами', () => {
-    const state = mirrorBattle([
-      card({ id: 'foe_a', title: 'Ледяной панцирь', bonus: 1 }),
-      card({ id: 'foe_b', title: 'Укус', bonus: 2 }),
-    ]);
+  it('враг на льду: значения атаки и защиты меняются местами', () => {
+    const next = run(mirrorBattle(), '09', 'duringCombat', '1');
 
-    const next = run(state, '09', 'duringCombat', '1');
-
-    expect(next.targeting.kind).toBe('options');
-    expect(next.targeting.playerId).toBe('1');
-    expect(next.targeting.candidates.map(entry => entry.title)).toEqual([
-      'Ледяной панцирь',
-      'Укус',
-    ]);
-    expect(next.targeting.candidates.every(entry => entry.optionId)).toBe(true);
+    expect(next.combat.attackValue).toBe(3);
+    expect(next.combat.defenseValue).toBe(4);
   });
 
-  it('выбранная карта уходит в сброс, остальные остаются в руке', () => {
-    const state = mirrorBattle([
-      card({ id: 'foe_a', title: 'Ледяной панцирь', bonus: 1 }),
-      card({ id: 'foe_b', title: 'Укус', bonus: 2 }),
-    ]);
+  it('враг не на льду: значения остаются прежними', () => {
+    const next = run(battle(), '09', 'duringCombat', '1');
 
-    const opened = run(state, '09', 'duringCombat', '1');
-    const chosen = opened.targeting.candidates.find(entry => entry.title === 'Укус');
-    opened.targeting.picked = [chosen.optionId];
-
-    const next = run(opened, '09', 'picked', '1');
-
-    expect(discard(player(next, '0')).map(entry => entry.id)).toEqual(['foe_b']);
-    expect(hand(player(next, '0')).map(entry => entry.id)).toEqual(['foe_a']);
-    expect(next.targeting).not.toBeNull();
+    expect(next.combat.attackValue).toBe(4);
+    expect(next.combat.defenseValue).toBe(3);
   });
 
-  it('пустая рука оппонента: выбирать нечего, окно не открывается', () => {
-    const state = mirrorBattle([]);
+  it('в атаке враг на льду тоже меняет значения местами', () => {
+    const state = battle();
+    state.map.nodes.find(node => node.id === 10).terrain = 'ice';
 
-    expect(() => run(state, '09', 'duringCombat', '1')).not.toThrow();
+    const next = run(state, '09', 'duringCombat', '0');
 
-    expect(state.targeting ?? null).toBeNull();
-  });
-
-  it('в игре на троих зеркало смотрит руку того, с кем была битва, а не первого врага партии', () => {
-    // битва у игрока 0 с третьим игроком; игрок 1 — тоже враг, но в бою не участвовал
-    const state = thirdPlayer(battle(), []);
-    player(state, '2').hand = {
-      visibility: [],
-      cards: [card({ id: 'foe_a', title: 'Ледяной панцирь', bonus: 1 })],
-    };
-    player(state, '1').hand = {
-      visibility: [],
-      cards: [card({ id: 'other_a', title: 'Своя', bonus: 1 })],
-    };
-    state.combat.defenderPlayerId = '2';
-    state.combat.targetFighterId = 'gamma';
-
-    const opened = run(state, '09', 'duringCombat', '0');
-    expect(opened.targeting.playerId).toBe('0');
-    expect(opened.targeting.candidates.map(entry => entry.title)).toEqual(['Ледяной панцирь']);
-
-    opened.targeting.picked = [opened.targeting.candidates[0].optionId];
-    const next = run(opened, '09', 'picked', '0');
-
-    expect(discard(player(next, '2')).map(entry => entry.id)).toEqual(['foe_a']);
-    expect(hand(player(next, '2'))).toHaveLength(0);
-    expect(discard(player(next, '1'))).toHaveLength(0);
-    expect(hand(player(next, '1')).map(entry => entry.id)).toEqual(['other_a']);
+    expect(next.combat.attackValue).toBe(3);
+    expect(next.combat.defenseValue).toBe(4);
   });
 });
 

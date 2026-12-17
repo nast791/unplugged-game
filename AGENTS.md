@@ -46,6 +46,7 @@
 | Статусы бойца: реестр, как ставить из карты, что закрывают, как показаны | `.docs/statuses.md` |
 | Баланс героев и замеры | `.docs/hero-balance.md` |
 | Возможности карт по типам | `.docs/card-capabilities.md` |
+| Механики игры: эффекты, условия, кто из героев что использует | `.docs/mechanics.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
 | Оси героев для бота | `.docs/hero-bot-axes.md` |
 | Гены бота: схема, решения, волны, наборы героев и тел | `.docs/bot-genes/README.md` |

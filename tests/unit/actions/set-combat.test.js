@@ -212,6 +212,23 @@ describe('SET_COMBAT: защита и расчёт', () => {
     expect(state.combat).toBeNull();
   });
 
+  it('swapValues меняет местами значения выложенных карт боя', () => {
+    const state = battle();
+    SET_COMBAT(state, { op: 'defense', playerId: '1', cardId: 'bdef_0' });
+
+    SET_COMBAT(state, { op: 'swapValues', playerId: '0' });
+
+    expect(state.combat.attackValue).toBe(3);
+    expect(state.combat.defenseValue).toBe(4);
+  });
+
+  it('swapValues без второй карты боя — ошибка', () => {
+    const state = battle();
+    SET_COMBAT(state, { op: 'defense', playerId: '1' });
+
+    expect(() => SET_COMBAT(state, { op: 'swapValues', playerId: '0' })).toThrow(/обе карты/);
+  });
+
   it('пас: защита 0 и весь урон по цели', () => {
     const state = battle();
     SET_COMBAT(state, { op: 'defense', playerId: '1' });

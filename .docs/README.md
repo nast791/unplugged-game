@@ -41,6 +41,7 @@
 | `world.md`, `campaign-season-1.md`, `campaign-season-1-script.md` | мир, мета, кампания |
 | `monetization.md`, `hero-reserve.md` | монетизация и запас героев |
 | `card-capabilities.md` | возможности карт по типам |
+| `mechanics.md` | используемые механики: эффекты, условия и кто из героев их применяет |
 | `illustrations.md` | стиль иллюстраций и промты |
 | `pitfalls.md` | грабли: что уже ломалось |
 | `tasks.md` | открытые задачи |

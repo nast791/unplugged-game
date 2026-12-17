@@ -53,6 +53,14 @@ vi.mock('~/composables/ui/useProfile.js', async () => {
   return { useProfile: () => ({ nick: computed(() => 'Элизиф') }) };
 });
 
+// Паки героев нужны только для картинок портретов; в тесте их нет, а запрос к API здесь не проверяем.
+vi.mock('~/composables/api/heroes.js', () => ({
+  useHeroPacks: () => ({
+    heroPack: () => null,
+    load: () => Promise.resolve({}),
+  }),
+}));
+
 // Настоящий `useUI` читает конфиг приложения (`app.config.js`), которого в тесте нет: классы пресетов
 // этой проверке не нужны — она про состояние окна (так же, как `player-card.test.js`).
 vi.mock('~/composables/ui/useUI', async importOriginal => {

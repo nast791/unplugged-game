@@ -1,44 +1,36 @@
 <template>
-  <section class="relative">
-    <div
-      class="from-info/25 via-violet/20 to-pink/25 blur-80 pointer-events-none absolute -inset-60 rounded-full bg-gradient-to-br"
-      aria-hidden="true"
-    />
-
-    <div
-      class="rounded-6 from-info/25 to-pink/25 relative bg-gradient-to-br via-white/10 p-2 shadow-2xl"
-    >
-      <div class="bg-app/55 rounded-5 backdrop-blur-16 flex w-380 flex-col gap-6 p-6">
-        <nav
-          ref="menuRef"
-          class="flex flex-col gap-4"
-          aria-label="Главное меню"
-          @keydown.down.prevent="move(1)"
-          @keydown.up.prevent="move(-1)"
+  <section>
+    <div class="party-menu-frame rounded-10 relative flex w-440 max-w-full flex-col p-24">
+      <nav
+        ref="menuRef"
+        class="flex flex-col gap-8"
+        aria-label="Главное меню"
+        @keydown.down.prevent="move(1)"
+        @keydown.up.prevent="move(-1)"
+      >
+        <AButton
+          v-for="item in MENU_ITEMS"
+          :key="item.id"
+          variant="party"
+          class="lobby-menu-item h-52"
+          data-menu-item
+          @click="emit('select', item)"
         >
-          <AButton
-            v-for="item in MENU_ITEMS"
-            :key="item.id"
-            variant="menu"
-            data-menu-item
-            @click="emit('select', item)"
-          >
-            <span class="text-20 tracking-[0.12em] uppercase">{{ item.title }}</span>
-          </AButton>
-        </nav>
+          <span class="text-20 tracking-[0.12em] uppercase">{{ item.title }}</span>
+        </AButton>
+      </nav>
 
-        <div class="flex flex-col items-center gap-6 pt-6">
-          <div
-            class="via-line h-1 w-full bg-gradient-to-r from-transparent to-transparent"
-            aria-hidden="true"
-          />
-          <p v-if="props.season" class="text-accent/90 text-14 tracking-[0.08em] uppercase">
-            {{ props.season }}
-          </p>
-          <p v-if="tip" class="text-dim/70 text-14 tracking-[0.1em] uppercase" aria-live="polite">
-            {{ tip }}
-          </p>
-        </div>
+      <div class="flex flex-col items-center gap-6 pt-16">
+        <div class="party-menu-divider h-2 w-full" aria-hidden="true" />
+        <p
+          v-if="props.season"
+          class="text-gold-light mt-6 text-14 tracking-[0.08em] uppercase"
+        >
+          {{ props.season }}
+        </p>
+        <p v-if="tip" class="text-dim/70 text-14 tracking-[0.1em] uppercase" aria-live="polite">
+          {{ tip }}
+        </p>
       </div>
     </div>
   </section>

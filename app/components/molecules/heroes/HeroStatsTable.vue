@@ -105,7 +105,7 @@ const nameTone = row => (row.dead ? 'text-dim' : 'text-ink');
 const hpTone = row => {
   const total = Number(row.hp.total) || 1;
   const percent = (Number(row.hp.current) / total) * 100;
-  if (percent <= HEALTH_THRESHOLDS.low) return 'text-danger';
+  if (percent <= HEALTH_THRESHOLDS.low) return 'text-brick';
   if (percent <= HEALTH_THRESHOLDS.mid) return 'text-gold';
   return 'text-success';
 };

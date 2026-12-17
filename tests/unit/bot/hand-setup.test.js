@@ -137,3 +137,44 @@ describe('подготовка под карту из руки (M7, handSetup)',
     });
   });
 });
+
+describe('подготовка к карте, которой нужен враг на земле', () => {
+  const iceMap = {
+    id: 'setup-ice',
+    nodes: [
+      { id: 1, neighbors: [2], terrain: 'ice' },
+      { id: 2, neighbors: [1], terrain: 'field' },
+    ],
+  };
+  const state = createState({
+    map: iceMap,
+    players: [
+      {
+        id: '0',
+        order: 1,
+        heroId: 'snow-queen',
+        placementReady: true,
+        deck: zone([]),
+        hand: zone([{ id: 'snow-queen_09' }]),
+        discard: zone([]),
+        fighters: [fighter('snow-queen', 'hero', 2, 16)],
+      },
+      {
+        id: '1',
+        order: 2,
+        heroId: 'anubis',
+        placementReady: true,
+        deck: zone([]),
+        hand: zone([]),
+        discard: zone([]),
+        fighters: [fighter('anubis', 'hero', 1, 13)],
+      },
+    ],
+  });
+
+  it('«враг на льду» не считается подготовкой своего шага', () => {
+    // клетка 2 соседствует со льдом, но «Зеркало» ждёт на льду именно врага; его туда ставит перенос
+    const weights = { handSetup: 2, setupTargetTerrain: 2 };
+    expect(handSetupBonus(state, '0', { id: 'snow-queen' }, 2, weights)).toBe(0);
+  });
+});

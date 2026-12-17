@@ -5,5 +5,5 @@ export default {
   input_element:
     'w-full min-w-0 rounded-4 border-2 border-line bg-app px-14 py-10 text-16 text-ink transition-colors placeholder:text-dim hover:border-dim focus:border-dim focus-visible:outline-hidden disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line',
   input_hint: 'text-16 text-dim',
-  input_error: 'text-16 text-danger',
+  input_error: 'text-16 text-brick',
 };

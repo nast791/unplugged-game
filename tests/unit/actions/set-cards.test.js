@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SET_CARDS } from '#shared/actions/cards.js';
+import { shardCount } from '#shared/helpers/shards.js';
 import { createState, card, deck, discard, hand, player } from '../../fixtures/state.js';
 
 /**
@@ -122,6 +123,90 @@ describe('SET_CARDS', () => {
 
     expect(order(7)).toBe(order(7));
     expect(order(7)).not.toBe(order(8));
+  });
+
+  it('destroy переносит карту из сброса в стопку уничтоженных', () => {
+    const state = createState();
+    player(state, '0').discard.cards.push(card({ id: 'gone', instanceId: 'gone_0' }));
+    const handBefore = hand(player(state, '0')).length;
+
+    SET_CARDS(state, {
+      playerId: '0',
+      op: 'destroy',
+      from: 'discard',
+      random: true,
+      count: 1,
+    });
+
+    expect(discard(player(state, '0'))).toHaveLength(0);
+    expect(hand(player(state, '0'))).toHaveLength(handBefore);
+    const buried = player(state, '0').destroyed?.cards ?? [];
+    expect(buried.map(entry => entry.instanceId)).toEqual(['gone_0']);
+    const all = ['deck', 'hand', 'discard'].flatMap(zone => player(state, '0')[zone].cards);
+    expect(all.some(entry => entry.instanceId === 'gone_0')).toBe(false);
+  });
+
+  it('destroy пустого сброса молчит, а не падает', () => {
+    const state = createState();
+
+    expect(() =>
+      SET_CARDS(state, {
+        playerId: '0',
+        op: 'destroy',
+        from: 'discard',
+        random: true,
+        count: 1,
+      }),
+    ).not.toThrow();
+    expect(discard(player(state, '0'))).toHaveLength(0);
+  });
+
+  it('уничтоженную карту нельзя достать или уничтожить повторно', () => {
+    const state = createState();
+    player(state, '0').discard.cards.push(card({ id: 'gone', instanceId: 'gone_0' }));
+    SET_CARDS(state, {
+      playerId: '0',
+      op: 'destroy',
+      from: 'discard',
+      cardIds: ['gone_0'],
+    });
+
+    expect(() =>
+      SET_CARDS(state, {
+        playerId: '0',
+        op: 'move',
+        from: 'destroyed',
+        to: 'hand',
+        cardIds: ['gone_0'],
+      }),
+    ).toThrow(/зона/);
+    expect(() =>
+      SET_CARDS(state, {
+        playerId: '0',
+        op: 'destroy',
+        from: 'destroyed',
+        cardIds: ['gone_0'],
+      }),
+    ).toThrow(/зона/);
+    expect(player(state, '0').destroyed.cards.map(entry => entry.instanceId)).toEqual(['gone_0']);
+  });
+
+  it('уничтоженная карта с осколком больше не считается осколком в сбросе', () => {
+    const state = createState();
+    player(state, '0').discard.cards.push(
+      card({ id: 'shard_gone', instanceId: 'shard_gone_0', tags: ['shard'] }),
+    );
+    expect(shardCount(state, '0')).toBe(1);
+
+    SET_CARDS(state, {
+      playerId: '0',
+      op: 'destroy',
+      from: 'discard',
+      cardIds: ['shard_gone_0'],
+    });
+
+    expect(shardCount(state, '0')).toBe(0);
+    expect(player(state, '0').destroyed.cards.map(entry => entry.id)).toEqual(['shard_gone']);
   });
 
   it('отклоняет неверный op, зону и отсутствующую карту', () => {

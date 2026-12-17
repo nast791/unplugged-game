@@ -58,13 +58,18 @@ export const STATUS_FORBIDS = ['move', 'teleport'];
  * - `sourceTurnEnd` — в конце **следующего** хода того, кто наложил, то есть целый раунд: «Ослепление»
  *   Евы, положенное в её ход, переживает конец её хода и весь ход противника. Запись несёт `by` (кто
  *   наложил) и `atTurn` (номер хода на момент наложения): без них движок снял бы статус в тот же ход.
+ * - `ownerNextTurnEnd` — в конце **следующего** хода владельца бойца: «до конца его следующего хода».
+ *   Наложенный в ход владельца (например, защита «Оцепенения» на атакующего) переживает конец этого
+ *   хода и весь ход противника, поэтому боец входит в свой следующий ход со статусом. Запись несёт
+ *   `atTurn` — без него статус снялся бы в тот же ход.
  */
-export const STATUS_UNTIL = ['turnEnd', 'ownerTurnEnd', 'sourceTurnEnd'];
+export const STATUS_UNTIL = ['turnEnd', 'ownerTurnEnd', 'ownerNextTurnEnd', 'sourceTurnEnd'];
 
 /** Подпись срока для подсказки на доске: у статуса срока в реестре нет, он живёт на экземпляре. */
 export const STATUS_UNTIL_TEXT = {
   turnEnd: 'до конца текущего хода',
-  ownerTurnEnd: 'до конца хода владельца',
+  ownerTurnEnd: 'до конца хода этого бойца',
+  ownerNextTurnEnd: 'до конца следующего хода этого бойца',
   sourceTurnEnd: 'до конца следующего хода наложившего',
 };
 
@@ -75,9 +80,9 @@ export const STATUS_UNTIL_DEFAULT = 'turnEnd';
 export const statusOf = id => STATUSES[String(id)] ?? null;
 
 /**
- * Запись статуса на бойце: `{ until }` (плюс `by`/`atTurn` у `sourceTurnEnd`) из нового вида
- * (`fighter.statuses`) или из старого прямого поля (`fighter.frozen = true` — такие партии ещё могут
- * быть в памяти и в `sessionStorage`).
+ * Запись статуса на бойце: `{ until }` (плюс `by`/`atTurn` у `sourceTurnEnd`, `atTurn` у
+ * `ownerNextTurnEnd`) из нового вида (`fighter.statuses`) или из старого прямого поля
+ * (`fighter.frozen = true` — такие партии ещё могут быть в памяти и в `sessionStorage`).
  */
 export const statusEntry = (fighter, id) => {
   const entry = fighter?.statuses?.[String(id)];
@@ -150,10 +155,10 @@ export const effectiveAttackRange = fighter => {
  * тестах, что именно отпустили. Зовётся из `shared/lifecycle/turnEnd.js`, больше ниоткуда: срок статуса —
  * единственное место, где движок снимает статус сам.
  *
- * `turnIndex` — номер хода на этот момент: он нужен сроку `sourceTurnEnd`, чтобы не снять статус в том же
- * ходу, которым его наложили (`state.turn.index` растёт на входе в ход). `sourceAliveIds` — id живых
- * игроков: если наложивший выбыл, его следующего хода не будет, и статус снимается сразу, а не висит до
- * конца партии.
+ * `turnIndex` — номер хода на этот момент: он нужен срокам `sourceTurnEnd` и `ownerNextTurnEnd`, чтобы не
+ * снять статус в том же ходу, которым его наложили (`state.turn.index` растёт на входе в ход).
+ * `sourceAliveIds` — id живых игроков: если наложивший выбыл, его следующего хода не будет, и статус
+ * снимается сразу, а не висит до конца партии.
  */
 export const releaseStatuses = (
   fighter,
@@ -167,6 +172,14 @@ export const releaseStatuses = (
     const entry = statusEntry(fighter, id);
     if (entry == null) continue;
     if (entry.until === 'ownerTurnEnd' && !sameOwner) continue;
+    if (entry.until === 'ownerNextTurnEnd') {
+      const appliedTurn = Number(entry.atTurn);
+      const ownerNextTurn =
+        sameOwner &&
+        turnIndex != null &&
+        (!Number.isFinite(appliedTurn) || Number(turnIndex) > appliedTurn);
+      if (!ownerNextTurn) continue;
+    }
     if (entry.until === 'sourceTurnEnd') {
       const byApplier = playerId != null && entry.by != null && String(playerId) === entry.by;
       const nextTurn =

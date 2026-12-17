@@ -181,7 +181,7 @@ describe('выбор карты из руки: окно руки, а не спи
       playerId: 'medusa',
       name: 'Медуза',
       cards: [
-        { optionId: 'mirror_1', title: 'Ледяное зеркало', type: 'attack', value: 3, zone: 'hand' },
+        { optionId: 'mirror_1', title: 'Клёв в темноте', type: 'attack', value: 3, zone: 'hand' },
       ],
     };
     session.required = true;
@@ -193,7 +193,7 @@ describe('выбор карты из руки: окно руки, а не спи
     // карта — не строка подписи: списка вариантов нет вовсе
     expect(window.findAll('[data-icon="lucide:circle"]')).toHaveLength(0);
     expect(window.text()).toContain('Выберите карту из руки');
-    expect(window.text()).not.toContain('Ледяное зеркало');
+    expect(window.text()).not.toContain('Клёв в темноте');
 
     await window.find('[data-hand-open]').trigger('click');
     expect(getActiveModals().value).toContain('hand');

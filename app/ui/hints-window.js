@@ -9,12 +9,12 @@ export default {
   hints_icon: 'size-22 shrink-0',
   hints_icon_hint: 'text-gold-pale',
   hints_icon_wait: 'text-dim',
-  hints_icon_danger: 'text-danger',
+  hints_icon_danger: 'text-brick',
 
   hints_text: 'min-w-0',
   hints_text_hint: 'text-ink',
   hints_text_wait: 'text-dim',
-  hints_text_danger: 'text-danger',
+  hints_text_danger: 'text-brick',
 
   hints_scroll: 'max-h-65',
 };

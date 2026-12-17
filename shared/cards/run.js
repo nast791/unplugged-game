@@ -124,8 +124,8 @@ const ruleIndexesOf = (combat, step) => {
 
 /**
  * Правила `picked`, которые доигрывают именно этот шаг: они идут подряд сразу после правила,
- * открывшего окно. Свои `picked` есть у разных свойств одной карты («Холод уводит во льды»: сброс чужой
- * карты и перенос бойца), и прогон всех `picked` подряд отправлял выбор карты в чужое правило.
+ * открывшего окно. Свои `picked` есть у разных свойств одной карты, и прогон всех `picked` подряд
+ * отправлял выбор карты в чужое правило.
  */
 const pickedRulesOf = (card, indexes = []) => {
   const rules = card?.rules ?? [];
@@ -619,6 +619,9 @@ export const advanceCombat = partyState => {
  * `waiting`, а очередь не доиграна. Пока слот висит, действие не может закончиться (жизненный цикл
  * действия, `shared/helpers/turn.js`), поэтому каждый шаг движка сначала доигрывает эффект, а слот
  * снимает, когда шагов больше нет.
+ *
+ * `picked`-шаг без открытого окна — тупик: окно уже не откроется, а слот будет держать действие и
+ * предлагать следующий ход без действий. Такой хвост снимаем вместе со слотом.
  */
 export const flushEffect = partyState => {
   let state = partyState;
@@ -631,7 +634,7 @@ export const flushEffect = partyState => {
     );
 
   if (openSteps()) state = runEffectMoment(state, 'effect');
-  if (!state.targeting && !state.movement && !openSteps()) state.effect = null;
+  if (!state.targeting && !state.movement) state.effect = null;
   return state;
 };
 

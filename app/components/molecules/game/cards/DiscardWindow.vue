@@ -4,6 +4,9 @@
       <template v-for="group in groups" :key="group.type" #[group.type]>
         <CardStacks :stacks="group.stacks" />
       </template>
+      <template #destroyed>
+        <CardStacks :stacks="destroyedStacks" />
+      </template>
     </CardTabs>
     <p v-else class="text-dim text-15">Сброс пуст</p>
   </CardsWindow>
@@ -28,6 +31,10 @@ const target = computed(
     null,
 );
 const cards = computed(() => target.value?.discard ?? []);
+const destroyedCards = computed(() => target.value?.destroyed ?? []);
+const destroyedStacks = computed(() =>
+  discardStacks(destroyedCards.value).flatMap(group => group.stacks),
+);
 // В заголовке — имя героя, а не игрока: в партии за столом герой и есть лицо, чья это стопка
 const title = computed(() => {
   const hero = [...(target.value?.fighters ?? []), ...(target.value?.lost ?? [])].find(
@@ -46,7 +53,10 @@ const groups = computed(() =>
   })),
 );
 
-const tabs = computed(() =>
-  groups.value.map(group => ({ id: group.type, label: `${group.label} · ${group.count}` })),
-);
+const tabs = computed(() => [
+  ...groups.value.map(group => ({ id: group.type, label: `${group.label} · ${group.count}` })),
+  ...(destroyedCards.value.length > 0
+    ? [{ id: 'destroyed', label: `Уничтожены · ${destroyedCards.value.length}` }]
+    : []),
+]);
 </script>

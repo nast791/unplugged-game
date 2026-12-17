@@ -45,6 +45,9 @@ describe('оценка свойства: контент', () => {
 describe('оценка свойства: таблица действий', () => {
   it('польза: действие, добор, урон чужому и лечение своего', () => {
     expect(optionWorth(card([{ action: 'SET_ACTIONS', delta: 1 }]), 'pick').value).toBe(3);
+    expect(
+      optionWorth(card([{ action: 'SET_TURN_BONUS', key: 'attack', delta: 2 }]), 'pick').value,
+    ).toBe(1);
     expect(optionWorth(card([{ action: 'SET_CARDS', op: 'draw', count: 2 }]), 'pick').value).toBe(
       3,
     );
@@ -121,6 +124,22 @@ describe('оценка свойства: таблица действий', () =>
     ).toMatchObject({ value: 1.5, cost: 0 });
   });
 
+  it('уничтожение чужой карты из сброса считается по discardWorth, а не константой', () => {
+    const destroy = card([
+      { action: 'SET_CARDS', op: 'destroy', side: 'opponent', from: 'discard', count: 1 },
+    ]);
+    // без контекста — базовая цена, с геном — та же цена, что у сброса из руки
+    expect(optionWorth(destroy, 'pick').value).toBe(1.5);
+    expect(optionWorth(destroy, 'pick', { genes: { discardWorth: 2 } }).value).toBe(3);
+  });
+
+  it('обмен значениями сохраняет знак: слабая чужая карта — не повод меняться', () => {
+    const swap = card([{ action: 'SET_COMBAT', op: 'swapValues' }]);
+    // чужая карта 5 против нашей 2 → +3, половина в шкалу; обратный размен — минус
+    expect(optionWorth(swap, 'pick', { combatMine: 2, combatTheirs: 5 }).value).toBeCloseTo(1.5);
+    expect(optionWorth(swap, 'pick', { combatMine: 5, combatTheirs: 2 }).value).toBeCloseTo(-1.5);
+  });
+
   it('незнакомое действие даёт ноль: оценка не выдумывается', () => {
     expect(optionWorth(card([{ action: 'SET_TARGETING', op: 'open' }]), 'pick')).toMatchObject({
       value: 0,
@@ -167,28 +186,23 @@ describe('обещание карты: условия её же правил', (
     expect(cardPromise(card, state, '0').strength).toBe(4);
   });
 
-  it('Анубис: «Печать Маат» дороже, когда у врага 4 карты и больше', () => {
+  it('Анубис: «Печать Маат» больше не зависит от размера чужой руки', () => {
     const state = stateOf();
     const spell = cardById('anubis_03');
-    const enemy = player(state, '1');
-    // цель больше не нужна: рука соперника видна по размеру, а в дуэли он один
     const thin = cardPromise(spell, state, '0').worth;
 
-    enemy.hand.cards = [
-      ...enemy.hand.cards,
+    player(state, '1').hand.cards = [
+      ...player(state, '1').hand.cards,
       fixtureCard({ id: 'b1' }),
       fixtureCard({ id: 'b2' }),
       fixtureCard({ id: 'b3' }),
     ];
     const fat = cardPromise(spell, state, '0').worth;
 
-    // порог «рука 4+» включил сброс ещё одной карты: ровно одна карта сброса
-    expect(fat).toBeGreaterThan(thin);
-    // сброс при руке 4 стоит вдвое дешевле базовых 1,5 (`discardWorth`, M7c: карту всё равно сожжёт лимит)
-    expect(fat - thin).toBeCloseTo(0.75, 5);
+    expect(fat).toBe(thin);
   });
 
-  it('Анубис: «Немой приговор» бьёт на 7, только когда рука врага пуста', () => {
+  it('Анубис: «Немой приговор» бьёт на 7 при руке врага 2 и меньше, при трёх — только 3', () => {
     const state = stateOf();
     const verdict = cardById('anubis_06');
     // одна карта в руке врага — приговор срабатывает: 3 карты + 4 урона герою
@@ -197,6 +211,13 @@ describe('обещание карты: условия её же правил', (
     player(state, '1').hand.cards = [
       ...player(state, '1').hand.cards,
       fixtureCard({ id: 'b1' }),
+    ];
+    // две карты — новый порог: приговор всё ещё срабатывает
+    expect(cardPromise(verdict, state, '0').strength).toBe(7);
+
+    player(state, '1').hand.cards = [
+      ...player(state, '1').hand.cards,
+      fixtureCard({ id: 'b2' }),
     ];
     expect(cardPromise(verdict, state, '0').strength).toBe(3);
   });
@@ -298,7 +319,7 @@ describe('польза эффекта: карта впустую не играе
     const state = stateOf();
     const card = cardById('ifrit_10');
 
-    // духов нет: мёртвых трое, значит «мёртвых + 2» = пять клеток — карта не впустую
+    // духов нет: мёртвых трое, «мёртвых + 2» упирается в потолок 4 — карта не впустую
     const empty = effectWorth(card, state, '0');
     expect(empty.known).toBe(true);
     expect(empty.fires).toBeGreaterThan(0);
@@ -358,6 +379,31 @@ describe('польза эффекта: карта впустую не играе
       ruleFires: [],
     });
     expect(effectWorth(cardById('ifrit_01'), state, '0').known).toBe(false);
+  });
+
+  it('Дороти: «Зелёные очки» видят соседнего Тото и дают урон только с ним', () => {
+    const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
+    const hero = player(state, '0');
+    hero.heroId = 'dorothy';
+    hero.fighters[0].id = 'dorothy';
+    hero.fighters[0].currentPosition = 8;
+    hero.fighters = [hero.fighters[0]];
+    const glasses = cardById('dorothy_09');
+
+    const alone = effectWorth(glasses, state, '0');
+    hero.fighters.push(
+      fighter({
+        id: 'toto',
+        name: 'Тото',
+        type: 'assistant',
+        group: 'toto',
+        currentPosition: 9,
+        currentHp: 6,
+      }),
+    );
+    const paired = effectWorth(glasses, state, '0');
+
+    expect(paired.value).toBeGreaterThan(alone.value);
   });
 });
 
@@ -425,7 +471,7 @@ describe('экономика руки: чья рука наполняется и
   });
 
   it('сброс чужой карты по `of` — польза: сторона читается из действия, а не только из переменной', () => {
-    // «Ледяное зеркало» Снежной королевы: в правиле `picked` стоит `of: 'opponent'`
+    // «Клёв в темноте» Снежной королевы: в правиле `picked` стоит `of: 'opponent'`
     const peek = ruleCard([{ action: 'SET_CARDS', of: 'opponent', op: 'discard', count: 1 }]);
 
     expect(optionWorth(peek, 'pick')).toMatchObject({ value: 1.5, cost: 0 });
@@ -573,6 +619,34 @@ describe('обещание карты: скрытые числа и отложе
     ifrit.fighters[0].id = 'ifrit';
 
     expect(effectWorth(cardById('ifrit_11'), state, '0').value).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Ифрит: «Дымная завеса» видит мёртвых духов и снижает чужую карту', () => {
+    const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
+    const ifrit = player(state, '0');
+    ifrit.heroId = 'ifrit';
+    ifrit.fighters[0].id = 'ifrit';
+    ifrit.fighters = [
+      ifrit.fighters[0],
+      ...[1, 2, 3].map(index =>
+        fighter({
+          id: `ash_${index}`,
+          name: `Дух ${index}`,
+          type: 'assistant',
+          group: 'ash',
+          currentPosition: 8,
+          currentHp: 1,
+        }),
+      ),
+    ];
+    const veil = cardById('ifrit_07');
+
+    const allAlive = cardPromise(veil, state, '0');
+    ifrit.fighters = [ifrit.fighters[0]];
+    const allDead = cardPromise(veil, state, '0');
+
+    expect(allDead.worth).toBeGreaterThan(allAlive.worth);
+    expect(allDead.worth).toBeGreaterThan(0);
   });
 
   it('номер действия: «Счёт ударов» обещает своё окно, а не чужое', () => {
@@ -773,6 +847,99 @@ describe('Ева: ослепление как связка', () => {
     const three = effectWorth(cardById('eva_11'), evaState({ foes: [3, 4, 5], handIds: [] }), '0');
 
     expect(three.value - one.value).toBeGreaterThan(2);
+  });
+
+  it('«Сюрприз в тапках» считает свою слепоту ценой, а не только пользой', () => {
+    const withoutAlly = evaState({ foes: [2], handIds: [] });
+    const withAlly = evaState({ foes: [2], handIds: [] });
+    player(withAlly, '0').fighters.push(
+      fighter({
+        id: 'ally',
+        name: 'Свой',
+        type: 'assistant',
+        currentPosition: 4,
+        currentHp: 1,
+        attackRange: 1,
+        move: 2,
+      }),
+    );
+
+    const plain = effectWorth(cardById('eva_13'), withoutAlly, '0');
+    const friendly = effectWorth(cardById('eva_13'), withAlly, '0');
+
+    expect(friendly.value).toBeLessThan(plain.value);
+  });
+
+  it('«Сюрприз в тапках» считает союзника по команде такой же ценой, как и своего', () => {
+    const base = evaState({ foes: [2], handIds: [] });
+    player(base, '0').team = 'red';
+    player(base, '1').team = 'blue';
+
+    const withAlly = evaState({ foes: [2], handIds: [] });
+    player(withAlly, '0').team = 'red';
+    player(withAlly, '1').team = 'blue';
+    withAlly.players.push({
+      id: '2',
+      name: 'Союзник',
+      order: 3,
+      placementReady: true,
+      team: 'red',
+      deck: { visibility: [], cards: [] },
+      hand: { visibility: [], cards: [] },
+      discard: { visibility: [], cards: [] },
+      fighters: [
+        fighter({
+          id: 'ally',
+          name: 'Ally',
+          type: 'hero',
+          currentPosition: 4,
+          currentHp: 10,
+          attackRange: 1,
+          move: 2,
+        }),
+      ],
+    });
+
+    const plain = effectWorth(cardById('eva_13'), base, '0');
+    const friendly = effectWorth(cardById('eva_13'), withAlly, '0');
+
+    expect(friendly.value).toBeLessThan(plain.value);
+  });
+
+  it('«Пирожочек» обещает ветку picked: добор двух из трёх', () => {
+    const state = evaState({ foes: [2], handIds: [] });
+    player(state, '0').deck = {
+      visibility: [],
+      cards: [
+        fixtureCard({ id: 'deck_1' }),
+        fixtureCard({ id: 'deck_2' }),
+        fixtureCard({ id: 'deck_3' }),
+      ],
+    };
+    player(state, '1').fighters[0].statuses = {
+      blinded: { until: 'sourceTurnEnd', by: '0', atTurn: 1 },
+    };
+    const target = { fighterId: 'foe_0', playerId: '1' };
+
+    const plain = cardPromise(cardById('eva_09'), evaState({ foes: [2], handIds: [] }), '0', {
+      target,
+    });
+    const promised = cardPromise(cardById('eva_09'), state, '0', { target });
+
+    expect(promised.worth).toBeGreaterThan(plain.worth);
+    expect(promised.worth).toBeGreaterThanOrEqual(3);
+  });
+
+  it('отложенный бонус атаки входит в силу следующей карты', () => {
+    const state = evaState({ foes: [2], handIds: [] });
+    const attack = cardById('eva_01');
+    const plain = cardPromise(attack, state, '0').strength;
+
+    state.turn.bonus.attack = 2;
+    const boosted = cardPromise(attack, state, '0').strength;
+
+    expect(plain).toBe(4);
+    expect(boosted).toBe(6);
   });
 });
 

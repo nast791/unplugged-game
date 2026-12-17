@@ -24,9 +24,10 @@ export default {
     };
 
     // сроки статусов: `turnEnd` снимается здесь, `ownerTurnEnd` — только в конце хода владельца бойца,
-    // `sourceTurnEnd` — в конце следующего хода того, кто наложил (`shared/constants/statuses.js:
-    // releaseStatuses`); `turnIndex` не даёт снять такой статус в том же ходу, где его поставили,
-    // а `sourceAliveIds` снимает его сразу, если наложивший выбыл и своего хода уже не получит
+    // `ownerNextTurnEnd` — в конце его следующего хода, `sourceTurnEnd` — в конце следующего хода того,
+    // кто наложил (`shared/constants/statuses.js: releaseStatuses`); `turnIndex` не даёт снять статус с
+    // `atTurn` в том же ходу, где его поставили, а `sourceAliveIds` снимает статус наложившего сразу,
+    // если тот выбыл и своего хода уже не получит
     const sourceAliveIds = new Set(
       (state.players ?? [])
         .filter(player => isPlayerAlive(state, player))

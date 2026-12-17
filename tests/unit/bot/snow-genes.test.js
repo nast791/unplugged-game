@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { runAction } from '#shared/publicApi.js';
-import { actionsFor, combatDiscardShield, shardRushBonus } from '../../../bot/play/decide.js';
+import { actionsFor, banishValue, combatDiscardShield, shardRushBonus } from '../../../bot/play/decide.js';
 import { weightsFor } from '../../../bot/play/policy.js';
 import { createState, fighter, PHASES } from '../../fixtures/state.js';
 import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
@@ -182,5 +182,55 @@ describe('окно «Хрустального барьера»: какую ка�
       options.find(option => String(option.action.id) === instanceId)?.weight;
 
     expect(weightOf('weak_1')).toBeGreaterThan(weightOf('strong_1'));
+  });
+});
+
+describe('подготовка «Зеркала» переносом врага на лёд', () => {
+  const setupMap = {
+    id: 'setup-ice',
+    nodes: [
+      { id: 1, neighbors: [2], terrain: 'ice' },
+      { id: 2, neighbors: [1, 3], terrain: 'field' },
+      { id: 3, neighbors: [2, 4], terrain: 'field' },
+      { id: 4, neighbors: [3], terrain: 'field' },
+    ],
+  };
+
+  const stateWithMirror = mirror => {
+    const state = createState({
+      map: setupMap,
+      players: [
+        {
+          id: '0',
+          order: 1,
+          heroId: 'snow-queen',
+          placementReady: true,
+          deck: zone([]),
+          hand: zone(mirror ? [{ id: 'snow-queen_09' }] : []),
+          discard: zone([]),
+          fighters: [fighter({ id: 'snow-queen', type: 'hero', currentHp: 16, currentPosition: 3 })],
+        },
+        {
+          id: '1',
+          order: 2,
+          heroId: 'anubis',
+          placementReady: true,
+          deck: zone([]),
+          hand: zone([]),
+          discard: zone([]),
+          fighters: [fighter({ id: 'anubis', type: 'hero', currentHp: 13, currentPosition: 2 })],
+        },
+      ],
+    });
+    return { state, foe: state.players[1].fighters[0] };
+  };
+
+  it('с «Зеркалом» в руке выселение на лёд стоит дороже, чем без него', () => {
+    const withMirror = stateWithMirror(true);
+    const withoutMirror = stateWithMirror(false);
+
+    expect(banishValue(withMirror.state, '0', withMirror.foe, 1)).toBeGreaterThan(
+      banishValue(withoutMirror.state, '0', withoutMirror.foe, 1),
+    );
   });
 });

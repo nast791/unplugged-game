@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { runAction, runUi } from '#shared/publicApi.js';
-import { createState, fighter, hand, PHASES, player } from '../../fixtures/state.js';
+import { createState, fighter, PHASES } from '../../fixtures/state.js';
 import snowQueenCards from '../../../server/content/heroes/snow-queen/cards.js';
 
-const mirror = snowQueenCards.find(entry => entry.id === 'snow-queen_01');
+const card = snowQueenCards.find(entry => entry.id === 'snow-queen_01');
 
 const lineMap = {
   id: 'line',
@@ -53,7 +53,7 @@ const plain = (id, title, type = 'effect', value = 0, bonus = 1) => ({
 
 /**
  * Снежная королева бьёт «Холод уводит во льды» (3), а защита противника больше — она проиграла битву.
- * Свойство велит сбросить карту из руки на выбор **оппонента**, а не из руки королевы.
+ * Ветка поражения снята: оппонент не сбрасывает карту из руки и окно выбора не открывается.
  */
 const buildState = () =>
   createState({
@@ -65,7 +65,7 @@ const buildState = () =>
         'Снежная королева',
         1,
         [unit('snow-queen', 1, 16)],
-        [{ ...mirror, instanceId: 'mirror_1' }, plain('queen_hand', 'Оцепенение')],
+        [{ ...card, instanceId: 'mirror_1' }, plain('queen_hand', 'Оцепенение')],
       ),
       slot(
         '1',
@@ -83,7 +83,7 @@ const buildState = () =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Атака королевы, защита противника: бой проигран, свойство открывает выбор карты. */
+/** Атака королевы, защита противника: бой проигран, свойства карты не срабатывают. */
 const battle = () => {
   let state = buildState();
   state = runAction(state, { type: 'PICK', kind: 'card', id: 'mirror_1', playerId: '0' });
@@ -99,61 +99,28 @@ const zoneIds = (state, playerId, zone) =>
 const playerHand = (state, playerId) => zoneIds(state, playerId, 'hand');
 const playerDiscard = (state, playerId) => zoneIds(state, playerId, 'discard');
 
-describe('«Холод уводит во льды»: проигранная битва — сбрасывает оппонент из своей руки', () => {
-  it('окно выбора открыто оппоненту и предлагает его карты', () => {
+describe('«Холод уводит во льды»: проигранная битва не сбрасывает карту оппонента', () => {
+  it('окна выбора нет, рука оппонента цела, бой закрыт', () => {
     const state = battle();
 
-    expect(state.lastCombat ?? state.combat).toBeTruthy();
-    const choice = state.combat?.choice;
-    expect(choice?.playerId).toBe('1');
-    expect(choice?.candidates.map(entry => String(entry.cardId))).toEqual(['rival_1', 'rival_2']);
+    expect(state.combat?.choice ?? null).toBeNull();
+    expect(state.targeting ?? null).toBeNull();
+    expect(playerHand(state, '1').sort()).toEqual(['rival_1', 'rival_2']);
+    expect(playerDiscard(state, '1')).toEqual(['hold_1']);
+    expect(state.combat ?? null).toBeNull();
   });
 
-  it('кандидаты остаются настоящими картами руки: клиент открывает окно руки оппонента', () => {
+  it('оппоненту не показывают окно выбора руки', () => {
     const state = battle();
     const ui = runUi(state, '1');
 
-    expect(ui.choices).toHaveLength(2);
-    for (const entry of ui.choices) {
-      // без зоны и владельца клиент не знает, чью руку показывать (и показывает свою)
-      expect(entry.zone).toBe('hand');
-      expect(String(entry.ownerId)).toBe('1');
-      expect(entry.title).toBeTruthy();
-    }
+    expect(ui.choices ?? []).toHaveLength(0);
   });
 
-  it('оппонент сбрасывает карту из своей руки: королева не теряет карт', () => {
-    const chosen = runAction(battle(), {
-      type: 'PICK',
-      kind: 'card',
-      id: 'rival_1',
-      playerId: '1',
-    });
+  it('ветка поражения не оставляет сработавшего шага свойства', () => {
+    const state = battle();
+    const steps = state.lastCombat?.effects ?? [];
 
-    expect(playerHand(chosen, '0')).toEqual(['queen_hand']);
-    expect(playerHand(chosen, '1')).toEqual(['rival_2']);
-    expect(playerDiscard(chosen, '1').sort()).toEqual(['hold_1', 'rival_1']);
-  });
-
-  it('бой закрывается без висящей паузы: шаг свойства сработал, а не ждёт', () => {
-    const chosen = runAction(battle(), {
-      type: 'PICK',
-      kind: 'card',
-      id: 'rival_1',
-      playerId: '1',
-    });
-
-    expect(chosen.combat ?? null).toBeNull();
-    expect(chosen.targeting ?? null).toBeNull();
-    const steps = chosen.lastCombat?.effects ?? [];
-    // «Если вы проиграли» — сработало; «Если выиграли» — ветка той же карты не сработала
-    expect(steps.map(entry => entry.status)).toEqual(['applied', 'skipped']);
-    // шаг помнит, что именно сброшено: окно итога печатает карту, а не пустую строку
-    expect(steps[0].cards ?? steps[0].discarded ?? []).toContain('rival_1');
-    // и её вид: название, тип, значение и бонус — без них в результате были пустые кавычки
-    expect(steps[0].pickedCards?.[0]?.title).toBe('Жар из-под земли');
-    expect(steps[0].pickedCards?.[0]?.type).toBe('effect');
-    expect(steps[0].pickedCards?.[0]?.value).toBe(0);
-    expect(steps[0].pickedCards?.[0]?.bonus).toBe(1);
+    expect(steps.every(entry => entry.status !== 'applied')).toBe(true);
   });
 });

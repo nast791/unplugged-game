@@ -1,10 +1,12 @@
 <template>
-  <SelectRoot v-model="model" :disabled="props.disabled" :name="props.name">
+  <SelectRoot v-model="model" v-model:open="isOpen" :disabled="props.disabled" :name="props.name">
     <SelectTrigger :class="styles.select_trigger" :aria-label="props.ariaLabel || undefined">
-      <SelectValue :class="styles.select_value" :placeholder="props.placeholder" />
-      <SelectIcon class="shrink-0">
-        <Icon name="lucide:chevron-down" :class="styles.select_icon" aria-hidden="true" />
-      </SelectIcon>
+      <slot name="trigger">
+        <SelectValue :class="styles.select_value" :placeholder="props.placeholder" />
+        <SelectIcon class="shrink-0">
+          <Icon name="lucide:chevron-down" :class="styles.select_icon" aria-hidden="true" />
+        </SelectIcon>
+      </slot>
     </SelectTrigger>
 
     <SelectPortal>
@@ -63,8 +65,19 @@ const props = defineProps({
 
 const model = defineModel({ default: undefined });
 
+const isOpen = ref(false);
+
 const { styles } = useUI(
   () => props.preset,
   () => props.ui,
 );
+
+defineExpose({
+  open: () => {
+    if (!props.disabled) isOpen.value = true;
+  },
+  close: () => {
+    isOpen.value = false;
+  },
+});
 </script>

@@ -1,7 +1,8 @@
 /**
- * «Ледяное зеркало» (snow-queen_09): гибрид 3 с меткой `shard`; во время битвы королева смотрит
- * руку противника и выбивает выбранную карту. Тест проверяет окно до расчёта чисел, сброс
- * выбранной карты, пустую руку и то, что сыгранная карта становится осколком в сбросе.
+ * «Ледяное зеркало» (snow-queen_09): гибрид 2 с меткой `shard`; если боец оппонента в этой битве
+ * стоит на льду, значения карт меняются местами, а боец получает заморозку до конца своего хода.
+ * Тест проверяет условие, обмен и заморозку до расчёта, отсутствие эффекта без льда и то, что
+ * сыгранная карта становится осколком в сбросе.
  */
 import { describe, expect, it } from 'vitest';
 import { shardCount } from '#shared/helpers/shards.js';
@@ -22,6 +23,13 @@ const lineMap = {
     { id: 3, neighbors: [2, 4], terrain: 'ice' },
     { id: 4, neighbors: [3], terrain: 'ice' },
   ],
+};
+
+/** Тот же бой, но Ифрит стоит на песке: условие зеркала не выполняется. */
+const dryMap = {
+  ...lineMap,
+  id: 'line-dry',
+  nodes: lineMap.nodes.map(node => (node.id === 3 ? { ...node, terrain: 'desert' } : { ...node })),
 };
 
 const zone = cards => ({ visibility: [], cards });
@@ -62,13 +70,13 @@ const foeCard = (id, title, bonus) => ({
 });
 
 /**
- * Ифрит бьёт «Чистым пламенем» (6), королева защищается «Ледяным зеркалом» (3). В руке Ифрита,
- * кроме карты атаки, лежат две карты — их и показывает свойство.
+ * Ифрит бьёт «Чистым пламенем» (6), королева защищается «Ледяным зеркалом» (2). В руке Ифрита,
+ * кроме карты атаки, лежат две карты — после боя они должны остаться в руке.
  */
-const buildState = ({ foeHand } = {}) =>
+const buildState = ({ foeHand, map = lineMap } = {}) =>
   createState({
     phase: PHASES.turn,
-    map: lineMap,
+    map,
     players: [
       slot(
         '0',
@@ -95,66 +103,76 @@ const buildState = ({ foeHand } = {}) =>
     _enteredHooks: { gameStart: true, turn: true },
   });
 
-/** Ифрит атакует, королева защищается «Ледяным зеркалом»: бой останавливается на выборе карты. */
+/** Ифрит атакует, королева защищается «Ледяным зеркалом». */
 const battle = (state = buildState()) => {
   const opened = runAction(state, { type: 'PICK', kind: 'card', id: 'ifrit_01_1', playerId: '1' });
   return runAction(opened, { type: 'PICK', kind: 'card', id: 'sq09_1', playerId: '0' });
-};
-
-const choose = (state, title) => {
-  const chosen = state.targeting.candidates.find(entry => entry.title === title);
-  const marked = runAction(state, {
-    type: 'PICK',
-    kind: 'option',
-    id: chosen.optionId,
-    playerId: '0',
-  });
-  return runAction(marked, { type: 'UI_OK', playerId: '0' });
 };
 
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта snow-queen_09 «Ледяное зеркало»', () => {
-  it('во время битвы показывает руку игрока из битвы, числа боя ещё не посчитаны', () => {
-    const waiting = battle();
-
-    expect(waiting.combat).toMatchObject({ stage: 'reveal' });
-    expect(waiting.lastCombat ?? null).toBeNull();
-    expect(waiting.targeting).toMatchObject({ kind: 'options', required: true, playerId: '0' });
-    expect(waiting.targeting.candidates.map(entry => entry.title)).toEqual([
-      'Ледяной панцирь',
-      'Укус',
+  it('описана правилами: обмен значений и заморозка при враге на льду', () => {
+    expect(card09).toMatchObject({
+      type: 'hybrid',
+      value: 2,
+      bonus: 2,
+      quantity: 3,
+      tags: ['shard'],
+      terrains: ['ice'],
+      statuses: ['frozen'],
+    });
+    expect(card09.rules[0].moment).toBe('duringCombat');
+    expect(card09.rules[0].when).toEqual([
+      { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
+      { fact: 'FIGHTERS', params: { fighterIds: '$foe', terrain: 'ice' }, min: 1 },
+      { fact: 'COMBAT', params: { bonus: 'opponent' } },
+    ]);
+    expect(card09.rules[0].then).toEqual([
+      { action: 'SET_COMBAT', op: 'swapValues' },
+      {
+        action: 'SET_STATUS',
+        fighterIds: '$foe',
+        status: 'frozen',
+        value: true,
+        until: 'ownerTurnEnd',
+      },
     ]);
   });
 
-  it('выбранную карту сбрасывает противник; своя карта после боя становится осколком', () => {
-    const next = choose(battle(), 'Укус');
+  it('враг на льду: значения карт меняются местами до расчёта', () => {
+    const after = battle();
 
-    expect(next.lastCombat).toMatchObject({
-      attackValue: 6,
-      defenseValue: 3,
-      combatDamage: 3,
-      winner: 'attacker',
+    expect(after.lastCombat).toMatchObject({
+      attackValue: 2,
+      defenseValue: 6,
+      combatDamage: 0,
+      winner: 'defender',
     });
-    expect(fighterOf(next, '0', 'snow-queen').currentHp).toBe(13);
-    expect(discard(player(next, '1')).map(entry => entry.id)).toEqual(['foe_b', 'ifrit_01']);
-    expect(hand(player(next, '1')).map(entry => entry.id)).toEqual(['foe_a']);
-    // карта с меткой `shard` ушла в сброс королевы — осколков стало 1
-    expect(discard(player(next, '0')).map(entry => entry.id)).toEqual(['snow-queen_09']);
-    expect(shardCount(next, '0')).toBe(1);
+    expect(fighterOf(after, '0', 'snow-queen').currentHp).toBe(16);
+    expect(fighterOf(after, '1', 'ifrit').currentHp).toBe(14);
+    expect(fighterOf(after, '1', 'ifrit').statuses?.frozen).toMatchObject({
+      until: 'ownerTurnEnd',
+    });
+    // рука противника больше не страдает, а карта королевы уходит в сброс и считается осколком
+    expect(hand(player(after, '1')).map(entry => entry.id)).toEqual(['foe_a', 'foe_b']);
+    expect(discard(player(after, '1')).map(entry => entry.id)).toEqual(['ifrit_01']);
+    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['snow-queen_09']);
+    expect(shardCount(after, '0')).toBe(1);
   });
 
-  it('пустая рука противника: выбирать нечего, бой считается как обычно', () => {
-    const state = buildState({
-      foeHand: [{ ...attack, instanceId: 'ifrit_01_1' }],
+  it('враг не на льду: значения не меняются', () => {
+    const after = battle(buildState({ map: dryMap }));
+
+    expect(after.lastCombat).toMatchObject({
+      attackValue: 6,
+      defenseValue: 2,
+      combatDamage: 4,
+      winner: 'attacker',
     });
-
-    const after = battle(state);
-
-    expect(after.targeting ?? null).toBeNull();
-    expect(after.combat ?? null).toBeNull();
-    expect(after.lastCombat).toMatchObject({ attackValue: 6, combatDamage: 3 });
-    expect(discard(player(after, '1')).map(entry => entry.id)).toEqual(['ifrit_01']);
+    expect(fighterOf(after, '0', 'snow-queen').currentHp).toBe(12);
+    expect(fighterOf(after, '1', 'ifrit').statuses?.frozen).toBeUndefined();
+    expect(hand(player(after, '1')).map(entry => entry.id)).toEqual(['foe_a', 'foe_b']);
   });
 });

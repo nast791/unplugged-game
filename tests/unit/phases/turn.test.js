@@ -147,6 +147,17 @@ describe('phase choose', () => {
     expect(resolvePhaseHint(choose.hints, state, '0')).toMatch(/переместите бойца/);
   });
 
+  it('без оставшихся действий колода недоступна, даже пока висит последнее действие', () => {
+    const noActions = turnState();
+    noActions.turn = { ...noActions.turn, actionsLeft: 0 };
+    expect(uiOf(choose, noActions, '0').deck.clickable).toBe(false);
+
+    const actionHeld = turnState();
+    actionHeld.turn = { ...actionHeld.turn, actionsLeft: 1 };
+    actionHeld.action = { playerId: '0', kind: 'effect', number: 2 };
+    expect(uiOf(choose, actionHeld, '0').deck.clickable).toBe(false);
+  });
+
   it('выбор цели: подсветка кандидатов, подсказка и закрытие окна после отметки', () => {
     const state = turnState();
     state.targeting = {

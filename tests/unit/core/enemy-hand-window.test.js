@@ -5,11 +5,11 @@ import { runAction, runFact, runUi } from '#shared/publicApi.js';
 import { view } from '../../../server/party.js';
 import { card, createState, hand, player, PHASES } from '../../fixtures/state.js';
 
-/** Карта «посмотрите руку противника и сбросьте выбранную им карту» — механика «Ледяного зеркала». */
+/** Карта «посмотрите руку противника и сбросьте выбранную» — механика «Клёва в темноте». */
 const mirror = card({
   id: 'mirror',
   instanceId: 'mirror_1',
-  title: 'Ледяное зеркало',
+  title: 'Клёв в темноте',
   type: 'attack',
   value: 2,
   bonus: 1,

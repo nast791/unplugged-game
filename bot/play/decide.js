@@ -359,10 +359,64 @@ const cellWindowFighter = (state, playerId, targeting) => {
 };
 
 /**
+ * Переменные, связанные с чужим бойцом: `COMBAT { select: 'opponent' }` или
+ * `FIGHTERS { side: 'opponent' }`. Нужны, чтобы отличить «мой боец на земле» от «враг на земле»:
+ * у «Зеркала» и «Западни» условие про чужого, и подготовка у них разная.
+ */
+const enemyVarsOf = facts => {
+  const vars = new Set();
+  for (const fact of facts ?? []) {
+    if (fact?.var == null) continue;
+    const kind = String(fact?.fact ?? '');
+    const side = String(
+      kind === 'COMBAT'
+        ? (fact.params?.select ?? fact.params?.player ?? '')
+        : (fact.params?.side ?? fact.params?.player ?? ''),
+    );
+    if (side === 'opponent') vars.add(String(fact.var));
+  }
+  return vars;
+};
+
+/** Условие `FIGHTERS` проверяет чужого бойца: по `side`, `of` или переменной из `enemyVars`. */
+const isEnemyTargetFact = (fact, enemyVars) => {
+  if (String(fact?.fact) !== 'FIGHTERS') return false;
+  const params = fact?.params ?? {};
+  const side = String(params.side ?? params.player ?? '');
+  if (side === 'opponent') return true;
+  const ids = Array.isArray(params.fighterIds) ? params.fighterIds : [params.fighterIds];
+  if (ids.some(id => typeof id === 'string' && id.startsWith('$') && enemyVars.has(id.slice(1)))) {
+    return true;
+  }
+  const of = typeof params.of === 'string' ? params.of.replace(/^\$/, '') : '';
+  return of !== '' && enemyVars.has(of);
+};
+
+const ruleFacts = rule => [...(rule?.when ?? []), ...(rule?.any ?? []).flat()];
+
+/** Стихии, на которых карты в руке хотят видеть чужого бойца: подготовка к «Зеркалу» и подобным. */
+const enemyTerrainNeeds = (state, playerId) => {
+  const terrains = new Set();
+  for (const card of playerCards(state, playerId)) {
+    for (const rule of cardById(card?.id)?.rules ?? []) {
+      const facts = ruleFacts(rule);
+      const enemyVars = enemyVarsOf(facts);
+      for (const fact of facts) {
+        if (fact?.params?.terrain == null || !isEnemyTargetFact(fact, enemyVars)) continue;
+        terrains.add(String(fact.params.terrain));
+      }
+    }
+  }
+  return terrains;
+};
+
+/**
  * Подготовка под карту из руки (`handSetup`, M7): своя клетка тем дороже, чем больше карт с
  * **позиционным** условием она делает выполнимой. Условия читаются по правилам карт, а не по id:
  * «свой рядом» (`adjacentTo`), «свой в той же области» (`areaOf`), «цель на земле» (`terrain`).
  * Возвращает **долю** выполненных условий, умноженную на силу гена: клетка не должна перевешивать ход.
+ * Условия про **чужого** бойца на земле сюда не входят — их готовит перенос врага (`banishValue`),
+ * а не шаг своего героя.
  */
 const SETUP_STEP = 1.5;
 
@@ -389,9 +443,13 @@ export const handSetupBonus = (state, playerId, fighter, cellId, weights) => {
   let met = 0;
   for (const card of cards) {
     for (const rule of cardById(card?.id)?.rules ?? []) {
-      for (const fact of [...(rule.when ?? []), ...(rule.any ?? []).flat()]) {
+      const facts = ruleFacts(rule);
+      const enemyVars = enemyVarsOf(facts);
+      for (const fact of facts) {
         if (String(fact?.fact) !== 'FIGHTERS') continue;
         const params = fact?.params ?? {};
+        // «враг рядом / в области / на земле» — не подготовка своего шага: это перенос (`banishValue`)
+        if (isEnemyTargetFact(fact, enemyVars)) continue;
         if (params.adjacentTo != null && params.terrain == null) {
           total += wAdjacent;
           if (mine.some(entry => neighbors.has(String(entry.currentPosition)))) met += wAdjacent;
@@ -657,8 +715,16 @@ export const banishValue = (state, playerId, foe, cellId) => {
   // выселение на **мою** землю (M7c): там играют мои карты от стихии, и клетка для врага хуже
   const myAffinity = new Set(terrainAffinity(heroIdOfState(state, playerId)));
   const myTerrain = onAffinity(state, cell, myAffinity) ? rewardOf(state, playerId, 'banishToTerrain') : 0;
+  // перенос врага на землю, которой ждёт карта в руке («Зеркало» ждёт врага на льду, «Западня» —
+  // на песке): это подготовка, а не только «моя земля». Ген `setupTargetTerrain` до этого не работал
+  // там, где условие карты — про чужого бойца.
+  const setupTerrains = enemyTerrainNeeds(state, playerId);
+  const setup =
+    setupTerrains.size > 0 && terrainsOf(state, cell).some(terrain => setupTerrains.has(terrain))
+      ? Math.max(0, rewardOf(state, playerId, 'setupTargetTerrain'))
+      : 0;
 
-  return myReach + isolation * 0.4 + badForThem + myTerrain * 0.6;
+  return myReach + isolation * 0.4 + badForThem + myTerrain * 0.6 + setup * 0.6;
 };
 
 /** Сброс карты кормит ресурс героя (метка осколка Снежной королевы) — это вложение, а не трата. */
@@ -1462,10 +1528,11 @@ export const proposalPolicy = policy =>
  * видел, как бот показывает всем пустую руку при картах в колоде и получает гарантированный урон
  * (m00010, п.5/7), поэтому здесь правило, а не вес: поиск иначе вправе предпочесть пас.
  */
-const forcedDraw = (state, playerId, options) => {
+export const forcedDraw = (state, playerId, options) => {
   const player = playerOf(state, playerId);
   if (player == null) return null;
   if (String(state?.turn?.playerId) !== String(playerId)) return null;
+  if (remainingActions(state) <= 0 || state.action || state.effect) return null;
   if ((player.hand?.cards?.length ?? 0) > 0) return null;
   if ((player.deck?.cards?.length ?? 0) === 0) return null;
   const draw = options.find(entry => entry.action?.type === 'PICK' && entry.action.kind === 'deck');

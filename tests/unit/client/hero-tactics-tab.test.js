@@ -62,19 +62,21 @@ describe('вкладка «Тактика»', () => {
   });
 
   it('показывает ключевые стратегии', () => {
-    const text = mountTab().text();
+    const wrapper = mountTab();
+    const text = wrapper.text();
 
+    expect(wrapper.find('[data-icon="lucide:compass"]').exists()).toBe(true);
     expect(text).toContain('Ключевые стратегии');
     expect(text).toContain('Копить осколки');
     expect(text).toContain('Держать дистанцию');
   });
 
-  it('метки героя: земли, статусы и теги с человеческими названиями', () => {
+  it('метки героя: земли и статусы с человеческими названиями', () => {
     const text = mountTab().text();
 
     expect(text).toContain('Лёд');
     expect(text).toContain('Заморозка');
-    expect(text).toContain('Осколки');
+    expect(text).not.toContain('Осколки');
   });
 
   it('без тактики показывает заглушку вместо пустого блока', () => {

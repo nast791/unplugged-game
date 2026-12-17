@@ -62,6 +62,59 @@ export const SET_ACTIONS = (partyState, action = {}) => {
 
 export default SET_ACTIONS;
 
+/** Поля бонусов хода: `state.turn.bonus[key]`; следующий удар Евы читает `attack`. */
+const TURN_BONUS_KEYS = ['movement', 'attack', 'defense', 'actions'];
+
+/**
+ * SET_TURN_BONUS — прибавка/штраф к одному из бонусов текущего хода.
+ * params: { key, delta } | { key, to }.
+ *
+ * `attack` — следующий удар активного игрока (его забирает `resolveCombat`, строка «следующая атака»).
+ * Остальные поля — общая форма на будущее; ход начинает их нулями (`turnStart`), поэтому бонус не
+ * переживает смену хода. `actions` здесь меняет только `turn.bonus.actions`, а не остаток действий:
+ * для остатка есть `SET_ACTIONS`.
+ */
+export const SET_TURN_BONUS = (partyState, action = {}) => {
+  const key = String(action.key ?? '');
+  if (!TURN_BONUS_KEYS.includes(key)) {
+    throw new Error(`SET_TURN_BONUS: неизвестный бонус "${key}" (нужны ${TURN_BONUS_KEYS.join(' | ')})`);
+  }
+
+  const current = Number(partyState.turn?.bonus?.[key]) || 0;
+  let next = current;
+  if (action.to != null) {
+    if (action.delta != null) {
+      throw new Error('SET_TURN_BONUS: нужно что-то одно — delta или to');
+    }
+    const to = Number(action.to);
+    if (!Number.isInteger(to) || to < 0) {
+      throw new Error('SET_TURN_BONUS: to — целое число не меньше 0');
+    }
+    next = to;
+  } else {
+    const delta = Number(action.delta);
+    if (!Number.isInteger(delta) || delta === 0) {
+      throw new Error('SET_TURN_BONUS: нужен целый ненулевой delta');
+    }
+    next = current + delta;
+    if (next < 0) {
+      throw new Error(`SET_TURN_BONUS: бонус "${key}" не может стать меньше 0`);
+    }
+  }
+
+  partyState.turn = {
+    ...partyState.turn,
+    bonus: {
+      movement: 0,
+      defense: 0,
+      actions: 0,
+      ...(partyState.turn?.bonus ?? {}),
+      [key]: next,
+    },
+  };
+  return partyState;
+};
+
 /**
  * SET_RESIGNED — игрок сдался: выходит из партии, его бойцы уходят с поля.
  * params: { playerId, reason? } — `reason` ('menu' | 'timeout') пишет клиент: он один знает, почему

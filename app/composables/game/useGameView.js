@@ -24,15 +24,17 @@ export const adaptPartyView = raw => {
     actionsBonus: Number(turnObj?.bonus?.actions) || 0,
     winner: raw.winner ?? null,
 
-    players: (raw.players ?? []).map(({ deck, discard, hand, ...p }) => ({
+    players: (raw.players ?? []).map(({ deck, discard, destroyed, hand, ...p }) => ({
       ...p,
       hand: zoneCards(hand),
       handCount: zoneCount(hand),
       discard: zoneCards(discard),
+      destroyed: zoneCards(destroyed),
       deck: zoneCards(deck),
       deckVisible: Array.isArray(deck?.cards) && deck.cards.length > 0,
       deckCount: zoneCount(deck),
       discardCount: zoneCount(discard),
+      destroyedCount: zoneCount(destroyed),
     })),
   };
 };

@@ -69,3 +69,40 @@ describe('окно битвы: статус бойца до свойств', () 
     expect(steps).toHaveLength(0);
   });
 });
+
+describe('окно битвы: результат шага', () => {
+  it('выбранная и сразу сброшенная карта печатается одной строкой', () => {
+    const card = {
+      id: 'eva_01',
+      instanceId: 'eva_01_1',
+      title: 'Я вижу дно!',
+      type: 'attack',
+      value: 4,
+      bonus: 4,
+      text: 'ВО ВРЕМЯ БИТВЫ: Если у Евы 6 или меньше здоровья, значение карты становится 7.',
+    };
+    const withPick = {
+      ...combat,
+      effects: [
+        {
+          order: 1,
+          side: 'defender',
+          moment: 'afterCombat',
+          cardId: 'snow-queen_03_1',
+          status: 'applied',
+          text: 'Если ворона победила, посмотрите руку игрока из этой битвы и выберите из неё 1 карту — оппонент сбрасывает её.',
+          pickedCards: [
+            { ...card, cardId: 'eva_01_1', optionId: 'eva_01_1', zone: 'hand' },
+          ],
+          discarded: [{ ...card, key: 'eva_01_1', playerId: 'anubis' }],
+        },
+      ],
+    };
+
+    const steps = battleSteps(withPick, players, statusInfo);
+    const step = steps.find(entry => entry.moment === 'afterCombat');
+
+    expect(step.result).toContain('выбрана карта «Я вижу дно!»');
+    expect(step.result).not.toContain('в сброс ушла карта');
+  });
+});

@@ -82,10 +82,10 @@ describe('признаки листа про поле', () => {
         })),
       });
 
-    // ступени Снежной королевы — 3/4/5/6: до первой три осколка
+    // ступени Снежной королевы — 2/3/4/5/6: до первой два осколка
     shards(0);
     expect(feature(state, '0', 'resourceShare')).toBeCloseTo(0);
-    expect(feature(state, '0', 'resourceStep')).toBeCloseTo(3 / 6);
+    expect(feature(state, '0', 'resourceStep')).toBeCloseTo(2 / 6);
 
     // два собраны — до ступени остался один осколок
     shards(2);
@@ -140,6 +140,10 @@ describe('признаки листа про сроки и важность по
     expect(feature(state, '0', 'statusLong')).toBeCloseTo(-0.5);
     // «заморожен» остаётся общей суммой: срок — уточнение, а не замена
     expect(feature(state, '0', 'frozen')).toBeCloseTo(-0.5);
+
+    beta.statuses = { frozen: { until: 'ownerNextTurnEnd', atTurn: 1 } };
+    expect(feature(state, '0', 'statusShort')).toBeCloseTo(0);
+    expect(feature(state, '0', 'statusLong')).toBeCloseTo(-0.5);
   });
 
   it('важный помощник весит в листе отдельно от обычного тела', () => {

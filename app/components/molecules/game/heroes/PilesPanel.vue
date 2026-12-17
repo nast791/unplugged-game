@@ -13,7 +13,7 @@
         <Icon name="lucide:hand" class="size-18! shrink-0" aria-hidden="true" />
         <div>
           <span class="lining-nums">{{ hand }}</span
-          ><span class="lining-nums" :class="limitModified && 'text-danger'">/{{ limit }}</span>
+          ><span class="lining-nums" :class="limitModified && 'text-brick'">/{{ limit }}</span>
         </div>
       </button>
     </ATooltip>
@@ -27,11 +27,11 @@
         @click="emit('open', 'deck')"
       >
         <Icon name="lucide:layers" class="size-18! shrink-0" aria-hidden="true" />
-        <span class="lining-nums" :class="deck === 0 && 'text-danger'">{{ deck }}</span>
+        <span class="lining-nums" :class="deck === 0 && 'text-brick'">{{ deck }}</span>
       </button>
     </ATooltip>
 
-    <ATooltip :text="TOOLTIPS.rail.discard({ count: discard })">
+    <ATooltip :text="TOOLTIPS.rail.discard({ count: discard, destroyed })">
       <button
         type="button"
         class="text-16 text-ink hover:bg-surface-2 rounded-6 disabled:text-dim flex items-center gap-3 px-6 py-4 font-medium transition-colors disabled:cursor-not-allowed"
@@ -62,6 +62,7 @@ const countOf = zone => Number(props.player?.[`${zone}Count`] ?? props.player?.[
 const hand = computed(() => countOf('hand'));
 const deck = computed(() => countOf('deck'));
 const discard = computed(() => countOf('discard'));
+const destroyed = computed(() => countOf('destroyed'));
 
 // Лимит руки — поле пака героя (`limitHand`, приходит в состоянии игрока): эффект может перебить его
 // через `player.handLimit`, и тогда показанный лимит красный — игрок сразу видит, что перебор раньше.
@@ -71,5 +72,5 @@ const limitModified = computed(() => limit.value !== baseLimit.value);
 
 const handDisabled = computed(() => !(props.player?.hand?.length ?? 0));
 const deckDisabled = computed(() => props.player?.deckVisible !== true);
-const discardDisabled = computed(() => discard.value <= 0);
+const discardDisabled = computed(() => discard.value + destroyed.value <= 0);
 </script>

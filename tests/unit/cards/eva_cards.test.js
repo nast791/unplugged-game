@@ -231,24 +231,16 @@ describe('Ослепление на целый раунд', () => {
     expect(beta(state).statuses.blinded.by).toBe('0');
   });
 
-  it('«Шерсть в твоём стакане» сбрасывает карту только в первое действие хода', () => {
+  it('«Шерсть в твоём стакане» даёт бонус следующей атаке только в первое действие хода', () => {
     // первое действие: движок держит маркер действия, а остаток списывает его конец
     const first = declareAction(evaState({ actionsLeft: 2 }));
-    player(first, '1').hand.cards.push({
-      ...player(first, '1').hand.cards[0],
-      instanceId: 'bdef_2',
-    });
     play(first, 'eva_03', 'afterCombat');
-    expect(hand(player(first, '1'))).toHaveLength(1);
+    expect(first.turn.bonus.attack).toBe(2);
 
-    // второе действие хода: карту уже объявляли раньше, свойства со сбросом нет
+    // второе действие хода: карту уже объявляли раньше, бонуса нет
     const second = declareAction(evaState({ actionsLeft: 2 }), 2);
-    player(second, '1').hand.cards.push({
-      ...player(second, '1').hand.cards[0],
-      instanceId: 'bdef_2',
-    });
     play(second, 'eva_03', 'afterCombat');
-    expect(hand(player(second, '1'))).toHaveLength(2);
+    expect(second.turn.bonus.attack).toBe(0);
     // Ослепление при этом всё равно ложится: оно безусловное
     expect(beta(second).statuses.blinded.until).toBe('sourceTurnEnd');
   });
@@ -275,22 +267,15 @@ describe('Ослепление на целый раунд', () => {
     expect(STATUSES.blinded.attackRange).toBe(1);
   });
 
-  it('«Сюрприз в тапках» слепит выбранного бойца в её области и сбрасывает карту его владельцу', () => {
+  it('«Сюрприз в тапках» слепит всех в области кроме Евы и не трогает руку', () => {
     const state = evaState();
-    player(state, '1').hand.cards.push({
-      ...player(state, '1').hand.cards[0],
-      instanceId: 'bdef_2',
-    });
+    const handBefore = hand(player(state, '1')).length;
 
     play(state, 'eva_13', 'effect');
-    expect(state.targeting?.kind).toBe('fighters');
-    expect(state.targeting.candidates.map(entry => entry.fighterId)).toEqual(['beta']);
 
-    state.targeting.picked = 'beta';
-    play(state, 'eva_13', 'picked');
-
+    expect(state.targeting).toBeFalsy();
     expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
-    expect(hand(player(state, '1'))).toHaveLength(1);
+    expect(hand(player(state, '1'))).toHaveLength(handBefore);
   });
 
   it('«Тыгыдык в три ночи» слепит всех, через кого прошла', () => {
@@ -453,30 +438,38 @@ describe('срыв темпа и отмена свойств', () => {
   });
 });
 
-describe('сбросы и доборы', () => {
-  it('«Пирожочек с начинкой» выбивает выбранную карту и даёт добор', () => {
+describe('доборы', () => {
+  it('«Пирожочек с начинкой» берёт две верхние из трёх и кладёт третью под низ', () => {
     const state = evaState();
-    player(state, '1').hand.cards = [
-      {
-        id: 'beta_def',
-        instanceId: 'beta_def_0',
-        title: 'BDef',
-        type: 'defense',
-        value: 3,
-        bonus: 1,
-        fighter: 'beta',
-      },
-    ];
+    player(state, '0').deck.cards = ['a', 'b', 'c'].map((suffix, index) => ({
+      id: `top_${suffix}`,
+      instanceId: `top_${suffix}_0`,
+      title: `Верх ${suffix}`,
+      type: 'attack',
+      value: 5 - index,
+      bonus: 1,
+      fighter: 'eva',
+    }));
 
     play(state, 'eva_09', 'afterCombat');
     expect(state.targeting?.kind).toBe('options');
-    expect(state.targeting.candidates.map(entry => entry.optionId)).toEqual(['beta_def_0']);
+    expect(state.targeting.candidates.map(entry => entry.optionId)).toEqual([
+      'top_a_0',
+      'top_b_0',
+      'top_c_0',
+    ]);
 
-    state.targeting.picked = 'beta_def_0';
+    state.targeting.picked = ['top_a_0', 'top_b_0'];
     play(state, 'eva_09', 'picked');
 
-    expect(hand(player(state, '1'))).toHaveLength(0);
-    expect(hand(player(state, '0'))).toHaveLength(4);
+    expect(hand(player(state, '0')).map(entry => entry.id)).toEqual([
+      'atk',
+      'def',
+      'fx',
+      'top_a',
+      'top_b',
+    ]);
+    expect(player(state, '0').deck.cards.map(entry => entry.id)).toEqual(['top_c']);
   });
 
   it('«Пирожочек с начинкой» работает и без победы, если цель ослеплена', () => {

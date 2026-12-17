@@ -6,11 +6,11 @@ import { createState, discard, fighter, hand, PHASES, player } from '../../fixtu
 
 /**
  * «Печать Маат» (anubis_03) — атака 4 с меткой весов `scales`.
- * МГНОВЕННО: рука оппонента от 4 карт — он сбрасывает 1 случайную (суд над излишком).
+ * МГНОВЕННО: значение карты оппонента −1, а при его бонусе выше нашего — ещё −1.
  * ПОСЛЕ БИТВЫ две ветки весов, пока пелена (`ITEMS { group: 'shroud', state: 'active' }`) активна:
  * Помилование (усиление чужой карты не больше нашего) — берём 1 карту;
- * Наказание (строго больше нашего) — оппонент сбрасывает ещё 1 случайную.
- * Тест проверяет порог руки, обе ветки весов и то, что без пелены весы молчат.
+ * Наказание (строго больше нашего) — оппонент уничтожает 1 случайную карту в своём сбросе.
+ * Тест проверяет снижение значения, обе ветки весов и то, что без пелены весы молчат.
  */
 
 const card = anubisCards.find(entry => entry.id === 'anubis_03');
@@ -67,8 +67,8 @@ const betaDefense = (id, bonus = 1, value = 3) => ({
   fighter: 'beta',
 });
 
-/** Анубис на 2 с «Печатью Маат», Бета на 3 с рукой `foeHand`; пелена — `shroudState`. */
-const buildState = ({ foeHand = [], shroudState = 'inactive', deck = [] } = {}) =>
+/** Анубис на 2 с «Печатью Маат», Бета на 3 с рукой `foeHand` и сбросом `foeDiscard`; пелена — `shroudState`. */
+const buildState = ({ foeHand = [], foeDiscard = [], shroudState = 'inactive', deck = [] } = {}) =>
   createState({
     phase: PHASES.turn,
     map: lineMap,
@@ -81,7 +81,7 @@ const buildState = ({ foeHand = [], shroudState = 'inactive', deck = [] } = {}) 
         [{ ...card, instanceId: 'anubis_03_1' }],
         { items: [shroud(shroudState)], deck },
       ),
-      slot('1', 'Бета', 2, [unit('beta', 3, 13)], foeHand),
+      slot('1', 'Бета', 2, [unit('beta', 3, 13)], foeHand, { discard: foeDiscard }),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
@@ -103,7 +103,7 @@ const battle = (state, defense = null) => {
 const ids = (list, key = 'id') => list.map(entry => entry[key]);
 
 describe('карта anubis_03 «Печать Маат»', () => {
-  it('описана правилами: суд над рукой и две ветки весов', () => {
+  it('описана правилами: снижение чужой карты и две ветки весов', () => {
     expect(card).toMatchObject({
       id: 'anubis_03',
       type: 'attack',
@@ -115,44 +115,67 @@ describe('карта anubis_03 «Печать Маат»', () => {
     });
     expect(card.rules.map(rule => rule.moment)).toEqual([
       'immediately',
+      'immediately',
       'afterCombat',
       'afterCombat',
     ]);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
-    // МГНОВЕННО: «в руке оппонента 4 карты или больше»
-    expect(card.rules[0].when).toEqual([
-      { fact: 'COMBAT', params: { player: 'opponent' }, var: 'enemy' },
-      { fact: 'HAND', params: { of: '$enemy', min: 4 } },
-    ]);
+    // МГНОВЕННО: всегда −1 по карте оппонента; бонусное сравнение добавляет ещё −1
+    expect(card.rules[0].when).toEqual([{ fact: 'COMBAT', params: { bonus: 'opponent' } }]);
     expect(card.rules[0].then).toEqual([
-      { action: 'SET_CARDS', of: '$enemy', op: 'discard', random: true, count: 1 },
+      { action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -1, floor: 0 },
+    ]);
+    expect(card.rules[1].when).toEqual([
+      { fact: 'COMBAT', params: { bonus: 'self' }, var: 'mine' },
+      { fact: 'COMBAT', params: { bonus: 'opponent', over: '$mine' } },
+    ]);
+    expect(card.rules[1].then).toEqual([
+      { action: 'SET_COMBAT', op: 'value', side: 'opponent', delta: -1, floor: 0 },
     ]);
     // обе ветки весов: не больше нашего — помилование, строго больше — наказание
-    expect(card.rules[1].when[2]).toEqual({
+    expect(card.rules[2].when[2]).toEqual({
       fact: 'COMBAT',
       params: { bonus: 'opponent', max: '$mine' },
     });
-    expect(card.rules[2].when[2]).toEqual({
+    expect(card.rules[3].when[2]).toEqual({
       fact: 'COMBAT',
       params: { bonus: 'opponent', over: '$mine' },
     });
+    expect(card.rules[3].text).toBe(
+      'Наказание: оппонент уничтожает 1 случайную карту в своем сбросе.',
+    );
+    expect(card.rules[3].then).toEqual([
+      { action: 'SET_CARDS', of: '$enemy', op: 'destroy', from: 'discard', random: true, count: 1 },
+    ]);
   });
 
-  it('порог руки: 4 карты — сброс одной случайной, 3 карты — суда нет', () => {
-    const four = battle(
-      buildState({
-        foeHand: [betaDefense('bd1'), betaDefense('bd2'), betaDefense('bd3'), betaDefense('bd4')],
-      }),
+  it('мгновенно снижает значение чужой карты: −1 всегда и ещё −1 за сильный бонус', () => {
+    const plain = battle(
+      buildState({ foeHand: [betaDefense('bdef', 1, 3)] }),
+      'bdef_1',
     );
-    expect(ids(hand(player(four, '1')))).toHaveLength(3);
-    expect(ids(discard(player(four, '1')))).toHaveLength(1);
+    expect(plain.lastCombat.defenseValue).toBe(2);
+    expect(plain.lastCombat.combatDamage).toBe(2);
 
-    const three = battle(
-      buildState({ foeHand: [betaDefense('bd1'), betaDefense('bd2'), betaDefense('bd3')] }),
+    const strong = battle(
+      buildState({ foeHand: [betaDefense('bdef', 3, 3)] }),
+      'bdef_1',
     );
-    expect(ids(hand(player(three, '1')))).toHaveLength(3);
-    expect(ids(discard(player(three, '1')))).toEqual([]);
+    expect(strong.lastCombat.defenseValue).toBe(1);
+    expect(strong.lastCombat.combatDamage).toBe(3);
+  });
+
+  it('значение не уходит ниже нуля, а без карты оппонента ослаблять нечего', () => {
+    const one = battle(
+      buildState({ foeHand: [betaDefense('bdef', 3, 1)] }),
+      'bdef_1',
+    );
+    expect(one.lastCombat.defenseValue).toBe(0);
+    expect(one.lastCombat.combatDamage).toBe(4);
+
+    const noDefense = battle(buildState(), null);
+    expect(noDefense.lastCombat.combatDamage).toBe(4);
   });
 
   it('помилование: чужое усиление не больше нашего — берём 1 карту', () => {
@@ -165,29 +188,32 @@ describe('карта anubis_03 «Печать Маат»', () => {
     const after = battle(state, 'bdef_1');
 
     expect(ids(hand(player(after, '0')))).toEqual(['deck_top']);
-    // 4 картой против 3 защиты — 1 урон
-    expect(after.lastCombat.combatDamage).toBe(1);
+    // 4 картой против 3 − 1 = 2 защиты — 2 урона
+    expect(after.lastCombat.combatDamage).toBe(2);
     const steps = after.lastCombat.effects.filter(
       step => step.side === 'attacker' && step.moment === 'afterCombat',
     );
     expect(steps.map(step => step.text)).toEqual([
       'Помилование: возьмите 1 карту.',
-      'Наказание: оппонент сбрасывает ещё 1 случайную карту.',
+      'Наказание: оппонент уничтожает 1 случайную карту в своем сбросе.',
     ]);
     expect(steps.map(step => step.status)).toEqual(['applied', 'skipped']);
   });
 
-  it('наказание: чужое усиление строго больше — враг сбрасывает ещё одну карту', () => {
+  it('наказание: чужое усиление строго больше — враг уничтожает карту в своём сбросе', () => {
     const state = buildState({
       shroudState: 'active',
       foeHand: [betaDefense('bdef', 3), betaDefense('spare', 1)],
+      foeDiscard: [betaDefense('fallen', 1)],
       deck: [{ id: 'deck_top', title: 'Top', bonus: 1 }],
     });
     const after = battle(state, 'bdef_1');
 
-    // сыгранная защита ушла в сброс боя, вторая карта — сброс суда
-    expect(ids(hand(player(after, '1')))).toEqual([]);
-    expect(ids(discard(player(after, '1'))).sort()).toEqual(['bdef', 'spare']);
+    // сыгранная защита уходит в сброс уже при закрытии боя, поэтому уничтожается старая карта;
+    // руку суд больше не трогает: `spare` остаётся у Беты
+    expect(ids(hand(player(after, '1')))).toEqual(['spare']);
+    expect(ids(discard(player(after, '1')))).toEqual(['bdef']);
+    expect(ids(player(after, '1').destroyed.cards)).toEqual(['fallen']);
     // помилование не сработало: карта из колоды не взята
     expect(ids(hand(player(after, '0')))).toEqual([]);
     const steps = after.lastCombat.effects.filter(

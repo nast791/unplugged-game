@@ -74,7 +74,7 @@ describe('планы героев: расписанный план', () => {
     expect(plan.priorities).toHaveLength(10);
     // фазы названы по счётчику осколков: выжить → контр-игра → удушение
     expect(plan.phases.map(phase => phase.id)).toEqual(['survive', 'counter', 'choke']);
-    expect(plan.thresholds).toEqual([3, 4, 5, 6]);
+    expect(plan.thresholds).toEqual([2, 3, 4, 5, 6]);
   });
 
   it('стратегии разделены на стойки и приёмы: 4 стойки, 6 приёмов', () => {

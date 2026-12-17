@@ -14,6 +14,6 @@ export default {
     'pointer-events-none absolute inset-0 bg-gradient-to-b from-white/15 via-transparent to-app/55',
   icon: 'text-white size-20! shrink-0',
   value: 'text-16 relative leading-none font-semibold text-ink lining-nums',
-  value_down: 'text-danger',
+  value_down: 'text-brick',
   value_up: 'text-success',
 };

@@ -1,8 +1,8 @@
 /**
  * «Оцепенение» (snow-queen_02): защита 3; при 4+ осколках в сбросе королевы атакующий заморожен.
  * Тест ведёт настоящий бой (Ифрит бьёт, королева защищается этой картой) и проверяет порог 4,
- * что осколки считаются только в сбросе владельца карты, что заморозка закрывает шаг
- * и снимается на конце хода атакующего.
+ * что осколки считаются только в сбросе владельца карты, что заморозка закрывает шаг и живёт
+ * до конца следующего хода атакующего.
  */
 import { describe, expect, it } from 'vitest';
 import { hasStatus, statusEntry } from '#shared/constants/statuses.js';
@@ -105,18 +105,22 @@ const battle = (state = buildState()) => {
 const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
-const endTurn = state => {
+const endTurn = (state, playerId = null) => {
+  if (playerId != null) state.turn = { ...state.turn, playerId };
   state.hook = PHASES.turnEnd;
   return runLifecycle(state);
 };
 
 describe('карта snow-queen_02 «Оцепенение»', () => {
-  it('четыре осколка в сбросе королевы замораживают атакующего до конца его хода', () => {
+  it('четыре осколка в сбросе королевы замораживают атакующего до конца его следующего хода', () => {
     const after = battle();
 
     const ifrit = fighterOf(after, '1', 'ifrit');
     expect(hasStatus(ifrit, 'frozen')).toBe(true);
-    expect(statusEntry(ifrit, 'frozen')).toMatchObject({ until: 'turnEnd' });
+    expect(statusEntry(ifrit, 'frozen')).toMatchObject({
+      until: 'ownerNextTurnEnd',
+      atTurn: 1,
+    });
     // заморозка не меняет числа боя: защита 3 против атаки 6
     expect(after.lastCombat).toMatchObject({
       attackValue: 6,
@@ -171,12 +175,17 @@ describe('карта snow-queen_02 «Оцепенение»', () => {
     expect(hasStatus(fighterOf(after, '1', 'ifrit'), 'frozen')).toBe(false);
   });
 
-  it('статус снимается на конце хода атакующего', () => {
-    const after = battle();
+  it('статус переживает ход атакующего и снимается на конце его следующего хода', () => {
+    const after = runAction(battle(), { type: 'UI_CLOSE_BATTLE', playerId: '1' });
     expect(hasStatus(fighterOf(after, '1', 'ifrit'), 'frozen')).toBe(true);
 
-    const ended = endTurn(after);
+    const ownTurnEnded = endTurn(after, '1');
+    expect(hasStatus(fighterOf(ownTurnEnded, '1', 'ifrit'), 'frozen')).toBe(true);
 
-    expect(hasStatus(fighterOf(ended, '1', 'ifrit'), 'frozen')).toBe(false);
+    const queenTurnEnded = endTurn(ownTurnEnded, '0');
+    expect(hasStatus(fighterOf(queenTurnEnded, '1', 'ifrit'), 'frozen')).toBe(true);
+
+    const nextOwnTurnEnded = endTurn(queenTurnEnded, '1');
+    expect(hasStatus(fighterOf(nextOwnTurnEnded, '1', 'ifrit'), 'frozen')).toBe(false);
   });
 });

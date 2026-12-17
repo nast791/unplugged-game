@@ -85,7 +85,7 @@ const betaAttack = (id = 'batk', value = 6, bonus = 2) => ({
   fighter: 'beta',
 });
 
-/** Анубис (игрок 0) с картой в руке, Бета (игрок 1) с рукой `foeHand`; `map` задаёт земли. */
+/** Анубис (игрок 0) с картой в руке, Бета (игрок 1) с рукой `foeHand` и сбросом `foeDiscard`; `map` задаёт земли. */
 const buildState = ({
   map = lineMap,
   anubisCell = 2,
@@ -94,6 +94,7 @@ const buildState = ({
   cardInHand = 'anubis_01',
   anubisHandExtra = [],
   foeHand = [],
+  foeDiscard = [],
   foeHp = 13,
   shroudState = 'inactive',
   withAmat = true,
@@ -118,7 +119,7 @@ const buildState = ({
         [{ ...card(cardInHand), instanceId: `${cardInHand}_1` }, ...anubisHandExtra],
         { items: [shroud(shroudState)], discard: discardCards, skill },
       ),
-      slot('1', 'Бета', 2, [unit('beta', foeCell, foeHp)], foeHand),
+      slot('1', 'Бета', 2, [unit('beta', foeCell, foeHp)], foeHand, { discard: foeDiscard }),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'] },
     _enteredHooks: { gameStart: true, turn: true },
@@ -190,27 +191,22 @@ describe('карты Анубиса: атаки', () => {
     expect(hpOf(sandy, '1', 'beta')).toBe(6);
   });
 
-  it('«Печать Маат»: полная рука врага стоит ему случайной карты', () => {
-    const foeHand = [
-      betaDefense('bd1', 2),
-      betaDefense('bd2', 2),
-      betaDefense('bd3', 2),
-      betaDefense('bd4', 2),
-    ];
-    const after = passDefense(
-      attackWith(buildState({ cardInHand: 'anubis_03', foeHand }), 'anubis_03_1'),
-    );
+  it('«Печать Маат»: значение карты оппонента снижается на 1, а за сильный бонус — ещё на 1', () => {
+    const plain = buildState({
+      cardInHand: 'anubis_03',
+      foeHand: [betaDefense('bdef', 3, { bonus: 1 })],
+    });
+    const afterPlain = defendWith(attackWith(plain, 'anubis_03_1'), 'bdef_1');
+    expect(afterPlain.lastCombat.defenseValue).toBe(2);
+    expect(hpOf(afterPlain, '1', 'beta')).toBe(11);
 
-    expect(ids(hand(player(after, '1')))).toHaveLength(3);
-  });
-
-  it('«Печать Маат»: в руке меньше четырёх — сброса нет', () => {
-    const foeHand = [betaDefense('bd1', 2), betaDefense('bd2', 2), betaDefense('bd3', 2)];
-    const after = passDefense(
-      attackWith(buildState({ cardInHand: 'anubis_03', foeHand }), 'anubis_03_1'),
-    );
-
-    expect(ids(hand(player(after, '1')))).toHaveLength(3);
+    const strong = buildState({
+      cardInHand: 'anubis_03',
+      foeHand: [betaDefense('bdef', 3, { bonus: 3 })],
+    });
+    const afterStrong = defendWith(attackWith(strong, 'anubis_03_1'), 'bdef_1');
+    expect(afterStrong.lastCombat.defenseValue).toBe(1);
+    expect(hpOf(afterStrong, '1', 'beta')).toBe(10);
   });
 });
 
@@ -218,12 +214,16 @@ describe('карты Анубиса: Амат', () => {
   const amatState = (extra = {}) =>
     buildState({ cardInHand: 'anubis_13', anubisCell: 2, amatCell: 2, foeCell: 1, ...extra });
 
-  it('«Амат ждёт»: победа Амат съедает карту врага', () => {
-    const foeHand = [betaDefense('bd1', 2), betaDefense('bd2', 2)];
-    const after = passDefense(attackWith(amatState({ foeHand }), 'anubis_13_1'));
+  it('«Амат ждёт»: победа Амат лечит её на бонус карты врага', () => {
+    const state = amatState({
+      foeHand: [betaDefense('bdef', 2, { bonus: 2 }), betaDefense('spare', 2, { bonus: 1 })],
+    });
+    fighterOf(state, '0', 'amat').currentHp = 5;
+    const after = defendWith(attackWith(state, 'anubis_13_1'), 'bdef_1');
 
     expect(after.lastCombat.winner).toBe('attacker');
-    expect(ids(hand(player(after, '1')))).toHaveLength(1);
+    expect(hpOf(after, '0', 'amat')).toBe(7);
+    expect(ids(hand(player(after, '1')))).toEqual(['spare']);
   });
 
   it('«Амат разрывает»: защитник меняет выложенную карту на другую', () => {
@@ -396,7 +396,7 @@ describe('карты Анубиса: позиция и контроль', () => 
     expect(hpOf(after, '1', 'beta')).toBe(6);
   });
 
-  it('«Немой приговор»: одна карта в руке — приговор всё равно срабатывает', () => {
+  it('«Немой приговор»: одна карта в руке — приговор срабатывает', () => {
     const after = passDefense(
       attackWith(
         buildState({ cardInHand: 'anubis_06', foeHand: [betaDefense('bd1', 2)] }),
@@ -404,16 +404,30 @@ describe('карты Анубиса: позиция и контроль', () => 
       ),
     );
 
-    // 3 картой + 4 приговором: «1 карта или меньше» считается до сброса сыгранной карты
+    // 3 картой + 4 приговором: «2 карты или меньше» считается до сброса сыгранной карты
     expect(hpOf(after, '1', 'beta')).toBe(6);
   });
 
-  it('«Немой приговор»: две карты в руке — удара нет', () => {
+  it('«Немой приговор»: две карты в руке — приговор срабатывает', () => {
     const after = passDefense(
       attackWith(
         buildState({
           cardInHand: 'anubis_06',
           foeHand: [betaDefense('bd1', 2), betaDefense('bd2', 2)],
+        }),
+        'anubis_06_1',
+      ),
+    );
+
+    expect(hpOf(after, '1', 'beta')).toBe(6);
+  });
+
+  it('«Немой приговор»: три карты в руке — удара нет', () => {
+    const after = passDefense(
+      attackWith(
+        buildState({
+          cardInHand: 'anubis_06',
+          foeHand: [betaDefense('bd1', 2), betaDefense('bd2', 2), betaDefense('bd3', 2)],
         }),
         'anubis_06_1',
       ),
@@ -975,23 +989,26 @@ describe('карты Анубиса: весы при целой пелене', (
     );
     expect(steps.map(step => step.text)).toEqual([
       'Помилование: возьмите 1 карту.',
-      'Наказание: оппонент сбрасывает ещё 1 случайную карту.',
+      'Наказание: оппонент уничтожает 1 случайную карту в своем сбросе.',
     ]);
     expect(steps.map(step => step.status)).toEqual(['applied', 'skipped']);
   });
 
-  it('«Печать Маат»: усиление врага строго больше — наказание сбрасывает ещё одну', () => {
+  it('«Печать Маат»: усиление врага строго больше — наказание уничтожает карту сброса', () => {
     const state = buildState({
       cardInHand: 'anubis_03',
       shroudState: 'active',
       foeHand: [betaDefense('bdef', 3, { bonus: 3 }), betaDefense('spare', 2, { bonus: 1 })],
+      foeDiscard: [betaDefense('fallen', 2, { bonus: 1 })],
     });
 
     const after = defendWith(attackWith(state, 'anubis_03_1'), 'bdef_1');
 
-    // защита уже ушла в сброс боя, вторая карта — сброс суда
-    expect(ids(hand(player(after, '1')))).toEqual([]);
-    expect(ids(discard(player(after, '1'))).sort()).toEqual(['bdef', 'spare']);
+    // сыгранная защита уходит в сброс при закрытии боя, старая карта сброса уничтожена;
+    // рука не тронута — `spare` остаётся у соперника
+    expect(ids(hand(player(after, '1')))).toEqual(['spare']);
+    expect(ids(discard(player(after, '1')))).toEqual(['bdef']);
+    expect(ids(player(after, '1').destroyed.cards)).toEqual(['fallen']);
   });
 
   it('«Печать Маат»: пелена не активна — суда нет, карта не берётся', () => {
@@ -1177,7 +1194,7 @@ describe('карты Анубиса: весы при целой пелене', (
     expect(after.lastCombat.attackValue).toBe(3);
   });
 
-  it('«Амат ждёт»: помилование лечит выбранного — Амат или Анубиса', () => {
+  it('«Амат ждёт»: помилование уводит Амат на единственный свободный песок', () => {
     const pardoned = buildState({
       cardInHand: 'anubis_13',
       amatCell: 2,
@@ -1185,39 +1202,14 @@ describe('карты Анубиса: весы при целой пелене', (
       foeHand: [betaDefense('bdef', 2, { bonus: 2 }), betaDefense('spare', 1)],
     });
     fighterOf(pardoned, '0', 'amat').currentHp = 5;
-    const waiting = defendWith(attackWith(pardoned, 'anubis_13_1'), 'bdef_1');
+    const moved = defendWith(attackWith(pardoned, 'anubis_13_1'), 'bdef_1');
 
-    // из двоих выбирает игрок: окно обязательное, кандидаты — Анубис и Амат
-    expect(waiting.targeting).toMatchObject({ kind: 'fighters', count: 1, required: true });
-    expect(waiting.targeting.candidates.map(entry => entry.fighterId).sort()).toEqual([
-      'amat',
-      'anubis',
-    ]);
+    expect(hpOf(moved, '0', 'amat')).toBe(7);
+    expect(String(fighterOf(moved, '0', 'amat').currentPosition)).toBe('1');
+    expect(moved.targeting ?? null).toBeNull();
+  });
 
-    const healed = runAction(waiting, {
-      type: 'PICK',
-      kind: 'fighter',
-      id: 'amat',
-      playerId: '0',
-    });
-    expect(hpOf(healed, '0', 'amat')).toBe(7);
-
-    const hero = buildState({
-      cardInHand: 'anubis_13',
-      amatCell: 4,
-      shroudState: 'active',
-      foeHand: [betaDefense('bdef', 2, { bonus: 2 }), betaDefense('spare', 1)],
-    });
-    fighterOf(hero, '0', 'anubis').currentHp = 10;
-    const heroWindow = defendWith(attackWith(hero, 'anubis_13_1'), 'bdef_1');
-    const heroHealed = runAction(heroWindow, {
-      type: 'PICK',
-      kind: 'fighter',
-      id: 'anubis',
-      playerId: '0',
-    });
-    expect(hpOf(heroHealed, '0', 'anubis')).toBe(12);
-
+  it('«Амат ждёт»: наказание бьёт героя, когда чужой бонус выше', () => {
     const punished = buildState({
       cardInHand: 'anubis_13',
       amatCell: 2,

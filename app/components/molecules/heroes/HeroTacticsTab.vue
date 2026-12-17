@@ -47,32 +47,26 @@
       </div>
     </section>
 
-    <section v-if="strategies.length" class="flex flex-col gap-10">
-      <h3 class="text-20 text-ink font-semibold">Ключевые стратегии</h3>
+    <section v-if="strategies.length" class="mt-8 flex flex-col gap-10">
+      <div class="mb-4 flex items-center gap-10">
+        <Icon
+          name="mdi:compass-outline"
+          class="text-gold-soft size-32! shrink-0 drop-shadow-[0_0_calc(var(--spacing)*4)_rgba(216,180,124,0.45)]"
+          aria-hidden="true"
+        />
+        <h3 class="text-20 text-ink shrink-0 font-semibold">Ключевые стратегии</h3>
+      </div>
 
       <article
         v-for="strategy in strategies"
         :key="strategy.id"
-        class="rounded-6 border-line/70 bg-surface/50 flex flex-col gap-8 border-2 p-16"
+        class="from-[#3a484d] via-[#6b7d81] to-[#c9cfca] rounded-6 bg-gradient-to-br p-2"
       >
-        <h4 class="text-16 text-ink font-semibold">{{ strategy.title }}</h4>
-        <p class="text-14 text-dim leading-[1.4]">{{ strategy.text }}</p>
-
-        <div v-if="chips.length" class="flex flex-wrap items-center gap-8">
-          <span
-            v-for="chip in chips"
-            :key="chip.key"
-            class="rounded-4 border-line/60 bg-surface/60 text-13 text-ink flex items-center gap-6 border-2 px-10 py-4"
-          >
-            <span
-              v-if="chip.color"
-              class="size-8 shrink-0 rounded-full"
-              :style="{ background: chip.color }"
-              aria-hidden="true"
-            />
-            <Icon v-else-if="chip.icon" :name="chip.icon" class="text-dim size-14! shrink-0" />
-            {{ chip.label }}
-          </span>
+        <div
+          class="from-[#232c30] via-[#191f23] to-[#20262b] rounded-5 flex flex-col gap-8 bg-gradient-to-b p-16"
+        >
+          <h4 class="text-18 text-ink font-semibold">{{ strategy.title }}</h4>
+          <p class="text-16 text-dim leading-[1.4]">{{ strategy.text }}</p>
         </div>
       </article>
     </section>
@@ -80,8 +74,7 @@
 </template>
 
 <script setup>
-// Вкладка «Тактика»: сложность, метки героя, роль/стиль и ключевые стратегии из пака
-import { CARD_TAGS } from '~/constants/cards.js';
+// Вкладка «Тактика»: сложность, метки героя, роль/стиль и ключевые стратегии
 import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import { useUI } from '~/composables/ui/useUI';
@@ -113,18 +106,4 @@ const terrainChips = computed(() =>
     color: colorOf(id),
   })),
 );
-
-const tagChips = computed(() =>
-  (props.hero.tags ?? []).map(tag => ({
-    key: `tag:${tag.id}`,
-    label: String(tag.name ?? tag.id),
-    icon: CARD_TAGS[String(tag.id)]?.icon ?? 'lucide:tag',
-  })),
-);
-
-const chips = computed(() => [
-  ...terrainChips.value.map(chip => ({ ...chip, key: `terrain:${chip.id}` })),
-  ...statusChips.value.map(chip => ({ ...chip, key: `status:${chip.id}` })),
-  ...tagChips.value,
-]);
 </script>

@@ -62,4 +62,6 @@ export const playerFields = {
   deck: [],
   hand: ['self', 'team'],
   discard: ['self', 'team', 'enemy'],
+  // уничтоженные карты: публичная стопка вне игры, в сброс и руку не возвращаются
+  destroyed: ['self', 'team', 'enemy'],
 };

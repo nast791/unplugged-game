@@ -5,7 +5,7 @@ export default {
   modal_header: 'flex items-start justify-between gap-16 p-24 pb-16',
   modal_body: 'flex flex-col gap-20 p-24 pt-0',
   modal_footer: 'flex items-center justify-end gap-12 p-24 pt-16',
-  modal_error: 'text-16 text-danger mr-auto',
+  modal_error: 'text-16 text-brick mr-auto',
   modal_title: 'text-26 font-semibold uppercase tracking-[0.02em]',
   modal_description: 'text-16 text-dim',
 };

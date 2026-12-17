@@ -1,14 +1,14 @@
 /**
  * Карта eva_09 «Пирожочек с начинкой» — гибрид 4/2.
- * ПОСЛЕ БИТВЫ: если вы победили или цель под Ослеплением, посмотрите руку оппонента и выберите 1 карту —
- * он сбрасывает её, а вы берёте 1 карту.
- * Проверяем: победу, проигрыш с Ослеплением и без него, полную руку и пустую.
+ * ПОСЛЕ БИТВЫ: если вы победили или цель под Ослеплением, посмотрите 3 верхние карты своей колоды —
+ * две возьмите в руку, одну положите под низ колоды.
+ * Проверяем: выбор двух из трёх, короткую колоду, победу, проигрыш с Ослеплением и без него.
  */
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
 import { runAction } from '#shared/publicApi.js';
 import evaCards from '../../../server/content/heroes/eva/cards.js';
-import { createState, discard, fighter, hand, PHASES, player } from '../../fixtures/state.js';
+import { createState, discard, deck, fighter, hand, PHASES, player } from '../../fixtures/state.js';
 
 const card = evaCards.find(entry => entry.id === 'eva_09');
 
@@ -44,33 +44,46 @@ const unit = (id, cell, hp, extra = {}) => ({
   ...extra,
 });
 
-const slot = (id, name, order, fighters, hand = [], deck = []) => ({
+const slot = (id, name, order, fighters, handCards = [], deckCards = []) => ({
   id,
   name,
   order,
   placementReady: true,
-  deck: zone(deck),
-  hand: zone(hand),
+  deck: zone(deckCards),
+  hand: zone(handCards),
   discard: zone([]),
   fighters,
 });
 
-/** Карта в руке Беты: `beta_def` — защита, `beta_spare` — просто карта. */
-const betaCard = (id, type, value) => ({
-  id,
-  instanceId: `${id}_1`,
-  type,
-  value,
+const betaDefense = () => ({
+  id: 'beta_def',
+  instanceId: 'beta_def_1',
+  title: 'Защита Беты',
+  type: 'defense',
+  value: 6,
   bonus: 1,
   fighter: 'beta',
 });
 
+const topCard = (suffix, value) => ({
+  id: `top_${suffix}`,
+  instanceId: `top_${suffix}_1`,
+  title: `Верх ${suffix}`,
+  type: 'attack',
+  value,
+  bonus: 1,
+  fighter: 'eva',
+});
+
 /**
- * Ева держит «Пирожочек с начинкой» и бьёт Бету. В руке Беты — `betaHand`, в колоде Евы — одна карта
- * на добор после выбора.
+ * Ева держит «Пирожочек» и бьёт Бету. В колоде Евы — `tops` (верх — конец массива); у Беты при
+ * `betaDefense` есть защита 6, иначе она пропускает удар.
  */
-const buildState = ({ betaHand = [], blinded = false, betaDefense = false } = {}) =>
-  createState({
+const buildState = ({ tops = 3, betaDefense: withDefense = false, blinded = false } = {}) => {
+  const deckCards = ['a', 'b', 'c', 'd', 'e']
+    .slice(0, tops)
+    .map((suffix, index) => topCard(suffix, 5 - index));
+  const state = createState({
     phase: PHASES.turn,
     map: lineMap,
     players: [
@@ -80,19 +93,26 @@ const buildState = ({ betaHand = [], blinded = false, betaDefense = false } = {}
         1,
         [unit('eva', 9, 9, { name: 'Ева' })],
         [{ ...card, instanceId: 'eva_09_1' }],
-        [{ id: 'eva_draw', instanceId: 'eva_draw_1', type: 'attack', value: 5, bonus: 1 }],
+        deckCards,
       ),
       slot(
         '1',
         'Бета',
         2,
         [unit('beta', 8, 13)],
-        betaDefense ? [betaCard('beta_def', 'defense', 6), ...betaHand] : betaHand,
+        withDefense ? [betaDefense()] : [],
       ),
     ],
     turn: { index: 1, playerId: '0', actedRound: ['0'], actionsLeft: 2 },
     _enteredHooks: { gameStart: true, turn: true },
   });
+  if (blinded) {
+    player(state, '1').fighters[0].statuses = {
+      blinded: { until: 'sourceTurnEnd', by: '0', atTurn: 1 },
+    };
+  }
+  return state;
+};
 
 const play = state =>
   runAction(state, { type: 'PICK', kind: 'card', id: 'eva_09_1', playerId: '0' });
@@ -111,8 +131,13 @@ const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта eva_09 «Пирожочек с начинкой»', () => {
-  it('описана окном по чужой руке: выбор карты и добор', () => {
-    expect(card.rules.map(rule => rule.moment)).toEqual(['afterCombat', 'picked']);
+  it('описана выбором двух из трёх верхних карт и возвратом третьей под низ', () => {
+    expect(card.rules.map(rule => rule.moment)).toEqual([
+      'afterCombat',
+      'afterCombat',
+      'picked',
+      'picked',
+    ]);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card).toMatchObject({
       type: 'hybrid',
@@ -121,34 +146,33 @@ describe('карта eva_09 «Пирожочек с начинкой»', () => {
       quantity: 2,
       fighter: 'eva',
     });
-    // «победили или цель под Ослеплением»
-    expect(card.rules[0].any).toEqual([
+    // «победили или цель под Ослеплением» — условие окна (второе правило: первое — короткая колода)
+    expect(card.rules[1].any).toEqual([
       [{ fact: 'COMBAT', params: { winner: 'self' } }],
       [
         { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
         { fact: 'FIGHTERS', params: { fighterIds: '$foe', status: 'blinded' }, min: 1 },
       ],
     ]);
-    // выбор — из настоящих карт руки оппонента
-    expect(card.rules[0].then[0]).toMatchObject({
+    expect(card.rules[1].when).toEqual([
+      { fact: 'CARDS', params: { zone: 'deck', limit: 3, min: 2 }, var: 'top' },
+    ]);
+    expect(card.rules[1].then[0]).toMatchObject({
       action: 'SET_TARGETING',
       op: 'open',
       kind: 'options',
-      candidates: '$hand',
-      count: 1,
+      candidates: '$top',
+      count: 2,
       required: true,
     });
-    expect(card.rules[1].then).toEqual([
-      { action: 'SET_CARDS', of: '$enemy', op: 'discard', cardIds: '$choice' },
-      { action: 'SET_CARDS', op: 'draw', count: 1 },
+    expect(card.rules[0].when).toEqual([
+      { fact: 'CARDS', params: { zone: 'deck', limit: 3, min: 1, max: 1 }, var: 'top' },
     ]);
+    expect(card.text).not.toContain('сбрасывает');
   });
 
-  it('Ева победила: выбирает карту из руки Беты, та сбрасывает её, Ева берёт карту', () => {
-    const state = buildState({
-      betaHand: [betaCard('beta_def', 'defense', 3), betaCard('beta_spare', 'attack', 4)],
-    });
-
+  it('Ева победила с тремя картами наверху: выбирает две, третья идёт под низ', () => {
+    const state = buildState({ tops: 3 });
     const afterBattle = passDefense(play(state));
 
     expect(afterBattle.lastCombat.winner).toBe('attacker');
@@ -156,72 +180,72 @@ describe('карта eva_09 «Пирожочек с начинкой»', () => {
     expect(afterBattle.targeting).toMatchObject({
       kind: 'options',
       required: true,
+      count: 2,
       playerId: '0',
     });
     expect(afterBattle.targeting.candidates.map(entry => entry.optionId)).toEqual([
-      'beta_def_1',
-      'beta_spare_1',
+      'top_a_1',
+      'top_b_1',
+      'top_c_1',
     ]);
-    // у Беты две карты — выбор обязателен, кнопка «Закончить эффект» без выбора не закрывает окно
+    // обязательное окно на две карты: одного клика и подтверждения недостаточно
     expect(() => confirm(afterBattle)).toThrow(/обязательное свойство карты/);
+    expect(() => confirm(chooseOption(afterBattle, 'top_a_1'))).toThrow(
+      /обязательное свойство карты/,
+    );
 
-    const picked = confirm(chooseOption(afterBattle, 'beta_spare_1'));
+    const picked = confirm(chooseOption(chooseOption(afterBattle, 'top_b_1'), 'top_c_1'));
 
-    expect(hand(player(picked, '1')).map(entry => entry.id)).toEqual(['beta_def']);
-    expect(discard(player(picked, '1')).map(entry => entry.id)).toEqual(['beta_spare']);
-    // добор Евы: в колоде была одна карта
-    expect(hand(player(picked, '0')).map(entry => entry.id)).toEqual(['eva_draw']);
+    expect(hand(player(picked, '0')).map(entry => entry.id)).toEqual(['top_b', 'top_c']);
+    expect(deck(player(picked, '0')).map(entry => entry.id)).toEqual(['top_a']);
+    expect(discard(player(picked, '0')).map(entry => entry.id)).toEqual(['eva_09']);
     expect(picked.targeting).toBeFalsy();
     expect(picked.lastCombat.attackValue).toBe(4);
     expect(picked.lastCombat.combatDamage).toBe(4);
+  });
+
+  it('две карты в колоде: берутся обе, окно закрывается после двух кликов', () => {
+    const afterBattle = passDefense(play(buildState({ tops: 2 })));
+
+    expect(afterBattle.targeting.candidates.map(entry => entry.optionId)).toEqual([
+      'top_a_1',
+      'top_b_1',
+    ]);
+    const picked = confirm(chooseOption(chooseOption(afterBattle, 'top_a_1'), 'top_b_1'));
+
+    expect(hand(player(picked, '0')).map(entry => entry.id)).toEqual(['top_a', 'top_b']);
+    expect(deck(player(picked, '0'))).toEqual([]);
     expect(discard(player(picked, '0')).map(entry => entry.id)).toEqual(['eva_09']);
   });
 
-  it('Ева проиграла, цель не ослеплена: свойства нет', () => {
-    const state = buildState({
-      betaHand: [betaCard('beta_spare', 'attack', 4)],
-      betaDefense: true,
-    });
+  it('одна карта в колоде: берётся она, окна выбора нет', () => {
+    const after = passDefense(play(buildState({ tops: 1 })));
 
-    const after = defendWith(play(state));
+    expect(after.targeting).toBeFalsy();
+    expect(hand(player(after, '0')).map(entry => entry.id)).toEqual(['top_a']);
+    expect(deck(player(after, '0'))).toEqual([]);
+    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['eva_09']);
+  });
+
+  it('Ева проиграла, цель не ослеплена: свойства нет', () => {
+    const after = defendWith(play(buildState({ betaDefense: true })));
 
     expect(after.lastCombat.winner).toBe('defender');
     expect(after.lastCombat.combatDamage).toBe(0);
-    // в руке Беты осталась одна карта, но ни победы, ни Ослепления нет — окно не открывается
-    expect(hand(player(after, '1'))).toHaveLength(1);
     expect(after.targeting).toBeFalsy();
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(13);
+    // карта уже разыграна и лежит в слоте боя; добора нет
+    expect(hand(player(after, '0'))).toEqual([]);
+    expect(deck(player(after, '0'))).toHaveLength(3);
   });
 
   it('Ева проиграла, но цель ослеплена: окно всё равно открывается', () => {
-    const state = buildState({
-      betaHand: [betaCard('beta_spare', 'attack', 4)],
-      betaDefense: true,
-    });
-    fighterOf(state, '1', 'beta').statuses = {
-      blinded: { until: 'sourceTurnEnd', by: '0', atTurn: 1 },
-    };
-
-    const after = defendWith(play(state));
+    const after = defendWith(play(buildState({ betaDefense: true, blinded: true })));
 
     // Ослепление съедает 1 у защиты: 6 − 1 = 5, атака 4 — защита победила
     expect(after.lastCombat.winner).toBe('defender');
     expect(after.lastCombat.defenseValue).toBe(5);
-    expect(after.targeting).toMatchObject({ kind: 'options', required: true });
-    expect(after.targeting.candidates.map(entry => entry.optionId)).toEqual(['beta_spare_1']);
-  });
-
-  it('рука оппонента пуста: окно нечего открывать даже после победы', () => {
-    const after = passDefense(play(buildState({ betaHand: [] })));
-
-    expect(after.lastCombat.winner).toBe('attacker');
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(9);
-    expect(hand(player(after, '1'))).toHaveLength(0);
-    expect(after.targeting).toBeFalsy();
-    // окна не было: итог боя ждёт только «Закрыть», и после неё действие списывается
-    expect(after.awaitingBattleClose).toBeTruthy();
-    const closed = runAction(after, { type: 'UI_CLOSE_BATTLE', playerId: '0' });
-    expect(discard(player(closed, '0')).map(entry => entry.id)).toEqual(['eva_09']);
-    expect(closed.turn.actionsLeft).toBe(1);
+    expect(after.targeting).toMatchObject({ kind: 'options', required: true, count: 2 });
+    expect(after.targeting.candidates).toHaveLength(3);
   });
 });

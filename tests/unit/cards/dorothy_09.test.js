@@ -69,6 +69,48 @@ const buildState = ({ deck = [cardOf('deck_0'), cardOf('deck_1'), cardOf('deck_2
     _enteredHooks: { gameStart: true, turn: true },
   });
 
+/** Дороти на 1, её возможный сосед на 2, Бета на 3: проверяем Тото и союзника по команде. */
+const friendlyState = ({ toto = false, teammate = false } = {}) =>
+  createState({
+    phase: PHASES.turn,
+    ...(teammate ? { settings: { format: 'teams_2v2' } } : {}),
+    map: {
+      id: 'line3',
+      nodes: [
+        { id: 1, neighbors: [2], terrain: 'ice' },
+        { id: 2, neighbors: [1, 3], terrain: 'ice' },
+        { id: 3, neighbors: [2], terrain: 'ice' },
+      ],
+    },
+    players: [
+      {
+        ...slot(
+          '0',
+          'Дороти',
+          1,
+          [
+            unit('dorothy', 1, 12),
+            ...(toto
+              ? [unit('toto', 2, 6, { type: 'assistant', group: 'toto', attackRange: 1 })]
+              : []),
+          ],
+          [{ ...card, instanceId: 'dorothy_09_1' }],
+          [cardOf('deck_0'), cardOf('deck_1'), cardOf('deck_2')],
+        ),
+        ...(teammate ? { team: 'A' } : {}),
+      },
+      {
+        ...slot('1', 'Бета', 2, [unit('beta', 3, 13)]),
+        ...(teammate ? { team: 'B' } : {}),
+      },
+      ...(teammate
+        ? [{ ...slot('2', 'Союзник', 3, [unit('ally', 2, 14)]), team: 'A' }]
+        : []),
+    ],
+    turn: { index: 1, playerId: '0', actedRound: ['0'], actionsLeft: 2 },
+    _enteredHooks: { gameStart: true, turn: true },
+  });
+
 /** Разыграть эффектную карту: одно действие, карта открыто уходит в сброс. */
 const play = state =>
   runAction(state, { type: 'PICK', kind: 'card', id: 'dorothy_09_1', playerId: '0' });
@@ -78,17 +120,20 @@ const fighterOf = (state, playerId, fighterId) =>
 
 describe('карта dorothy_09 «Зелёные очки»', () => {
   it('описана правилами, моменты — из списка', () => {
-    // добор, окно урона по области героя и выбор цели — три правила
+    expect(card.text).toBe(
+      'Возьмите 2 карты. Если на соседней клетке с вашим героем стоит другой дружественный боец, можете нанести 1 урона любому бойцу в области своего героя.',
+    );
+    // добор, окно урона при соседнем дружественном бойце и одна ветка урона
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'effect', 'picked']);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
     expect(card).toMatchObject({ type: 'effect', value: null, bonus: 3, fighter: 'any' });
+    expect(card.rules[1].then[0]).toMatchObject({ action: 'SET_TARGETING', required: false });
+    expect(card.rules[2].then).toEqual([{ action: 'SET_HEALTH', fighterIds: '$picked', delta: -1 }]);
   });
 
-  it('действие целиком: карта в сбросе, из колоды приходят 2 карты, дальше — окно урона', () => {
-    const state = buildState();
-
-    const after = play(state);
+  it('без соседа урон не предлагается: карта только добирает 2 карты', () => {
+    const after = play(buildState());
 
     expect(remainingActions(after)).toBe(1);
     expect(player(after, '0').discard.cards.map(entry => entry.id)).toEqual(['dorothy_09']);
@@ -99,22 +144,36 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
       'deck_1',
     ]);
     expect(player(after, '0').deck.cards.map(entry => entry.id)).toEqual(['deck_0']);
-    // урон — необязательный второй шаг: окно на бойцов в области Дороти (она на льду 1, Бета на 2)
-    expect(after.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
-    expect(after.targeting.candidates.map(entry => String(entry.fighterId)).sort()).toEqual([
-      'beta',
-      'dorothy',
-    ]);
+    expect(after.targeting ?? null).toBeNull();
+    expect(after.effect ?? null).toBeNull();
+  });
 
-    // выбранная цель получает 1 урон, эффект закрывается
+  it('Тото рядом открывает окно урона; выбранный боец получает 1 урон', () => {
+    const after = play(friendlyState({ toto: true }));
+
+    expect(after.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
+    expect(after.targeting.candidates.map(entry => String(entry.fighterId))).toEqual(
+      expect.arrayContaining(['beta', 'dorothy', 'toto']),
+    );
+
     const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
     expect(fighterOf(hit, '1', 'beta').currentHp).toBe(12);
     expect(hit.effect ?? null).toBeNull();
     expect(hit.targeting ?? null).toBeNull();
   });
 
+  it('союзник по команде рядом с Дороти тоже открывает урон — 1, а не 2', () => {
+    const after = play(friendlyState({ teammate: true }));
+
+    expect(after.targeting ?? null).not.toBeNull();
+    const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
+
+    expect(fighterOf(hit, '1', 'beta').currentHp).toBe(12);
+    expect(hit.effect ?? null).toBeNull();
+  });
+
   it('от окна урона можно отказаться: карта уже дала добор', () => {
-    const after = play(buildState());
+    const after = play(friendlyState({ toto: true }));
 
     // необязательное окно закрывает общая кнопка («Закончить эффект»), а не «назад»
     const skipped = runAction(after, { type: 'UI_OK', playerId: '0' });
@@ -129,5 +188,6 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
 
     expect(player(after, '0').hand.cards.map(entry => entry.id)).toEqual(['hand_1']);
     expect(fighterOf(after, '0', 'dorothy').currentHp).toBe(8);
+    expect(after.targeting ?? null).toBeNull();
   });
 });

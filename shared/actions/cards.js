@@ -97,7 +97,7 @@ const exhaust = (partyState, player) => {
 
 /**
  * SET_CARDS — карты игрока: добор, сброс, перенос между зонами и запись готовых карт в зону.
- * params: { playerId | of, op: 'draw' | 'discard' | 'move' | 'bottom' | 'put' | 'shuffle', count?, cardId?, cardIds?,
+ * params: { playerId | of, op: 'draw' | 'discard' | 'destroy' | 'move' | 'bottom' | 'put' | 'shuffle', count?, cardId?, cardIds?,
  *           cards?, from?, to?, zone?, random?, remember? }
  * `of` — чей зоной распоряжаемся: нужно эффектам вида «противник сбрасывает карту» (у действия уже есть
  * свой `playerId` — владелец правила). Кроме id игрока `of` понимает роль (`'opponent'`, `'enemy'`,
@@ -108,7 +108,9 @@ const exhaust = (partyState, player) => {
  * Сброс колоду не перетасовывает. `random: true` берёт карту случайно (последовательность партии,
  * helpers/random.js): у `discard` — из зоны, у `move` — из списка `cardIds`. Так работает «сбрасывает
  * 1 случайную карту» и «замешайте 1 случайную карту с осколком»: игру не выбирает ни игрок, ни порядок сброса.
- * Переносом discard → deck | hand закрываются эффекты «вернуть карту из сброса» (верх колоды — конец массива).
+ * `destroy` убирает карту из зоны (по умолчанию из сброса) в `player.destroyed` — публичную стопку
+ * уничтоженных: в обычные зоны (`ZONES`) она не возвращается. Переносом discard → deck | hand
+ * закрываются эффекты «вернуть карту из сброса» (верх колоды — конец массива).
  * `cardIds` / `cardId` — ключи карт или объекты факта (`CARDS`, `HAND`): из объекта берётся его `cardId`.
  * `remember` — ключ служебного транзиента `state._remember`: сброшенная карта кладётся туда целиком,
  * и правило читает её поля как `$remembered.<ключ>.<поле>` (`shared/helpers/vars.js`). Транзиент живёт
@@ -163,6 +165,23 @@ export const SET_CARDS = (partyState, action = {}) => {
       };
     }
 
+    return partyState;
+  }
+
+  if (action.op === 'destroy') {
+    const from = zoneName(action.from ?? 'discard');
+    let cards = [];
+    if (action.random === true) {
+      // случайную карту выбирает последовательность партии, а не игрок
+      const card = randomPick(partyState, zoneCards(player[from]));
+      if (card) cards = takeCards(player, from, [cardKey(card)]);
+    } else {
+      const cardIds = cardIdsOf(action);
+      cards = cardIds.length > 0
+        ? takeCards(player, from, cardIds)
+        : takeTopCards(player, from, action.count ?? 1);
+    }
+    putCards(player, 'destroyed', cards);
     return partyState;
   }
 
@@ -224,7 +243,7 @@ export const SET_CARDS = (partyState, action = {}) => {
     return partyState;
   }
 
-  throw new Error('SET_CARDS: op (нужны draw | discard | move | put | shuffle)');
+  throw new Error('SET_CARDS: op (нужны draw | discard | destroy | move | bottom | put | shuffle)');
 };
 
 export default SET_CARDS;

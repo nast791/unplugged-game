@@ -171,6 +171,24 @@ describe('карта medusa_11 «Возрождение стаи»', () => {
     expect(player(after, '0').fighters).toHaveLength(2);
   });
 
+  it('рука пуста, движение исчерпано, воскрешать некого: эффект и действие закрыты', () => {
+    const start = state({ lost: [] });
+    player(start, '0').fighters = [unit('medusa', 2, 16, { attackRange: 3 })];
+    player(start, '0').deck.cards = [{ id: 'deck_a' }];
+    start.turn = { ...start.turn, actionsLeft: 1, actionsTotal: 1 };
+
+    const after = [3, 4, 5].reduce(
+      (current, cell) => step(current, 'medusa', cell),
+      playCard(start),
+    );
+
+    expect(after.effect ?? null).toBeNull();
+    expect(after.targeting ?? null).toBeNull();
+    expect(after.action ?? null).toBeNull();
+    expect(player(after, '0').hand.cards).toHaveLength(0);
+    expect(runUi(after, '0').deck.clickable).toBe(false);
+  });
+
   it('в области Медузы нет свободной клетки — воскрешение не предлагается', () => {
     const crowded = state();
     // все синие клетки, кроме занятой Медузой, заняты врагами

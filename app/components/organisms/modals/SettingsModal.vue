@@ -1,13 +1,24 @@
 <template>
-  <AModal name="settings" title="Настройки" @open-change="onOpenChange">
-    <div class="flex flex-col gap-16">
-      <div class="flex flex-col gap-12">
-        <div class="flex flex-col gap-4">
-          <span class="text-18">Фон стола</span>
-          <span class="text-16 text-dim"
-            >Плитки показывают, как выглядит экран партии: обводки поля подстраиваются под тон
-            фона.</span
-          >
+  <AModal
+    name="settings"
+    title="Настройки"
+    preset="modalParty"
+    :close-btn="false"
+    @open-change="onOpenChange"
+  >
+    <template #header>
+      <ModalHeader
+        title="Настройки"
+        close-label="Закрыть настройки"
+        @close="closeModal('settings')"
+      />
+    </template>
+
+    <div class="grid grid-cols-1 gap-24 md:grid-cols-2">
+      <div class="flex min-w-0 flex-col gap-16">
+        <div class="flex items-center gap-8">
+          <h3 class="text-20 text-ink">Фон стола</h3>
+          <AHelp text="Фон для экрана игры" label="Подсказка: фон стола" />
         </div>
 
         <div class="grid grid-cols-2 gap-12 md:grid-cols-3" role="group" aria-label="Фон стола">
@@ -42,54 +53,41 @@
           </button>
         </div>
 
-        <p v-if="!items.length" class="text-16 text-dim">Загружаем фоны…</p>
+        <p v-if="!items.length" class="text-15 text-dim">Загружаем фоны…</p>
       </div>
 
-      <ARadioGroup
-        v-model="draft.animation"
-        :label="SETTINGS_GROUP_TITLE"
-        :options="ANIMATION_SPEED_OPTIONS"
-        data-animation-speed
-        class="border-line border-t-2 pt-20"
-      />
-
-      <p class="text-14 text-dim leading-[1.2]">{{ hint }}</p>
-
-      <div class="border-line flex items-start justify-between gap-16 border-t-2 pt-20">
-        <div class="flex flex-col gap-4">
-          <span class="text-18">Названия земель при наведении</span>
-          <span class="text-16 text-dim"
-            >Наведите курсор на клетку без бойца — над ней появится название земли. У цветной клетки
-            перечислены все её земли.</span
-          >
-        </div>
-        <ASwitch
-          :model-value="draft.landHints"
-          aria-label="Названия земель при наведении"
-          @update:model-value="value => (draft.landHints = value)"
-        />
+      <div class="border-line/70 flex min-w-0 flex-col gap-16 md:border-l-2 md:pl-24">
+        <SettingsForm :fields="settingsFields" @update:field="setFieldValue" />
       </div>
     </div>
 
     <template #footer>
-      <AButton @click="save">Сохранить</AButton>
+      <ModalFooter>
+        <AButton variant="secondary" class="min-w-180" @click="closeModal('settings')">
+          Отмена
+        </AButton>
+        <AButton variant="bronze" class="min-w-180" @click="save">Сохранить</AButton>
+      </ModalFooter>
     </template>
   </AModal>
 </template>
 
 <script setup>
 // Настройки
+import { markRaw } from 'vue';
 import AButton from '~/components/atoms/AButton.vue';
+import AHelp from '~/components/atoms/AHelp.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import APicture from '~/components/atoms/APicture.vue';
 import ARadioGroup from '~/components/atoms/ARadioGroup.vue';
 import ASwitch from '~/components/atoms/ASwitch.vue';
+import SettingsForm from '~/components/molecules/forms/SettingsForm.vue';
+import ModalFooter from '~/components/molecules/modals/ModalFooter.vue';
+import ModalHeader from '~/components/molecules/modals/ModalHeader.vue';
 import { ANIMATION_SPEED_OPTIONS } from '~/constants/animation.js';
 import { closeModal } from '~/composables/ui/useModal.js';
 import { useScreenBackground } from '~/composables/ui/useScreenBackground.js';
 import { useSettings } from '~/composables/ui/useSettings.js';
-
-const SETTINGS_GROUP_TITLE = 'Скорость анимации';
 
 const { animation, setAnimation, landHints, setLandHints } = useSettings();
 // Фоны — контент с сервера: плитки строятся по списку, выбранный id живёт в настройках
@@ -121,11 +119,30 @@ watch(background, value => {
   if (value?.id && !draft.backgroundId) draft.backgroundId = value.id;
 });
 
-const hint = computed(() => {
-  const label =
-    ANIMATION_SPEED_OPTIONS.find(option => option.value === draft.animation)?.label ?? 'Средне';
-  return `Будет: ${label}. Скорость задаёт паузы в окне битвы, перелёт карт и показ урона: быстрее — короче, медленнее — есть время прочитать. Совсем без пауз процесс не читается, поэтому нижняя граница — «быстро».`;
-});
+const settingsFields = computed(() => [
+  {
+    key: 'animation',
+    kind: markRaw(ARadioGroup),
+    label: 'Скорость анимации',
+    stack: true,
+    value: draft.animation,
+    props: { options: ANIMATION_SPEED_OPTIONS, 'aria-label': 'Скорость анимации' },
+  },
+  {
+    key: 'landHints',
+    kind: markRaw(ASwitch),
+    label: 'Названия земель при наведении',
+    value: draft.landHints,
+    help: 'Наведите курсор на клетку без бойца — над ней появится название земли. У цветной клетки перечислены все её земли.',
+    helpLabel: 'Подсказка: названия земель при наведении',
+    props: { 'aria-label': 'Названия земель при наведении' },
+  },
+]);
+
+const setFieldValue = (key, value) => {
+  if (key === 'animation') draft.animation = value;
+  else if (key === 'landHints') draft.landHints = value;
+};
 
 const save = () => {
   if (draft.animation !== animation.value) setAnimation(draft.animation);

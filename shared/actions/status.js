@@ -39,6 +39,8 @@ const fighterIdsOf = action => {
  * ход, должно пережить конец своего и сняться только у владельца. Для `sourceTurnEnd` вместе со сроком
  * запоминаются **кто наложил** (`by`) и **номер хода** (`atTurn`): без них движок снял бы статус в тот
  * же ход, которым его поставили, и «до конца следующего хода» превратилось бы в «до конца этого».
+ * `ownerNextTurnEnd` — «до конца его следующего хода»: статус переживает конец текущего хода владельца
+ * бойца, поэтому боец входит в свой следующий ход со статусом; запоминается только `atTurn`.
  *
  * Снимает статусы `shared/lifecycle/turnEnd.js` (`releaseStatuses`), а досрочно — это же действие с
  * `value: false`: любое другое условие снятия задаёт правило карты, а не статус.
@@ -77,7 +79,8 @@ export const SET_STATUS = (partyState, action = {}) => {
         ...(fighter.statuses ?? {}),
         [status]: {
           until,
-          ...(until === 'sourceTurnEnd' ? { by: by == null ? null : String(by), atTurn } : {}),
+          ...(until === 'sourceTurnEnd' ? { by: by == null ? null : String(by) } : {}),
+          ...(until === 'sourceTurnEnd' || until === 'ownerNextTurnEnd' ? { atTurn } : {}),
         },
       };
     } else {

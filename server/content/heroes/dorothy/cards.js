@@ -14,11 +14,16 @@ export default [
     bonus: 4,
     quantity: 3,
     fighter: 'dorothy',
-    text: 'ПОСЛЕ БИТВЫ: Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото. Получите 1 дополнительное действие. Если обмен не состоялся (Тото или участвовавшего в битве бойца оппонента нет на поле или они заморожены), получите 2 дополнительных действия вместо 1.',
+    text: 'ПОСЛЕ БИТВЫ: Получите 1 дополнительное действие. Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото.',
     rules: [
       {
         moment: 'afterCombat',
-        text: 'Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото. Получите 1 дополнительное действие.',
+        text: 'Получите 1 дополнительное действие.',
+        then: [{ action: 'SET_ACTIONS', delta: 1 }],
+      },
+      {
+        moment: 'afterCombat',
+        text: 'Поменяйте местами бойца оппонента, участвовавшего в битве, и Тото.',
         when: [
           { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
           // боец противника мог погибнуть в бою, а Тото — не стоять на поле: тогда меняться не с кем;
@@ -26,29 +31,7 @@ export default [
           { fact: 'FIGHTERS', params: { fighterIds: '$foe', frozen: false }, min: 1, var: 'foes' },
           { fact: 'FIGHTERS', params: { group: 'toto', frozen: false }, min: 1, var: 'toto' },
         ],
-        then: [
-          { action: 'SWAP_FIGHTERS', a: 'toto', b: '$foe' },
-          { action: 'SET_ACTIONS', delta: 1 },
-        ],
-      },
-      {
-        // обмен не сложился (нет Тото или бойца противника, либо кто-то из них заморожен) —
-        // два действия вместо одного
-        moment: 'afterCombat',
-        text: 'Если обмен не состоялся, получите 2 дополнительных действия вместо 1.',
-        any: [
-          [{ fact: 'FIGHTERS', params: { group: 'toto' }, max: 0 }],
-          [{ fact: 'FIGHTERS', params: { group: 'toto', frozen: true }, min: 1 }],
-          [
-            { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
-            { fact: 'FIGHTERS', params: { fighterIds: '$foe' }, max: 0 },
-          ],
-          [
-            { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
-            { fact: 'FIGHTERS', params: { fighterIds: '$foe', frozen: true }, min: 1 },
-          ],
-        ],
-        then: [{ action: 'SET_ACTIONS', delta: 2 }],
+        then: [{ action: 'SWAP_FIGHTERS', a: 'toto', b: '$foe' }],
       },
     ],
   },
@@ -298,7 +281,7 @@ export default [
     bonus: 3,
     quantity: 2,
     fighter: 'any',
-    text: 'Возьмите 2 карты. Можете нанести 1 урон любому бойцу в области своего героя.',
+    text: 'Возьмите 2 карты. Если на соседней клетке с вашим героем стоит другой дружественный боец, можете нанести 1 урона любому бойцу в области своего героя.',
     rules: [
       {
         moment: 'effect',
@@ -306,12 +289,17 @@ export default [
         then: [{ action: 'SET_CARDS', op: 'draw', count: 2 }],
       },
       {
-        // урон — второй шаг карты: окно выбора цели, от которого можно отказаться («можете»)
+        // урон — необязательный второй шаг, но только при соседнем дружественном бойце
         moment: 'effect',
-        text: 'Можете нанести 1 урон любому бойцу в области своего героя.',
+        text: 'Если на соседней клетке с вашим героем стоит другой дружественный боец, можете нанести 1 урона любому бойцу в области своего героя.',
         when: [
           { fact: 'FIGHTERS', params: { fighterIds: ['dorothy'], min: 1 }, var: 'hero' },
           { fact: 'FIGHTERS', params: { areaOf: '$hero' }, min: 1, var: 'targets' },
+        ],
+        any: [
+          // «другой дружественный» — свой помощник (в дуэли это Тото) или союзник по команде
+          [{ fact: 'FIGHTERS', params: { side: 'self', adjacentTo: 'dorothy' }, min: 1 }],
+          [{ fact: 'FIGHTERS', params: { side: 'teammate', adjacentTo: 'dorothy' }, min: 1 }],
         ],
         then: [
           {
@@ -320,13 +308,22 @@ export default [
             kind: 'fighters',
             candidates: '$targets',
             count: 1,
+            required: false,
           },
         ],
       },
       {
+        // сосед повторён: бот проверяет picked-правила до выбора цели (pickedRuleFeasible)
         moment: 'picked',
-        text: 'Нанесите 1 урон выбранному бойцу.',
-        when: [{ fact: 'PICKED', var: 'picked' }],
+        text: 'Нанесите 1 урона выбранному бойцу.',
+        when: [
+          { fact: 'PICKED', var: 'picked' },
+          { fact: 'FIGHTERS', params: { fighterIds: ['dorothy'], min: 1 } },
+        ],
+        any: [
+          [{ fact: 'FIGHTERS', params: { side: 'self', adjacentTo: 'dorothy' }, min: 1 }],
+          [{ fact: 'FIGHTERS', params: { side: 'teammate', adjacentTo: 'dorothy' }, min: 1 }],
+        ],
         then: [{ action: 'SET_HEALTH', fighterIds: '$picked', delta: -1 }],
       },
     ],

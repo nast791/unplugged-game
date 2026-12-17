@@ -56,6 +56,18 @@ const fighterOf = (state, id) =>
   player(state, '0').fighters.find(entry => entry.id === id);
 
 describe('карта snow-queen_01 «Холод уводит во льды»', () => {
+  it('значение поднято до 4, остальные поля прежние', () => {
+    expect(card).toMatchObject({
+      type: 'attack',
+      value: 4,
+      bonus: 1,
+      quantity: 3,
+      fighter: 'snow-queen',
+      tags: ['shard'],
+      terrains: ['ice'],
+    });
+  });
+
   it('выигранная битва: колода цела, окно открывается на свободном льду', () => {
     const state = closedBattle();
     const before = deck(player(state, '0')).length;

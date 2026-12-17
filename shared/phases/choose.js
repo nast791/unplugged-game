@@ -17,6 +17,7 @@ import {
   isActivePlayer,
   isTargetingMine,
   openAction,
+  remainingActions,
   targetingCandidates,
 } from '#shared/helpers/turn.js';
 import { runSkillMoment } from '#shared/skills/run.js';
@@ -350,7 +351,7 @@ export default {
     const finishable = Boolean(optional) || picked || pickedTargets;
 
     return {
-      deck: { clickable: !foreign },
+      deck: { clickable: !foreign && remainingActions(partyState) > 0 },
       highlightedCellIds: targetingCells(partyState, playerId),
       highlightedFighterIds: targets,
       // отмеченные цели окна: доска обводит их рамкой активности, как выбранного бойца

@@ -32,7 +32,10 @@ export const hotseatSlots = (players, seed) => {
 };
 
 const zoneCount = player =>
-  ['deck', 'hand', 'discard'].reduce((sum, zone) => sum + (player?.[zone]?.cards?.length ?? 0), 0);
+  ['deck', 'hand', 'discard', 'destroyed'].reduce(
+    (sum, zone) => sum + (player?.[zone]?.cards?.length ?? 0),
+    0,
+  );
 
 /** Что смотрящий видеть не должен: чужая рука, любая колода, чужая расстановка. */
 export const projectionLeak = (state, viewerId) => {

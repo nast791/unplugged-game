@@ -33,6 +33,7 @@ export const HANDLED_ACTIONS = ['SET_HEALTH', 'SET_CARDS', 'SET_COMBAT'];
 export const IGNORED_ACTIONS = [
   'SET_ADJACENT',
   'SET_ACTIONS',
+  'SET_TURN_BONUS',
   'SET_CELL_TERRAIN',
   'SET_FIGHTER_CELL',
   'SET_ITEM',
@@ -286,14 +287,14 @@ const fightersOf = (state, playerId) =>
   (state?.players ?? []).find(player => String(player.id) === String(playerId))?.fighters ?? [];
 
 /**
- * Доза угрозы: сколько её осталось **сейчас**. Карты — копии, ещё не ушедшие в сброс (сброс открыт,
- * рука и колода нет, поэтому это нижняя граница); умение и предмет — по готовности ресурса, так лимит
- * руки Снежной не горит до 5 осколков.
+ * Доза угрозы: сколько её осталось **сейчас**. Карты — копии, ещё не ушедшие в сброс или уничтоженные
+ * (сброс и уничтоженные открыты, рука и колода нет, поэтому это нижняя граница); умение и предмет — по
+ * готовности ресурса, так лимит руки Снежной не горит до 5 осколков.
  */
 const doseOf = (rival, capabilities, kind) => {
   const entry = capabilities.threats?.[kind];
   if (entry == null) return 0;
-  const discard = rival?.discard?.cards ?? [];
+  const discard = [...(rival?.discard?.cards ?? []), ...(rival?.destroyed?.cards ?? [])];
   let total = 0;
   let alive = 0;
   for (const source of entry.sources) {

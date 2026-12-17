@@ -34,13 +34,14 @@ const sideMatches = (state, side, ownerId, player) => {
 
 /**
  * Бойцы на поле по фильтру.
- * params: { side, of, type, group, fighterIds, alive, placed, areaOf, terrain, reachableTo, adjacentTo,
+ * params: { side, of, type, group, fighterIds, excludeFighterIds, alive, placed, areaOf, terrain, reachableTo, adjacentTo,
  *           withinOf, within, movedThisTurn, dealtDamageThisTurn, frozen, status }
  * side: 'any' — все, 'self' — свои, 'opponent' — бойцы ВСЕХ врагов (в команде — всех чужих команд),
  * 'teammate' — союзники без себя;
  * of — бойцы одного игрока (id), например противника в этой битве: `COMBAT { player: 'opponent' }` → `of: '$enemy'`;
  * group — помощники одного вида (у трёх Гарпий id `harpies_1..3`, группа `harpies`);
  * fighterIds — конкретные бойцы (например, «мой боец из этого боя ещё на поле»);
+ * excludeFighterIds — кого выбросить из списка (например, «все бойцы в области Евы, кроме самой Евы»);
  * areaOf — в одной области с указанным бойцом (область = земля клетки, `.docs/terrain.md`); боец вне
  * поля берётся по клетке своей гибели (`fighterAreaCell`), так что «в области Евы» работает и после
  * её смерти в битве;
@@ -138,6 +139,19 @@ export const queryFighters = (state, params = {}, { ownerPlayerId } = {}) => {
       // «стоит ли на нём статус X» — любой статус из реестра (`status: 'blinded'`): так читается
       // условие «если цель под Ослеплением»
       if (params.status != null && !hasStatus(fighter, params.status)) {
+        continue;
+      }
+      if (
+        params.excludeFighterIds != null &&
+        (Array.isArray(params.excludeFighterIds)
+          ? params.excludeFighterIds
+          : [params.excludeFighterIds])
+          .map(entry =>
+            entry != null && typeof entry === 'object' ? (entry.fighterId ?? entry.id) : entry,
+          )
+          .map(String)
+          .includes(String(fighter.id))
+      ) {
         continue;
       }
       if (

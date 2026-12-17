@@ -16,6 +16,7 @@ import hintsWindow from '~/ui/hints-window.js';
 import input from '~/ui/input.js';
 import loader from '~/ui/loader.js';
 import modal from '~/ui/modal.js';
+import modalParty from '~/ui/modal-party.js';
 import picture from '~/ui/picture.js';
 import radio from '~/ui/radio.js';
 import radioGroup from '~/ui/radio-group.js';
@@ -45,6 +46,7 @@ export default defineAppConfig({
     input,
     loader,
     modal,
+    modalParty,
     picture,
     radio,
     radioGroup,

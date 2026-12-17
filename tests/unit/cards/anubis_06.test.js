@@ -6,7 +6,7 @@ import { createState, fighter, PHASES, player } from '../../fixtures/state.js';
 
 /**
  * «Немой приговор» (anubis_06) — гибрид 3 с меткой весов `scales`.
- * ПОСЛЕ БИТВЫ: пустая рука оппонента (1 карта или меньше) стоит его герою 4 урона.
+ * ПОСЛЕ БИТВЫ: почти пустая рука оппонента (2 карты или меньше) стоит его герою 4 урона.
  * Пока пелена активна, работают весы: помилование (чужое усиление не больше нашего) щитом уменьшает
  * боевой урон на 2 в защиту и разрешает перенести Анубиса или Амат на 2 клетки без прохода;
  * наказание (строго больше) бьёт участвовавшего в битве бойца оппонента на 3.
@@ -139,7 +139,7 @@ describe('карта anubis_06 «Немой приговор»', () => {
     expect(card.hook).toBeUndefined();
     expect(card.rules[0].when[1]).toEqual({
       fact: 'HAND',
-      params: { of: '$enemy', max: 1 },
+      params: { of: '$enemy', max: 2 },
     });
     expect(card.rules[0].then).toEqual([
       { action: 'SET_HEALTH', fighterIds: '$enemyHero', delta: -4 },
@@ -164,15 +164,26 @@ describe('карта anubis_06 «Немой приговор»', () => {
     ]);
   });
 
-  it('пустая рука врага: 3 картой и 4 приговором, две карты — только 3', () => {
+  it('пустая и почти пустая рука врага: 3 картой и 4 приговором, три карты — только 3', () => {
     const empty = attack(buildState({ foeHand: [] }));
     expect(empty.lastCombat.combatDamage).toBe(3);
     expect(fighterOf(empty, '1', 'beta').currentHp).toBe(6);
 
-    const full = attack(
+    const two = attack(
       buildState({ foeHand: [betaDefense('spare1', 2), betaDefense('spare2', 2)] }),
     );
-    expect(fighterOf(full, '1', 'beta').currentHp).toBe(10);
+    expect(fighterOf(two, '1', 'beta').currentHp).toBe(6);
+
+    const three = attack(
+      buildState({
+        foeHand: [
+          betaDefense('spare1', 2),
+          betaDefense('spare2', 2),
+          betaDefense('spare3', 2),
+        ],
+      }),
+    );
+    expect(fighterOf(three, '1', 'beta').currentHp).toBe(10);
   });
 
   it('помилование щитом: в защиту значение 3 + 2 = 5, урон 1 вместо 3', () => {
@@ -227,8 +238,8 @@ describe('карта anubis_06 «Немой приговор»', () => {
     });
     const after = runAction(opened, { type: 'PICK', kind: 'card', id: 'bdef_1', playerId: '1' });
 
-    // 3 картой против 1 защиты = 2 урона, плюс 3 от наказания
+    // 3 картой против 1 защиты = 2 урона, плюс 4 приговором (в руке осталось 2), плюс 3 от наказания
     expect(after.lastCombat.combatDamage).toBe(2);
-    expect(fighterOf(after, '1', 'beta').currentHp).toBe(8);
+    expect(fighterOf(after, '1', 'beta').currentHp).toBe(4);
   });
 });

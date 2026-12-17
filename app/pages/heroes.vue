@@ -39,6 +39,8 @@ const { palette: terrains } = useTerrains();
 // демо-повторов нет: в сетке ровно те герои, что пришли из контента (эталоны в API не попадают)
 
 const selectedKey = ref('');
+// выбор игрока (клик по гексу) не перебиваем пересортировкой списка, когда догрузились паки
+const userSelected = ref(false);
 const showTopFog = ref(false);
 const showBottomFog = ref(false);
 const packsData = computed(() => packs.data.value ?? {});
@@ -107,6 +109,7 @@ const selectedCard = computed(() => heroCardModel(selectedHero.value));
 
 const selectHero = hero => {
   selectedKey.value = hero.key;
+  userSelected.value = true;
 };
 
 const onFog = ({ top, bottom }) => {
@@ -118,7 +121,7 @@ watch(
   heroes,
   list => {
     if (!list.length) return;
-    if (list.some(hero => hero.key === selectedKey.value)) return;
+    if (userSelected.value && list.some(hero => hero.key === selectedKey.value)) return;
     const wanted = list.find(hero => hero.id === String(route.query.hero ?? ''));
     selectedKey.value = (wanted ?? list[0]).key;
   },

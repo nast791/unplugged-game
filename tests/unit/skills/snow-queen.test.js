@@ -138,6 +138,28 @@ describe('осколки: табло-предмет — зеркало сбро�
       player(state, '0').items.filter(item => item.state === SHARD_STATE_COLLECTED),
     ).toHaveLength(5);
   });
+
+  it('уничтоженная карта сброса не считается осколком и из стопки не возвращается', () => {
+    const state = createState();
+    player(state, '0').items = shardItems(12);
+    putInDiscard(state, '0', 2);
+    syncAllShardItems(state);
+    expect(shardCount(state, '0')).toBe(2);
+
+    SET_CARDS(state, {
+      playerId: '0',
+      op: 'destroy',
+      from: 'discard',
+      cardIds: ['shard_1'],
+    });
+    syncAllShardItems(state);
+
+    expect(shardCount(state, '0')).toBe(1);
+    expect(player(state, '0').destroyed.cards.map(entry => entry.id)).toEqual(['shard_1']);
+    expect(
+      player(state, '0').items.filter(item => item.state === SHARD_STATE_COLLECTED),
+    ).toHaveLength(1);
+  });
 });
 
 describe('«Вечная мерзлота»: лимит руки только врагам', () => {

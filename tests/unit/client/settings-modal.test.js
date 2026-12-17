@@ -122,7 +122,7 @@ describe('окно настроек: скорость анимации', () => {
     // до кнопки настройка не тронута — только черновик окна
     expect(useSettings().animation.value).toBe('medium');
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).animation).toBe('medium');
-    expect(dialogText()).toContain('Будет: Быстро');
+    expect(radioByLabel('Быстро').getAttribute('aria-checked')).toBe('true');
 
     saveButton().click();
     await nextTick();
@@ -164,7 +164,7 @@ describe('окно настроек: скорость анимации', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).animation).toBe('medium');
 
     await open();
-    expect(dialogText()).toContain('Будет: Средне');
+    expect(radioByLabel('Средне').getAttribute('aria-checked')).toBe('true');
 
     wrapper.unmount();
   });

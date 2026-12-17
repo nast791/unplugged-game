@@ -141,15 +141,19 @@ describe('карта эффекта предлагается, только ес�
     expect(isDisabled(state, 'dorothy_09')).toBe(false);
   });
 
-  it('«Кристальный резонанс»: меньше пяти осколков — задизейблена', () => {
+  it('«Кристальный резонанс»: меньше двух осколков — задизейблена', () => {
     const fewShards = buildState({
       cardId: 'snow-queen_12',
       mineFighters: [unit('snow-queen', 1, 16)],
-      discard: [1, 2, 3, 4].map(index => ({
-        id: `shard_${index}`,
-        title: 'Осколок',
-        tags: ['shard'],
-      })),
+      // Бета рядом: карта отключена именно порогом, а не отсутствием цели
+      foeFighters: [unit('beta', 2, 13)],
+      discard: [
+        {
+          id: 'shard_1',
+          title: 'Осколок',
+          tags: ['shard'],
+        },
+      ],
     });
     expect(playableFor(fewShards, 'snow-queen_12')).toBe(false);
     expect(isDisabled(fewShards, 'snow-queen_12')).toBe(true);
@@ -159,7 +163,7 @@ describe('карта эффекта предлагается, только ес�
       mineFighters: [unit('snow-queen', 1, 16)],
       // Бета стоит рядом с королевой: урон есть по кому наносить, и осколки есть что вернуть
       foeFighters: [unit('beta', 2, 13)],
-      discard: [1, 2, 3, 4, 5].map(index => ({
+      discard: [1, 2].map(index => ({
         id: `shard_${index}`,
         title: 'Осколок',
         tags: ['shard'],
