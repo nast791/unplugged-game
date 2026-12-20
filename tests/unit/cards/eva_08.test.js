@@ -190,6 +190,14 @@ describe('карта eva_08 «Жидкий кот»', () => {
     expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['eva_08']);
   });
 
+  it('отмена эффектов считается в личных счётчиках отменившего', () => {
+    const after = defend(defendState());
+
+    expect(player(after, '0').stats.effectsCancelled).toBe(1);
+    expect(player(after, '0').stats.cardsCancelled).toBe(1);
+    expect(player(after, '1').stats.effectsCancelled ?? 0).toBe(0);
+  });
+
   it('отменено и свойство защиты оппонента: 3 против 1, Бета теряет 2', () => {
     const after = attack(attackState());
 

@@ -1,26 +1,38 @@
 <template>
   <section
-    class="bg-app text-ink flex h-dvh flex-col items-center justify-center gap-16 px-24 text-center"
+    class="lobby-root bg-app text-ink relative flex h-dvh items-center justify-center overflow-hidden px-24"
   >
-    <Icon :name="icon" class="text-dim size-64" aria-hidden="true" />
+    <div class="lobby-backdrop pointer-events-none absolute inset-0" aria-hidden="true" />
 
-    <p class="text-dim text-16 font-medium tracking-[0.08em] uppercase">{{ code }}</p>
-
-    <h1 class="text-32 font-semibold">{{ title }}</h1>
-
-    <p class="text-dim text-16 max-w-560">{{ text }}</p>
-
-    <button
-      type="button"
-      class="rounded-4 bg-accent text-18 text-app hover:bg-accent-hover mt-8 px-32 py-12 font-medium transition-colors"
-      @click="toLobby()"
+    <div
+      class="party-menu-frame rounded-10 relative z-10 flex w-720 max-w-full flex-col items-center gap-16 px-40 py-36 text-center"
     >
-      В лобби
-    </button>
+      <div
+        class="from-[#fff7e3] via-gold-light to-gold-soft size-84 rounded-12 shrink-0 bg-gradient-to-br p-3 shadow-[0_0_calc(var(--spacing)*18)_rgba(242,210,154,0.18)]"
+      >
+        <div class="bg-app/90 flex size-full items-center justify-center rounded-8">
+          <Icon :name="icon" class="text-gold-soft size-36" aria-hidden="true" />
+        </div>
+      </div>
+
+      <p class="text-gold-light text-14 font-medium tracking-[0.12em] uppercase">{{ code }}</p>
+
+      <h1 class="text-26 leading-none font-normal tracking-[0.12em] text-white uppercase">
+        {{ title }}
+      </h1>
+
+      <span class="party-menu-divider h-2 w-full" aria-hidden="true" />
+
+      <p class="text-dim text-16 max-w-600 leading-[1.35]">{{ text }}</p>
+
+      <AButton variant="bronze" class="min-w-180" @click="toLobby()">В лобби</AButton>
+    </div>
   </section>
 </template>
 
 <script setup>
+import AButton from '~/components/atoms/AButton.vue';
+
 const props = defineProps({
   error: { type: Object, default: null },
 });

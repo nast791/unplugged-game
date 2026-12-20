@@ -1,5 +1,10 @@
 <template>
-  <CardsWindow name="hand" :title="title" :close-label="closeLabel">
+  <CardsWindow
+    name="hand"
+    :title="title"
+    :close-label="closeLabel"
+    :status="selectable ? status : ''"
+  >
     <div v-if="cards.length" class="flex flex-wrap gap-12">
       <div
         v-for="card in cards"
@@ -18,10 +23,15 @@
     <p v-else class="text-dim text-15">{{ emptyText }}</p>
 
     <template v-if="selectable" #footer>
-      <span class="text-16 text-dim mr-auto">{{ status }}</span>
-
       <!-- сброс по лимиту руки применяет сам клик по карте: подтверждать нечего, кнопки нет -->
-      <AButton v-if="picking" data-hand-choice-ok :disabled="!confirmEnabled" @click="onConfirm()">
+      <AButton
+        v-if="picking"
+        variant="bronze"
+        class="min-w-180"
+        data-hand-choice-ok
+        :disabled="!confirmEnabled"
+        @click="onConfirm()"
+      >
         {{ confirmLabel }}
       </AButton>
     </template>
@@ -47,6 +57,7 @@ const {
   combat,
   targeting,
   choiceHand,
+  choiceCount,
   choicePicked,
   choiceRequired,
   choiceConfirmEnabled,
@@ -58,8 +69,9 @@ const {
 
 const payload = useModalPayload('hand');
 const autoOpened = ref(false);
-// мгновенный выбор в паузе боя (карта сразу уходит в сброс) сначала отмечается рамкой, применяет «Подтвердить»
-const staged = ref(null);
+// выбор карт идёт через «Подтвердить»: клик только отмечает карту (несколько — до count окна)
+const staged = ref([]);
+const sending = ref(false);
 
 const picking = computed(() => choiceHand.value != null);
 
@@ -87,10 +99,18 @@ const cards = computed(() =>
 
 const keyOf = card => String(card?.optionId ?? card?.instanceId ?? card?.id ?? '');
 
-const stagedKey = computed(() => (staged.value ? keyOf(staged.value) : ''));
+const pickedKeys = computed(() => new Set((choicePicked.value ?? []).map(String)));
+const stagedKeys = computed(() => new Set(staged.value.map(keyOf)));
 
-const pickedOf = card =>
-  choicePicked.value.includes(String(card?.optionId ?? '')) || stagedKey.value === keyOf(card);
+const pickedOf = card => {
+  const key = keyOf(card);
+  return pickedKeys.value.has(key) || stagedKeys.value.has(key);
+};
+
+const marked = computed(() => {
+  const extra = staged.value.filter(card => !pickedKeys.value.has(keyOf(card))).length;
+  return choicePicked.value.length + extra;
+});
 
 const pick = card => {
   // лимит руки: клик по карте и есть сброс — карта уходит в сброс сразу, кнопки в окне нет
@@ -99,14 +119,17 @@ const pick = card => {
     return;
   }
   if (!picking.value) return;
-  // выбор из руки всегда подтверждают кнопкой: клик только обводит карту рамкой
-  staged.value = stagedKey.value === keyOf(card) ? null : card;
+  const key = keyOf(card);
+  // уже отмеченная движком карта — часть набора, снять её кликом нельзя
+  if (pickedKeys.value.has(key)) return;
+  if (stagedKeys.value.has(key)) {
+    staged.value = staged.value.filter(entry => keyOf(entry) !== key);
+    return;
+  }
+  // окно на несколько карт: отметок не больше, чем просит окно
+  if (marked.value >= choiceCount.value) return;
+  staged.value = [...staged.value, card];
 };
-
-const marked = computed(() => {
-  const extra = staged.value && !choicePicked.value.includes(stagedKey.value) ? 1 : 0;
-  return choicePicked.value.length + extra;
-});
 
 const nameOf = id => {
   const entry = (players.value ?? []).find(item => String(item.id) === String(id));
@@ -176,6 +199,7 @@ const status = computed(() =>
   handChoiceStatus({
     picked: marked.value,
     required: choiceRequired.value || limitPick.value,
+    count: choiceCount.value,
     who: who.value,
     reason: reason.value,
     place: PLACE_NAMES[zone.value] ?? 'руки',
@@ -183,26 +207,40 @@ const status = computed(() =>
 );
 
 const confirmLabel = computed(() =>
-  handChoiceConfirmLabel({ picked: marked.value, required: choiceRequired.value }),
+  handChoiceConfirmLabel({
+    picked: marked.value,
+    required: choiceRequired.value,
+    count: choiceCount.value,
+  }),
 );
 
-const confirmEnabled = computed(() => staged.value != null || choiceConfirmEnabled.value);
+const confirmEnabled = computed(() => {
+  if (sending.value) return false;
+  if (staged.value.length === 0) return choiceConfirmEnabled.value;
+  return !choiceRequired.value || marked.value >= choiceCount.value;
+});
 
 const onConfirm = async () => {
-  const card = staged.value;
-  if (!card) {
+  if (sending.value) return;
+  const cards = [...staged.value];
+  if (cards.length === 0) {
     onFinishAction();
     return;
   }
-  staged.value = null;
+  staged.value = [];
   // пауза боя применяет карту сразу (движок сам сбрасывает её), окно вариантов — отметкой и «Подтвердить»
   if (combat.value?.choice) {
-    pickChoiceCard(card);
+    pickChoiceCard(cards[0]);
     return;
   }
-  await pickChoiceCard(card);
-  // окно вариантов ещё открыто — подтверждаем его тем же нажатием; если движок применил выбор сам, не шлём лишнего
-  if (targeting.value) await onFinishAction();
+  sending.value = true;
+  try {
+    for (const card of cards) await pickChoiceCard(card);
+    // окно вариантов ещё открыто — подтверждаем его тем же нажатием; если движок применил выбор сам, не шлём лишнего
+    if (targeting.value) await onFinishAction();
+  } finally {
+    sending.value = false;
+  }
 };
 
 const emptyText = computed(() =>
@@ -223,7 +261,7 @@ const autoId = computed(() => {
 watch(
   () => [autoId.value, combat.value?.choice?.source ?? ''],
   ([id]) => {
-    staged.value = null;
+    staged.value = [];
     if (id) {
       autoOpened.value = true;
       openModal('hand', { playerId: id, picking: true });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, defineComponent, h, nextTick, ref, watch } from 'vue';
 
 /**
  * Вкладки сводки: «Общая статистика» и вкладка на героя. Проверяем то, что игрок читает, — имена
@@ -14,6 +14,12 @@ import { computed, nextTick, ref, watch } from 'vue';
 globalThis.computed = computed;
 globalThis.ref = ref;
 globalThis.watch = watch;
+
+const IconStub = defineComponent({
+  name: 'Icon',
+  props: { name: { type: String, default: '' } },
+  setup: props => () => h('i', { 'data-icon': props.name }),
+});
 
 vi.mock('~/composables/ui/useUI.js', async importOriginal => {
   const original = await importOriginal();
@@ -33,6 +39,29 @@ vi.mock('~/composables/api/heroes.js', async () => {
     useHeroArt: () => ({ nameOf, imageOf: () => null, artOf: () => null }),
   };
 });
+
+vi.mock('~/composables/api/terrains.js', () => ({
+  useTerrains: () => ({
+    nameOf: id =>
+      ({
+        jungle: 'Джунгли',
+        desert: 'Пустыня',
+        lava: 'Лава',
+      })[String(id)] ?? 'Неизвестная земля',
+    colorOf: () => null,
+    tileOf: () => null,
+  }),
+}));
+
+vi.mock('~/composables/api/statuses.js', () => ({
+  useStatuses: () => ({
+    statusOf: id =>
+      ({
+        frozen: { title: 'Заморозка' },
+        blinded: { title: 'Ослепление' },
+      })[String(id)] ?? null,
+  }),
+}));
 
 const { default: MatchStats } =
   await import('../../../app/components/molecules/game/finish/MatchStats.vue');
@@ -190,7 +219,7 @@ describe('сводка партии: вкладки', () => {
     expect(hero.text()).toContain('Погиб в 6-м раунде · добил Анубис');
     expect(hero.text()).toContain('Урон: нанёс 6 · получил 14');
     expect(hero.text()).toContain('Битвы: выиграл 0 · проиграл 4');
-    expect(hero.text()).toContain('Карты: разыграл 5 · в колоде 2');
+    expect(hero.text()).toContain('Сыграно: 5 · Сброшено: 0 · Осталось в колоде: 2');
   });
 
   it('переключение вкладки показывает цифры выбранного героя', async () => {
@@ -201,6 +230,29 @@ describe('сводка партии: вкладки', () => {
     await nextTick();
 
     expect(wrapper.find('[data-stats-hero="dorothy"]').exists()).toBe(true);
+  });
+
+  it('подчёркивание активной вкладки переезжает к выбранной', async () => {
+    const wrapper = mountStats(['total', 'anubis', 'dorothy']);
+    const triggers = wrapper.findAll('[role="tab"]');
+    const indicator = wrapper.find('[role="tablist"] > span[aria-hidden="true"]');
+    expect(indicator.exists()).toBe(true);
+
+    const place = (element, left, width) => {
+      Object.defineProperty(element, 'offsetLeft', { configurable: true, value: left });
+      Object.defineProperty(element, 'offsetWidth', { configurable: true, value: width });
+    };
+    place(triggers[0].element, 0, 80);
+    place(triggers[1].element, 96, 100);
+    place(triggers[2].element, 210, 90);
+
+    await triggers[2].trigger('mousedown');
+    await triggers[2].trigger('click');
+    await nextTick();
+    await nextTick();
+
+    expect(indicator.attributes('style')).toContain('left: 210px');
+    expect(indicator.attributes('style')).toContain('width: 90px');
   });
 
   it('героя без павших бойцов описывает по месту, а не пустой строкой', () => {
@@ -245,5 +297,243 @@ describe('сводка партии: вкладки', () => {
     });
 
     expect(tabLabels(wrapper)).toEqual(['Общее', 'Анубис', 'Ева']);
+  });
+
+  it('общая вкладка: плашки участников с уроном, боями и картами', () => {
+    const detailed = {
+      ...RESULTS,
+      round: 7,
+      mode: 'table',
+      cells: 19,
+      players: [
+        {
+          ...RESULTS.players[0],
+          place: 1,
+          color: '#7DD3FC',
+          cardsTotal: 30,
+          stats: { ...RESULTS.players[0].stats, maxHit: 5, defensesWon: 2 },
+        },
+        {
+          ...RESULTS.players[1],
+          place: 2,
+          color: '#D9532F',
+          cardsTotal: 30,
+          outSeq: 1,
+          diedBy: 'anubis',
+          stats: { ...RESULTS.players[1].stats, maxHit: 2, defensesWon: 0 },
+        },
+      ],
+    };
+    const wrapper = mount(MatchStats, {
+      props: { results: detailed, ids: ['total', 'anubis', 'dorothy'] },
+    });
+
+    const rows = wrapper.findAll('[data-stats-seat]');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const badges = row.findAll('[data-stats-badge]');
+      expect(badges.length).toBeGreaterThanOrEqual(1);
+      expect(badges.length).toBeLessThanOrEqual(2);
+    }
+    expect(rows[0].findAll('[data-stats-badge]').map(badge => badge.text())).toEqual([
+      'Первая кровь',
+      'Мастер защиты',
+    ]);
+    expect(rows[1].findAll('[data-stats-badge]').map(badge => badge.text())).toEqual(['Стойкий']);
+
+    expect(rows[0].text()).toContain('Урон');
+    expect(rows[0].text()).toContain('12');
+    expect(rows[0].text()).toContain('Бои');
+    expect(rows[0].text()).toContain('3');
+    expect(rows[0].text()).toContain('Карты');
+    expect(rows[0].text()).toContain('7/30');
+    expect(rows[1].text()).toContain('6');
+    expect(rows[1].text()).toContain('4');
+    expect(rows[1].text()).toContain('5/30');
+    expect(rows[0].find('[data-stats-card-bar]').attributes('style')).toContain('23.333');
+    expect(wrapper.find('[data-stats-compare]').exists()).toBe(false);
+  });
+
+  it('идущая партия: живые выше по здоровью, выбывший получает место с конца', () => {
+    const alive = {
+      ...RESULTS.players[0],
+      place: null,
+      alive: true,
+      hp: 9,
+      maxHp: 15,
+      outSeq: 0,
+      stats: { ...RESULTS.players[0].stats, damageDealt: 8, combatsWon: 2 },
+    };
+    const ongoing = {
+      ...RESULTS,
+      finished: false,
+      winner: null,
+      players: [
+        { ...alive, playerId: 'anubis', heroId: 'anubis', heroName: 'Анубис', seat: 1 },
+        {
+          ...alive,
+          playerId: 'dorothy',
+          heroId: 'dorothy',
+          heroName: 'Дороти',
+          seat: 2,
+          hp: 12,
+          maxHp: 14,
+        },
+        { ...alive, playerId: 'eva', heroId: 'eva', heroName: 'Ева', seat: 3, hp: 5 },
+        {
+          ...RESULTS.players[1],
+          playerId: 'ifrit',
+          heroId: 'ifrit',
+          heroName: 'Ифрит',
+          seat: 4,
+          place: null,
+          alive: false,
+          hp: 0,
+          maxHp: 16,
+          outSeq: 1,
+          diedRound: 4,
+          diedBy: 'dorothy',
+        },
+      ],
+    };
+    const wrapper = mount(MatchStats, {
+      props: {
+        results: ongoing,
+        ids: ['total', 'anubis', 'dorothy', 'eva', 'ifrit'],
+      },
+      global: { stubs: { Icon: IconStub, NuxtIcon: IconStub } },
+    });
+
+    expect(tabLabels(wrapper)).toEqual(['Общее', 'Дороти', 'Анубис', 'Ева', 'Ифрит']);
+
+    const rows = wrapper.findAll('[data-stats-seat]');
+    expect(rows.map(row => row.text())).toEqual([
+      expect.stringContaining('Дороти'),
+      expect.stringContaining('Анубис'),
+      expect.stringContaining('Ева'),
+      expect.stringContaining('Ифрит'),
+    ]);
+    expect(rows[0].text()).toContain('12/14 ОЗ');
+    expect(rows[0].text()).toContain('Жив');
+    expect(rows[0].find('[data-stats-health]').exists()).toBe(true);
+    expect(rows[3].text()).toContain('Место 4');
+    expect(rows[3].text()).toContain('Погиб в 4-м раунде');
+    expect(rows[3].find('[data-stats-health]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-stats-badge]')).toHaveLength(0);
+
+    const triggers = wrapper.findAll('[role="tab"]');
+    expect(triggers[1].attributes('disabled')).toBeDefined();
+    expect(triggers[2].attributes('disabled')).toBeDefined();
+    expect(triggers[3].attributes('disabled')).toBeDefined();
+    expect(triggers[4].attributes('disabled')).toBeUndefined();
+  });
+
+  it('бейджи участника: от 0 до 2, лишние обрезаются', () => {
+    const withBadges = {
+      ...RESULTS,
+      players: [
+        { ...RESULTS.players[0], place: 1, badges: [] },
+        { ...RESULTS.players[1], place: 2, badges: ['Один'] },
+        {
+          ...RESULTS.players[1],
+          playerId: 'eva',
+          heroId: 'eva',
+          heroName: 'Ева',
+          place: 3,
+          badges: ['Один', 'Два', 'Три'],
+        },
+      ],
+    };
+    const wrapper = mount(MatchStats, {
+      props: {
+        results: withBadges,
+        ids: ['total', 'anubis', 'dorothy', 'eva'],
+      },
+    });
+
+    const rows = wrapper.findAll('[data-stats-seat]');
+    expect(rows[0].findAll('[data-stats-badge]')).toHaveLength(0);
+    expect(rows[1].findAll('[data-stats-badge]')).toHaveLength(1);
+    expect(rows[2].findAll('[data-stats-badge]')).toHaveLength(2);
+  });
+
+  it('вкладка героя: бой, колода, поле, статусы и достижения', () => {
+    const hero = {
+      ...RESULTS.players[0],
+      terrainsCreated: { lava: 5 },
+      visitedTerrains: ['jungle', 'desert'],
+      statusesApplied: { blinded: 1, frozen: 1 },
+      statusesReceived: { frozen: 1 },
+      stats: stats({
+        damageDealt: 12,
+        damageTaken: 5,
+        cardsPlayed: 7,
+        combatsWon: 3,
+        combatsLost: 0,
+        heroKills: 1,
+        kills: 2,
+        maxAttackDamage: 6,
+        maxDamageTakenBattle: 3,
+        maxBlocked: 4,
+        effectsCancelled: 2,
+        cardsCancelled: 1,
+        healed: 3,
+        cardsPlayedAttack: 2,
+        cardsPlayedDefense: 1,
+        cardsPlayedHybrid: 1,
+        cardsPlayedEffect: 2,
+        cardsDiscarded: 3,
+        cardsDrawnExtra: 2,
+        cellsMoved: 5,
+        maneuvers: 3,
+        exhaustionDamage: 2,
+      }),
+      bestCard: { id: 'anubis_01', title: 'Кара стража', type: 'attack', value: 6, kind: 'damage' },
+    };
+    const wrapper = mount(MatchStats, {
+      props: { results: { ...RESULTS, players: [hero] }, ids: ['anubis'] },
+      global: { stubs: { Icon: IconStub, NuxtIcon: IconStub } },
+    });
+    const heroTab = wrapper.find('[data-stats-hero="anubis"]');
+    const text = heroTab.text();
+
+    expect(text).toContain('Здоровье: 9 из 15');
+    expect(text).toContain('Урон: нанёс 12 · получил 5');
+    expect(text).toContain('Битвы: выиграл 3 · проиграл 0');
+    expect(text).toContain('Убито: героев 1 · помощников 1');
+    expect(text).toContain('Макс. удар: 6');
+    expect(text).toContain('Макс. получено: 3');
+    expect(text).toContain('Сыграно: 7 · Сброшено: 3 · Осталось в колоде: 4');
+    expect(text).toContain('По типам: атаки 2 · защиты 1 · гибриды 1 · эффекты 2');
+    expect(text).toContain('Лучшая карта: Кара стража (6 урона)');
+    expect(text).toContain('Поле: пройдено 5 клеток · перемещений 3');
+    expect(text).toContain('Земли: посещено джунгли, пустыня');
+    expect(text).toContain('Статусы: наложено 2 (ослепление, заморозка) · получил 1 (заморозка)');
+    expect(heroTab.findAll('[data-stats-achievement]')).toHaveLength(3);
+    expect(text).toContain('Хозяин стихии');
+    expect(text).toContain('создано 5 клеток: лава');
+    expect(text).toContain('Маэстро карт');
+    expect(text).toContain('разыграно 7 карт');
+    expect(text).toContain('Тяжёлая рука');
+    expect(text).toContain('нанесено урона: 12');
+    expect(heroTab.find('[data-icon="lucide:swords"]').exists()).toBe(true);
+  });
+
+  it('вкладка героя: в идущей партии достижения недоступны', async () => {
+    const ongoing = {
+      ...RESULTS,
+      finished: false,
+      winner: null,
+      players: [{ ...RESULTS.players[1], place: null, alive: false, outSeq: 1 }],
+    };
+    const wrapper = mount(MatchStats, {
+      props: { results: ongoing, ids: ['dorothy'] },
+    });
+    await nextTick();
+
+    expect(wrapper.find('[data-stats-hero="dorothy"]').text()).toContain(
+      'Особые достижения пока недоступны',
+    );
+    expect(wrapper.findAll('[data-stats-achievement]')).toHaveLength(0);
   });
 });

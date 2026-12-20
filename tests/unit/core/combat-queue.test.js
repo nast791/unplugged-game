@@ -83,3 +83,85 @@ describe('очередь боя: ответ адресуется окну, а н
     expect(betaHp(state)).toBe(before - 5);
   });
 });
+
+describe('выбор карт в логе боя: из колоды в руку скрыт, сброс открыт', () => {
+  const cardWithPick = (id, then) => ({
+    id,
+    instanceId: `${id}_1`,
+    title: id,
+    type: 'attack',
+    value: 1,
+    bonus: 1,
+    rules: [{ moment: 'picked', when: [{ fact: 'PICKED', var: 'picked' }], then }],
+  });
+
+  const pickState = ({ card, candidates, picked, count }) => {
+    const state = createState();
+    state.combat = {
+      stage: 'close',
+      attackCard: card,
+      defenseCard: null,
+      effects: [
+        {
+          cardId: `${card.id}_1`,
+          side: 'attacker',
+          moment: 'afterCombat',
+          status: 'waiting',
+          playerId: '0',
+        },
+      ],
+    };
+    state.targeting = {
+      playerId: '0',
+      source: `${card.id}_1`,
+      kind: 'options',
+      count,
+      required: true,
+      candidates,
+      picked,
+    };
+    return state;
+  };
+
+  it('колода в руку: в шаг пишется только количество, без названий и снимков', () => {
+    const state = pickState({
+      card: cardWithPick('drawer', [
+        { action: 'SET_CARDS', op: 'move', from: 'deck', to: 'hand', cardIds: '$picked' },
+      ]),
+      candidates: [
+        { optionId: 'deck_a_0', zone: 'deck', ownerId: '0', title: 'DeckA' },
+        { optionId: 'deck_b_0', zone: 'deck', ownerId: '0', title: 'DeckB' },
+      ],
+      picked: ['deck_a_0', 'deck_b_0'],
+      count: 2,
+    });
+
+    runCombatPicked(state);
+
+    const step = state.combat.effects[0];
+    expect(step.pickedHiddenCount).toBe(2);
+    expect(step.picked).toBeUndefined();
+    expect(step.pickedCards).toBeUndefined();
+    expect(player(state, '0').hand.cards.map(card => card.instanceId)).toEqual(
+      expect.arrayContaining(['deck_a_0', 'deck_b_0']),
+    );
+  });
+
+  it('выбор из руки в сброс по-прежнему показывает карту', () => {
+    const state = pickState({
+      card: cardWithPick('discarder', [
+        { action: 'SET_CARDS', op: 'move', from: 'hand', to: 'discard', cardIds: '$picked' },
+      ]),
+      candidates: [{ optionId: 'atk_0', zone: 'hand', ownerId: '0', title: 'Atk' }],
+      picked: ['atk_0'],
+      count: 1,
+    });
+
+    runCombatPicked(state);
+
+    const step = state.combat.effects[0];
+    expect(step.pickedHiddenCount).toBeUndefined();
+    expect(step.picked).toEqual(['Atk']);
+    expect(step.pickedCards?.[0]?.optionId).toBe('atk_0');
+  });
+});

@@ -240,16 +240,42 @@ export const handChoiceStatus = ({
   who = '',
   reason = '',
   place = 'руки',
+  count = 1,
 } = {}) => {
   const lead = who ? `${who} выбирает карту из ${place}` : `Выберите карту из ${place}`;
   const why = reason ? ` — ${reason}` : '';
-  if (picked > 0) return `${lead}${why}. Нажмите «Подтвердить»`;
+  const total = Math.max(1, Number(count) || 1);
+  const marked = Number(picked) || 0;
+  if (total > 1) {
+    const progress = `Выбрано ${marked} из ${total}`;
+    if (marked >= total) return `${lead}${why}. ${progress} — нажмите «Подтвердить»`;
+    if (marked > 0) {
+      return required
+        ? `${lead}${why}. ${progress} — выберите ещё`
+        : `${lead}${why}. ${progress} — нажмите «Подтвердить» или выберите ещё`;
+    }
+    return required
+      ? `${lead}${why}. ${progress} — выберите ещё`
+      : `${lead}${why}. ${progress} — выберите карты или закончите без выбора`;
+  }
+  if (marked > 0) return `${lead}${why}. Нажмите «Подтвердить»`;
   return required ? `${lead}${why}` : `${lead}${why} — или закончите без выбора`;
 };
 
 /** Кнопка окна выбора карты из руки: подтвердить отметку, выбрать карту или пропустить выбор. */
-export const handChoiceConfirmLabel = ({ picked = 0, required = false } = {}) => {
-  if (picked > 0) return 'Подтвердить';
+export const handChoiceConfirmLabel = ({ picked = 0, required = false, count = 1 } = {}) => {
+  const total = Math.max(1, Number(count) || 1);
+  const marked = Number(picked) || 0;
+  if (total > 1) {
+    if (marked <= 0) {
+      if (!required) return 'Пропустить';
+      const noun = total >= 2 && total <= 4 ? 'карты' : 'карт';
+      return `Выберите ${total} ${noun}`;
+    }
+    if (required && marked < total) return `Выберите ещё ${total - marked}`;
+    return 'Подтвердить';
+  }
+  if (marked > 0) return 'Подтвердить';
   return required ? 'Выберите карту' : 'Пропустить';
 };
 

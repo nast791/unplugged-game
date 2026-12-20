@@ -2,6 +2,7 @@ import { cpus } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { matchups } from '../play/pool.js';
 import { collectSamples } from './samples.js';
+import { playGenomeDuel } from './genome-game.js';
 import { runSweep } from '../tools/sweep.js';
 
 /**
@@ -14,6 +15,7 @@ import { runSweep } from '../tools/sweep.js';
  * наружу уходит только отчёт с `metrics` (или выборка признаков).
  */
 const workerUrl = new URL('./worker.js', import.meta.url);
+const evolveWorkerUrl = new URL('./evolve-worker.js', import.meta.url);
 
 /** Сколько воркеров брать по умолчанию: все ядра, кроме одного (главному тоже нужна работа). */
 export const defaultWorkers = () => Math.max(1, cpus().length - 1);
@@ -39,7 +41,7 @@ const playOne = spec => {
  */
 const runPool = async (
   specs,
-  { workers = 0, inline, prepare = spec => spec, read = message => message },
+  { workers = 0, inline, prepare = spec => spec, read = message => message, url = workerUrl },
 ) => {
   if (specs.length === 0) return [];
   const size = Math.max(1, Math.min(workers > 0 ? workers : defaultWorkers(), specs.length));
@@ -50,7 +52,7 @@ const runPool = async (
 
   const runWorker = () =>
     new Promise((resolve, reject) => {
-      const worker = new Worker(workerUrl);
+      const worker = new Worker(url);
       const stop = () => {
         worker.removeAllListeners();
         worker.terminate();
@@ -100,6 +102,19 @@ export const runSampleGames = (specs, { workers = 0, sampleEvery = 2 } = {}) =>
     inline: spec => collectSamples(spec, { sampleEvery }),
     prepare: spec => ({ ...spec, collect: sampleEvery }),
     read: message => (message?.detail != null ? [] : (message?.samples ?? [])),
+  });
+
+/**
+ * Партии эволюции: та же пул-обёртка, но воркер `evolve-worker.js` ставит оверрайды генома кандидата
+ * перед партией и снимает после; наружу идёт только `{ seed, status, winner, steps }`.
+ */
+export const runGenomeGames = (specs, { workers = 0 } = {}) =>
+  runPool(specs, {
+    workers,
+    inline: spec => playGenomeDuel(spec),
+    prepare: spec => spec,
+    read: message => message,
+    url: evolveWorkerUrl,
   });
 
 /**

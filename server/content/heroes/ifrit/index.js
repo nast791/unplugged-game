@@ -106,5 +106,7 @@ export default {
   images: {
     hero: 'hero.webp',
     hex: 'avatar-ifrit-hex.webp',
+    victory: 'avatar-ifrit-victory.webp',
+    defeat: 'avatar-ifrit-defeat.webp',
   },
 };

@@ -9,6 +9,12 @@
  * 4. Качество проверяется на **других позициях** (каждая пятая не участвует в обучении), чтобы
  *    переобучение было видно.
  *
+ * **Реальные партии** (`server/real-games.js` → `.data/real-games/games.jsonl`) подмешиваются к самоигре
+ * по умолчанию: `bot/learn/real-games.js` проигрывает запись и делает те же позиции. `--real=none`
+ * выключает, `--real=<путь>` задаёт другой файл/каталог, `--real-actors=ai|human|all` и
+ * `--real-weight=<число>` управляют составом и весом (по умолчанию все решения и вес 1). `--dry-run`
+ * считает модель и печатает метрики, но не трогает `value-weights.js`/`matchups.json`.
+ *
  * Партии считаются в воркерах (`--workers=N`), потому что партия с поиском стоит секунды: 300 партий
  * в одном процессе — это 21 минута, на восьми ядрах — около двух. Быстрый набор даёт `--policy=trade`:
  * 2 000 партий за две минуты, но позиции приходят из жадной игры, а не из поиска.
@@ -26,6 +32,7 @@
 import { writeFileSync } from 'node:fs';
 import { matchups, heroIds as pool, referenceHeroIds } from '../play/pool.js';
 import { collectRows, loadRows, saveRows } from './collect.js';
+import { loadRealRows } from './real-games.js';
 import { accuracyOf, emptyWeights, fit, dotOf, percentileOf, scaleOfRows } from './model.js';
 import { numberArg, stringArg } from './args.js';
 import { baseFeatureNames, featureNames } from '../play/value.js';
@@ -40,6 +47,14 @@ const policy = stringArg('policy', 'search');
 const sampleEvery = Math.max(1, numberArg('sample-every', 2));
 const from = Math.max(1, numberArg('from', 1));
 const workers = Math.max(0, numberArg('workers', 0));
+const dryRun = process.argv.some(value => value === '--dry-run' || value === '--dry-run=1');
+/** Реальные партии: по умолчанию `.data/real-games`, `--real=none` выключает, `--real=<путь>` — свой. */
+const realArg = stringArg('real', null);
+const realPath = realArg == null ? process.env.REAL_GAMES_DIR || '.data/real-games' : realArg.trim();
+const realOn = realPath !== '' && !['none', 'off', '0', 'false'].includes(realPath.toLowerCase());
+const realActors = stringArg('real-actors', 'all');
+const realWeight = Number.isFinite(numberArg('real-weight', 1)) ? Math.max(0, numberArg('real-weight', 1)) : 1;
+const realSampleEvery = Math.max(1, numberArg('real-sample-every', sampleEvery));
 const requested = stringArg('heroes', '')
   .split(',')
   .map(value => value.trim())
@@ -66,7 +81,7 @@ const chunkSize = Math.max(1, numberArg('chunk', 25));
 /** Кэш строк (`--rows=<файл>`): позиции играются один раз, а фитов на них бывает несколько. */
 const rowsPath = stringArg('rows', null);
 const cached = rowsPath == null ? null : loadRows(rowsPath);
-const rows =
+const selfRows =
   cached ??
   (await collectRows(specs, {
     workers,
@@ -74,18 +89,41 @@ const rows =
     chunkSize,
     log: message => console.log(message),
   }));
-if (cached == null && rowsPath != null && rows.length > 0) saveRows(rowsPath, rows);
+if (cached == null && rowsPath != null && selfRows.length > 0) saveRows(rowsPath, selfRows);
 
 console.log(
   cached == null
-    ? `позиций ${rows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
+    ? `позиций самоигры ${selfRows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
       `(воркеров ${workers > 0 ? workers : 'по умолчанию'}, эталоны ${referenceHeroIds.join(', ')} в выборке)`
-    : `позиций ${rows.length} из кэша ${rowsPath} (партии не игрались)`,
+    : `позиций самоигры ${selfRows.length} из кэша ${rowsPath} (партии не игрались)`,
 );
+
+let real = { rows: [], games: 0, records: 0, skipped: 0, files: 0, exists: false };
+if (realOn) {
+  real = loadRealRows(realPath, { sampleEvery: realSampleEvery, actors: realActors });
+  if (real.files === 0) {
+    console.log(
+      real.exists
+        ? `реальных партий нет: ${realPath} пуст (самоигра идёт как раньше)`
+        : `реальных партий нет: ${realPath} не найден (самоигра идёт как раньше)`,
+    );
+  } else {
+    console.log(
+      `реальные партии: ${real.games} из ${real.records} записей (файлов ${real.files}, пропущено ` +
+        `${real.skipped}), позиций ${real.rows.length}, актёры ${realActors}, вес ${realWeight}`,
+    );
+  }
+  if (realWeight !== 1) for (const row of real.rows) row.weight = realWeight;
+}
+
+const rows = [...selfRows, ...real.rows];
 if (rows.length === 0) {
   console.error('нет данных: партии не дошли до конца');
   process.exit(1);
 }
+console.log(
+  `выборка обучения: самоигра ${selfRows.length} + реальные ${real.rows.length} = ${rows.length} позиций`,
+);
 
 /** Удержанная выборка — каждая пятая позиция: по ней видно переобучение. */
 const holdout = rows.filter((_, index) => index % 5 === 0);
@@ -170,25 +208,35 @@ const scaled = [
   ),
 ];
 
-writeFileSync(
-  new URL('../play/value-weights.js', import.meta.url),
-  [
-    '/**',
-    ' * Веса оценки (`bot/play/value.js`), обученные `bot/learn/train.js` на трассах поиска.',
-    ` * Выборка: ${train.length} позиций обучения и ${holdout.length} проверки, точность на удержанных`,
-    ` * позициях ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
-    ' * Члены вне весов (`bot/play/value.js: outsideWorth`) входят в обучение смещением, а не весом:',
-    ' * их считает лист, а тренер прибавляет к сумме перед сигмоидой (§88).',
-    ' * `scale` — температура сжатия листа (`bot/play/value.js: scaleOf`): сырая сумма делится на неё.',
-    ' */',
-    'export default {',
-    ...scaled,
-    '};',
-    '',
-  ].join('\n'),
-  'utf8',
-);
-console.log('записано: bot/play/value-weights.js');
+if (!dryRun) {
+  writeFileSync(
+    new URL('../play/value-weights.js', import.meta.url),
+    [
+      '/**',
+      ' * Веса оценки (`bot/play/value.js`), обученные `bot/learn/train.js` на трассах поиска.',
+      ` * Выборка: ${train.length} позиций обучения и ${holdout.length} проверки, точность на удержанных`,
+      ` * позициях ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
+      ...(real.rows.length > 0
+        ? [
+            ` * Реальные партии: ${real.games} игр (${real.rows.length} позиций, вес ${realWeight}, ` +
+              `актёры ${realActors}).`,
+          ]
+        : []),
+      ' * Члены вне весов (`bot/play/value.js: outsideWorth`) входят в обучение смещением, а не весом:',
+      ' * их считает лист, а тренер прибавляет к сумме перед сигмоидой (§88).',
+      ' * `scale` — температура сжатия листа (`bot/play/value.js: scaleOf`): сырая сумма делится на неё.',
+      ' */',
+      'export default {',
+      ...scaled,
+      '};',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  console.log('записано: bot/play/value-weights.js');
+} else {
+  console.log('dry-run: bot/play/value-weights.js не записан');
+}
 
 /**
  * Матрица матчапов: проекция той же модели на пару «мой герой против этого соперника». Внутри пары
@@ -226,26 +274,38 @@ const meta = {
   features: featureNames.length,
   policy,
   heroes: pool,
+  real: {
+    path: realOn ? realPath : null,
+    games: real.games,
+    positions: real.rows.length,
+    skipped: real.skipped,
+    actors: realActors,
+    weight: realWeight,
+  },
 };
 const table = { meta, pairs: matchupTable };
 
-writeFileSync(
-  new URL('../play/matchups.json', import.meta.url),
-  `${JSON.stringify(table, null, 2)}\n`,
-  'utf8',
-);
-writeFileSync(
-  new URL('../play/matchup-weights.js', import.meta.url),
-  [
-    '/**',
-    ' * Матрица матчапов — зеркало `bot/play/matchups.json` для бандла (в браузере нет `fs`).',
-    ' * Файл **перезаписывается** обучением (`node bot/learn/train.js`): править руками нечего.',
-    ' */',
-    `export default ${JSON.stringify(table, null, 2)};`,
-    '',
-  ].join('\n'),
-  'utf8',
-);
-console.log(
-  `записано: bot/play/matchups.json и bot/play/matchup-weights.js (пар ${Object.keys(matchupTable).length * (pool.length - 1)})`,
-);
+if (!dryRun) {
+  writeFileSync(
+    new URL('../play/matchups.json', import.meta.url),
+    `${JSON.stringify(table, null, 2)}\n`,
+    'utf8',
+  );
+  writeFileSync(
+    new URL('../play/matchup-weights.js', import.meta.url),
+    [
+      '/**',
+      ' * Матрица матчапов — зеркало `bot/play/matchups.json` для бандла (в браузере нет `fs`).',
+      ' * Файл **перезаписывается** обучением (`node bot/learn/train.js`): править руками нечего.',
+      ' */',
+      `export default ${JSON.stringify(table, null, 2)};`,
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  console.log(
+    `записано: bot/play/matchups.json и bot/play/matchup-weights.js (пар ${Object.keys(matchupTable).length * (pool.length - 1)})`,
+  );
+} else {
+  console.log('dry-run: matchups.json и matchup-weights.js не записаны');
+}

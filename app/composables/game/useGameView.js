@@ -1,6 +1,6 @@
 import { useState } from 'nuxt/app';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
-import { clearClock, markClock } from '~/composables/ui/useClock.js';
+import { clearClock, markClock, restoreClock } from '~/composables/ui/useClock.js';
 
 const zoneCards = zone => (Array.isArray(zone?.cards) ? zone.cards.map(card => ({ ...card })) : []);
 
@@ -80,6 +80,11 @@ const persistHost = state => {
   } catch {}
 };
 
+const syncClocks = raw => {
+  restoreClock('party:placement', raw?.clock?.placementStartedAt);
+  restoreClock('party:play', raw?.clock?.playStartedAt);
+};
+
 export const useGameView = () => {
   const hostState = useState('party:host', () => null);
   const view = useState('party:view', () => null);
@@ -100,6 +105,7 @@ export const useGameView = () => {
 
   const seedView = raw => {
     view.value = adaptPartyView(raw);
+    syncClocks(raw);
     return view.value;
   };
 
@@ -120,12 +126,16 @@ export const useGameView = () => {
     hostState.value = runLifecycle(hostState.value);
     persistHost(hostState.value);
 
-    if (view.value?.id === gid) return view.value;
+    if (view.value?.id === gid) {
+      syncClocks(view.value);
+      return view.value;
+    }
 
     const raw = await $fetch('/api/party/view', {
       query: { gameId: gid, playerId: pid },
     });
     view.value = adaptPartyView(raw);
+    syncClocks(raw);
     return view.value;
   };
 
@@ -168,8 +178,10 @@ export const useGameView = () => {
         gameId: hostState.value.id,
         state: hostState.value,
         playerId: playerId.value,
+        action: payload,
       });
       view.value = adaptPartyView(raw);
+      syncClocks(raw);
       return view.value;
     } catch (err) {
       throw new Error(actionErrorMessage(err));
@@ -184,6 +196,7 @@ export const useGameView = () => {
       query: { gameId: gameId.value, playerId: playerId.value },
     });
     view.value = adaptPartyView(raw);
+    syncClocks(raw);
     return view.value;
   };
 

@@ -32,6 +32,7 @@ globalThis.onMounted = onMounted;
 const { useBoardMap } = await import('~/composables/ui/useBoardMap.js');
 const { PLACEMENT, STROKE, TOKEN, nodeRadius, tokenFaceRadius, tokenRadius } =
   await import('~/composables/ui/useBoardGeometry.js');
+const { TOKEN_ART, TOKEN_FIELD } = await import('~/constants/token.js');
 const { EFFECT_TONE } = await import('~/composables/ui/useBoardFighterHighlights.js');
 const { terrainColor } = await import('../../../server/content/terrains/index.js');
 
@@ -1121,47 +1122,71 @@ describe('useBoardMap: временная земля клетки', () => {
   });
 });
 
-describe('useBoardMap: объёмная фишка в цвете героя', () => {
+describe('useBoardMap: фишка героя — металлическая основа, портрет и тон героя', () => {
   const tokenOf = (board, id) =>
     value(board.placedFighters).find(token => String(token.fighter.id) === id);
 
-  it('кромка фишки — цвет героя с объёмным градиентом, без внешней обводки и без тени-кольца', () => {
+  it('основа фишки — картинка в круге фишки, пока не загрузилась — тёмное поле', () => {
     const { board } = mountMap();
     const token = tokenOf(board, 'anubis');
     const body = board.fighterBodyConfig(token);
 
-    // свет из верхнего левого угла: чем дальше, тем темнее — круг читается куполом
+    expect(existsSync(`public${TOKEN_ART}`)).toBe(true);
+    // в тестах картинки не грузятся: рисуется тёмное поле с объёмом
     expect(body.fillPriority).toBe('radial-gradient');
-    expect(body.fillRadialGradientColorStops[5]).toBe('#3B82F6');
+    expect(body.fillRadialGradientColorStops[5]).toBe(TOKEN_FIELD);
     expect(body.fillRadialGradientStartPoint.x).toBeLessThan(0);
     expect(body.fillRadialGradientStartPoint.y).toBeLessThan(0);
-    // внешняя обводка «сплющивала» фишку: край держит отдельное пятно тени, а не линия по контуру
-    expect(body.stroke).toBeUndefined();
-    expect(body.strokeWidth).toBeUndefined();
-    expect(body.shadowColor).toBeUndefined();
     // круг остаётся хит-зоной группы: клик по фишке должен работать
     expect(body.listening).not.toBe(false);
     expect(body.radius).toBeCloseTo(tokenRadius(value(board.radius)), 6);
+    // сама картинка вписывается в тот же круг, когда загрузится
+    const art = board.fighterArtConfig({ width: 897, height: 897 });
+    expect(art).toMatchObject({
+      x: -body.radius,
+      y: -body.radius,
+      width: body.radius * 2,
+      height: body.radius * 2,
+      listening: false,
+    });
+    // тень — на самой основе: она падает только от её внешнего контура на поле
+    expect(art.shadowColor).toBe('rgba(0, 0, 0, 0.75)');
+    expect(art.shadowBlur).toBeCloseTo(body.radius * 0.1, 6);
+    expect(art.shadowOffsetY).toBeCloseTo(body.radius * 0.05, 6);
+    expect(board.tokenConfigsOf(token).art).toBeNull();
   });
 
-  it('край скруглён мягкой тенью, а поле портрета вдавлено тенью поверх аватара', () => {
-    const { board } = mountMap();
-    const token = tokenOf(board, 'anubis');
-    const body = board.fighterBodyConfig(token);
-    const rim = board.fighterRimShadeConfig(token);
-    const faceEdge = board.fighterFaceEdgeConfig(token);
+  it('цвет фишки берётся из цвета команды: в 2×2 оба героя команды делят цвет', () => {
+    const team = [
+      {
+        id: 'first',
+        color: '#111111',
+        team: 'A',
+        order: 1,
+        fighters: [{ id: 'f1', name: 'F1', currentPosition: 1 }],
+      },
+      {
+        id: 'second',
+        color: '#222222',
+        team: 'A',
+        order: 2,
+        fighters: [{ id: 'f2', name: 'F2', currentPosition: 1 }],
+      },
+      {
+        id: 'third',
+        color: '#333333',
+        team: 'B',
+        order: 3,
+        fighters: [{ id: 'f3', name: 'F3', currentPosition: 2 }],
+      },
+    ];
+    const { board } = mountMap({ players: team });
+    const colorOf = id =>
+      value(board.placedFighters).find(token => token.fighter.id === id).color;
 
-    expect(rim.listening).toBe(false);
-    expect(rim.radius).toBeCloseTo(body.radius, 6);
-    expect(rim.fillPriority).toBe('radial-gradient');
-    expect(rim.fillRadialGradientColorStops[1]).toBe('rgba(15, 23, 42, 0)');
-    expect(rim.fillRadialGradientColorStops[5]).toMatch(/^rgba\(15, 23, 42, 0\.[34]/);
-
-    expect(faceEdge.listening).toBe(false);
-    expect(faceEdge.radius).toBeCloseTo(tokenFaceRadius(value(board.radius)), 6);
-    expect(faceEdge.fillRadialGradientStartRadius).toBeGreaterThan(0);
-    expect(faceEdge.fillRadialGradientColorStops[1]).toBe('rgba(15, 23, 42, 0)');
-    expect(faceEdge.fillRadialGradientColorStops[3]).toMatch(/^rgba\(15, 23, 42, 0\.[45]/);
+    expect(colorOf('f1')).toBe('#111111');
+    expect(colorOf('f2')).toBe('#111111');
+    expect(colorOf('f3')).toBe('#333333');
   });
 
   it('под фишкой лежит тень: пятно снизу не ловит клики', () => {
@@ -1179,42 +1204,14 @@ describe('useBoardMap: объёмная фишка в цвете героя', ()
     expect(shadow.fillRadialGradientColorStops[3]).toBe('rgba(15, 23, 42, 0)');
   });
 
-  it('поле портрета меньше кромки и не ловит клики: внутри лежит аватар', () => {
-    const { board } = mountMap();
-    const token = tokenOf(board, 'anubis');
-    const face = board.fighterFaceConfig(token);
-
-    expect(face.listening).toBe(false);
-    expect(face.radius).toBeLessThan(board.fighterBodyConfig(token).radius);
-    expect(face.radius).toBeCloseTo(tokenFaceRadius(value(board.radius)), 6);
-    expect(face.fillPriority).toBe('radial-gradient');
-    expect(face.stroke).toMatch(/^rgba?\(/);
-  });
-
-  it('блик лежит пятном света на кромке и не ловит клики', () => {
-    const { board } = mountMap();
-    const token = tokenOf(board, 'anubis');
-    const shine = board.fighterShineConfig(token);
-    const body = board.fighterBodyConfig(token);
-
-    expect(shine.listening).toBe(false);
-    expect(shine.radius).toBeCloseTo(body.radius, 6);
-    expect(shine.fillPriority).toBe('radial-gradient');
-    expect(shine.fillRadialGradientColorStops[1]).toMatch(/rgba\(255, 255, 255/);
-    expect(shine.fillRadialGradientColorStops[5]).toBe('rgba(255, 255, 255, 0)');
-    // свет из верхнего левого угла: без среза на конце, в отличие от прежней дуги
-    expect(shine.fillRadialGradientStartPoint.x).toBeLessThan(0);
-    expect(shine.fillRadialGradientStartPoint.y).toBeLessThan(0);
-  });
-
-  it('без аватара внутри буква контрастного цвета, а не тёмная на тёмном', () => {
+  it('без аватара внутри белая буква на тёмном поле', () => {
     const { board } = mountMap();
     const dark = board.fighterLabelConfig(tokenOf(board, 'anubis'));
     const light = board.fighterLabelConfig({ ...tokenOf(board, 'anubis'), color: '#EDC9AF' });
 
     expect(dark.text).toBe('А');
     expect(dark.fill).toBe('#FFFFFF');
-    expect(light.fill).toBe('#111827');
+    expect(light.fill).toBe('#FFFFFF');
     expect(dark.listening).toBe(false);
   });
 });

@@ -72,6 +72,18 @@ describe('SET_FIGHTER_CELL', () => {
     ).not.toThrow();
   });
 
+  it('запоминает земли посещённых клеток', () => {
+    const state = createState();
+    state.map.nodes[0].terrain = 'jungle';
+    state.map.nodes[1].terrain = ['desert', 'lava'];
+
+    SET_FIGHTER_CELL(state, { fighterId: 'alpha', cellId: 8 });
+    expect(player(state, '0').visitedTerrains).toEqual(['jungle']);
+
+    SET_FIGHTER_CELL(state, { fighterId: 'alpha', cellId: 9 });
+    expect(player(state, '0').visitedTerrains).toEqual(['jungle', 'desert', 'lava']);
+  });
+
   it('клетку принимает списком — так её отдаёт факт PICKED', () => {
     const state = createState();
     SET_FIGHTER_CELL(state, { fighterId: 'alpha', cellId: [10] });

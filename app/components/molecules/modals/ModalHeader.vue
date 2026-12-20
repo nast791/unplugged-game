@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center justify-between gap-18 px-24 pt-18 pb-8">
-    <div class="order-2 flex shrink-0 items-center">
+    <div v-if="props.closable" class="order-2 flex shrink-0 items-center">
       <slot name="actions">
         <AClose :label="props.closeLabel" :disabled="props.disabled" @click="emit('close')" />
       </slot>
@@ -28,6 +28,7 @@ const props = defineProps({
   helpLabel: { type: String, default: '' },
   closeLabel: { type: String, default: 'Закрыть' },
   disabled: { type: Boolean, default: false },
+  closable: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['close']);

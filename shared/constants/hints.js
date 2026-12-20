@@ -28,6 +28,89 @@ const optional = pick => `${pick}${optionalTail}`;
 /** Строка о победителе: одна формулировка на оба окна итогов, разница только в «!». */
 const winnerLine = ({ hero, owner }) => `Победил ${hero}${owner == null ? '' : ` (${owner})`}`;
 
+const plural = (count, one, few, many) => {
+  const abs = Math.abs(Number(count) || 0) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (last === 1) return one;
+  if (last >= 2 && last <= 4) return few;
+  return many;
+};
+
+const resultBadgeLabels = {
+  firstBlood: 'Первая кровь',
+  lastBreath: 'На волоске',
+  berserker: 'Берсерк',
+  defenseMaster: 'Мастер защиты',
+  terrainMaster: 'Хозяин стихии',
+  heavyHitter: 'Тяжёлая рука',
+  cardMaster: 'Маэстро карт',
+  duelist: 'Победитель битв',
+  stubborn: 'Стойкий',
+  hunter: 'Охотник',
+  veteran: 'Участник партии',
+};
+
+/** Достижения вкладки героя: название и расшифровка для вкладки матча. */
+export const ACHIEVEMENT_TEXTS = {
+  firstBlood: {
+    title: resultBadgeLabels.firstBlood,
+    text: () => 'первым добил бойца соперника',
+  },
+  lastBreath: {
+    title: resultBadgeLabels.lastBreath,
+    text: ({ hp } = {}) => `победа с ${Number(hp) || 0} ОЗ`,
+  },
+  terrainMaster: {
+    title: resultBadgeLabels.terrainMaster,
+    text: ({ count, terrainName } = {}) => {
+      const total = Number(count) || 0;
+      const cells = `${total} ${plural(total, 'клетка', 'клетки', 'клеток')}`;
+      return terrainName ? `создано ${cells}: ${terrainName}` : `создано ${cells}`;
+    },
+  },
+  defenseMaster: {
+    title: resultBadgeLabels.defenseMaster,
+    text: ({ count } = {}) => {
+      const total = Number(count) || 0;
+      return `отражено ${total} ${plural(total, 'атака', 'атаки', 'атак')} подряд`;
+    },
+  },
+  cardMaster: {
+    title: resultBadgeLabels.cardMaster,
+    text: ({ count } = {}) => {
+      const total = Number(count) || 0;
+      return `разыграно ${total} ${plural(total, 'карта', 'карты', 'карт')}`;
+    },
+  },
+  berserker: {
+    title: resultBadgeLabels.berserker,
+    text: ({ count } = {}) => `макс. урон за один удар: ${Number(count) || 0}`,
+  },
+  heavyHitter: {
+    title: resultBadgeLabels.heavyHitter,
+    text: ({ count } = {}) => `нанесено урона: ${Number(count) || 0}`,
+  },
+  duelist: {
+    title: resultBadgeLabels.duelist,
+    text: ({ count } = {}) => {
+      const total = Number(count) || 0;
+      return `выиграно ${total} ${plural(total, 'битва', 'битвы', 'битв')}`;
+    },
+  },
+  hunter: {
+    title: resultBadgeLabels.hunter,
+    text: ({ count } = {}) => {
+      const total = Number(count) || 0;
+      return `убито ${total} ${plural(total, 'боец', 'бойца', 'бойцов')}`;
+    },
+  },
+  stubborn: {
+    title: resultBadgeLabels.stubborn,
+    text: ({ count } = {}) => `получено урона: ${Number(count) || 0}`,
+  },
+};
+
 export const HINTS = {
   /** `pickNumHero` — выбор героя на номерную клетку (у кого героев больше одного). */
   pickNumHero: {
@@ -238,6 +321,8 @@ export const HINTS = {
     winnerLoud: ({ hero, owner }) => `${winnerLine({ hero, owner })}!`,
     ownerBot: () => 'бот',
     ownerPlayer: () => 'игрок',
+    continues: () => 'Партия продолжается',
+    playersLeft: ({ count } = {}) => `Осталось игроков: ${Number(count) || 0}`,
     watch: () => 'Смотреть партию',
     leave: () => 'Выйти',
     totalTab: () => 'Общее',
@@ -249,11 +334,83 @@ export const HINTS = {
     stateResigned: () => 'Выбыл: сдался',
     stateTimeout: () => 'Выбыл: время вышло',
     health: ({ hp, maxHp }) => (maxHp == null ? `Здоровье: ${hp}` : `Здоровье: ${hp} из ${maxHp}`),
+    healthShort: ({ hp, maxHp } = {}) =>
+      maxHp == null ? `${Number(hp) || 0} ОЗ` : `${Number(hp) || 0}/${Number(maxHp) || 0} ОЗ`,
     damage: ({ dealt, taken }) => `Урон: нанёс ${dealt} · получил ${taken}`,
     combats: ({ won, lost }) => `Битвы: выиграл ${won} · проиграл ${lost}`,
-    kills: ({ heroes, fighters }) => `Убито: героев ${heroes} · бойцов ${fighters}`,
+    kills: ({ heroes, assistants }) => `Убито: героев ${heroes} · помощников ${assistants}`,
     cards: ({ played, left }) => `Карты: разыграл ${played} · в колоде ${left}`,
+    cardsSummary: ({ played, discarded, left } = {}) =>
+      `Сыграно: ${Number(played) || 0} · Сброшено: ${Number(discarded) || 0} · Осталось в колоде: ${Number(left) || 0}`,
+    cardTypes: ({ attack, defense, hybrid, effect } = {}) =>
+      `По типам: атаки ${Number(attack) || 0} · защиты ${Number(defense) || 0} · гибриды ${Number(hybrid) || 0} · эффекты ${Number(effect) || 0}`,
+    bestCardShort: ({ title, value = 0, kind = 'damage' } = {}) => {
+      if (!title) return 'Лучшая карта: —';
+      return kind === 'save'
+        ? `Лучшая карта: ${title} (спасла от летального удара)`
+        : `Лучшая карта: ${title} (${Number(value) || 0} урона)`;
+    },
+    sectionCombat: () => 'Бой',
+    maxAttack: ({ value } = {}) => `Макс. урон за одну атаку: ${Number(value) || 0}`,
+    maxStrike: ({ value } = {}) => `Макс. удар: ${Number(value) || 0}`,
+    maxReceived: ({ value } = {}) => `Макс. получено: ${Number(value) || 0}`,
+    maxBlocked: ({ value } = {}) => `Макс. заблокированный урон: ${Number(value) || 0}`,
+    cancelled: ({ effects, cards } = {}) =>
+      `Отменено эффектов / карт: ${Number(effects) || 0} / ${Number(cards) || 0}`,
+    healed: ({ value } = {}) => `Восстановлено здоровья: ${Number(value) || 0}`,
+    sectionDeck: () => 'Колода и карты',
+    sectionField: () => 'Поле и статусы',
+    sectionAchievements: () => 'Достижения в матче',
+    cardBreakdown: ({ attack, defense, hybrid, effect } = {}) =>
+      `По типам: атаки ${Number(attack) || 0} · защиты ${Number(defense) || 0} · универсальные ${Number(hybrid) || 0} · уловки (эффекты) ${Number(effect) || 0}`,
+    bestCard: ({ title = '—', value = 0, kind = 'damage' } = {}) =>
+      kind === 'save'
+        ? `Самая результативная карта: ${title} — спасла от летального удара`
+        : `Самая результативная карта: ${title} — ${Number(value) || 0} урона`,
+    cardsDiscarded: ({ value } = {}) => `Сброшено карт: ${Number(value) || 0}`,
+    cardsDrawnExtra: ({ value } = {}) => `Взято карт дополнительно: ${Number(value) || 0}`,
+    sectionMovement: () => 'Движение и позиционирование',
+    cellsMoved: ({ value } = {}) => `Пройдено клеток: ${Number(value) || 0}`,
+    fieldMovement: ({ cells = 0, maneuvers = 0 } = {}) =>
+      `Поле: пройдено ${Number(cells) || 0} ${plural(cells, 'клетка', 'клетки', 'клеток')} · перемещений ${Number(maneuvers) || 0}`,
+    terrainsVisited: ({ names = [] } = {}) =>
+      `Земли: посещено ${names.length ? names.join(', ') : '—'}`,
+    statusesSummary: ({
+      applied = 0,
+      received = 0,
+      appliedNames = [],
+      receivedNames = [],
+    } = {}) => {
+      const list = names => (names.length ? ` (${names.join(', ')})` : '');
+      return `Статусы: наложено ${Number(applied) || 0}${list(appliedNames)} · получил ${Number(received) || 0}${list(receivedNames)}`;
+    },
+    achievementsUnavailable: () => 'Особые достижения пока недоступны',
+    achievementsNone: () => 'Особых достижений в этой партии нет',
+    maneuvers: ({ value } = {}) => `Перемещений (добор + перемещение): ${Number(value) || 0}`,
+    exhaustionDamage: ({ value } = {}) =>
+      `Урон от истощения: ${Number(value) || 0}`,
     seat: ({ seat }) => (seat == null ? '—' : `Место ${seat}`),
+    duration: ({ ms } = {}) => {
+      const total = Math.max(0, Math.floor(Number(ms) / 1000) || 0);
+      const minutes = Math.floor(total / 60);
+      const seconds = total % 60;
+      return minutes ? `${minutes} мин ${seconds} сек` : `${seconds} сек`;
+    },
+    rounds: ({ round } = {}) => {
+      const count = Math.max(0, Number(round) || 0);
+      return `${count} ${plural(count, 'раунд', 'раунда', 'раундов')}`;
+    },
+    cells: ({ cells } = {}) => {
+      const count = Math.max(0, Number(cells) || 0);
+      return `${count} ${plural(count, 'клетка', 'клетки', 'клеток')}`;
+    },
+    badge: ({ badge } = {}) => resultBadgeLabels[badge] ?? resultBadgeLabels.veteran,
+    metricDamage: () => 'Урон',
+    metricCombats: () => 'Бои',
+    metricCards: () => 'Карты',
+    compareDamage: () => 'Урон',
+    compareCombats: () => 'Выигранные бои',
+    compareCards: () => 'Разыгранные карты',
   },
 };
 

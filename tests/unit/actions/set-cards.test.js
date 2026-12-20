@@ -41,6 +41,27 @@ describe('SET_CARDS', () => {
     expect(discard(player(state, '0'))).toHaveLength(3);
   });
 
+  it('добор и сброс считаются отдельно от обычного добора и розыгрыша', () => {
+    const state = createState();
+    SET_CARDS(state, { playerId: '0', op: 'draw', count: 1 });
+    expect(player(state, '0').stats.cardsDrawnExtra).toBe(1);
+
+    SET_CARDS(state, { playerId: '0', op: 'draw', count: 1, maneuver: true });
+    expect(player(state, '0').stats.cardsDrawnExtra).toBe(1);
+
+    SET_CARDS(state, { playerId: '0', op: 'discard', cardIds: ['atk_0'] });
+    expect(player(state, '0').stats.cardsDiscarded).toBe(1);
+
+    SET_CARDS(state, {
+      playerId: '0',
+      op: 'move',
+      from: 'hand',
+      to: 'discard',
+      cardIds: ['def_0'],
+    });
+    expect(player(state, '0').stats.cardsDiscarded).toBe(1);
+  });
+
   it('move переносит карты между зонами', () => {
     const state = createState();
     SET_CARDS(state, {

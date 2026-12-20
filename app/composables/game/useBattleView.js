@@ -177,6 +177,15 @@ const playerNameOf = (players = [], playerId) => {
  * Что шаг сделал по факту: выбор игрока, сброшенная карта, раскрытие колоды, снятое здоровье.
  * Части собираются в куски: текст и имя карты (у имени — подсказка с текстом карты).
  */
+const cardsWord = count => {
+  const abs = Math.abs(Number(count) || 0) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return 'карт';
+  if (last === 1) return 'карта';
+  if (last >= 2 && last <= 4) return 'карты';
+  return 'карт';
+};
+
 const stepResultParts = step => {
   const parts = [];
   // выбранная и сброшенная карта — те же строки, что и раскрытая: у имени подсказка с текстом,
@@ -194,6 +203,10 @@ const stepResultParts = step => {
     if (known) chosen.push(known);
   }
   for (const card of chosen) parts.push(cardLine('выбрана карта ', card));
+  const hiddenCount = Number(step.pickedHiddenCount) || 0;
+  if (hiddenCount > 0) {
+    parts.push({ text: `выбрано ${hiddenCount} ${cardsWord(hiddenCount)}` });
+  }
   if (!chosen.length && step.picked?.length) {
     parts.push({ text: `выбрано «${step.picked.join('», «')}»` });
   }
@@ -288,6 +301,35 @@ export const battleStatusSteps = (combat, players = [], statusInfo = () => null)
   return steps;
 };
 
+// Бонус следующей атаки из хода: +N пришёл не от свойств карты, и сводка обязана это объяснить.
+export const battleTurnBonusSteps = (combat, players = []) => {
+  const bonus = Number(combat?.turnAttackBonus) || 0;
+  const holder = battleFighter(players, combat?.attackerFighterId);
+  const fighter = holder?.fighter;
+  if (bonus <= 0 || fighter == null) return [];
+
+  return [
+    {
+      key: 'turn-attack-bonus-attacker',
+      side: 'attacker',
+      moment: 'status',
+      status: 'status',
+      cardTitle: String(combat?.attackCard?.title ?? ''),
+      property: `${fighter.name || fighter.id}: следующая атака — значение карты +${bonus}`,
+      line: 'Бонус следующей атаки',
+      damage: 0,
+      hurt: [],
+      heal: [],
+      reveal: [],
+      resultParts: [],
+      result: '',
+      statusLabel: BATTLE_STEP_STATUSES.status.label,
+      statusIcon: 'lucide:plus',
+      statusTone: 'text-success',
+    },
+  ];
+};
+
 export const battleSteps = (combat, players = [], statusInfo = () => null) => {
   const groups = new Map();
 
@@ -333,8 +375,13 @@ export const battleSteps = (combat, players = [], statusInfo = () => null) => {
     };
   });
 
-  // статусы бойцов — над свойствами: число карты уже изменено, и это первое, что должен увидеть игрок
-  return [...battleStatusSteps(combat, players, statusInfo), ...steps];
+  // поправки карты (статусы бойцов и бонус хода) — над свойствами: число уже изменено, и это
+  // первое, что должен увидеть игрок
+  return [
+    ...battleStatusSteps(combat, players, statusInfo),
+    ...battleTurnBonusSteps(combat, players),
+    ...steps,
+  ];
 };
 
 export const battleOutcome = combat => {
@@ -567,6 +614,9 @@ export const useBattleView = () => {
         defenseCard,
         attackValue: finish.attackValue,
         defenseValue: finish.defenseValue,
+        turnAttackBonus: Number(
+          finish?.turnAttackBonus ?? saved?.combat?.turnAttackBonus,
+        ) || 0,
 
         effects,
         stage: 'close',

@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getQuery } from 'h3';
-import { load, view } from '../../party.js';
+import { load, timing, view } from '../../party.js';
 
 const one = value => {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -16,7 +16,7 @@ export default defineEventHandler(event => {
   const state = load(gameId);
   if (!state) throw createError({ statusCode: 404, message: 'партия не найдена' });
   try {
-    return view(state, playerId);
+    return { ...view(state, playerId), clock: timing(gameId) };
   } catch (e) {
     throw createError({
       statusCode: 400,

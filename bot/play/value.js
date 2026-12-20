@@ -13,7 +13,13 @@ import {
 import { fragileMechanic, mechanicLossWeight } from './axes.js';
 import { BODY_KEY, gene } from './policy.js';
 import { lethalRiskOf } from './counting.js';
-import { appliedStatusOf, handPressureOf, healOf, threatenedStatusOf } from './prices.js';
+import {
+  appliedStatusOf,
+  defenseRiskOf,
+  handPressureOf,
+  healOf,
+  threatenedStatusOf,
+} from './prices.js';
 import { threatOf, capabilitiesOf } from './capabilities.js';
 import { heroes } from '../../server/content/index.js';
 import { cellDistances } from './actionFeatures.js';
@@ -951,6 +957,12 @@ export const handPressurePriceOf = (state, player) => {
   return actions > 0 ? -ACTION_RAW * actions : 0;
 };
 
+/** **Ответ на удар**: урон, который нечем закрыть защитой из руки (`prices.js: defenseRiskOf`). */
+export const defensePriceOf = (state, player) => {
+  const actions = defenseRiskOf(state, player);
+  return actions > 0 ? -ACTION_RAW * actions : 0;
+};
+
 /**
  * **Члены вне выученных весов** — цена, которую задаёт не регрессия, а правила пака или подсчёт (правило
  * проекта: «цену, которую задаёт пак, обучению не отдаём», §72/§80).
@@ -967,9 +979,11 @@ export const handPressurePriceOf = (state, player) => {
  * - `appliedStatusPriceOf` — действия, которые статусы уже отняли; гейт `BOT_GENE_STATUSNOW` (§89);
  * - `healPriceOf` — отменённые им удары; гейт `BOT_GENE_HEALPRICE` (§89);
  * - `handPressurePriceOf` — карты и здоровье, которые я теряю за широкую руку; гейт `BOT_GENE_HANDPRICE`
- *   (§89, заменил признак `handRisk`).
+ *   (§89, заменил признак `handRisk`);
+ * - `defensePriceOf` — урон по герою, который не закрыть защитой из руки; гейт `BOT_GENE_DEFENSEPRICE`.
+ *   В отличие от остальных, считается **только для смотрящего**: его рука известна, чужая закрыта.
  *
- * Все пять гасятся одним зонтиком `BOT_GENE_PRICES=0` (`priceOn`, §93.5): в замерах «цены выключены» —
+ * Все цены гасятся одним зонтиком `BOT_GENE_PRICES=0` (`priceOn`, §93.5): в замерах «цены выключены» —
  * одно имя, чтобы плечо не оказалось пустым молча.
  *
  * Цены `prices.js` приходят **потерей** (сколько действий, ≥ 0), поэтому входят со знаком минус: так
@@ -978,8 +992,15 @@ export const handPressurePriceOf = (state, player) => {
  * Жетон возврата здесь **не считается**: он входит в признак `heroHp` через `lifeOptionOf` (это
  * вычисляемая величина той же единицы, что hp, поэтому она живёт в признаке, а не отдельным членом).
  */
-/** Пять цен: их общий список нужен и зонтику `BOT_GENE_PRICES=0`, и тесту «зонтик равен всем пяти». */
-export const PRICE_GATES = ['swarmprice', 'statusprice', 'statusnow', 'healprice', 'handprice'];
+/** Цены: их общий список нужен и зонтику `BOT_GENE_PRICES=0`, и тесту «зонтик равен всем ценам». */
+export const PRICE_GATES = [
+  'swarmprice',
+  'statusprice',
+  'statusnow',
+  'healprice',
+  'handprice',
+  'defenseprice',
+];
 
 /**
  * Включена ли цена: имя гена важнее зонтика только в одну сторону — `BOT_GENE_PRICES=0` гасит **все
@@ -1009,6 +1030,8 @@ export const outsideWorth = (state, viewerId, { prices = null, placebo = 0, skip
   if (on('statusnow')) total += diff(appliedStatusPriceOf);
   if (on('healprice')) total += diff(healPriceOf);
   if (on('handprice')) total += diff(handPressurePriceOf);
+  // своя защита — только для смотрящего: чужая рука закрыта, её защита не оценивается
+  if (on('defenseprice')) total += defensePriceOf(state, mine);
 
   // `placebo` — «пустышка» той же амплитуды, что цена (§95): нейтральное число, не несущее информации.
   // Прибавляется к той же сумме, что и цены, чтобы placebo жил в тех же единицах

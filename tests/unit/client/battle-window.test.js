@@ -430,7 +430,7 @@ const finishedRecord = () => ({
 });
 
 /** Бой закрылся: карты ушли в сброс, урон посчитан — окно доигрывает ленту и гаснет само. */
-const finishBattle = async () => {
+const finishBattle = async (extra = {}) => {
   session.combat.value = null;
   // сброс пополняется тем же действием, что закрыло бой: в снимке боя этих карт ещё нет
   session.players.value[0].discard = [
@@ -446,7 +446,7 @@ const finishBattle = async () => {
   session.players.value[1].discard = [
     { id: 'd1', instanceId: 'd1', title: 'Клёпка', type: 'defense', value: 2, text: '' },
   ];
-  session.lastCombat.value = finishedRecord();
+  session.lastCombat.value = { ...finishedRecord(), ...extra };
   await nextTick();
 };
 
@@ -852,6 +852,18 @@ describe('окно битвы: лента шагов с паузами', () => {
 
     await wrapper.find('[data-battle-close]').trigger('click');
     expect(wrapper.find('[data-battle-window]').exists()).toBe(false);
+  });
+
+  it('бонус следующей атаки из хода — строкой ленты: видно, откуда +2', async () => {
+    openBattle();
+    const wrapper = mountWindow();
+    await nextTick();
+
+    await finishBattle({ turnAttackBonus: 2 });
+    await wrapper.find('[data-battle-skip]').trigger('click');
+
+    const rows = wrapper.findAll('[data-battle-step-property]').map(row => row.text());
+    expect(rows).toContain('Амат: следующая атака — значение карты +2');
   });
 
   it('клик по строке свойства не меняет её цвет', async () => {

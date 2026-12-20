@@ -1,0 +1,137 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { runAction } from '#shared/publicApi.js';
+import { featuresOf, outsideWorth } from '../play/value.js';
+
+/**
+ * Чтение записанных реальных партий (`server/real-games.js`) в строки обучения.
+ *
+ * Запись — стартовое состояние, действия и победитель. Партия проигрывается заново тем же движком
+ * (`runAction`), поэтому позиции получаются ровно теми, что видел игрок/бот в момент решения. Для каждой
+ * позиции — те же признаки и смещение `outsideWorth`, что у самоигры (`bot/learn/samples.js`), а подпись
+ * ставится по победителю партии. Формат `ffa` и совпадение победителя при воспроизведении — проверка:
+ * запись старого контента или битый след в выборку не попадает, а считается в `skipped`.
+ *
+ * `actors`: `all` — все решения партии (как в самоигре), `ai` — только решения компьютерных мест,
+ * `human` — только человеческие. По умолчанию `all`: модель оценивает позицию с точки зрения того, кто
+ * в ней ходит, и самоигра учит её так же с обеих сторон.
+ */
+const ACTOR_MODES = new Set(['all', 'ai', 'human']);
+
+const filesOf = path => {
+  if (!existsSync(path)) return [];
+  const info = statSync(path);
+  if (info.isFile()) return [path];
+  if (!info.isDirectory()) return [];
+  return readdirSync(path)
+    .filter(name => name.endsWith('.jsonl'))
+    .sort()
+    .map(name => join(path, name));
+};
+
+const linesOf = path => {
+  const text = readFileSync(path, 'utf8');
+  return text.split(/\r?\n/).filter(line => line.trim() !== '');
+};
+
+/**
+ * Проиграть запись и вернуть строки `{ features, offset, label, source }`.
+ * `games` — сколько партий воспроизвелось; `records` — сколько строк прочитано; `skipped` — сколько
+ * строк/партий отброшено (битый JSON, не тот формат, не сошёлся победитель, упал движок).
+ */
+export const loadRealRows = (path, { sampleEvery = 2, actors = 'all' } = {}) => {
+  const actorsMode = ACTOR_MODES.has(String(actors)) ? String(actors) : 'all';
+  const every = Math.max(1, Number(sampleEvery) || 1);
+  const files = filesOf(path);
+  const rows = [];
+  let records = 0;
+  let games = 0;
+  let skipped = 0;
+
+  if (files.length === 0) return { rows, games, records, skipped, files: 0, exists: existsSync(path) };
+
+  for (const file of files) {
+    let lines;
+    try {
+      lines = linesOf(file);
+    } catch {
+      skipped += 1;
+      continue;
+    }
+    for (const line of lines) {
+      records += 1;
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        skipped += 1;
+        continue;
+      }
+      if (
+        record?.version !== 1 ||
+        record?.format !== 'ffa' ||
+        record?.winner == null ||
+        record?.initial == null ||
+        !Array.isArray(record.actions)
+      ) {
+        skipped += 1;
+        continue;
+      }
+
+      let state = structuredClone(record.initial);
+      const samples = [];
+      let broken = false;
+      for (let index = 0; index < record.actions.length; index += 1) {
+        const action = record.actions[index];
+        if (state?.hook === 'gameEnd' || state?.winner != null) break;
+        const actor = action?.playerId == null ? '' : String(action.playerId);
+        const player = (state.players ?? []).find(entry => String(entry.id) === actor);
+        if (player == null) {
+          broken = true;
+          break;
+        }
+        const control = String(player.control ?? 'human');
+        const wanted =
+          actorsMode === 'all' ||
+          (actorsMode === 'ai' ? control === 'ai' : control !== 'ai');
+        if (wanted && index % every === 0) {
+          try {
+            samples.push({
+              features: featuresOf(state, actor),
+              offset: outsideWorth(state, actor),
+              playerId: actor,
+            });
+          } catch {
+            broken = true;
+            break;
+          }
+        }
+        try {
+          state = runAction(state, action);
+        } catch {
+          broken = true;
+          break;
+        }
+      }
+      if (broken || state?.winner == null || String(state.winner) !== String(record.winner)) {
+        skipped += 1;
+        continue;
+      }
+
+      games += 1;
+      const winner = String(state.winner);
+      for (const sample of samples) {
+        rows.push({
+          features: sample.features,
+          offset: sample.offset,
+          label: sample.playerId === winner ? 1 : 0,
+          source: 'real',
+        });
+      }
+    }
+  }
+
+  return { rows, games, records, skipped, files: files.length, exists: true };
+};
+
+export default loadRealRows;

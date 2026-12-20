@@ -51,7 +51,7 @@ const SAMPLE = {
   'results.health': { hp: 9, maxHp: 15 },
   'results.damage': { dealt: 12, taken: 5 },
   'results.combats': { won: 3, lost: 1 },
-  'results.kills': { heroes: 1, fighters: 2 },
+  'results.kills': { heroes: 1, assistants: 2 },
   'results.cards': { played: 7, left: 4 },
   'results.seat': { seat: 2 },
 };

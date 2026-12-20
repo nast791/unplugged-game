@@ -12,6 +12,7 @@ import { fighterStatuses } from '#shared/constants/statuses.js';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
 import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
+import { frameColorsOf } from '~/composables/game/useGameHelpers.js';
 import {
   PLACEMENT,
   SHADOW,
@@ -52,6 +53,15 @@ import {
   fighterShadowConfig as fighterShadowConfigOf,
 } from '~/composables/ui/useBoardFighterHighlights.js';
 import { HEART_ART, HEART_PLACE } from '~/constants/heart.js';
+import {
+  TOKEN_ART,
+  TOKEN_AVATAR_BOTTOM,
+  TOKEN_AVATAR_BOTTOM_OVERRIDES,
+  TOKEN_FIELD,
+  TOKEN_FIELD_LIFT,
+  TOKEN_RIM_INNER,
+  TOKEN_TOP_PATCH,
+} from '~/constants/token.js';
 
 // земли клетки: постоянные, затем временные (дополнительный кусок до конца хода)
 const terrainsOf = node => nodeAllTerrains(node);
@@ -76,6 +86,10 @@ export const useBoardMap = source => {
   const statusImages = ref({});
   // сердце здоровья — тоже картинка, грузится вместе с плитками
   const heartImage = ref(null);
+  // основа фишки бойца — металлическая картинка, грузится вместе с плитками
+  const tokenArt = ref(null);
+  // перекрашенная в цвет команды основа: одна на цвет, рисуется по запросу
+  const tokenTints = new Map();
 
   const highlightedCells = computed(
     () => new Set((read(source.highlightedCellIds) || []).map(id => String(id))),
@@ -481,6 +495,11 @@ export const useBoardMap = source => {
       heartImage.value = heart;
     };
     heart.src = HEART_ART;
+    const base = new Image();
+    base.onload = () => {
+      tokenArt.value = base;
+    };
+    base.src = TOKEN_ART;
   });
 
   const patternsOf = node =>
@@ -544,6 +563,8 @@ export const useBoardMap = source => {
     return lines;
   });
 
+  const frameColors = computed(() => frameColorsOf(read(source.players) || []));
+
   const placedFighters = computed(() => {
     const viewer = String(read(source.viewerId) ?? '');
     const list = [];
@@ -558,7 +579,7 @@ export const useBoardMap = source => {
         if (!node) continue;
         list.push({
           playerId: String(player.id),
-          color: player.color || '#141414',
+          color: frameColors.value.get(String(player.id)) || player.color || '#141414',
           fighter,
           x: node.x,
           y: node.y,
@@ -657,11 +678,27 @@ export const useBoardMap = source => {
     },
   );
 
-  const fighterAvatarClip = () => {
-    const edgeR = tokenRadius(radius.value);
+  // Портрет: ниже порога низ держится внутри чёрного круга (начала серебряной части), выше — может
+  // выходить до внешнего круга фишки — так уши, пряди и клюв остаются видны.
+  const fighterAvatarClip = token => {
+    const outerR = tokenRadius(radius.value);
+    const innerR = outerR * TOKEN_RIM_INNER;
+    const override =
+      TOKEN_AVATAR_BOTTOM_OVERRIDES[String(token?.fighter?.id ?? '')] ?? {};
+    const leftY = outerR * (override.left ?? TOKEN_AVATAR_BOTTOM);
+    const rightY = outerR * (override.right ?? TOKEN_AVATAR_BOTTOM);
+    const outerX = y => Math.sqrt(Math.max(0, outerR * outerR - y * y));
+    const innerX = y => Math.sqrt(Math.max(0, innerR * innerR - y * y));
+    const leftOuterAngle = Math.atan2(leftY, outerX(leftY));
+    const rightOuterAngle = Math.atan2(rightY, outerX(rightY));
+    const leftInnerAngle = Math.atan2(leftY, innerX(leftY));
+    const rightInnerAngle = Math.atan2(rightY, innerX(rightY));
     return ctx => {
       ctx.beginPath();
-      ctx.arc(0, 0, edgeR, 0, Math.PI * 2, false);
+      ctx.arc(0, 0, outerR, Math.PI - leftOuterAngle, Math.PI * 2 + rightOuterAngle, false);
+      ctx.lineTo(innerX(rightY), rightY);
+      ctx.arc(0, 0, innerR, rightInnerAngle, Math.PI - leftInnerAngle, false);
+      ctx.lineTo(-outerX(leftY), leftY);
       ctx.closePath();
     };
   };
@@ -748,10 +785,8 @@ export const useBoardMap = source => {
       neat: phaseHighlight(),
     });
 
-  // Фишка объёмная: кромка цвета героя со светом сверху, вдавленное поле под портрет и блик по кромке.
-  // Внешней обводки нет — тонкая тёмная линия по контуру «сплющивала» фишку; край держит тень.
-  // Контраст кромки усилен (решение владельца, «по объёму и контрасту как на референсе»): светлее свет,
-  // глубже тень, иначе на тёмном столе кольцо читалось плоско.
+  // Пока металлической основы нет, поле фишки — тёмный диск с тем же объёмом: светлее сверху,
+  // к низу в тень; цвет команды живёт только тонкой рамкой.
   const fighterShades = color => ({
     high: shadeColor(color, 0.62),
     light: shadeColor(color, 0.12),
@@ -764,11 +799,15 @@ export const useBoardMap = source => {
   // Цвета и мягкость ореола — в `useBoardFighterHighlights.js`.
   const fighterShadowConfig = token => {
     const state = fighterStateOf(token);
+    const accent = state.accent && !state.effect;
+    // обычную контактную тень с металлической основой даёт сама картинка; отдельное пятно
+    // остаётся только для свечения выделения
+    if (tokenArt.value && !accent) return null;
     return fighterShadowConfigOf({
       radius: radius.value,
       // мягкое свечение под фишкой: у отмеченной цели — заметный тёплый ореол, у выбора эффекта
       // его заменяет красное кольцо со свечением, как у роли боя
-      accent: state.accent && !state.effect,
+      accent,
       neat: phaseHighlight(),
       selected: state.selected,
       glowTone: phaseHighlight()?.glow,
@@ -776,9 +815,9 @@ export const useBoardMap = source => {
   };
 
   // Кромка выпуклая: чем дальше от точки света в верхнем левом углу, тем темнее — круг читается куполом.
-  const fighterBodyConfig = token => {
+  const fighterBodyConfig = () => {
     const body = tokenRadius(radius.value);
-    const shades = fighterShades(token.color);
+    const shades = fighterShades(TOKEN_FIELD);
     return {
       radius: body,
       fillRadialGradientStartPoint: { x: -body * 0.3, y: -body * 0.38 },
@@ -799,88 +838,118 @@ export const useBoardMap = source => {
     };
   };
 
-  // Скругление к самому краю: тёмная кромка по всему контуру, мягкая, без линии-обводки.
-  const fighterRimShadeConfig = () => {
+  // Серебристый ободок основы перекрашивается в цвет команды (blend `multiply`), светотень и альфа
+  // картинки остаются; результат кэшируется на цвет.
+  const tintedTokenArt = color => {
+    const image = tokenArt.value;
+    if (!image) return null;
+    const key = String(color || '');
+    if (!key) return image;
+    const cached = tokenTints.get(key);
+    if (cached) return cached;
+
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return image;
+    ctx.drawImage(image, 0, 0);
+
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const outer = Math.min(width, height) / 2;
+    const inner = outer * TOKEN_RIM_INNER;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, outer, 0, Math.PI * 2, false);
+    ctx.arc(centerX, centerY, inner, 0, Math.PI * 2, true);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = key;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+
+    // тёмная дуга сверху ободка: берём цвет соседних кусков на том же радиусе чуть в стороне от края
+    const from = ((TOKEN_TOP_PATCH.angle - TOKEN_TOP_PATCH.spread) * Math.PI) / 180;
+    const to = ((TOKEN_TOP_PATCH.angle + TOKEN_TOP_PATCH.spread) * Math.PI) / 180;
+    const gap = (TOKEN_TOP_PATCH.gap * Math.PI) / 180;
+    const leftCos = Math.cos(from - gap);
+    const leftSin = Math.sin(from - gap);
+    const rightCos = Math.cos(to + gap);
+    const rightSin = Math.sin(to + gap);
+    const patchInner = outer * TOKEN_TOP_PATCH.inner;
+    const patchOuter = outer * TOKEN_TOP_PATCH.outer;
+    const spread = (TOKEN_TOP_PATCH.spread * Math.PI) / 180;
+    const halfWidth = patchOuter * Math.sin(spread);
+    const top = Math.max(0, Math.floor(centerY - patchOuter));
+    const bottom = Math.min(height - 1, Math.ceil(centerY - patchInner * Math.cos(spread)));
+    const left = Math.max(0, Math.floor(centerX - halfWidth));
+    const right = Math.min(width - 1, Math.ceil(centerX + halfWidth));
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const source = new Uint8ClampedArray(imageData.data);
+    const pixels = imageData.data;
+    for (let y = top; y <= bottom; y += 1) {
+      const dy = y + 0.5 - centerY;
+      for (let x = left; x <= right; x += 1) {
+        const dx = x + 0.5 - centerX;
+        const r = Math.hypot(dx, dy);
+        if (r < patchInner || r > patchOuter) continue;
+        const angle = Math.atan2(dy, dx);
+        if (angle < from || angle > to) continue;
+
+        const progress = (angle - from) / (to - from);
+        const lx = Math.round(centerX + r * leftCos);
+        const ly = Math.round(centerY + r * leftSin);
+        const rx = Math.round(centerX + r * rightCos);
+        const ry = Math.round(centerY + r * rightSin);
+        if (lx < 0 || ly < 0 || lx >= width || ly >= height) continue;
+        if (rx < 0 || ry < 0 || rx >= width || ry >= height) continue;
+
+        const li = (ly * width + lx) * 4;
+        const ri = (ry * width + rx) * 4;
+        const pi = (y * width + x) * 4;
+        pixels[pi] = source[li] + (source[ri] - source[li]) * progress;
+        pixels[pi + 1] = source[li + 1] + (source[ri + 1] - source[li + 1]) * progress;
+        pixels[pi + 2] = source[li + 2] + (source[ri + 2] - source[li + 2]) * progress;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(image, 0, 0);
+    tokenTints.set(key, canvas);
+    return canvas;
+  };
+
+  // Основа фишки — присланная металлическая картинка (webp с альфой), перекрашенная в цвет команды:
+  // вписывается в круг фишки, её чёрное поле остаётся фоном под портретом.
+  const fighterArtConfig = image => {
+    if (!image) return null;
     const body = tokenRadius(radius.value);
     return {
-      radius: body,
-      fillRadialGradientStartPoint: { x: 0, y: 0 },
-      fillRadialGradientEndPoint: { x: 0, y: 0 },
-      fillRadialGradientStartRadius: 0,
-      fillRadialGradientEndRadius: body,
-      fillRadialGradientColorStops: [
-        0,
-        'rgba(15, 23, 42, 0)',
-        0.66,
-        'rgba(15, 23, 42, 0)',
-        1,
-        'rgba(15, 23, 42, 0.46)',
-      ],
-      fillPriority: 'radial-gradient',
+      x: -body,
+      y: -body,
+      width: body * 2,
+      height: body * 2,
+      image,
+      // тень только от внешнего контура металлической основы — на поле, не на портрете
+      shadowColor: 'rgba(0, 0, 0, 0.75)',
+      shadowBlur: body * 0.1,
+      shadowOffsetY: body * 0.05,
       listening: false,
     };
   };
 
-  const fighterFaceConfig = token => {
-    const body = tokenRadius(radius.value);
-    const face = tokenFaceRadius(radius.value);
-    return {
-      radius: face,
-      fillRadialGradientStartPoint: { x: -face * 0.25, y: -face * 0.3 },
-      fillRadialGradientEndPoint: { x: face * 0.5, y: face * 0.7 },
-      fillRadialGradientStartRadius: 0,
-      fillRadialGradientEndRadius: face * 1.5,
-      fillRadialGradientColorStops: [
-        0,
-        shadeColor(token.color, 0.02),
-        1,
-        shadeColor(token.color, -0.78),
-      ],
-      fillPriority: 'radial-gradient',
-      stroke: 'rgba(15, 23, 42, 0.45)',
-      strokeWidth: Math.max(2, (body - face) * 0.42),
-      listening: false,
-    };
-  };
-
-  // Блик на кромке — серп света по верхнему краю: кольцо от сдвинутого центра, без среза на конце.
-  const fighterShineConfig = token => {
-    const body = tokenRadius(radius.value);
-    return {
-      radius: body,
-      x: 0,
-      y: 0,
-      fillRadialGradientStartPoint: { x: -body * 0.34, y: -body * 0.4 },
-      fillRadialGradientEndPoint: { x: -body * 0.34, y: -body * 0.4 },
-      fillRadialGradientStartRadius: body * 0.6,
-      fillRadialGradientEndRadius: body * 1.06,
-      fillRadialGradientColorStops: [
-        0,
-        'rgba(255, 255, 255, 0)',
-        0.5,
-        'rgba(255, 255, 255, 0.85)',
-        1,
-        'rgba(255, 255, 255, 0)',
-      ],
-      fillPriority: 'radial-gradient',
-      listening: false,
-    };
-  };
-
-  // Поле портрета вдавлено: затемнение по краю круга, поверх аватара, — иначе портрет лежит заподлицо.
-  const fighterFaceEdgeConfig = token => {
-    const face = tokenFaceRadius(radius.value);
-    return {
-      radius: face,
-      fillRadialGradientStartPoint: { x: 0, y: 0 },
-      fillRadialGradientEndPoint: { x: 0, y: 0 },
-      fillRadialGradientStartRadius: face * 0.64,
-      fillRadialGradientEndRadius: face,
-      fillRadialGradientColorStops: [0, 'rgba(15, 23, 42, 0)', 1, 'rgba(15, 23, 42, 0.42)'],
-      fillPriority: 'radial-gradient',
-      listening: false,
-    };
-  };
+  // Чёрное поле под портретом светлее: добавляем цвет поверх основы, чтобы тёмные волосы
+  // не сливались с фоном.
+  const fighterFieldLightConfig = () => ({
+    radius: tokenRadius(radius.value) * TOKEN_RIM_INNER,
+    fill: TOKEN_FIELD_LIFT,
+    globalCompositeOperation: 'lighter',
+    listening: false,
+  });
 
   const fighterLabelConfig = token => {
     const face = tokenFaceRadius(radius.value);
@@ -889,7 +958,7 @@ export const useBoardMap = source => {
       text: String(token.fighter.name || token.fighter.id).slice(0, 1),
       fontSize,
       fontStyle: 'bold',
-      fill: tokenInk(token.color),
+      fill: tokenInk(TOKEN_FIELD),
       width: face * 2,
       align: 'center',
       x: -face,
@@ -1050,9 +1119,9 @@ export const useBoardMap = source => {
     });
 
   /**
-   * Фишка целиком — все слои одной пачкой для молекулы `FighterToken`: тень → кольца состояния → объём →
-   * лицо → портрет или буква → сердце → плашки статусов. Порядок отрисовки живёт здесь, а не в разметке
-   * доски; наведение и клик остаются за молекулой.
+   * Фишка целиком — все слои одной пачкой для молекулы `FighterToken`: тень → кольца состояния → тёмное
+   * поле → металлическая основа → портрет или буква → сердце → плашки статусов. Порядок отрисовки
+   * живёт здесь, а не в разметке доски; наведение и клик остаются за молекулой.
    */
   const tokenConfigsOf = token => {
     const avatar = avatarOf(token);
@@ -1063,12 +1132,12 @@ export const useBoardMap = source => {
       pulse: pulses[0] ?? null,
       shadow: fighterShadowConfig(token),
       halo: fighterHaloConfig(token),
-      body: fighterBodyConfig(token),
-      rimShade: fighterRimShadeConfig(),
-      shine: fighterShineConfig(token),
-      face: fighterFaceConfig(token),
-      faceEdge: fighterFaceEdgeConfig(token),
-      avatar: avatar ? { clipFunc: fighterAvatarClip(), image: fighterAvatarConfig(token) } : null,
+      body: fighterBodyConfig(),
+      art: fighterArtConfig(tintedTokenArt(token.color)),
+      field: fighterFieldLightConfig(),
+      avatar: avatar
+        ? { clipFunc: fighterAvatarClip(token), image: fighterAvatarConfig(token) }
+        : null,
       label: avatar ? null : fighterLabelConfig(token),
       heart: read(source.hpBadges) ? fighterHpHeart(token) : null,
       badges: fighterStatusBadges(token),
@@ -1253,10 +1322,7 @@ export const useBoardMap = source => {
     fighterPulseLayers,
     fighterShadowConfig,
     fighterBodyConfig,
-    fighterRimShadeConfig,
-    fighterFaceConfig,
-    fighterFaceEdgeConfig,
-    fighterShineConfig,
+    fighterArtConfig,
     fighterLabelConfig,
     fighterHpHeart,
     fighterTipAnchorConfig,

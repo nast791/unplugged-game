@@ -56,11 +56,15 @@ export const fit = (
 
   for (let epoch = 0; epoch < epochs; epoch += 1) {
     for (const row of rows) {
+      // Вес строки — кратность для реальных партий: их мало, и без множителя они тонут в самоигре.
+      // Строки самоигры веса не несут — у них 1, поэтому прежнее обучение не меняется.
+      const rawWeight = Number(row.weight);
+      const weight = Number.isFinite(rawWeight) && rawWeight >= 0 ? rawWeight : 1;
       const error = sigmoid(rawOf(row, names, trained, offsetScale)) - row.label;
       for (let index = 0; index < names.length; index += 1) {
         const name = names[index];
         const feature = Number(row.features[index]) || 0;
-        trained[name] -= rate * (error * feature + l2 * trained[name]);
+        trained[name] -= rate * weight * (error * feature + l2 * trained[name]);
       }
     }
     if (onEpoch != null) onEpoch(epoch + 1, trained);

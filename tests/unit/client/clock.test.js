@@ -6,6 +6,7 @@ import {
   ensureClock,
   formatElapsed,
   markClock,
+  restoreClock,
   syncNow,
   useClock,
 } from '../../../app/composables/ui/useClock.js';
@@ -159,6 +160,21 @@ describe('useClock', () => {
     expect(placement.remaining.value).toBe(50_000);
   });
 
+  it('после перезагрузки страницы (новый модуль) идёт с сохранённой отметки', async () => {
+    markClock('party:play', T0);
+    vi.setSystemTime(T0 + 42_000);
+
+    vi.resetModules();
+    const fresh = await import('../../../app/composables/ui/useClock.js');
+    const restored = fresh.useClock({ key: 'party:play', mode: 'up' });
+    fresh.syncNow();
+    await nextTick();
+
+    expect(restored.startedAt.value).toBe(T0);
+    expect(restored.label.value).toBe('0:42');
+    expect(restored.running.value).toBe(true);
+  });
+
   it('время расстановки и время партии — два счётчика: партия начинает с нуля на выходе', async () => {
     // Экран партии: создание партии ставит отметку расстановки и снимает отметку партии.
     markClock('party:placement');
@@ -184,6 +200,15 @@ describe('useClock', () => {
     expect(formatElapsed(placement.elapsed.value)).toBe('0:12');
     expect(play.label.value).toBe('0:08');
     expect(play.running.value).toBe(true);
+  });
+
+  it('restoreClock берёт серверную отметку, только если своей нет', () => {
+    clearClock('party:restore');
+    restoreClock('party:restore', T0);
+    expect(clockStartedAt('party:restore')).toBe(T0);
+
+    restoreClock('party:restore', T0 + 5000);
+    expect(clockStartedAt('party:restore')).toBe(T0);
   });
 
   it('ensureClock ставит отметку один раз, clearClock снимает её', () => {

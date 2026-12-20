@@ -194,6 +194,8 @@ describe('SET_COMBAT: защита и расчёт', () => {
       attackerRange: 2,
       attackValue: 4,
       defenseValue: 3,
+      // бонус следующей атаки из хода: к этой битве он не применялся
+      turnAttackBonus: 0,
       combatDamage: 1,
       winner: 'attacker',
       winnerPlayerId: '0',
@@ -210,6 +212,85 @@ describe('SET_COMBAT: защита и расчёт', () => {
     expect(discard(player(state, '0')).map(card => card.instanceId)).toEqual(['atk_0']);
     expect(discard(player(state, '1')).map(card => card.instanceId)).toEqual(['bdef_0']);
     expect(state.combat).toBeNull();
+  });
+
+  it('пишет макс. урон атаки, блок и типы разыгранных карт', () => {
+    const state = battle();
+    SET_COMBAT(state, { op: 'defense', playerId: '1', cardId: 'bdef_0' });
+    finish(state);
+
+    expect(player(state, '0').stats.maxAttackDamage).toBe(1);
+    expect(player(state, '0').stats.cardsPlayedAttack).toBe(1);
+    expect(player(state, '0').stats.cardsPlayed).toBe(1);
+    expect(player(state, '0').cardStats.atk).toMatchObject({
+      title: 'Atk',
+      type: 'attack',
+      damage: 1,
+    });
+
+    expect(player(state, '1').stats.maxBlocked).toBe(3);
+    expect(player(state, '1').stats.maxDamageTakenBattle).toBe(1);
+    expect(player(state, '1').stats.cardsPlayedDefense).toBe(1);
+    expect(player(state, '1').stats.cardsPlayed).toBe(1);
+    expect(player(state, '1').cardStats?.bdef?.save ?? 0).toBe(0);
+  });
+
+  it('защита, спасшая от смертельного удара, отмечается в карте', () => {
+    const state = battle({ defenderHp: 2 });
+    SET_COMBAT(state, { op: 'defense', playerId: '1', cardId: 'bdef_0' });
+    finish(state);
+
+    expect(player(state, '1').fighters[0].currentHp).toBe(1);
+    expect(player(state, '1').stats.maxBlocked).toBe(3);
+    expect(player(state, '1').cardStats.bdef.save).toBe(3);
+    expect(player(state, '0').stats.maxAttackDamage).toBe(1);
+  });
+
+  it('гибридная карта в бою считается универсальной', () => {
+    const state = createState();
+    player(state, '0').fighters[0].attackRange = 2;
+    player(state, '0').hand.cards.push({
+      id: 'hyb',
+      title: 'Hyb',
+      type: 'hybrid',
+      value: 4,
+      bonus: 1,
+      fighter: 'alpha',
+      instanceId: 'hyb_0',
+    });
+
+    SET_COMBAT(state, { op: 'open', playerId: '0', cardId: 'hyb_0' });
+    SET_COMBAT(state, { op: 'defense', playerId: '1' });
+    SET_COMBAT(state, { op: 'reveal' });
+    SET_COMBAT(state, { op: 'resolve' });
+    SET_COMBAT(state, { op: 'close' });
+
+    expect(player(state, '0').stats.cardsPlayedHybrid).toBe(1);
+    expect(player(state, '0').stats.cardsPlayedAttack).toBe(0);
+    expect(player(state, '0').stats.cardsPlayed).toBe(1);
+  });
+
+  it('победа защитой считается отдельно от общей победы в бою', () => {
+    const state = battle({
+      defenderCard: {
+        id: 'bdef_strong',
+        title: 'Strong defense',
+        type: 'defense',
+        value: 5,
+        bonus: 1,
+        fighter: 'beta',
+        instanceId: 'bdef_strong_0',
+      },
+    });
+    SET_COMBAT(state, { op: 'defense', playerId: '1', cardId: 'bdef_strong_0' });
+    SET_COMBAT(state, { op: 'reveal' });
+    SET_COMBAT(state, { op: 'resolve' });
+
+    expect(player(state, '1').stats.combatsWon).toBe(1);
+    expect(player(state, '1').stats.defensesWon).toBe(1);
+    expect(player(state, '1').stats.maxDefenseStreak).toBe(1);
+    expect(player(state, '0').stats.combatsLost).toBe(1);
+    expect(player(state, '0').stats.defensesWon).toBe(0);
   });
 
   it('swapValues меняет местами значения выложенных карт боя', () => {
@@ -242,6 +323,7 @@ describe('SET_COMBAT: защита и расчёт', () => {
     expect(state.lastCombat.winner).toBe('attacker');
     expect(state.lastCombat.defendedWithCard).toBe(false);
     expect(player(state, '1').fighters[0].currentHp).toBe(9);
+    expect(player(state, '1').stats.maxDamageTakenBattle).toBe(4);
     expect(discard(player(state, '1'))).toHaveLength(0);
   });
 

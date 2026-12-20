@@ -82,6 +82,7 @@
       :winner="winner"
       :timeout="defeatReason === 'timeout'"
       :can-watch="canWatch"
+      :duration-ms="resultsDurationMs"
       @watch="watchGame"
       @leave="onLeaveGame"
     />
@@ -327,8 +328,6 @@ const boardReady = computed(
 const {
   kind,
   results,
-  finalResults,
-  myIds,
   defeatHero,
   defeatReason,
   winner,
@@ -337,12 +336,21 @@ const {
   close,
 } = useGameOver();
 
-const allIds = computed(() => (finalResults.value?.players ?? []).map(entry => entry.playerId));
-
-// пока партия идёт, окно поражения показывает только мои места; в конце — «Общее» и все герои
-const resultIds = computed(() =>
-  kind.value === WINDOWS.defeat ? myIds.value : ['total', ...allIds.value],
+const resultsDuration = ref(0);
+watch(
+  kind,
+  value => {
+    if (value === WINDOWS.defeat) resultsDuration.value = playClock.elapsed.value;
+  },
+  { immediate: true },
 );
+const resultsDurationMs = computed(() =>
+  kind.value === WINDOWS.defeat ? resultsDuration.value : playClock.elapsed.value,
+);
+
+const allIds = computed(() => (results.value?.players ?? []).map(entry => entry.playerId));
+
+const resultIds = computed(() => ['total', ...allIds.value]);
 
 const onLeaveGame = async () => {
   close();

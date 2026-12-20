@@ -9,6 +9,7 @@ import {
 } from '#shared/helpers/base.js';
 import { cardKey } from '#shared/helpers/cards.js';
 import { randomPick, randomValue } from '#shared/helpers/random.js';
+import { addStat } from '#shared/helpers/stats.js';
 
 const ZONES = ['deck', 'hand', 'discard'];
 
@@ -92,19 +93,24 @@ const exhaust = (partyState, player) => {
     .map(fighter => String(fighter.id));
   if (fighterIds.length === 0) return;
 
-  SET_HEALTH(partyState, { fighterIds, delta: -rules.exhaustionDamage });
+  SET_HEALTH(partyState, {
+    fighterIds,
+    delta: -rules.exhaustionDamage,
+    exhaustion: true,
+  });
 };
 
 /**
  * SET_CARDS — карты игрока: добор, сброс, перенос между зонами и запись готовых карт в зону.
  * params: { playerId | of, op: 'draw' | 'discard' | 'destroy' | 'move' | 'bottom' | 'put' | 'shuffle', count?, cardId?, cardIds?,
- *           cards?, from?, to?, zone?, random?, remember? }
+ *           cards?, from?, to?, zone?, random?, remember?, maneuver? }
  * `of` — чей зоной распоряжаемся: нужно эффектам вида «противник сбрасывает карту» (у действия уже есть
  * свой `playerId` — владелец правила). Кроме id игрока `of` понимает роль (`'opponent'`, `'enemy'`,
  * `'self'`) — так правило момента `picked` называет противника, не заводя переменную: `$enemy` из
  * условия другого правила не переносится (правила независимы, `shared/helpers/base.js: playerByRole`).
  * Добор обязательный: если колода кончилась, за каждую недостающую
  * карту все бойцы игрока на поле — герой и помощники — получают rules.exhaustionDamage (истощение).
+ * `maneuver: true` — обычный добор перемещения, он не считается дополнительным (`cardsDrawnExtra`).
  * Сброс колоду не перетасовывает. `random: true` берёт карту случайно (последовательность партии,
  * helpers/random.js): у `discard` — из зоны, у `move` — из списка `cardIds`. Так работает «сбрасывает
  * 1 случайную карту» и «замешайте 1 случайную карту с осколком»: игру не выбирает ни игрок, ни порядок сброса.
@@ -128,13 +134,16 @@ export const SET_CARDS = (partyState, action = {}) => {
 
   if (action.op === 'draw') {
     const count = Math.max(0, Number(action.count ?? 1));
+    let drawn = 0;
     for (let index = 0; index < count; index += 1) {
       if (zoneCards(player.deck).length === 0) {
         exhaust(partyState, player);
         continue;
       }
       putCards(player, 'hand', takeTopCards(player, 'deck', 1));
+      drawn += 1;
     }
+    if (drawn > 0 && action.maneuver !== true) addStat(player, 'cardsDrawnExtra', drawn);
     return partyState;
   }
 
@@ -155,6 +164,7 @@ export const SET_CARDS = (partyState, action = {}) => {
     }
 
     putCards(player, to, cards);
+    if (to === 'discard' && cards.length > 0) addStat(player, 'cardsDiscarded', cards.length);
 
     // запоминается первая ушедшая карта (при count: 1 — она и есть): её поля правило читает
     // как `$remembered.<ключ>.<поле>`; карт не нашлось — ключа в транзиенте не будет

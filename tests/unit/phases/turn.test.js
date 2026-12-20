@@ -92,6 +92,8 @@ describe('phase choose', () => {
     });
     expect(hand(player(state, '0'))).toHaveLength(before + 1);
     expect(deck(player(state, '0'))).toHaveLength(1);
+    expect(player(state, '0').stats.maneuvers).toBe(1);
+    expect(player(state, '0').stats.cardsDrawnExtra ?? 0).toBe(0);
     expect(movement.active(state, '0')).toBe(true);
   });
 
@@ -111,6 +113,7 @@ describe('phase choose', () => {
     expect(fighterOf(state, '0', 'alpha').currentHp).toBe(15 - rules.exhaustionDamage);
     expect(fighterOf(state, '0', 'alpha2').currentHp).toBe(15 - rules.exhaustionDamage);
     expect(fighterOf(state, '0', 'pawn').currentHp).toBe(4 - rules.exhaustionDamage);
+    expect(player(state, '0').stats.exhaustionDamage).toBe(rules.exhaustionDamage * 3);
     expect(state.movement).not.toBeNull();
     expect(ap(state)).toBe(2);
   });
@@ -352,6 +355,40 @@ describe('phase movement', () => {
     expect(state.action).toMatchObject({ playerId: '0', kind: 'movement' });
     expect(movement.active(state, '0')).toBe(false);
     expect(choose.active(state, '0')).toBe(true);
+  });
+
+  it('считает пройденные клетки по закрытому перемещению', () => {
+    const state = openMovement();
+    movement.moves.PICK(state, {
+      kind: 'cell',
+      id: 3,
+      fighterId: 'alpha',
+      playerId: '0',
+    });
+
+    movement.ok.onPress(state, { playerId: '0' });
+
+    expect(player(state, '0').stats.cellsMoved).toBe(2);
+    expect(player(state, '0').stats.maneuvers).toBe(1);
+  });
+
+  it('эффектная карта считается разыгранной уловкой', () => {
+    const state = turnState();
+    player(state, '0').hand.cards.push({
+      id: 'fx_play',
+      instanceId: 'fx_play_0',
+      title: 'Fx',
+      type: 'effect',
+      value: 0,
+      bonus: 0,
+      fighter: 'alpha',
+      rules: [{ moment: 'effect', then: [] }],
+    });
+
+    choose.moves.PICK(state, { kind: 'card', id: 'fx_play_0', playerId: '0' });
+
+    expect(player(state, '0').stats.cardsPlayed).toBe(1);
+    expect(player(state, '0').stats.cardsPlayedEffect).toBe(1);
   });
 });
 

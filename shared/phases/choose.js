@@ -7,6 +7,7 @@ import { HINTS } from '#shared/constants/hints.js';
 import { findPlayer } from '#shared/helpers/base.js';
 import { cardKey, hasFighterForCard, isAttackCard, isEffectCard } from '#shared/helpers/cards.js';
 import { attackCandidates, attackRejection } from '#shared/helpers/combat.js';
+import { addStat, noteCardPlayed } from '#shared/helpers/stats.js';
 import { windowCount, windowPicked, windowReady } from '#shared/helpers/targeting.js';
 import {
   endGameIfFinished,
@@ -141,10 +142,11 @@ const startMovement = (partyState, playerId) => {
     playerId,
     kind: 'movement',
   });
+  addStat(findPlayer(state, playerId), 'maneuvers', 1);
   SET_MOVEMENT(state, { op: 'open', playerId });
 
   // пустая колода сама бьёт своих бойцов истощением — это правило действия SET_CARDS
-  SET_CARDS(state, { playerId, op: 'draw', count: 1 });
+  SET_CARDS(state, { playerId, op: 'draw', count: 1, maneuver: true });
   // истощение могло добить героя: партия заканчивается сразу, а не в конце хода мёртвого
   return endGameIfFinished(state);
 };
@@ -181,6 +183,7 @@ const startEffectCard = (partyState, playerId, cardId) => {
   }
 
   let state = openAction(partyState, { playerId, kind: 'effect' });
+  noteCardPlayed(findPlayer(state, playerId), card);
   SET_CARDS(state, {
     playerId,
     op: 'move',

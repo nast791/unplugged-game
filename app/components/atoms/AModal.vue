@@ -26,11 +26,15 @@
           </DialogClose>
         </header>
 
-        <AScroll v-if="$slots.default" :ui="styles">
+        <AScroll v-if="$slots.default && props.scroll" :ui="styles">
           <div :class="styles.modal_body">
             <slot />
           </div>
         </AScroll>
+
+        <div v-else-if="$slots.default" :class="styles.modal_body">
+          <slot />
+        </div>
 
         <footer v-if="$slots.footer || props.error" :class="styles.modal_footer">
           <p v-if="props.error" :class="styles.modal_error" role="alert">{{ props.error }}</p>
@@ -72,6 +76,8 @@ const props = defineProps({
   closeBtn: { type: Boolean, default: true },
   closeOnOverlay: { type: Boolean, default: true },
   closeOnEscape: { type: Boolean, default: true },
+  // тело-скролл по умолчанию; false — тело без общего AScroll, окно само решает, что скроллить
+  scroll: { type: Boolean, default: true },
   preset: { type: String, default: 'modal' },
   ui: { type: Object, default: () => ({}) },
 });

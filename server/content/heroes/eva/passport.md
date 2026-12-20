@@ -1212,7 +1212,7 @@
   (`life` — активные, `life_spent` — потраченные, обе `display: 'counter'`), умение «Девять жизней»:
   в начале партии один жетон потрачен, гибель стоит жетона, возврат на 1 hp на свободную клетку
   **области гибели** в конце действия, клетку выбирает владелец; арт объявлен (`avatar-eva.webp`,
-  `hero.webp`);
+  `hero.webp`, `avatar-eva-victory.webp`, `avatar-eva-defeat.webp`);
 - `cards.js` — **14 карт / 30 копий** (§7.1), статус «Ослепление» в реестре;
 - правки движка под него — `_death.cellId` (`shared/rules/run.js`), `CELLS { areaOfCell }`
   (`shared/facts/cells.js`), отложенное окно выбора и ожидание конца партии (`shared/actions/targeting.js`,
@@ -1228,7 +1228,9 @@
 
 - рубашка колоды `card-back.webp` и сюжеты карт `card-eva_*.webp` — в паке не объявлены, клиент рисует
   общую рубашку (как у Анубиса, Ифрита и Снежной королевы);
-- аватары-эмоции (`avatar-eva-*.webp`) — набор не нарисован.
+- аватары-эмоции (`avatar-eva-sarkazm.webp`, `avatar-eva-uzhas.webp`, `avatar-eva-gordost.webp`,
+  `avatar-eva-delovitost.webp`) — набор не нарисован; кадры победы и поражения для окна итогов уже есть
+  (см. ниже).
 
 ## 8. Внешность героя
 
@@ -1271,10 +1273,12 @@
 в паке **не объявлен**: это референс внешности для следующих кадров, а не картинка интерфейса.
 
 **Что объявлено в паке:** `avatar-eva.webp` (512², портрет — круглая морда, зелёные глаза, золотая
-шерсть) как `image` героя, `hero.webp` (1024², Ева одна) как `images.hero` и `avatar-eva-hex.webp`
-(512², только для гексов героя — на `/heroes` и в ряду героев в партии, `HeroRail`; фишки, карточки и
-остальные аватары остаются на `avatar-eva.webp`). Все файлы лежат рядом с паком,
-`tests/unit/content/hero-images.test.js` проверяет их на диске.
+шерсть) как `image` героя, `hero.webp` (1024², Ева одна) как `images.hero`, `avatar-eva-hex.webp`
+(512², только для гексов героя — на `/heroes` и в ряду героев в партии, `HeroRail`) и кадры настроения
+`avatar-eva-victory.webp` (512², победительница в праздничном колпаке с дуделкой) и
+`avatar-eva-defeat.webp` (512², проигравшая, колпак сломан) как `images.victory` / `images.defeat` —
+их показывает окно итогов. Фишки, карточки и рядовые аватары остаются на `avatar-eva.webp`. Все файлы
+лежат рядом с паком, `tests/unit/content/hero-images.test.js` проверяет их на диске.
 
 **Набор не закрыт:** аватары-эмоции `avatar-eva-sarkazm.webp`, `avatar-eva-uzhas.webp`,
 `avatar-eva-gordost.webp`, `avatar-eva-delovitost.webp` (512²; набор эмоций закрыт по `.docs/world.md`

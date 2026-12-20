@@ -163,6 +163,8 @@ describe('карта eva_03 «Шерсть в твоём стакане»', () =
     const after = battle(buildState({ actionsLeft: 2 }));
 
     expect(after.lastCombat.attackValue).toBe(4);
+    // сама «Шерсть» бонус только выдаёт: к её битве он не применялся
+    expect(after.lastCombat.turnAttackBonus).toBe(0);
     expect(fighterOf(after, '1', 'beta').currentHp).toBe(26);
     expect(fighterOf(after, '1', 'beta').statuses.blinded).toMatchObject({
       until: 'sourceTurnEnd',
@@ -233,6 +235,7 @@ describe('карта eva_03 «Шерсть в твоём стакане»', () =
     const second = runAction(opened, { type: 'UI_OK', playerId: '1' });
 
     expect(second.lastCombat.attackValue).toBe(6);
+    expect(second.lastCombat.turnAttackBonus).toBe(2);
     expect(second.lastCombat.combatDamage).toBe(6);
     expect(second.turn.bonus.attack).toBe(0);
     expect(fighterOf(second, '1', 'beta').currentHp).toBe(20);

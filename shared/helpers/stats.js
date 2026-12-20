@@ -8,8 +8,13 @@
  * порядок выбывания, а не история.
  *
  * Что где лежит:
- * - `player.stats` — суммы (`import { statsOf }`), правится кирпичами: `SET_HEALTH` (урон, убийства),
- *   бой (`SET_COMBAT: resolve` — карты и исход битвы);
+ * - `player.stats` — суммы и максимумы (`import { statsOf }`): их пишут `SET_HEALTH` (урон, лечение,
+ *   истощение, убийства, `maxHit`), `SET_COMBAT` (карты, бои, блок, отмены), `SET_CARDS` (сброс и
+ *   дополнительный добор) и перемещение (клетки, манёвры);
+ * - `player.cardStats` — вклад карт: суммарный урон и спасение от летального удара; из неё сводка
+ *   (`results.js`) выбирает `bestCard`;
+ * - `player.visitedTerrains` — уникальные земли, где стоял игрок; `terrainsCreated` — счётчик
+ *   созданных клеток временной земли; `statusesApplied`/`statusesReceived` — счётчики статусов;
  * - `lost[].outSeq` — номер выбывания павшего бойца, `player.outSeq` — номер выбывания сдавшегося:
  *   по ним видно, кто ушёл последним (этим решается победа, когда живых не осталось);
  * - `state.outSeq` — общий счётчик выбываний (на него опирается `lastOutPlayerId`).
@@ -17,12 +22,38 @@
 export const STAT_KEYS = [
   'damageDealt',
   'damageTaken',
+  'healed',
+  'exhaustionDamage',
   'cardsPlayed',
+  'cardsPlayedAttack',
+  'cardsPlayedDefense',
+  'cardsPlayedHybrid',
+  'cardsPlayedEffect',
+  'cardsDiscarded',
+  'cardsDrawnExtra',
   'combatsWon',
   'combatsLost',
+  'defensesWon',
+  'defenseStreak',
+  'maxDefenseStreak',
+  'maxHit',
+  'maxAttackDamage',
+  'maxDamageTakenBattle',
+  'maxBlocked',
+  'effectsCancelled',
+  'cardsCancelled',
+  'cellsMoved',
+  'maneuvers',
   'kills',
   'heroKills',
 ];
+
+const CARD_PLAYED_STATS = {
+  attack: 'cardsPlayedAttack',
+  defense: 'cardsPlayedDefense',
+  hybrid: 'cardsPlayedHybrid',
+  effect: 'cardsPlayedEffect',
+};
 
 /**
  * Счётчики игрока: недостающие поля считаются нулями. **Только чтение, без записи в игрока** —
@@ -45,9 +76,102 @@ export const addStat = (player, key, amount = 1) => {
   player.stats = stats;
 };
 
+export const maxStat = (player, key, value) => {
+  if (!player) return;
+  const stats = statsOf(player);
+  stats[key] = Math.max(Number(stats[key]) || 0, Number(value) || 0);
+  player.stats = stats;
+};
+
+export const noteCardPlayed = (player, card) => {
+  if (!player || !card) return;
+  addStat(player, 'cardsPlayed', 1);
+  const key = CARD_PLAYED_STATS[String(card.type ?? '')];
+  if (key) addStat(player, key, 1);
+};
+
+const cardIdentity = card => {
+  const id = card?.id ?? card?.instanceId ?? card?.title;
+  return id == null || String(id) === '' ? null : String(id);
+};
+
+export const noteCardDamage = (player, card, amount = 0) => {
+  const gained = Number(amount) || 0;
+  const id = cardIdentity(card);
+  if (!player || id == null || gained <= 0) return;
+  const current = player.cardStats?.[id] ?? {};
+  player.cardStats = {
+    ...(player.cardStats ?? {}),
+    [id]: {
+      id,
+      title: String(card.title ?? current.title ?? ''),
+      type: String(card.type ?? current.type ?? ''),
+      damage: (Number(current.damage) || 0) + gained,
+      save: Number(current.save) || 0,
+    },
+  };
+};
+
+export const noteCardSave = (player, card, amount = 0) => {
+  const saved = Number(amount) || 0;
+  const id = cardIdentity(card);
+  if (!player || id == null || saved <= 0) return;
+  const current = player.cardStats?.[id] ?? {};
+  player.cardStats = {
+    ...(player.cardStats ?? {}),
+    [id]: {
+      id,
+      title: String(card.title ?? current.title ?? ''),
+      type: String(card.type ?? current.type ?? ''),
+      damage: Number(current.damage) || 0,
+      save: Math.max(Number(current.save) || 0, saved),
+    },
+  };
+};
+
 /** Следующий номер выбывания: кто ушёл последним, тот и победил, когда живых не осталось. */
 export const nextOutSeq = partyState => {
   const next = (Number(partyState.outSeq) || 0) + 1;
   partyState.outSeq = next;
   return next;
+};
+
+/** Земли, на которых стоял игрок: список уникальных id, его показывает вкладка героя. */
+export const noteVisitedTerrains = (player, terrainIds = []) => {
+  if (!player || !Array.isArray(terrainIds)) return;
+  const next = [...(player.visitedTerrains ?? [])];
+  for (const terrain of terrainIds) {
+    const id = String(terrain ?? '');
+    if (id && !next.includes(id)) next.push(id);
+  }
+  if (next.length) player.visitedTerrains = next;
+};
+
+/** Наложенные и полученные статусы: счётчики по id, вкладка героя берёт из них число и названия. */
+export const noteStatusApplied = (player, status) => {
+  if (!player || status == null) return;
+  const key = String(status);
+  player.statusesApplied = {
+    ...(player.statusesApplied ?? {}),
+    [key]: (Number(player.statusesApplied?.[key]) || 0) + 1,
+  };
+};
+
+export const noteStatusReceived = (player, status) => {
+  if (!player || status == null) return;
+  const key = String(status);
+  player.statusesReceived = {
+    ...(player.statusesReceived ?? {}),
+    [key]: (Number(player.statusesReceived?.[key]) || 0) + 1,
+  };
+};
+
+/** Созданные игроком клетки временной земли: счётчик по id земли. */
+export const noteTerrainCreated = (player, terrain) => {
+  if (!player || terrain == null) return;
+  const key = String(terrain);
+  player.terrainsCreated = {
+    ...(player.terrainsCreated ?? {}),
+    [key]: (Number(player.terrainsCreated?.[key]) || 0) + 1,
+  };
 };

@@ -35,10 +35,21 @@ const place = (id, entry) => {
  * переживает перезагрузку вкладки, а после исчезновения партии F5 показывал «Партия не найдена».
  * Действия на нём отклонить некому — это делает `runAction` (`shared/publicApi.js`), поэтому здесь
  * достаточно не забывать состояние и дать его вытеснить общему лимиту `LIMITS.parties`.
+ * Рядом с состоянием лежат метки часов партии (`placementStartedAt`/`playStartedAt`): движок идёт по
+ * сиду, а клиентские часы должны пережить перезагрузку, даже если `sessionStorage` их не сберёг.
  */
 export const save = state => {
   const id = String(state.id);
-  place(id, { state: structuredClone(state), seen: Date.now() });
+  const previous = parties.get(id);
+  const now = Date.now();
+  place(id, {
+    state: structuredClone(state),
+    seen: now,
+    placementStartedAt: previous?.placementStartedAt || now,
+    playStartedAt:
+      previous?.playStartedAt ||
+      (state.hook && String(state.hook) !== 'gameStart' ? now : 0),
+  });
   trimParties();
 };
 
@@ -49,6 +60,13 @@ export const load = id => {
   entry.seen = Date.now();
   place(key, entry);
   return structuredClone(entry.state);
+};
+
+export const timing = id => {
+  const entry = parties.get(String(id));
+  return entry
+    ? { placementStartedAt: entry.placementStartedAt, playStartedAt: entry.playStartedAt }
+    : null;
 };
 
 /** «Вкладка открыта»: отметка о том, что экран партии жив, — такую партию лимит не вытеснит. */

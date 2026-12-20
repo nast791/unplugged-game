@@ -70,7 +70,96 @@ describe('окно битвы: статус бойца до свойств', () 
   });
 });
 
+describe('окно битвы: бонус следующей атаки из хода', () => {
+  const eva = player('eva', 'eva', 'Элисиф', {
+    id: 'eva',
+    name: 'Ева',
+    type: 'hero',
+    currentHp: 9,
+  });
+  const dorothy = player(
+    'dorothy',
+    'dorothy',
+    '',
+    { id: 'dorothy', name: 'Дороти', type: 'hero', currentHp: 7 },
+    { control: 'ai' },
+  );
+  const bonusCombat = {
+    attackerPlayerId: 'eva',
+    defenderPlayerId: 'dorothy',
+    attackerFighterId: 'eva',
+    targetFighterId: 'dorothy',
+    attackCard: { id: 'eva_02', title: 'Смертельный кусь', type: 'attack', value: 2, bonus: 0 },
+    defenseCard: null,
+    attackValue: 4,
+    defenseValue: 0,
+    turnAttackBonus: 2,
+    effects: [],
+  };
+
+  it('применённый бонус — отдельной строкой над свойствами: видно, откуда +2', () => {
+    const steps = battleSteps(
+      {
+        ...bonusCombat,
+        effects: [
+          {
+            order: 1,
+            side: 'attacker',
+            moment: 'duringCombat',
+            cardId: 'eva_02_1',
+            status: 'applied',
+            text: 'Если цель под Ослеплением, значение карты +2.',
+          },
+        ],
+      },
+      [eva, dorothy],
+      statusInfo,
+    );
+
+    expect(steps.map(step => step.line)).toEqual([
+      'Бонус следующей атаки',
+      'Во время битвы · атака · «Смертельный кусь»',
+    ]);
+    expect(steps[0]).toMatchObject({
+      side: 'attacker',
+      moment: 'status',
+      status: 'status',
+      property: 'Ева: следующая атака — значение карты +2',
+      statusLabel: 'действует',
+      statusTone: 'text-success',
+    });
+  });
+
+  it('без применённого бонуса строки нет', () => {
+    const steps = battleSteps({ ...bonusCombat, turnAttackBonus: 0 }, [eva, dorothy], statusInfo);
+
+    expect(steps.find(step => step.line === 'Бонус следующей атаки')).toBeUndefined();
+  });
+});
+
 describe('окно битвы: результат шага', () => {
+  it('скрытый выбор из колоды: только количество, без названий', () => {
+    const withHidden = {
+      ...combat,
+      effects: [
+        {
+          order: 1,
+          side: 'attacker',
+          moment: 'afterCombat',
+          cardId: 'anubis_06_1',
+          status: 'applied',
+          pickedHiddenCount: 2,
+        },
+      ],
+    };
+
+    const steps = battleSteps(withHidden, players, statusInfo);
+    const step = steps.find(entry => entry.moment === 'afterCombat');
+
+    expect(step.result).toContain('выбрано 2 карты');
+    expect(step.result).not.toContain('выбрана карта');
+  });
+
   it('выбранная и сразу сброшенная карта печатается одной строкой', () => {
     const card = {
       id: 'eva_01',

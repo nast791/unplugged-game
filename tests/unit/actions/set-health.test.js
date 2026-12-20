@@ -46,6 +46,48 @@ describe('SET_HEALTH', () => {
     expect(player(state, '0').fighters[0].currentHp).toBe(12);
   });
 
+  it('запоминает максимальный урон за одно действие, а не за партию', () => {
+    const state = createState();
+    SET_HEALTH(state, { fighterId: 'beta', delta: -4, playerId: '0' });
+    SET_HEALTH(state, { fighterId: 'beta', delta: -2, playerId: '0' });
+
+    expect(player(state, '0').stats.damageDealt).toBe(6);
+    expect(player(state, '0').stats.maxHit).toBe(4);
+
+    SET_HEALTH(state, { fighterId: 'beta', delta: -5, playerId: '0' });
+    expect(player(state, '0').stats.maxHit).toBe(5);
+  });
+
+  it('лечение пишет восстановленное здоровье получателю', () => {
+    const state = createState();
+    player(state, '0').fighters[0].startHp = 15;
+    player(state, '0').fighters[0].currentHp = 10;
+
+    SET_HEALTH(state, { fighterId: 'alpha', delta: 3 });
+    expect(player(state, '0').stats.healed).toBe(3);
+
+    SET_HEALTH(state, { fighterId: 'alpha', delta: 10 });
+    expect(player(state, '0').stats.healed).toBe(5);
+  });
+
+  it('истощение и урон карты пишутся в свои счётчики', () => {
+    const state = createState();
+    SET_HEALTH(state, { fighterId: 'beta', delta: -2, exhaustion: true });
+    expect(player(state, '1').stats.exhaustionDamage).toBe(2);
+
+    SET_HEALTH(state, {
+      fighterId: 'beta',
+      delta: -3,
+      playerId: '0',
+      playedCard: { id: 'fx', title: 'Fx', type: 'effect' },
+    });
+    expect(player(state, '0').cardStats.fx).toMatchObject({
+      title: 'Fx',
+      type: 'effect',
+      damage: 3,
+    });
+  });
+
   it('лечение не поднимает выше startHp, урон не опускает ниже нуля', () => {
     const state = createState();
     player(state, '0').fighters[0].startHp = 12;

@@ -41,6 +41,15 @@ describe('buildHeroSummary', () => {
     expect(plain.statuses).toEqual([]);
   });
 
+  it('кадры настроения героев отдаются окну итогов', () => {
+    for (const id of ['eva', 'anubis', 'dorothy', 'ifrit', 'snow-queen']) {
+      const summary = buildHeroSummary(heroes[id]);
+
+      expect(summary.art.victory).toContain(`/api/content/heroes/${id}/images/avatar-${id}-victory.webp`);
+      expect(summary.art.defeat).toContain(`/api/content/heroes/${id}/images/avatar-${id}-defeat.webp`);
+    }
+  });
+
   it('правила карт наружу не уходят: странице нужны только тексты', () => {
     for (const pack of Object.values(heroes)) {
       const summary = buildHeroSummary(pack);

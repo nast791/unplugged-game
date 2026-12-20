@@ -1,4 +1,5 @@
-import { findFighter } from '#shared/helpers/base.js';
+import { findFighter, findPlayer } from '#shared/helpers/base.js';
+import { noteStatusApplied, noteStatusReceived } from '#shared/helpers/stats.js';
 import {
   NEGATIVE_STATUS_IDS,
   STATUS_IDS,
@@ -70,9 +71,11 @@ export const SET_STATUS = (partyState, action = {}) => {
   const atTurn = Number(effect?.openedTurn) || Number(partyState.turn?.index) || 0;
 
   for (const fighterId of ids) {
-    const { fighter } = findFighter(partyState, fighterId);
+    const { player: owner, fighter } = findFighter(partyState, fighterId);
     if (!fighter) throw new Error(`SET_STATUS: боец ${fighterId} не найден`);
     if (value) {
+      noteStatusApplied(by == null ? null : findPlayer(partyState, by), status);
+      noteStatusReceived(owner, status);
       // прямое поле старого вида убираем: иначе статус переживёт собственное снятие
       delete fighter[status];
       fighter.statuses = {

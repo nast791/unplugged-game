@@ -71,10 +71,6 @@
         </span>
       </li>
     </ol>
-
-    <p v-else-if="props.revealed" class="text-14 text-dim">
-      У карт этой битвы свойств нет — считаются только числа
-    </p>
   </AScroll>
 </template>
 

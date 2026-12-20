@@ -9,7 +9,7 @@
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
   `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
+  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `HeroResultRow` — плашка героя со счётом, `HeroMatchTab` — вкладка героя с разбором матча, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Header`, `Footer`, `ProfileBar`),
   `organisms/game/` (`Board` — поле на конве, `HeroRail`, `HandFan`,
   `TopActions`, `HintsWindow`, `BattleWindow`),
@@ -110,8 +110,10 @@
   окнам с другим набором полей; кнопка-действие у поля (случайный сид) отдаёт событие `action` с `key`.
   Знак вопроса с текстовой подсказкой — атом `AHelp`
   (`lucide:circle-help` + `ATooltip`), тексты — `TOOLTIPS.tableSetup`; наведение и клик/фокус открывают
-  подсказку. Скроллится тело целиком (общий `AScroll` у `AModal`); подвал отделён тем же
-  `.party-menu-divider`, слева ошибка/статус, справа «Отмена» и «Начать».
+  подсказку. Скроллится тело целиком (общий `AScroll` у `AModal`; проп `scroll` по умолчанию `true`,
+  окно итогов просит `scroll=false`, чтобы ряд вкладок стоял на уровне низа портрета, а скроллились
+  только тела вкладок); подвал отделён тем же `.party-menu-divider`, слева ошибка/статус, справа
+  «Отмена» и «Начать».
 - **В `.vue` первым идёт `<template>`, вторым `<script>`**; блок `<style>` запрещён — стили только в
   `app/assets/styles.css` и классами Tailwind.
 - **Пикселей в утилитах нет** (правило владельца): размер пишется масштабируемым числом — `text-9`,
@@ -152,7 +154,7 @@
   перекрывать пресет** — иначе квадрат пресета (`size-36`) побеждал правку `h-48 w-192` порядком утилит
   в CSS и размер приходилось помечать `!`; стережёт `tests/unit/client/cn.test.js`). Состав атомов: `AScroll` (общий скролл,
   применяется и внутри других атомов), `AModal` (по имени: `openModal(name, payload)`,
-  `closeAllModals()`), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
+  `closeAllModals()`; `scroll=false` убирает общий `AScroll` тела), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
   `ATooltip`, `ASwitch`, `ALoader`, `ACheckbox`, `ACheckboxGroup`, `ADropdown`, `ATabs`, `AHexagon`
   (гексагон: слой-рамка и слой-тело режутся одним `clip-path`; базовый пресет `app/ui/hexagon.js` —
   плоский верх и низ (`hex-side-clip`), `app/ui/hexagon-point.js` — вершина вверх (`hex-point-clip`)

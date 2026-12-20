@@ -74,6 +74,18 @@ describe('SET_STATUS', () => {
     expect(Object.keys(fighterOf(state).statuses).sort()).toEqual(['blinded', 'frozen']);
   });
 
+  it('считает наложенные и полученные статусы', () => {
+    const state = createState();
+
+    SET_STATUS(state, { playerId: '0', fighterIds: ['beta'], status: 'frozen' });
+    SET_STATUS(state, { playerId: '1', fighterIds: ['alpha'], status: 'blinded' });
+
+    expect(player(state, '0').statusesApplied).toEqual({ frozen: 1 });
+    expect(player(state, '1').statusesReceived).toEqual({ frozen: 1 });
+    expect(player(state, '1').statusesApplied).toEqual({ blinded: 1 });
+    expect(player(state, '0').statusesReceived).toEqual({ blinded: 1 });
+  });
+
   it('бьёт список бойцов и объекты факта FIGHTERS', () => {
     const state = createState();
 

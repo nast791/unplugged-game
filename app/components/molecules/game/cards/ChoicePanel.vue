@@ -83,6 +83,7 @@ const handStatus = computed(() =>
   handChoiceStatus({
     picked: picked.value.length,
     required: choiceRequired.value,
+    count: choiceCount.value,
     place: PLACE_NAMES[zone.value] ?? 'руки',
   }),
 );

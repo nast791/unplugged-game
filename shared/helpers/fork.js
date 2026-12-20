@@ -46,7 +46,7 @@ const forkZone = zone => {
   return { ...zone, cards: Array.isArray(zone.cards) ? [...zone.cards] : zone.cards };
 };
 
-/** Игрок: правятся бойцы, павшие, предметы (состояние копии), счётчики и зоны карт. */
+/** Игрок: правятся бойцы, павшие, предметы (состояние копии), счётчики, вклад карт и зоны карт. */
 const forkPlayer = player => ({
   ...player,
   fighters: forkList(player.fighters),
@@ -55,6 +55,13 @@ const forkPlayer = player => ({
   // счётчики партии дописываются на месте (`shared/helpers/stats.js`): без копии правки утекали бы
   // во входное состояние — ровно то, что стережёт `tests/unit/core/immutability.test.js`
   stats: forkMap(player.stats),
+  cardStats: forkMap(player.cardStats),
+  visitedTerrains: Array.isArray(player.visitedTerrains)
+    ? [...player.visitedTerrains]
+    : player.visitedTerrains,
+  statusesApplied: forkMap(player.statusesApplied),
+  statusesReceived: forkMap(player.statusesReceived),
+  terrainsCreated: forkMap(player.terrainsCreated),
   hand: forkZone(player.hand),
   deck: forkZone(player.deck),
   discard: forkZone(player.discard),

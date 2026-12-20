@@ -107,4 +107,18 @@ describe('окно поражения ждёт возврата моего ге�
 
     expect(over.kind.value).toBe(null);
   });
+
+  it('после перезагрузки оконченная партия снова открывает окно итогов', async () => {
+    party.gameId.value = 'game-eva-reload-winner';
+    party.view.value = {
+      ...partyView({ evaDead: false, window: false }),
+      winner: 'eva',
+      phase: 'gameEnd',
+    };
+
+    const over = useGameOver();
+    await nextTick();
+
+    expect(over.kind.value).toBe(WINDOWS.final);
+  });
 });

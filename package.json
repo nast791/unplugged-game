@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@11.10.0",
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
   },
   "imports": {
     "#shared/*": "./shared/*"
@@ -28,20 +28,21 @@
   },
   "dependencies": {
     "@nuxt/icon": "2.3.1",
-    "@nuxt/image": "2.0.0",
+    "@nuxt/image": "2.2.1",
     "@peterbud/nuxt-query": "1.9.0",
-    "@tailwindcss/vite": "4.3.2",
+    "@tailwindcss/vite": "4.3.5",
     "clsx": "2.1.1",
     "konva": "10.3.0",
-    "nuxt": "4.4.8",
+    "nuxt": "4.7.1",
     "prettier": "3.9.5",
     "prettier-plugin-tailwindcss": "0.8.0",
     "reka-ui": "2.10.5",
     "tailwind-merge": "3.6.0",
+    "tailwindcss": "4.3.5",
     "vite-svg-loader": "5.1.1",
-    "vue": "3.5.39",
+    "vue": "3.5.47",
     "vue-konva": "3.4.0",
-    "vue-router": "5.1.0"
+    "vue-router": "5.7.1"
   },
   "devDependencies": {
     "@iconify-json/arcticons": "^1.2.58",
@@ -49,11 +50,11 @@
     "@iconify-json/lucide": "^1.2.140",
     "@iconify-json/material-symbols": "^1.2.95",
     "@iconify-json/mdi": "^1.2.3",
-    "@nuxt/test-utils": "4.0.3",
+    "@nuxt/test-utils": "4.5.0",
     "@vue/test-utils": "2.4.11",
     "fast-glob": "3.3.3",
     "happy-dom": "20.10.6",
-    "playwright-core": "^1.64.0",
+    "playwright-core": "1.66.0",
     "sharp": "0.34.5",
     "vitest": "4.1.10"
   }

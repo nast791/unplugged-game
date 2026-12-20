@@ -37,10 +37,6 @@ export default defineNuxtConfig({
     '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
   },
   components: [],
-  /**
-   * Картинки паков героев отдаёт API-маршрут по адресу с версией в строке запроса (`?v=23`),
-   * а ipx такой адрес не берёт (он ждёт файл из `public/`). Провайдер `none` отдаёт адрес как есть.
-   */
   image: {
     providers: {
       none: { provider: 'none' },
@@ -54,9 +50,11 @@ export default defineNuxtConfig({
   vite: {
     optimizeDeps: {
       include: ['vue-konva', 'konva'],
-      esbuildOptions: {
-        define: {
-          global: 'window',
+      rolldownOptions: {
+        transform: {
+          define: {
+            global: 'window',
+          },
         },
       },
     },
@@ -68,8 +66,10 @@ export default defineNuxtConfig({
         polyfill: false,
       },
     },
-    css: {
-      devSourcemap: false,
+    dev: {
+      sourcemap: {
+        css: false,
+      },
     },
   },
   nitro: {
@@ -78,7 +78,9 @@ export default defineNuxtConfig({
     externals: {
       inline: [/[\\/]shared[\\/]/],
     },
-    watch: ['shared'],
+    devServer: {
+      watch: ['shared'],
+    },
   },
   routeRules: {
     '/game': { ssr: false },
@@ -89,7 +91,6 @@ export default defineNuxtConfig({
     head: {
       titleTemplate: 'UnPlugged: %s',
       meta: [
-        { charset: 'utf-8' },
         {
           name: 'viewport',
           content:
@@ -100,7 +101,7 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg', sizes: 'any' },
-        { rel: 'alternate icon', type: 'image/x-icon', href: '/favicon.ico' },
+        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/favicon-180.png' },
         { rel: 'manifest', href: '/manifest.json' },
         {
@@ -146,18 +147,15 @@ export default defineNuxtConfig({
   experimental: {
     payloadExtraction: true,
     typedPages: true,
+    staticRoutes: true,
+    early404: false,
+    viteEnvironmentApi: true,
+    parallelBuild: true,
   },
   icon: {
     serverBundle: { collections: ['lucide', 'game-icons', 'material-symbols', 'mdi'] },
     clientBundle: {
       scan: true,
-      /**
-       * Шаблоны сканируются сами (`scan`), а значки из констант и вычисляемых имён — нет: без них клиент
-       * ходит за каждой иконкой в API (`api.iconify.design`), и в консоли висят ошибки загрузки, а без сети
-       * значок вообще пропадает. Список — по местам: `app/constants/cards.js`, `useBattleView.js`,
-       * `CardOptions.vue`, `PilesPanel.vue`, `HintsWindow.vue`, `ProfileModal.vue`,
-       * `ProfileBar.vue`, `Card.vue`, `TopActions.vue`, `BattleWindow.vue`, `error.vue`.
-       */
       icons: [
         'arcticons:mistplay',
         'material-symbols:ac-unit',

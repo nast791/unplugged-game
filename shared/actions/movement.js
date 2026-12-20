@@ -6,7 +6,10 @@ import { openMovementChoice, finishMovementChoice } from '#shared/actions/combat
 import { addTemporaryTerrain } from '#shared/actions/terrain.js';
 import { STATUS_UNTIL_DEFAULT, statusOf } from '#shared/constants/statuses.js';
 import { pathInRadius } from '#shared/helpers/board.js';
-import { findCardInHand, findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
+import { findCardInHand, findFighter, findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
+import { stepsBetween } from '#shared/helpers/mapGenerator.js';
+import { cellTerrains } from '#shared/helpers/placement.js';
+import { addStat, noteVisitedTerrains } from '#shared/helpers/stats.js';
 import {
   blockedCellsForStep,
   bonusCardIds,
@@ -320,6 +323,7 @@ const stepMovement = (partyState, action) => {
   if (fighter.currentPosition == null) {
     throw new Error('SET_MOVEMENT: боец не расставлен');
   }
+  const { player: owner } = findFighter(partyState, action.fighterId);
 
   if (movement.oneOf === true) {
     rollbackOtherFighter(partyState, movement, action.fighterId);
@@ -363,6 +367,10 @@ const stepMovement = (partyState, action) => {
     if (placesTerrain) {
       state = addTemporaryTerrain(state, action.cellId, movement.terrainOnStep, playerId);
     }
+    noteVisitedTerrains(
+      owner,
+      route.flatMap(cellId => cellTerrains(state, cellId)),
+    );
 
     // шаги кончились и подсвеченных клеток больше нет — эффект закрывается сам (см. ниже)
     return closeExhaustedMovement(
@@ -377,9 +385,9 @@ const stepMovement = (partyState, action) => {
   }
 
   const route =
-    damage > 0 || heal > 0 || placesTerrain || passesStatus
-      ? stepRoute(partyState, movement, playerId, fighter, action.cellId)
-      : null;
+    movement.teleport === true
+      ? null
+      : stepRoute(partyState, movement, playerId, fighter, action.cellId);
 
   // постановка без прохода — не шаг: флаг «двигался в этом ходу» не ставится (телепорт)
   let state = SET_FIGHTER_CELL(partyState, {
@@ -394,10 +402,16 @@ const stepMovement = (partyState, action) => {
       state = addTemporaryTerrain(state, cellId, movement.terrainOnStep, playerId);
     }
   }
+  if (route?.length) {
+    noteVisitedTerrains(
+      owner,
+      route.flatMap(cellId => cellTerrains(state, cellId)),
+    );
+  }
 
   const move = { fighterId, from, to: action.cellId };
   // запись маршрута — только там, где он что-то значит: шаг с уроном на проходе
-  if (route) move.route = route;
+  if (route && (damage > 0 || heal > 0 || placesTerrain || passesStatus)) move.route = route;
   movement.moves.push(move);
 
   if (!route?.length) return closeExhaustedMovement(state, movement, playerId, fighterId);
@@ -485,6 +499,15 @@ const closeMovement = (partyState, action) => {
   /** Перемещение от эффекта карты: ходы забирает пауза боя, её и закрывает фаза. */
   if (movement?.source != null) {
     finishMovementChoice(partyState, movement.moves ?? []);
+  }
+
+  if (movement && movement.teleport !== true) {
+    for (const move of movement.moves ?? []) {
+      const distance = stepsBetween(partyState.map?.nodes, move.from, move.to);
+      if (!distance || distance <= 0) continue;
+      const owner = findFighter(partyState, move.fighterId).player;
+      addStat(owner, 'cellsMoved', distance);
+    }
   }
 
   partyState.movement = null;

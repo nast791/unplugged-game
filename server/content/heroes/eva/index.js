@@ -43,6 +43,8 @@ export default {
   images: {
     hero: 'hero.webp',
     hex: 'avatar-eva-hex.webp',
+    victory: 'avatar-eva-victory.webp',
+    defeat: 'avatar-eva-defeat.webp',
   },
   statuses: ['blinded'],
   tactics: {

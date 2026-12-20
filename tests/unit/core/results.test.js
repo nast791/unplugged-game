@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SET_HEALTH } from '#shared/actions/health.js';
 import { SET_RESIGNED } from '#shared/actions/base.js';
 import { finishedSides } from '#shared/facts/players.js';
-import { matchResults } from '#shared/helpers/results.js';
+import {
+  matchAchievements,
+  matchBadges,
+  matchResults,
+  resultMoodOf,
+} from '#shared/helpers/results.js';
 import { createState, PHASES, player } from '../../fixtures/state.js';
 
 const heroOf = (state, playerId) =>
@@ -127,6 +132,7 @@ describe('сводка партии (matchResults)', () => {
     const state = createState({ phase: PHASES.gameEnd });
     state.round = 6;
     state.winner = '0';
+    state.settings = { mode: 'table' };
     player(state, '1').fighters[0].currentHp = 1;
     SET_HEALTH(state, { fighterId: 'beta', delta: -5, playerId: '0' });
 
@@ -137,6 +143,8 @@ describe('сводка партии (matchResults)', () => {
     expect(results.winner).toBe('0');
     expect(results.finished).toBe(true);
     expect(results.round).toBe(6);
+    expect(results.mode).toBe('table');
+    expect(results.cells).toBe(3);
     expect(results.lastOut).toBe('1');
 
     expect(winner.heroName).toBe('Alpha');
@@ -153,6 +161,15 @@ describe('сводка партии (matchResults)', () => {
     expect(loser.outSeq).toBe(1);
   });
 
+  it('всего карт — колода, рука, сброс и уничтоженные', () => {
+    const state = createState({ phase: PHASES.turn });
+    player(state, '0').destroyed = { visibility: [], cards: [{ id: 'gone' }] };
+
+    const entry = matchResults(state).players.find(item => item.playerId === '0');
+    expect(entry.cardsTotal).toBe(6);
+    expect(entry.destroyedCount).toBe(1);
+  });
+
   it('ничья порядка: у тех, кто ещё в партии, номер выбывания нулевой', () => {
     const state = createState({ phase: PHASES.turn });
 
@@ -160,5 +177,149 @@ describe('сводка партии (matchResults)', () => {
     expect(results.finished).toBe(false);
     expect(results.players.every(entry => entry.outSeq === 0)).toBe(true);
     expect(results.players.every(entry => entry.alive)).toBe(true);
+  });
+});
+
+describe('лучшая карта (bestCard)', () => {
+  it('выбирает карту с наибольшим уроном', () => {
+    const state = createState({ phase: PHASES.turn });
+    SET_HEALTH(state, {
+      fighterId: 'beta',
+      delta: -3,
+      playerId: '0',
+      playedCard: { id: 'fx', title: 'Fx', type: 'effect' },
+    });
+    SET_HEALTH(state, {
+      fighterId: 'beta',
+      delta: -2,
+      playerId: '0',
+      playedCard: { id: 'atk', title: 'Atk', type: 'attack' },
+    });
+
+    const result = matchResults(state).players.find(entry => entry.playerId === '0');
+    expect(result.bestCard).toMatchObject({
+      id: 'fx',
+      title: 'Fx',
+      type: 'effect',
+      value: 3,
+      kind: 'damage',
+    });
+  });
+
+  it('карта, спасшая от летального удара, показывается как спасение', () => {
+    const state = createState({ phase: PHASES.turn });
+    player(state, '0').cardStats = {
+      shield: { id: 'shield', title: 'Shield', type: 'defense', damage: 0, save: 4 },
+    };
+
+    const result = matchResults(state).players.find(entry => entry.playerId === '0');
+    expect(result.bestCard).toMatchObject({
+      id: 'shield',
+      title: 'Shield',
+      type: 'defense',
+      value: 4,
+      kind: 'save',
+    });
+  });
+});
+
+describe('достижения партии (matchAchievements)', () => {
+  it('отдаёт не больше трёх и не выдумывает достижения без повода', () => {
+    const achievements = matchAchievements({
+      finished: true,
+      winner: 'a',
+      players: [
+        {
+          playerId: 'a',
+          alive: true,
+          hp: 2,
+          outSeq: 0,
+          diedBy: null,
+          terrainsCreated: { lava: 3 },
+          stats: {
+            defensesWon: 3,
+            cardsPlayed: 5,
+            maxHit: 4,
+            damageDealt: 10,
+            combatsWon: 2,
+            kills: 3,
+            damageTaken: 5,
+          },
+        },
+        { playerId: 'b', alive: false, hp: 0, outSeq: 1, diedBy: 'a', stats: {} },
+      ],
+    });
+
+    expect(achievements.a).toHaveLength(3);
+    expect(achievements.a[0]).toMatchObject({ id: 'firstBlood' });
+    expect(achievements.a[1]).toMatchObject({ id: 'lastBreath', hp: 2 });
+    expect(achievements.a[2]).toMatchObject({
+      id: 'terrainMaster',
+      count: 3,
+      terrain: 'lava',
+    });
+    expect(achievements.b).toEqual([]);
+  });
+});
+
+describe('бейджи партии (matchBadges)', () => {
+  it('выдаёт яркие моменты: первая кровь, мастер защиты, берсерк, на волоске', () => {
+    const badges = matchBadges({
+      finished: true,
+      winner: 'a',
+      players: [
+        {
+          playerId: 'a',
+          alive: true,
+          hp: 1,
+          outSeq: 0,
+          diedBy: null,
+          stats: { maxHit: 5, defensesWon: 2, damageTaken: 5 },
+        },
+        {
+          playerId: 'b',
+          alive: false,
+          hp: 0,
+          outSeq: 1,
+          diedBy: 'a',
+          stats: { maxHit: 2, defensesWon: 0, damageTaken: 7 },
+        },
+      ],
+    });
+
+    expect(badges.a).toEqual(['firstBlood', 'lastBreath']);
+    expect(badges.b).toContain('stubborn');
+    expect(badges.a.length).toBeLessThanOrEqual(2);
+    expect(badges.b.length).toBeLessThanOrEqual(2);
+  });
+
+  it('даёт берсерка и мастера защиты и не оставляет участника без плашки', () => {
+    const badges = matchBadges({
+      finished: false,
+      winner: null,
+      players: [
+        { playerId: 'a', outSeq: 0, stats: { maxHit: 5, defensesWon: 2 } },
+        { playerId: 'b', outSeq: 0, stats: { maxHit: 2, defensesWon: 0 } },
+      ],
+    });
+
+    expect(badges.a).toContain('berserker');
+    expect(badges.b).toContain('veteran');
+    expect(Object.values(badges).every(list => list.length >= 1 && list.length <= 2)).toBe(true);
+  });
+});
+
+describe('настроение героя в окне итогов', () => {
+  it('в оконченной партии победитель — victory, остальные — defeat', () => {
+    const results = { finished: true, winner: 'eva' };
+
+    expect(resultMoodOf(results, { playerId: 'eva' })).toBe('victory');
+    expect(resultMoodOf(results, { playerId: 'anubis' })).toBe('defeat');
+  });
+
+  it('в идущей партии открытые вкладки — только выбывшие, им defeat', () => {
+    const results = { finished: false, winner: null };
+
+    expect(resultMoodOf(results, { playerId: 'eva', alive: false })).toBe('defeat');
   });
 });

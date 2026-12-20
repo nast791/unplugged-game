@@ -110,6 +110,8 @@ describe('бонус следующей атаки', () => {
     expect(after.lastCombat.attackValue).toBe(6);
     expect(after.lastCombat.defenseValue).toBe(3);
     expect(after.lastCombat.combatDamage).toBe(3);
+    // сколько дал бонус хода, записано в бою: по этой записи сводка битвы объясняет +2
+    expect(after.lastCombat.turnAttackBonus).toBe(2);
     expect(after.turn.bonus.attack).toBe(0);
   });
 });

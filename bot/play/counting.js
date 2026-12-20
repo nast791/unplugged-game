@@ -1,3 +1,4 @@
+import { rules } from '#shared/constants/rules.js';
 import { heroes } from '../../server/content/index.js';
 import { cancelCardIds, cardById, cardTypeById } from './pool.js';
 import { capabilitiesOf } from './capabilities.js';
@@ -193,25 +194,40 @@ export const remainingCount = (state, playerId, cardId) =>
     0,
   );
 
+/** Число сочетаний `total` по `picks`; зоны партии малы, поэтому точный счёт без логарифмов. */
+const choose = (total, picks) => {
+  if (picks < 0 || picks > total) return 0;
+  let result = 1;
+  for (let index = 1; index <= picks; index += 1) {
+    result = (result * (total - picks + index)) / index;
+  }
+  return result;
+};
+
 /**
- * Гипергеометрическая вероятность, что хотя бы одна из `left` невидимых копий попала в руку из `handSize`
- * карт (без возвращения): «ни одной» = произведение `(cards − left − i) / (cards − i)`.
+ * Гипергеометрическая вероятность, что в руке из `handSize` карт окажется **не меньше** `atLeast` нужных
+ * из `left` невидимых копий (без возвращения).
  */
-const handHitRisk = (cards, handSize, left) => {
+export const handAtLeastRisk = (cards, handSize, left, atLeast = 1) => {
   const total = Math.max(0, Number(cards) || 0);
   const hand = Math.max(0, Number(handSize) || 0);
   const worth = Math.max(0, Number(left) || 0);
+  const need = Math.max(1, Number(atLeast) || 1);
   if (total <= 0 || hand <= 0 || worth <= 0) return 0;
+  if (need > Math.min(hand, worth)) return 0;
+  const denominator = choose(total, hand);
+  if (!(denominator > 0)) return 0;
 
-  let miss = 1;
-  for (let index = 0; index < hand; index += 1) {
-    const rest = total - index;
-    if (rest <= 0) return 1;
-    miss *= Math.max(0, rest - worth) / rest;
+  let miss = 0;
+  for (let hits = 0; hits < need; hits += 1) {
+    miss += choose(worth, hits) * choose(total - worth, hand - hits);
   }
 
-  return Math.max(0, Math.min(1, 1 - miss));
+  return Math.max(0, Math.min(1, 1 - miss / denominator));
 };
+
+/** Вероятность, что хотя бы одна из `left` невидимых копий попала в руку. */
+const handHitRisk = (cards, handSize, left) => handAtLeastRisk(cards, handSize, left, 1);
 
 /**
  * Общая оболочка по соперникам: `leftOf(player, unseen)` — сколько нужных копий у него ещё может быть,
@@ -280,6 +296,36 @@ export const lethalRiskOf = (state, targetPlayerId, { minHand = 1 } = {}) => {
       return left;
     },
   });
+};
+
+/**
+ * **Атаки из его руки**: по каждому сопернику — среднее число его атакующей карты (`attack` / `hybrid`)
+ * по остатку и вероятности «в руке хотя бы i таких карт», i = 1…`atMost` (по умолчанию — сколько действий
+ * в ход, столько и ударов). Это вход цены «остаться без ответа» (`prices.js: defenseRiskOf`); дальность,
+ * позиция и остаток действий не входят, как и у `lethalRiskOf`.
+ */
+export const attackHandsOf = (state, targetPlayerId, { atMost = rules.actionsPerTurn } = {}) => {
+  const limit = Math.max(1, Number(atMost) || 1);
+  const hands = [];
+  for (const { unseen } of remainingOf(state, targetPlayerId).opponents) {
+    let copies = 0;
+    let total = 0;
+    for (const [cardId, count] of unseen.pooled) {
+      const type = types.get(cardId);
+      if (type !== 'attack' && type !== 'hybrid') continue;
+      copies += count;
+      total += count * (valueById.get(cardId) ?? 0);
+    }
+    if (copies <= 0) continue;
+
+    const chances = [];
+    for (let index = 1; index <= limit; index += 1) {
+      chances.push(handAtLeastRisk(unseen.cards, unseen.handSize, copies, index));
+    }
+    if (chances.every(chance => chance <= 0)) continue;
+    hands.push({ mean: total / copies, chances });
+  }
+  return hands;
 };
 
 /**

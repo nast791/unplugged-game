@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { load } from '../../server/party.js';
-import { view } from '../../server/party.js';
+import { load, save, timing, view } from '../../server/party.js';
 import { createGame } from '../../server/create.js';
 
 const heroes = [
@@ -25,6 +24,23 @@ describe('party', () => {
     expect(state.players[0].hand.cards).toHaveLength(5);
     expect(state.players[0].hand.cards[0].instanceId).toMatch(/_[1-9]\d*$/);
     expect(state.players[0].fighters.filter(f => f.group === 'harpies')).toHaveLength(3);
+  });
+
+  it('время партии: начало расстановки и игры хранится на сервере', () => {
+    const id = `test_party_timing_${Date.now()}`;
+    const state = makeGame(id, 13);
+
+    const start = timing(id);
+    expect(start.placementStartedAt).toBeGreaterThan(0);
+    expect(start.playStartedAt).toBe(0);
+
+    save({ ...state, hook: 'turn' });
+    const play = timing(id);
+    expect(play.placementStartedAt).toBe(start.placementStartedAt);
+    expect(play.playStartedAt).toBeGreaterThanOrEqual(start.placementStartedAt);
+
+    save({ ...state, hook: 'turn' });
+    expect(timing(id).playStartedAt).toBe(play.playStartedAt);
   });
 
   it('view: рука союзника видна', () => {

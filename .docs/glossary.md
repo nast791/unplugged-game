@@ -27,7 +27,7 @@
 | **хотсит**         | режим, где за одним экраном играют оба игрока                                 | hotseat       | `app/composables/game/useGameSession.js`               |
 | **выбывание**      | игрок ушёл из партии: герой пал или место сдалось. Порядок выбывания решает победу, когда живых не осталось | — | `outSeq`, `lost[].outSeq`, `shared/helpers/stats.js` |
 | **окно поражения** | окно «Вы проиграли», когда выбыли все мои места, а партия идёт; мимо кнопок его не закрыть | `defeat` | `organisms/modals/ResultsModal.vue`, `useGameOverState` |
-| **окно итога**     | окно конца партии: победитель и общая статистика со вкладкой на героя        | `final`       | `organisms/modals/ResultsModal.vue`                |
+| **окно итога**     | окно конца партии: победитель, «Общее» и разбор по вкладкам героев           | `final`       | `organisms/modals/ResultsModal.vue`                |
 | **сводка партии**  | цифры партии по местам: урон, бои, карты, убийства, порядок выбывания        | —             | `matchResults`, `shared/helpers/results.js`        |
 | **досмотр**        | режим выбывшего: партия идёт, экран остаётся на доске и показывает бой ботов | spectate      | `spectatingNow`, `app/composables/game/useGameOverState.js` |
 

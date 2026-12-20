@@ -179,6 +179,29 @@ export const HERO_GENES = Object.fromEntries(
 );
 
 /**
+ * **Оверрайд генома** для эволюции и замеров кандидата: набор героя (`heroId`) или тела
+ * (`body:<группа>`), положенный поверх `HERO_GENES`. Меняет и `weightsFor`, и `genesOf` (карты/решения),
+ * поэтому кандидат ведёт себя как отдельная особь без правок исходного набора; `BOT_GENE_*` остаётся
+ * сильнее (замер одного гена), сброс — `clearBotGenomes`. В браузере оверрайдов нет: там всегда
+ * проектные наборы.
+ */
+const genomeOverrides = new Map();
+
+export const setBotGenome = (key, genes) => {
+  const id = String(key);
+  if (genes == null) {
+    genomeOverrides.delete(id);
+    return;
+  }
+  genomeOverrides.set(id, { ...genes });
+};
+
+export const clearBotGenomes = () => genomeOverrides.clear();
+
+const heroOverride = heroId => genomeOverrides.get(String(heroId));
+const bodyOverride = group => genomeOverrides.get(`body:${String(group)}`);
+
+/**
  * Какие ключи у героя были **в базе и профиле**: только они попадают в рабочие веса. Схема шире — в ней
  * есть гены будущих механизмов, и нулевой ключ, которого раньше не было, не должен подменять значение по
  * умолчанию (`weights?.place ?? 1`): ноль вместо «не задано» менял бы расстановку у всех героев.
@@ -223,7 +246,7 @@ const fromSet = (genes, situation) => {
 /** Веса героя из набора; без набора (тесты, незнакомый герой) — честная общая база. */
 const heroSet = situation => {
   const id = situation?.heroId;
-  const genes = id != null ? HERO_GENES[id] : null;
+  const genes = id != null ? (heroOverride(id) ?? HERO_GENES[id]) : null;
   return genes == null ? { ...greedyBase(situation), ...GREEDY_POSITION } : fromSet(genes, situation);
 };
 
@@ -233,13 +256,13 @@ const heroSet = situation => {
  */
 export const genesOf = (heroId, role = 'hero') => {
   if (role === 'hero') {
-    const genes = HERO_GENES[String(heroId)];
+    const genes = heroOverride(heroId) ?? HERO_GENES[String(heroId)];
     if (genes == null) throw new Error(`genome: нет набора героя «${heroId}»`);
     return genes;
   }
   const group = String(role).startsWith('body:') ? String(role).slice(5) : null;
   if (group == null) throw new Error(`genome: неизвестная роль «${role}»`);
-  return bodyGenesOf(group);
+  return bodyOverride(group) ?? bodyGenesOf(group);
 };
 
 /**
@@ -689,21 +712,46 @@ const withEnvGenes = (weights, situation) => {
 };
 
 /**
+ * Оверрайд генома героя поверх профиля: полный набор уже применён в `heroSet`, но профиль и составные
+ * политики могли переписать часть ключей — здесь кандидат возвращает свои числа. Ключи, которых нет
+ * в весах, не появляются (их читают через `genesOf`), а `BOT_GENE_*` накладывается ещё позже.
+ */
+const withGenome = (weights, situation) => {
+  const id = situation?.heroId;
+  const genes = id == null ? null : heroOverride(id);
+  if (genes == null) return weights;
+  let next = null;
+  for (const [name, value] of Object.entries(genes)) {
+    if (!(name in weights)) continue;
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) continue;
+    if (next == null) next = { ...weights };
+    next[name] = numeric;
+  }
+  return next ?? weights;
+};
+
+/**
  * Веса политики по имени, готовому объекту весов или функции от ситуации (так тюнер проверяет
  * кандидатов). Неизвестное имя — ошибка: молча подставлять `random` нельзя, иначе опечатка в флаге
  * тихо меняет смысл метрик.
  */
 export const weightsFor = (policy, situation = {}) => {
-  const wrapped = weights => withBody(withMatchup(withPlanB(weights, situation), situation), situation);
-  if (typeof policy === 'function')
-    return wrapped(withEnvGenes(applyProfile(policy(situation), situation), situation));
-  if (policy != null && typeof policy === 'object')
-    return wrapped(withEnvGenes(applyProfile(policy, situation), situation));
+  // Порядок: политика → профиль → оверрайд генома → env-гены → план Б → матчап → тело. Оверрайд должен
+  // перебить профиль, но не замер `BOT_GENE_*`; тело (роль) берёт свой набор последним.
+  const wrapped = weights =>
+    withBody(
+      withMatchup(withPlanB(withEnvGenes(withGenome(weights, situation), situation), situation), situation),
+      situation,
+    );
+  const prepared = weights => wrapped(applyProfile(weights, situation));
+  if (typeof policy === 'function') return prepared(policy(situation));
+  if (policy != null && typeof policy === 'object') return prepared(policy);
   const factory = policies[policy ?? 'random'];
   if (!factory) {
     throw new Error(`политика "${policy}" (нужны ${policyNames.join(' | ')})`);
   }
-  return wrapped(withEnvGenes(applyProfile(factory(situation), situation), situation));
+  return prepared(factory(situation));
 };
 
 /**
@@ -790,7 +838,8 @@ const withBody = (weights, situation) => {
   if (!role.startsWith('body:')) return weights;
   let body = null;
   try {
-    body = bodyGenesOf(role.slice(5));
+    const group = role.slice(5);
+    body = bodyOverride(group) ?? bodyGenesOf(group);
   } catch {
     return weights;
   }
@@ -810,19 +859,22 @@ const DRAW_SHORT_HAND = 2;
  * снимается геном `BOT_GENE_PROFILE=0`: это и есть плечо замера «пак против общего случая».
  */
 const applyProfile = (weights, situation) => {
-  if (gene('profile', 1) <= 0) return weights;
+  const override = situation?.heroId == null ? null : heroOverride(situation.heroId);
+  if (gene('profile', 1) <= 0 && override == null) return weights;
   const profile = profileOf(situation?.heroId);
-  if (profile == null) return weights;
+  if (profile == null && override == null) return weights;
   const merged = { ...weights };
-  for (const [name, value] of Object.entries(profile)) {
-    if (name === 'drawShort') continue;
-    const override = envGenes[envKey(name)];
-    merged[name] = override != null && envAllowed(situation) ? override : Number(value);
+  if (override == null) {
+    for (const [name, value] of Object.entries(profile)) {
+      if (name === 'drawShort') continue;
+      const env = envGenes[envKey(name)];
+      merged[name] = env != null && envAllowed(situation) ? env : Number(value);
+    }
   }
   // лишнее действие обесценивает добор на сближении: рука пуста — добор из «пропуска» становится
   // топливом для этого действия (правило героя, а не общее: у остальных такая же ситуация тоже бывает,
   // но под их механики надбавка не мерялась)
-  const drawShort = Number(profile.drawShort) || 0;
+  const drawShort = Number((override ?? profile)?.drawShort) || 0;
   const short = Number(situation?.hand) || 0;
   const extra = Number(situation?.actionsLeft) || 0;
   if (drawShort > 0 && short <= DRAW_SHORT_HAND && extra >= DRAW_SHORT_ACTIONS) {

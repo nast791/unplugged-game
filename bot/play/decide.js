@@ -1,7 +1,7 @@
 import { runAction, runUi } from '#shared/publicApi.js';
 import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
-import { hasFighterForCard } from '#shared/helpers/cards.js';
+import { fighterMatchesCard, hasFighterForCard } from '#shared/helpers/cards.js';
 import { roleOf } from './genome.js';
 import { threatOf, capabilitiesOf } from './capabilities.js';
 import { stateFeatures } from './features.js';
@@ -269,6 +269,28 @@ const weakestReachable = (state, playerId) => {
   }
 
   return best;
+};
+
+/**
+ * **Добивание героя** — единственная причина отдать последний щит в атаку: удар, который может убить
+ * чужого героя сейчас, стоит риска. Проверяется по открытому полю: у кого из своих бойцов хватает
+ * дальности и кто подходит карте по привязке; число — печатное или обещанное (условные добавки боя не
+ * учитываются, это только повод не запрещать вариант).
+ */
+const heroKillReachable = (state, playerId, card, value) => {
+  if (!(Number(value) > 0)) return false;
+  const own = fightersOf(state, playerId).filter(
+    fighter => Number(fighter.currentHp) > 0 && fighter.currentPosition != null,
+  );
+  return enemiesOf(state, playerId).some(enemy => {
+    if (String(enemy.type) !== 'hero' || (Number(enemy.currentHp) || 0) > value) return false;
+    return own.some(
+      fighter =>
+        fighterMatchesCard(fighter, card) &&
+        distanceBetween(state, fighter.currentPosition, enemy.currentPosition) <=
+          effectiveAttackRange(fighter),
+    );
+  });
 };
 
 /** Игрок-владелец бойца: нужен правилам, которые читают чужую руку. */
@@ -959,9 +981,9 @@ const reachFrom = (state, playerId, cellId, range) =>
 
 /**
  * Классификация шага «отход»: выйти из-под удара. Обычно отход засчитывается, только если с новой клетки
- * мы тоже достаём врага — «уйти, откуда бьёшь». Без запаса карт бить нечем, поэтому при `hand <= 1`
- * отход разрешён и вне своей дистанции: иначе такие клетки не попадают в перечень, и бот стоит под
- * ударом, «завершая перемещение» с весом `movePassIdle`.
+ * мы тоже достаём врага — «уйти, откуда бьёшь». Если в руке нет защиты (`defense` / `hybrid`) или карт
+ * ≤ 1, отвечать на удар нечем, поэтому отход разрешён и вне своей дистанции: иначе такие клетки не
+ * попадают в перечень, и бот стоит под ударом, «завершая перемещение» с весом `movePassIdle`.
  */
 export const isEscapeStep = ({
   improves = false,
@@ -1129,8 +1151,11 @@ const movementActions = (
   // лучшее перекрытие среди своих тел на текущих клетках: «закончить перемещение» в проходе — тоже ход
   let wallGuard = 0;
   let wallRoute = 0;
-  // пустая рука: бить нечем, поэтому отход разрешён и вне своей дистанции (см. `isEscapeStep`)
-  const starving = playerCards(state, playerId).length <= 1;
+  // пустая рука — бить нечем; рука без защиты — отвечать нечем. В обоих случаях отход разрешён и вне
+  // своей дистанции (см. `isEscapeStep`)
+  const held = playerCards(state, playerId);
+  const starving =
+    held.length <= 1 || !held.some(card => ['defense', 'hybrid'].includes(String(card?.type)));
   // враг бьёт дальше нас: догнать важнее, чем сохранить карту (надбавка `boostChase`)
   const myRange = Math.max(
     0,
@@ -2325,33 +2350,49 @@ const enumerateActions = (
     const promise = promised
       ? promised(card, state, playerId, { target: reachable, context: economy })
       : null;
+    const weight =
+      attackWeight(card, weights, {
+        weakness,
+        average,
+        strength: promise?.strength,
+        promise: promise?.worth,
+        deferred: promise?.deferred ?? 0,
+        hp: attackerHp,
+        threat: counterThreat,
+        fuel: situation.fuel,
+        rivalFuel: situation.rivalFuel,
+        round: situation.round,
+        actionsLeft: situation.actionsLeft,
+        inFight: situation.inFight,
+        enemyHp: weakness,
+        enemyType: reachable?.type ?? null,
+        enemyImportant: reachable?.important ?? 0,
+        material,
+        rivalHand,
+        stock: situation.defenseStock,
+        rivalCards: rivalHand,
+        attackerType,
+        attackerImportant,
+        cancelRisk,
+        healPower: foeHealPower,
+      }) + shardRushBonus(state, playerId, card, weights);
+    // **Последний щит в атаку.** Гибрид — единственная защита в руке: если у соперника 3+ карт, ответ
+    // почти наверняка будет, а оставить героя без ответа ради не-добивающего удара — та самая «тупость».
+    // Цена `defensePriceOf` это уже оценивает, но одну карту она не гарантирует: правило перечисления
+    // снимает вариант (вес 0), кроме добивания героя и случая, когда других вариантов нет (fallback).
+    const lastShieldBlocked =
+      Number(gene('lastshield', 1)) > 0 &&
+      String(card?.type) === 'hybrid' &&
+      Number(economy.defenses) <= 1 &&
+      rivalHand >= 3 &&
+      !heroKillReachable(
+        state,
+        playerId,
+        card,
+        Math.max(Number(card?.value) || 0, Number(promise?.strength) || 0),
+      );
     return {
-      weight:
-        attackWeight(card, weights, {
-          weakness,
-          average,
-          strength: promise?.strength,
-          promise: promise?.worth,
-          deferred: promise?.deferred ?? 0,
-          hp: attackerHp,
-          threat: counterThreat,
-          fuel: situation.fuel,
-          rivalFuel: situation.rivalFuel,
-          round: situation.round,
-          actionsLeft: situation.actionsLeft,
-          inFight: situation.inFight,
-          enemyHp: weakness,
-          enemyType: reachable?.type ?? null,
-          enemyImportant: reachable?.important ?? 0,
-          material,
-          rivalHand,
-          stock: situation.defenseStock,
-          rivalCards: rivalHand,
-          attackerType,
-          attackerImportant,
-          cancelRisk,
-          healPower: foeHealPower,
-        }) + shardRushBonus(state, playerId, card, weights),
+      weight: lastShieldBlocked ? 0 : weight,
       action: { type: 'PICK', kind: 'card', id: cardId },
     };
   });

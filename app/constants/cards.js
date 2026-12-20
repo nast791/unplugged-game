@@ -4,21 +4,25 @@ export const CARD_TYPES = {
   attack: {
     label: 'Атака',
     icon: 'lucide:swords',
+    tone: 'text-brick',
     plate: 'bg-gradient-to-b from-[#B82739] to-[#C62C3D]',
   },
   defense: {
     label: 'Защита',
     icon: 'lucide:shield',
+    tone: 'text-info',
     plate: 'bg-gradient-to-b from-[#2A8AAC] to-[#37A0BE]',
   },
   hybrid: {
     label: 'Гибрид',
     icon: 'lucide:shuffle',
+    tone: 'text-violet',
     plate: 'bg-gradient-to-b from-[#7E57BD] to-[#8A54BD]',
   },
   effect: {
     label: 'Эффект',
     icon: 'game-icons:magic-palm',
+    tone: 'text-accent',
     plate: 'bg-gradient-to-b from-[#F69662] to-[#F89F6C]',
   },
 };
@@ -61,6 +65,7 @@ export const cardType = type =>
   CARD_TYPES[String(type)] ?? {
     label: String(type ?? ''),
     icon: 'lucide:circle-help',
+    tone: 'text-dim',
     plate: 'bg-surface-2',
   };
 

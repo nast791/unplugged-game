@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, ref } from 'vue';
 
@@ -39,6 +39,7 @@ const you = ref('dorothy');
 const combat = ref(null);
 const targeting = ref(null);
 const choiceHand = ref(null);
+const choiceCount = ref(1);
 const choicePicked = ref([]);
 const choiceRequired = ref(false);
 const choiceConfirmEnabled = ref(false);
@@ -57,6 +58,7 @@ vi.mock('~/composables/game/useGameSession.js', () => ({
     combat,
     targeting,
     choiceHand,
+    choiceCount,
     choicePicked,
     choiceRequired,
     choiceConfirmEnabled,
@@ -87,10 +89,14 @@ vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
   return {
     default: defineComponent({
       name: 'CardsWindow',
-      props: { title: { type: String, default: '' } },
+      props: { title: { type: String, default: '' }, status: { type: String, default: '' } },
       setup(props, { slots }) {
         return () =>
-          h('div', { 'data-pile-window': props.title }, [slots.default?.(), slots.footer?.()]);
+          h('div', { 'data-pile-window': props.title }, [
+            slots.default?.(),
+            props.status ? h('span', props.status) : null,
+            slots.footer?.(),
+          ]);
       },
     }),
   };
@@ -168,6 +174,7 @@ beforeEach(() => {
   combat.value = null;
   targeting.value = null;
   choiceHand.value = null;
+  choiceCount.value = 1;
   choicePicked.value = [];
   choiceRequired.value = false;
   choiceConfirmEnabled.value = false;
@@ -350,6 +357,53 @@ describe('окно руки выбирает карту из руки', () => {
     expect(pickChoiceCard.mock.calls[0][0].optionId).toBe('top_2');
     // окно вариантов подтверждают тем же нажатием: отметка + «Подтвердить» — одно действие
     expect(onFinishAction).toHaveBeenCalled();
+  });
+
+  it('окно колоды на две карты: отмечает две карты и применяет их одной кнопкой', async () => {
+    const top = ['top_1', 'top_2', 'top_3'].map((id, index) => ({
+      optionId: id,
+      cardId: id,
+      id,
+      title: `Верх ${index + 1}`,
+      type: 'attack',
+      value: 5 - index,
+      bonus: 1,
+      zone: 'deck',
+      ownerId: 'dorothy',
+    }));
+    choiceHand.value = { zone: 'deck', playerId: 'dorothy', name: 'Дороти', cards: top };
+    targeting.value = {
+      kind: 'options',
+      count: 2,
+      required: true,
+      playerId: 'dorothy',
+      picked: null,
+    };
+    choiceCount.value = 2;
+    choiceRequired.value = true;
+    const wrapper = mount(HandWindow);
+    const confirm = () => wrapper.find('[data-hand-choice-ok]');
+    const cards = wrapper.findAll('[data-hand-choice]');
+
+    expect(confirm().attributes('disabled')).toBeDefined();
+    expect(confirm().text()).toBe('Выберите 2 карты');
+
+    await cards[0].trigger('click');
+    expect(pickChoiceCard).not.toHaveBeenCalled();
+    expect(confirm().attributes('disabled')).toBeDefined();
+    expect(confirm().text()).toBe('Выберите ещё 1');
+    expect(wrapper.text()).toContain('Выбрано 1 из 2');
+
+    await cards[1].trigger('click');
+    expect(confirm().attributes('disabled')).toBeUndefined();
+    expect(confirm().text()).toBe('Подтвердить');
+    expect(wrapper.text()).toContain('Выбрано 2 из 2');
+
+    await confirm().trigger('click');
+    await flushPromises();
+    expect(pickChoiceCard).toHaveBeenCalledTimes(2);
+    expect(pickChoiceCard.mock.calls.map(call => call[0].optionId)).toEqual(['top_1', 'top_2']);
+    expect(onFinishAction).toHaveBeenCalledTimes(1);
   });
 
   it('выбор из чужой зоны называет адресата: карту берёт выбравший', () => {

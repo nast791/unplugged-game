@@ -37,4 +37,11 @@ describe('арт героев', () => {
     const hero = heroes.anubis.heroes.find(fighter => fighter.type === 'hero');
     expect(hero.image).toBe('avatar-anubis.webp');
   });
+
+  it('у героев с кадрами настроения объявлены победа и поражение', () => {
+    for (const id of ['eva', 'anubis', 'dorothy', 'ifrit', 'snow-queen']) {
+      expect(heroes[id].images.victory).toBe(`avatar-${id}-victory.webp`);
+      expect(heroes[id].images.defeat).toBe(`avatar-${id}-defeat.webp`);
+    }
+  });
 });

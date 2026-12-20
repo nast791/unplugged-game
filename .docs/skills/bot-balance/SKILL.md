@@ -65,7 +65,8 @@ description: Переучивание бота, статистика побед 
    Пишет сам: `bot/play/value-weights.js`, `bot/play/matchups.json` и JS-зеркало
    `bot/play/matchup-weights.js` (браузер без `fs`). Руками эти файлы не правятся. После обучения —
    `node node_modules\vitest\vitest.mjs run tests/unit/bot --pool=threads`: зеркало пары сверяет
-   `tests/unit/bot/matchups.test.js`.
+   `tests/unit/bot/matchups.test.js`. Реальные партии из `.data/real-games` подмешиваются автоматически
+   (`--real=none` — только самоигра, `--real-weight` — кратность, `--dry-run` — без записи файлов).
 
 2. **Винрейты героев и общий** (живой бот, обе стороны пар играются автоматически):
    ```powershell
@@ -77,6 +78,11 @@ description: Переучивание бота, статистика побед 
 
 3. **Состав колод:** `node tests/support/deck-stats.mjs` — здоровье, средние атака/защита/бонус, типы
    карт, копии, владельцы.
+
+4. **Эволюция генов** (отдельный цикл, фитнес — `search`): `node bot/learn/evolve.js --hero=<id>
+   --versus=all --games=100 --pop=4 --genes=8 --generations=3`. Чемпион и история — `.data/evolution/`;
+   подробности и флаги — `bot/README.md`. С `BOT_GENE_*` в окружении не запускать: они перекроют геном
+   кандидата.
 4. **Темп и мёртвый груз:** `node bot/tools/stall.js --games=40 --policy=search`,
    `node bot/tools/waste.js --games=60 --policy=search`.
 5. **Найти вышедших за коридор:** герой — 40–60% против среднего по пулу, отдельный матчап — 30–70%

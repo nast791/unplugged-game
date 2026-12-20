@@ -23,7 +23,12 @@
 import { STATUS_IDS, hasStatus, statusOf } from '#shared/constants/statuses.js';
 import { cardById } from './pool.js';
 import { capabilitiesOf } from './capabilities.js';
-import { healRiskOf, pressureRiskOf, statusRiskOfKind } from './counting.js';
+import {
+  attackHandsOf,
+  healRiskOf,
+  pressureRiskOf,
+  statusRiskOfKind,
+} from './counting.js';
 
 const fightersOf = player => (player?.fighters ?? []).filter(fighter => (Number(fighter.currentHp) || 0) > 0);
 
@@ -151,4 +156,39 @@ export const handPressureOf = (state, player) => {
     total += risk * Math.min(hand, cardsLost);
   }
   return total;
+};
+
+/**
+ * **Риск остаться без ответа**: сколько моих действий стоит ожидаемый урон по герою, который не закрыть
+ * защитой из руки. Первая атака закрывается лучшей защитой (`defense` / `hybrid`, по числу карты),
+ * вторая — следующей; больше `rules.actionsPerTurn` атак за ход соперник не сделает. Вероятности — из
+ * его остатка (`counting.js: attackHandsOf`), число атаки — среднее по остатку: чужая рука закрыта.
+ * Как `lethalRiskOf`, дальность и позиция не входят: это цена **стоячей** опции, а не «удар в этот ход».
+ * Карты, которыми нельзя защищаться, в запас не входят; без защиты рискует весь удар.
+ *
+ * Считается только защита **смотрящего**: его рука известна, чужие защиты не читаются (иначе оценка
+ * смотрела бы в закрытую руку). Знак не берётся: мера возвращается потерей (действия ≥ 0), в сырые
+ * единицы листа её переводит `value.js: defensePriceOf`.
+ */
+export const defenseRiskOf = (state, player) => {
+  const hero = heroOf(player);
+  const hp = Math.max(0, Number(hero?.currentHp) || 0);
+  if (hero == null || hp <= 0) return 0;
+
+  const defenses = (player?.hand?.cards ?? [])
+    .filter(card => ['defense', 'hybrid'].includes(typeOf(card)))
+    .map(card => Math.max(0, Number(card?.value) || 0))
+    .sort((left, right) => right - left);
+
+  const strike = strikeOf(player);
+  let worst = 0;
+  for (const hand of attackHandsOf(state, player?.id ?? '')) {
+    let damage = 0;
+    hand.chances.forEach((chance, index) => {
+      const defense = defenses[index] ?? 0;
+      damage += chance * Math.max(0, hand.mean - defense);
+    });
+    worst = Math.max(worst, Math.min(hp, damage));
+  }
+  return worst / strike;
 };

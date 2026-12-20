@@ -146,6 +146,9 @@ export const createDuel = (
  * список вариантов (`options`) и состояние до хода.
  * `policy` — политика того, кто ходит первым, `policyB` — второго (по умолчанию та же): разные политики
  * нужны для «лестницы» — насколько осмысленная игра сильнее случайной.
+ * `timeLimitMs` — необязательный предел времени партии (0 — без предела); по истечении возвращается
+ * `status: 'timeout'` с состоянием на текущем шаге. Нужен эволюции, чтобы один затянувшийся кандидат не
+ * держал 100 партий; замеры матрицы его не задают и идут до конца (проверка — `evolution-run.test.js`).
  */
 /**
  * Предел шагов партии по умолчанию. Поднят с 1200 до 4000: на живом боте (`search`, `SEARCH_TIME=400`)
@@ -164,6 +167,7 @@ export const playDuel = ({
   policy = 'random',
   policyB = null,
   onStep = null,
+  timeLimitMs = 0,
 } = {}) => {
   // предел шагов приходит и снаружи, и флагами CLI: `null`/0 значит «по умолчанию», иначе цикл ниже
   // не сделал бы ни шага (0 < null — ложь) и партия сразу считалась бы незавершённой.
@@ -180,6 +184,7 @@ export const playDuel = ({
   // каждый пятый прогон «осторожный»: там бот отказывается от свойств (проверяем и путь отказа)
   const skipAllowed = (Number(seed) || 1) % 5 === 0;
   let state = createDuel(seed, testId, { heroBFirst, mapId, heroA, heroB });
+  const startedAt = Date.now();
   const log = [];
   const metrics = createMetrics();
   let previous = signature(state);
@@ -202,6 +207,11 @@ export const playDuel = ({
   });
 
   for (let step = 0; step < limit; step += 1) {
+    // Лимит времени — для эволюции/фуззинга: один затянувшийся ген может съесть 26 минут на 400 мс
+    // (4000 шагов), а кандидату нужны 100 партий. По умолчанию выключен; обычные замеры идут до конца.
+    if (Number(timeLimitMs) > 0 && Date.now() - startedAt > Number(timeLimitMs)) {
+      return report('timeout', step, { detail: `лимит партии ${timeLimitMs} мс` });
+    }
     if (state.hook === 'gameEnd') {
       if (state.winner == null) {
         return report('invalid', step, {

@@ -373,6 +373,31 @@ const pickedCardsOf = window => {
     .map(entry => ({ ...entry }));
 };
 
+/**
+ * Сколько карт выбрано из своей колоды в руку: такой выбор сопернику не показываем — в шаг пишем
+ * только количество, без названий и снимков карт. Выбор из сброса и сброс из руки остаются открытыми.
+ */
+const hiddenDeckPickCount = (window, chooserId) => {
+  const ids = windowPicked(window).map(String);
+  if (ids.length === 0) return 0;
+  const candidates = window?.candidates ?? [];
+  const picked = ids.map(id =>
+    candidates.find(entry =>
+      [entry.optionId, entry.cardId, entry.id].some(
+        value => value != null && String(value) === id,
+      ),
+    ),
+  );
+  if (picked.some(entry => !entry)) return 0;
+  const own = String(window?.playerId ?? chooserId ?? '');
+  const ownDeck = picked.every(
+    entry =>
+      String(entry.zone ?? '') === 'deck' &&
+      (entry.ownerId == null || String(entry.ownerId) === own),
+  );
+  return ownDeck ? picked.length : 0;
+};
+
 /** Шаг очереди, чьё окно открыло выбор карты: шаг помним номером, у одной карты пауз бывает несколько. */
 const stepOfCard = (combat, pending) => {
   const list = combat?.effects ?? [];
@@ -473,7 +498,8 @@ export const runCombatPicked = partyState => {
   const revealBefore = partyState.reveal ?? null;
   // окно, открытое шагом: его отметка — это и есть «Результат» свойства
   const answered = partyState.targeting ?? null;
-  const labels = pickedLabelsOf(answered, card);
+  const hidden = hiddenDeckPickCount(answered, step.playerId);
+  const labels = hidden > 0 ? [] : pickedLabelsOf(answered, card);
   const state = runRules(partyState, pickedRulesForStep(combat, step, card), 'picked', {
     playerId: step.playerId,
     source: step.cardId,
@@ -481,8 +507,12 @@ export const runCombatPicked = partyState => {
   });
 
   if (labels.length > 0) step.picked = [...(step.picked ?? []), ...labels];
-  const pickedCards = pickedCardsOf(answered);
-  if (pickedCards.length > 0) step.pickedCards = [...(step.pickedCards ?? []), ...pickedCards];
+  if (hidden > 0) {
+    step.pickedHiddenCount = (Number(step.pickedHiddenCount) || 0) + hidden;
+  } else {
+    const pickedCards = pickedCardsOf(answered);
+    if (pickedCards.length > 0) step.pickedCards = [...(step.pickedCards ?? []), ...pickedCards];
+  }
 
   // выбор сделан — отметка больше не ждёт игрока: окно закрываем до проверки паузы, иначе шаг
   // навсегда останется «пауза: решает игрок» (окно `picked` уже не нужно, а пауза держит бой)

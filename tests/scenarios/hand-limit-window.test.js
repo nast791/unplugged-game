@@ -80,10 +80,14 @@ vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
   return {
     default: vue.defineComponent({
       name: 'CardsWindow',
-      props: { title: { type: String, default: '' } },
+      props: { title: { type: String, default: '' }, status: { type: String, default: '' } },
       setup(props, { slots }) {
         return () =>
-          vue.h('div', { 'data-pile-window': props.title }, [slots.default?.(), slots.footer?.()]);
+          vue.h('div', { 'data-pile-window': props.title }, [
+            slots.default?.(),
+            props.status ? vue.h('span', props.status) : null,
+            slots.footer?.(),
+          ]);
       },
     }),
   };

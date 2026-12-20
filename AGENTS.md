@@ -81,10 +81,10 @@
 | `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры); `heroDifficulty.js` — балл сложности героя и шкала 1–5; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
 | `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js`; `season/index.js` — текущий сезон (номер, название, описание), клиент берёт его с `/api/content/season`; `tips/index.js` — советы лобби (строки под меню), клиент берёт их с `/api/content/tips` |
-| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `api/` (Nitro) |
+| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `error.vue`; композаблы в трёх папках `game/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
-| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`; в композаблах констант нет |
+| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`, `token.js`; в композаблах констант нет |
 | `app/ui/*.js`, `app/app.config.js` | пресеты на повторяющийся стилевой набор, склейка классов `cn` (`app/ui/cn.js`) — подробности в `.docs/rules/code-style.mdc` |
 | `app/components/organisms/game/Board.vue` | доска на konva (в `pages/game.vue` — `<GameBoard>`); геометрия `useBoardMap`, вид `useBoardView` — `.docs/board.md` |
 | `app/composables/` | три папки: `game/` — логика партии, `ui/` — интерфейс, `api/` — запросы контента; `app/utils/` нет, полный список — `.docs/rules/architecture.mdc` |
@@ -113,7 +113,8 @@ pnpm test:matrix -- --policy=net --policy-b=search --games=10 --workers=8  # д�
 $env:SEARCH_TIME='400'; node bot/tools/matrix.js --games=30 --workers=20 --policy=search  # замеры = винрейты героев и общий: 30 партий на пару × 20 воркеров, 600–900 партий
 # `stats.js` — легаси A/B политик; для винрейтов героев не используем.
 node bot/tools/think.js --time=1000 --samples=5          # проба хода с бюджетом времени (тот же код, что в браузере); --turn=0 — лист по глубине вместо «думать ход целиком»
-node bot/learn/train.js --games=1500 --epochs=300 --workers=12 --chunk=60   # обучение оценки (.docs/hero-balance.md §18)
+node bot/learn/train.js --games=1500 --epochs=300 --workers=12 --chunk=60   # обучение оценки (.docs/hero-balance.md §18); реальные партии из .data/real-games подмешиваются
+node bot/learn/evolve.js --hero=anubis --versus=all --games=100 --pop=4 --genes=8 --generations=3  # эволюционный цикл генов; чемпион — .data/evolution/
 node bot/tools/offset-ab.js --games=1500 --policy=trade    # парный A/B смещения: один сбор, фиты на одних строках (§89)
 node bot/tools/gates.js --games=30 --out=.workbuddy/gates/on.json   # перебор решений: меняет ли гейт BOT_GENE_* выбор листа (§89); сравнение — --compare=a.json,b.json
 node bot/tools/axis-info.js --games=300    # признак против цены: добавляет к 133 признакам handRisk и цену давления, сравнивает точность (§90)

@@ -3,9 +3,11 @@ import { actionsFor, isEscapeStep } from '../../../bot/play/decide.js';
 import { createState } from '../../fixtures/state.js';
 
 /**
- * Отход при пустой руке. Обычно шаг «выйти из-под удара» засчитывается, только если с новой клетки мы
- * тоже достаём врага («уйти, откуда бьёшь»). Без карт бить нечем, поэтому такой шаг не попадал в перечень
- * вовсе, и бот «завершал перемещение» под ударом (вес `movePassIdle` = 10 против пустых клеток).
+ * Отход при пустой руке или без защиты. Обычно шаг «выйти из-под удара» засчитывается, только если с
+ * новой клетки мы тоже достаём врага («уйти, откуда бьёшь»). Без карт бить нечем, а без защиты (карт
+ * `defense` / `hybrid`) нечем отвечать, поэтому такой шаг в этих случаях разрешён вне своей дистанции:
+ * иначе клетки не попадают в перечень, и бот «завершает перемещение» под ударом
+ * (вес `movePassIdle` = 10 против пустых клеток).
  */
 
 const zone = cards => ({ visibility: [], cards });
@@ -45,20 +47,24 @@ const lineMap = {
   ],
 };
 
-const handCards = count =>
-  Array.from({ length: count }, (_, index) => ({
+const handCards = (count, { defense = false } = {}) => [
+  ...(defense
+    ? [{ id: 'shield', instanceId: 'shield_1', type: 'defense', value: 3, bonus: 1 }]
+    : []),
+  ...Array.from({ length: count }, (_, index) => ({
     id: `filler_${index}`,
     instanceId: `filler_${index}_1`,
     type: 'attack',
     value: 3,
     bonus: 1,
-  }));
+  })),
+];
 
-const position = handSize => {
+const position = (handSize, options = {}) => {
   const state = createState({
     map: lineMap,
     players: [
-      slot('0', 'dorothy', [unit('dorothy', 'hero', 2, 13)], handCards(handSize)),
+      slot('0', 'dorothy', [unit('dorothy', 'hero', 2, 13)], handCards(handSize, options)),
       slot('1', 'ifrit', [unit('ifrit', 'hero', 3, 14)]),
     ],
   });
@@ -66,18 +72,22 @@ const position = handSize => {
   return state;
 };
 
-const escapeWeight = handSize =>
-  actionsFor(position(handSize), '0', { policy: 'trade' }).find(
+const escapeWeight = (handSize, options = {}) =>
+  actionsFor(position(handSize, options), '0', { policy: 'trade' }).find(
     option => option.action.kind === 'cell' && String(option.action.id) === '1',
   )?.weight ?? 0;
 
-describe('отход при пустой руке', () => {
+describe('отход при пустой руке или без защиты', () => {
   it('без карт отход предлагается, даже если оттуда не достаём', () => {
     expect(escapeWeight(0)).toBeGreaterThan(0);
   });
 
-  it('с картами в руке отход вне своей дистанции не предлагается', () => {
-    expect(escapeWeight(3)).toBe(0);
+  it('с атаками, но без защиты отход предлагается — отвечать на удар нечем', () => {
+    expect(escapeWeight(3)).toBeGreaterThan(0);
+  });
+
+  it('с защитой в руке отход вне своей дистанции не предлагается', () => {
+    expect(escapeWeight(3, { defense: true })).toBe(0);
   });
 
   it('при одной карте отход тоже разрешён — бить ею всё равно нечем', () => {

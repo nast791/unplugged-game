@@ -131,5 +131,7 @@ export default {
   images: {
     hero: 'hero.webp',
     hex: 'avatar-snow-queen-hex.webp',
+    victory: 'avatar-snow-queen-victory.webp',
+    defeat: 'avatar-snow-queen-defeat.webp',
   },
 };

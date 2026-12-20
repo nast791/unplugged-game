@@ -1,7 +1,7 @@
 import { findFighter, findPlayer, isTeamFormat } from '#shared/helpers/base.js';
 import { noteDamageDealt } from '#shared/helpers/damage.js';
 import { runDeathMoment } from '#shared/helpers/death.js';
-import { addStat, nextOutSeq } from '#shared/helpers/stats.js';
+import { addStat, maxStat, nextOutSeq, noteCardDamage } from '#shared/helpers/stats.js';
 
 /**
  * id бойцов из параметров. Факты отдают объекты (FIGHTERS → { fighterId, … }), поэтому
@@ -75,6 +75,7 @@ export const SET_HEALTH = (partyState, action = {}) => {
     };
   };
 
+  let maxHit = 0;
   for (const fighterId of ids) {
     const { player, fighter, index } = findFighter(partyState, fighterId);
     if (!fighter) continue;
@@ -86,8 +87,15 @@ export const SET_HEALTH = (partyState, action = {}) => {
 
     if (nextHp < hpBefore) {
       const lost = hpBefore - nextHp;
+      maxHit = Math.max(maxHit, lost);
       addStat(player, 'damageTaken', lost);
       addStat(source, 'damageDealt', lost);
+      if (action.exhaustion === true) addStat(player, 'exhaustionDamage', lost);
+      if (action.playedCard != null) noteCardDamage(source, action.playedCard, lost);
+    }
+
+    if (nextHp > hpBefore) {
+      addStat(player, 'healed', nextHp - hpBefore);
     }
 
     if (nextHp <= 0) {
@@ -130,6 +138,8 @@ export const SET_HEALTH = (partyState, action = {}) => {
 
     player.fighters[index] = { ...fighter, currentHp: nextHp };
   }
+
+  if (maxHit > 0) maxStat(source, 'maxHit', maxHit);
 
   return partyState;
 };

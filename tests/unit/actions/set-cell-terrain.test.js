@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SET_CELL_TERRAIN } from '#shared/actions/terrain.js';
 import { nodeAllTerrains } from '#shared/helpers/placement.js';
-import { createState } from '../../fixtures/state.js';
+import { createState, player } from '../../fixtures/state.js';
 
 /**
  * SET_CELL_TERRAIN — временная земля клетки. Она лежит отдельно от основной земли (`extraTerrain`),
@@ -19,6 +19,7 @@ describe('SET_CELL_TERRAIN', () => {
     expect(nodeOf(state, 9).extraTerrain).toEqual(['lava']);
     expect(nodeOf(state, 9).extraTerrainBy).toBe('0');
     expect(nodeAllTerrains(nodeOf(state, 9))).toEqual(['lava']);
+    expect(player(state, '0').terrainsCreated).toEqual({ lava: 1 });
     // клетка знает и основную землю, если она была
     expect(nodeAllTerrains(nodeOf(state, 8))).toEqual([]);
   });
@@ -35,6 +36,7 @@ describe('SET_CELL_TERRAIN', () => {
     SET_CELL_TERRAIN(state, { playerId: '0', cellId: 9, terrain: 'water' });
 
     expect(nodeOf(state, 9).extraTerrain).toEqual(['lava', 'ice', 'swamp']);
+    expect(player(state, '0').terrainsCreated).toEqual({ lava: 1, ice: 1, swamp: 1 });
   });
 
   it('клетку принимает и по бойцу на ней', () => {

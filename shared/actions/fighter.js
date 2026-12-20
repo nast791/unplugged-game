@@ -1,6 +1,7 @@
 import { findFighter } from '#shared/helpers/base.js';
 import { blockingStatus } from '#shared/constants/statuses.js';
-import { findNode } from '#shared/helpers/placement.js';
+import { cellTerrains, findNode } from '#shared/helpers/placement.js';
+import { noteVisitedTerrains } from '#shared/helpers/stats.js';
 
 /**
  * SET_FIGHTER_CELL — позиция бойца: поставить на клетку или снять с поля (cellId = null).
@@ -44,6 +45,7 @@ export const SET_FIGHTER_CELL = (partyState, action = {}) => {
   const moved = position != null && String(position) !== String(fighter.currentPosition ?? '');
   const next = { ...fighter, currentPosition: position };
   if (action.start === true) next.startPosition = position;
+  if (position != null) noteVisitedTerrains(player, cellTerrains(partyState, position));
   // шаг по полю (не расстановка и не телепорт) помечает бойца: «двигался в этом ходу» — условие
   // «Наотмаши», «Разбега» и умения Анубиса
   if (action.start !== true && action.teleport !== true && moved) next.movedThisTurn = true;

@@ -5,13 +5,11 @@
       :key="`pulse-${index}`"
       :config="pulse"
     />
-    <v-ellipse :config="config.shadow" />
+    <v-ellipse v-if="config.shadow" :config="config.shadow" />
     <v-circle :config="config.halo" />
     <v-circle :config="config.body" />
-    <v-circle :config="config.rimShade" />
-    <v-circle :config="config.shine" />
-    <v-circle :config="config.face" />
-    <v-circle :config="config.faceEdge" />
+    <v-image v-if="config.art" :config="config.art" />
+    <v-circle v-if="config.field" :config="config.field" />
 
     <v-group v-if="config.avatar" :config="{ clipFunc: config.avatar.clipFunc, listening: false }">
       <v-image :config="config.avatar.image" />

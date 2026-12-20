@@ -1,6 +1,6 @@
 <template>
   <footer
-    class="flex shrink-0 items-center justify-between gap-12 border-t-2 border-white/10 px-12 py-15"
+    class="flex shrink-0 items-center justify-between gap-12 border-t-2 border-white/10 px-16 py-15"
     :class="props.finished ? 'min-h-46' : 'min-h-46 justify-end'"
     :data-battle-done="props.finished ? '' : undefined"
     :data-battle-ok="!props.finished && props.actionVisible ? '' : undefined"
@@ -20,9 +20,9 @@
     <AButton
       v-if="props.actionVisible"
       :data-battle-close="props.finished ? '' : undefined"
-      variant="battle"
+      variant="bronze"
       :disabled="props.actionDisabled"
-      class="battle-action h-46 px-28 py-0"
+      class="min-w-180"
       @click="emit('action')"
     >
       {{ props.actionLabel }}

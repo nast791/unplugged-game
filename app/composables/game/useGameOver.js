@@ -106,9 +106,8 @@ export const useGameOver = () => {
     // триггера нет: уже открытое окно поражения остаётся до кнопки
   };
 
-  watch([mode, battleBusy, results], sync, { immediate: true, flush: 'post' });
-
-  // новая партия в той же вкладке — окна сбрасываются
+  // новая партия в той же вкладке — окна сбрасываются; сброс идёт до sync, иначе
+  // после перезагрузки оконченная партия теряла бы уже открытое окно итогов
   watch(
     gameId,
     id => {
@@ -121,6 +120,8 @@ export const useGameOver = () => {
     },
     { immediate: true },
   );
+
+  watch([mode, battleBusy, results], sync, { immediate: true, flush: 'post' });
 
   /** «Смотреть партию»: окно закрывается, экран остаётся на доске, компьютер продолжает играть. */
   const watchGame = () => {

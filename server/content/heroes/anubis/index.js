@@ -55,6 +55,8 @@ export default {
   images: {
     hero: 'hero.webp',
     hex: 'avatar-anubis-hex.webp',
+    victory: 'avatar-anubis-victory.webp',
+    defeat: 'avatar-anubis-defeat.webp',
   },
   tags: [{ id: 'scales', name: 'Весы' }],
   terrainAffinity: ['desert'],

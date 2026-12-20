@@ -38,11 +38,10 @@ vi.mock('~/components/molecules/game/cards/CardStacks.vue', () => ({
   default: defineComponent({
     name: 'CardStacks',
     props: { stacks: { type: Array, default: () => [] } },
-    setup: props => () =>
-      h(
-        'div',
-        { 'data-stacks': props.stacks.reduce((sum, stack) => sum + stack.cards.length, 0) },
-      ),
+    setup: props => () => {
+      const count = props.stacks.reduce((sum, stack) => sum + stack.cards.length, 0);
+      return h('div', { 'data-stacks': count }, String(count));
+    },
   }),
 }));
 

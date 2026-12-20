@@ -51,10 +51,8 @@ const layers = {
   shadow: { radiusX: 30 },
   halo: { radius: 30 },
   body: { radius: 28 },
-  rimShade: { radius: 28 },
-  shine: { radius: 28 },
-  face: { radius: 20 },
-  faceEdge: { radius: 20 },
+  art: null,
+  field: { radius: 20 },
   avatar: null,
   label: { text: 'А' },
   heart: null,
@@ -103,14 +101,20 @@ describe('молекула FighterToken', () => {
   it('рисует слои фишки и добавляет пульс только когда он есть', () => {
     const plain = mountToken().wrapper;
     expect(plain.findAllComponents({ name: 'VEllipse' })).toHaveLength(1);
-    // кольца состояния без пульса: гало, тело, кромка, блик, лицо, затемнение лица
-    expect(plain.findAllComponents({ name: 'VCircle' })).toHaveLength(6);
+    // кольца без пульса: гало, тело фишки и подсветка чёрного поля
+    expect(plain.findAllComponents({ name: 'VCircle' })).toHaveLength(3);
 
     const pulsing = mountToken({ pulses: [{ radius: 34 }] }).wrapper;
-    expect(pulsing.findAllComponents({ name: 'VCircle' })).toHaveLength(7);
+    expect(pulsing.findAllComponents({ name: 'VCircle' })).toHaveLength(4);
     // у отмеченной цели волна двойная — два кружка пульса
     const doubled = mountToken({ pulses: [{ radius: 34 }, { radius: 40 }] }).wrapper;
-    expect(doubled.findAllComponents({ name: 'VCircle' })).toHaveLength(8);
+    expect(doubled.findAllComponents({ name: 'VCircle' })).toHaveLength(5);
+  });
+
+  it('не рисует отдельное пятно тени, когда его нет в конфиге', () => {
+    expect(mountToken({ shadow: null }).wrapper.findAllComponents({ name: 'VEllipse' })).toHaveLength(
+      0,
+    );
   });
 
   it('выбирает портрет или букву: картинка в клипе вместо текста', () => {
@@ -124,6 +128,11 @@ describe('молекула FighterToken', () => {
     }).wrapper;
     expect(portrait.findAllComponents({ name: 'VText' })).toHaveLength(0); // буквы нет
     expect(portrait.findAllComponents({ name: 'VImage' })).toHaveLength(2); // портрет + статус
+  });
+
+  it('рисует металлическую основу под портретом, когда картинка загрузилась', () => {
+    const base = mountToken({ art: { image: 'base' } }).wrapper;
+    expect(base.findAllComponents({ name: 'VImage' })).toHaveLength(2); // основа + статус
   });
 
   it('рисует сердце, только когда оно есть в конфиге', () => {

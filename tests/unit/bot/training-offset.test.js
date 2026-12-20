@@ -75,4 +75,14 @@ describe('тренер: смещение входит суммой, а не ве
   it('смещение без подписи (выборка до §88) — ноль, а не ошибка', () => {
     expect(rawOf({ features: [1, 0], label: 1 }, names, { hp: 1, hand: 0 })).toBe(1);
   });
+
+  it('вес строки: нулевая не меняет обучение, большая двигает сильнее', () => {
+    const row = { features: [1, 0], offset: 0, label: 1 };
+    const options = { epochs: 20, rate: 0.1, l2: 0 };
+    const once = fit([row], names, options);
+    const withZero = fit([row, { ...row, features: [0, 1], label: 0, weight: 0 }], names, options);
+    expect(withZero).toEqual(once);
+    const heavy = fit([{ ...row, weight: 2 }], names, options);
+    expect(heavy.hp).toBeGreaterThan(once.hp);
+  });
 });

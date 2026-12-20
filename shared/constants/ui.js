@@ -7,9 +7,9 @@ export const MENU_ITEMS = [
   { id: 'campaign', title: 'Кампания' },
   { id: 'table', title: 'Битва' },
   { id: 'heroes', title: 'Герои' },
+  { id: 'shop', title: 'Магазин' },
   { id: 'achievements', title: 'Достижения' },
   { id: 'help', title: 'Справка' },
-  { id: 'shop', title: 'Магазин' },
   { id: 'settings', title: 'Настройки' },
   { id: 'exit', title: 'Выход' },
 ];

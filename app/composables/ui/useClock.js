@@ -84,6 +84,11 @@ export const clearClock = key => {
 
 export const clockStartedAt = key => stateOf(String(key)).startedAt.value;
 
+export const restoreClock = (key, at) => {
+  if (!at || clockStartedAt(key)) return;
+  markClock(key, at);
+};
+
 export const formatElapsed = ms => {
   const total = Math.max(0, Math.floor(Number(ms) / 1000) || 0);
   const hours = Math.floor(total / 3600);

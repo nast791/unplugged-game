@@ -8,12 +8,12 @@
 
 | Что               | Версия в проекте                   | Документация                                                           | Зачем смотрим                                                                                          |
 | ----------------- | ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Nuxt 4            | `nuxt@4.4.8`                       | <https://nuxt.com/docs>                                                | конфиг, страницы и `routeRules`, Nitro-маршруты `server/api/`, сборка                                  |
-| Vue 3             | `vue@3.5.39`                       | <https://vuejs.org>                                                    | SFC и `<script setup>`, реактивность, `computed`/`watch` в композаблах                                 |
-| Tailwind CSS 4    | `@tailwindcss/vite@4.3.2`          | <https://tailwindcss.com/docs>                                         | классы в разметке, `@theme` и fluid-утилиты в `app/assets/styles.css`                                  |
+| Nuxt 4            | `nuxt@4.7.1`                       | <https://nuxt.com/docs>                                                | конфиг, страницы и `routeRules`, Nitro-маршруты `server/api/`, сборка                                  |
+| Vue 3             | `vue@3.5.47`                       | <https://vuejs.org>                                                    | SFC и `<script setup>`, реактивность, `computed`/`watch` в композаблах                                 |
+| Tailwind CSS 4    | `@tailwindcss/vite@4.3.5`          | <https://tailwindcss.com/docs>                                         | классы в разметке, `@theme` и fluid-утилиты в `app/assets/styles.css`                                  |
 | konva / vue-konva | `konva@10.3.0` / `vue-konva@3.4.0` | <https://konvajs.org/docs> · <https://konvajs.org/docs/vue/index.html> | сцена, слои и фигуры доски (`organisms/game/Board.vue`), компоненты `v-stage`/`v-layer`                |
 | vitest 4          | `vitest@4.1.10`                    | <https://vitest.dev>                                                   | `defineVitestConfig` в `vitest.config.ts`, `include: ['tests/**/*.test.js']`, `--pool=threads`         |
-| Node 24           | `engines: >= 20`, на проекте 24    | <https://nodejs.org/docs/latest-v24.x/api/>                            | `fs` в CLI-скриптах `bot/` и `tests/support/`, воркеры прогонов, `node_modules\...` вместо `pnpm exec` |
+| Node 24           | `engines: 22.22.3+ / 24.15+ / 26+` | <https://nodejs.org/docs/latest-v24.x/api/>                            | `fs` в CLI-скриптах `bot/` и `tests/support/`, воркеры прогонов, `node_modules\...` вместо `pnpm exec` |
 
 README установленного пакета (`node_modules/<пакет>/README.md`) главнее любой статьи и памяти модели:
 там точные опции и версия, которая реально лежит в проекте.

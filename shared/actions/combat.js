@@ -28,7 +28,7 @@ import {
   isCombatParticipant,
   restoreConsumedEffects,
 } from '#shared/helpers/combat.js';
-import { addStat } from '#shared/helpers/stats.js';
+import { addStat, maxStat, noteCardDamage, noteCardPlayed, noteCardSave } from '#shared/helpers/stats.js';
 
 const playerIdOf = (partyState, action) => action.playerId ?? partyState.turn?.playerId;
 
@@ -518,6 +518,17 @@ const cancelCombatEffects = (partyState, action) => {
   const combat = combatForEffect(partyState);
   const side = targetSideOf(partyState, action);
 
+  if (combat.cancelled?.[side] !== true) {
+    const pending = (combat.effects ?? []).filter(
+      step => step.side === side && (step.status === 'pending' || step.status === 'waiting'),
+    );
+    if (pending.length > 0) {
+      const actor = findPlayer(partyState, playerIdOf(partyState, action));
+      addStat(actor, 'effectsCancelled', pending.length);
+      addStat(actor, 'cardsCancelled', new Set(pending.map(step => String(step.cardId))).size);
+    }
+  }
+
   combat.cancelled = { ...(combat.cancelled ?? {}), [side]: true };
   return partyState;
 };
@@ -693,6 +704,7 @@ const applyTurnAttackBonus = (partyState, combat) => {
   const bonus = Number(partyState.turn?.bonus?.attack) || 0;
   if (bonus <= 0 || String(partyState.turn?.playerId) !== String(combat.attackerPlayerId)) return;
   combat.attackValue = Math.max(0, (Number(combat.attackValue) || 0) + bonus);
+  combat.turnAttackBonus = bonus;
   partyState.turn = {
     ...partyState.turn,
     bonus: {
@@ -718,7 +730,9 @@ const resolveCombat = partyState => {
   // «Слепая ярость» Дороти добивает помощника и задевает его героя.
   const attackerFighter = findFighter(partyState, combat.attackerFighterId).fighter;
   const attackerType = attackerFighter?.type ?? null;
-  const targetType = findFighter(partyState, combat.targetFighterId).fighter?.type ?? null;
+  const targetFighter = findFighter(partyState, combat.targetFighterId).fighter;
+  const targetType = targetFighter?.type ?? null;
+  const targetHpBefore = Number(targetFighter?.currentHp) || 0;
   // дальность атакующего тоже пишем в итог: свойство «после битвы» может спрашивать,
   // была ли атака ближней, а боец к этому времени уже мог уйти в `lost`. Считаем с поправкой
   // на статусы (`effectiveAttackRange`): «Ослеплённый» дальник бьёт как ближник, и это видно итогу.
@@ -734,6 +748,8 @@ const resolveCombat = partyState => {
     attackerRange: Number.isFinite(attackerRange) ? attackerRange : null,
     attackValue: outcome.attack,
     defenseValue: outcome.defense,
+    // бонус следующей атаки из хода, если он применился к этой битве: окно битвы объясняет им +N
+    turnAttackBonus: Number(combat.turnAttackBonus) || 0,
     combatDamage: outcome.combatDamage,
     winner: outcome.winner,
     winnerPlayerId:
@@ -749,6 +765,10 @@ const resolveCombat = partyState => {
     defenseCard: combat.defenseCard == null ? null : { ...combat.defenseCard },
   };
 
+  const attacker = findPlayer(partyState, combat.attackerPlayerId);
+  const defender = findPlayer(partyState, combat.defenderPlayerId);
+  const dealt = outcome.combatDamage > 0 ? Math.min(targetHpBefore, outcome.combatDamage) : 0;
+
   if (outcome.combatDamage > 0) {
     SET_HEALTH(partyState, {
       fighterId: combat.targetFighterId,
@@ -760,17 +780,38 @@ const resolveCombat = partyState => {
     });
   }
 
+  if (dealt > 0) {
+    maxStat(attacker, 'maxAttackDamage', dealt);
+    if (combat.attackCard != null) noteCardDamage(attacker, combat.attackCard, dealt);
+  }
+
+  const blocked = Math.max(0, outcome.attack - outcome.combatDamage);
+  if (blocked > 0) maxStat(defender, 'maxBlocked', blocked);
+  if (
+    combat.defenseCard != null &&
+    targetHpBefore > 0 &&
+    targetHpBefore <= outcome.attack &&
+    targetHpBefore > outcome.combatDamage
+  ) {
+    noteCardSave(defender, combat.defenseCard, blocked);
+  }
+
   // Счётчики партии: разыгранные карты и исход битвы — их показывает окно итогов
   // (`shared/helpers/results.js`). Считаем здесь, потому что только тут известно, что бой состоялся:
   // отменённый бой карты тоже сбрасывает, но разыгранными они не были.
-  const attacker = findPlayer(partyState, combat.attackerPlayerId);
-  const defender = findPlayer(partyState, combat.defenderPlayerId);
-  if (combat.attackCard != null) addStat(attacker, 'cardsPlayed', 1);
-  if (combat.defenseCard != null) addStat(defender, 'cardsPlayed', 1);
+  noteCardPlayed(attacker, combat.attackCard);
+  noteCardPlayed(defender, combat.defenseCard);
   const won = outcome.winner === 'attacker' ? attacker : defender;
   const lost = outcome.winner === 'attacker' ? defender : attacker;
   addStat(won, 'combatsWon', 1);
   addStat(lost, 'combatsLost', 1);
+  if (outcome.winner === 'defender') {
+    addStat(defender, 'defensesWon', 1);
+    addStat(defender, 'defenseStreak', 1);
+    maxStat(defender, 'maxDefenseStreak', Number(defender?.stats?.defenseStreak) || 0);
+  } else {
+    addStat(defender, 'defenseStreak', -(Number(defender?.stats?.defenseStreak) || 0));
+  }
 
   combat.stage = 'close';
   return partyState;
@@ -800,10 +841,52 @@ const discardCombatCards = (partyState, combat) => {
   }
 };
 
+const fighterOwnerOf = (partyState, fighterId) => {
+  for (const player of partyState.players ?? []) {
+    const owned = [...(player.fighters ?? []), ...(player.lost ?? [])].some(
+      fighter => String(fighter.id) === String(fighterId),
+    );
+    if (owned) return player;
+  }
+  return null;
+};
+
+/** Максимум урона, полученного игроком за одну битву: свойства, лечение и урон карты. */
+const noteBattleDamageTaken = (partyState, combat) => {
+  const received = new Map();
+  const add = (playerId, amount) => {
+    if (playerId == null || amount === 0) return;
+    const key = String(playerId);
+    received.set(key, (received.get(key) ?? 0) + amount);
+  };
+
+  for (const step of combat.effects ?? []) {
+    for (const hit of step.hurt ?? []) {
+      const owner = fighterOwnerOf(partyState, hit.fighterId);
+      if (owner) add(owner.id, Number(hit.amount) || 0);
+    }
+    for (const heal of step.heal ?? []) {
+      const owner = fighterOwnerOf(partyState, heal.fighterId);
+      if (owner) add(owner.id, -(Number(heal.amount) || 0));
+    }
+  }
+
+  const cardDamage = Math.max(0, Number(partyState.lastCombat?.combatDamage) || 0);
+  if (cardDamage > 0 && partyState.lastCombat?.defenderPlayerId != null) {
+    add(partyState.lastCombat.defenderPlayerId, cardDamage);
+  }
+
+  for (const player of partyState.players ?? []) {
+    const total = received.get(String(player.id)) ?? 0;
+    if (total > 0) maxStat(player, 'maxDamageTakenBattle', total);
+  }
+};
+
 /** Закрытие боя: разыгранные карты уходят в сброс владельцев, бой снимается. */
 const closeCombat = partyState => {
   const combat = combatAt(partyState, 'close');
 
+  noteBattleDamageTaken(partyState, combat);
   discardCombatCards(partyState, combat);
   // Отчёт боя: разрешённая очередь свойств остаётся в `lastCombat` — видно, что сработало, что отменили
   // и от чего отказались. `combat` дальше снимается, поэтому статусы шагов сохраняем здесь.

@@ -1,5 +1,6 @@
-import { findFighter } from '#shared/helpers/base.js';
+import { findFighter, findPlayer } from '#shared/helpers/base.js';
 import { findNode, nodeAllTerrains } from '#shared/helpers/placement.js';
+import { noteTerrainCreated } from '#shared/helpers/stats.js';
 
 const MAX_CELL_TERRAINS = 3;
 
@@ -39,6 +40,7 @@ export const addTemporaryTerrain = (partyState, cellId, terrain, ownerId) => {
   const current = nodeAllTerrains(node);
   if (current.includes(key) || current.length >= MAX_CELL_TERRAINS) return partyState;
 
+  noteTerrainCreated(ownerId == null ? null : findPlayer(partyState, ownerId), key);
   return replaceNode(partyState, node.id, {
     ...node,
     extraTerrain: [...(Array.isArray(node.extraTerrain) ? node.extraTerrain : []), key],
