@@ -15,8 +15,11 @@ import { featuresOf, outsideWorth } from '../play/value.js';
  * `actors`: `all` — все решения партии (как в самоигре), `ai` — только решения компьютерных мест,
  * `human` — только человеческие. По умолчанию `all`: модель оценивает позицию с точки зрения того, кто
  * в ней ходит, и самоигра учит её так же с обеих сторон.
+ * `outcomes`: `all` — все строки, `won` — только строки победителя, `lost` — только проигравшего.
+ * `--real-actors=human --real-outcomes=won` даёт решения человека только из выигранных им партий.
  */
 const ACTOR_MODES = new Set(['all', 'ai', 'human']);
+const OUTCOME_MODES = new Set(['all', 'won', 'lost']);
 
 const filesOf = path => {
   if (!existsSync(path)) return [];
@@ -39,16 +42,20 @@ const linesOf = path => {
  * `games` — сколько партий воспроизвелось; `records` — сколько строк прочитано; `skipped` — сколько
  * строк/партий отброшено (битый JSON, не тот формат, не сошёлся победитель, упал движок).
  */
-export const loadRealRows = (path, { sampleEvery = 2, actors = 'all' } = {}) => {
+export const loadRealRows = (path, { sampleEvery = 2, actors = 'all', outcomes = 'all' } = {}) => {
   const actorsMode = ACTOR_MODES.has(String(actors)) ? String(actors) : 'all';
+  const outcomesMode = OUTCOME_MODES.has(String(outcomes)) ? String(outcomes) : 'all';
   const every = Math.max(1, Number(sampleEvery) || 1);
   const files = filesOf(path);
   const rows = [];
   let records = 0;
   let games = 0;
+  let used = 0;
   let skipped = 0;
 
-  if (files.length === 0) return { rows, games, records, skipped, files: 0, exists: existsSync(path) };
+  if (files.length === 0) {
+    return { rows, games, used, records, skipped, files: 0, exists: existsSync(path) };
+  }
 
   for (const file of files) {
     let lines;
@@ -120,18 +127,23 @@ export const loadRealRows = (path, { sampleEvery = 2, actors = 'all' } = {}) => 
 
       games += 1;
       const winner = String(state.winner);
+      const before = rows.length;
       for (const sample of samples) {
+        const label = sample.playerId === winner ? 1 : 0;
+        if (outcomesMode === 'won' && label !== 1) continue;
+        if (outcomesMode === 'lost' && label !== 0) continue;
         rows.push({
           features: sample.features,
           offset: sample.offset,
-          label: sample.playerId === winner ? 1 : 0,
+          label,
           source: 'real',
         });
       }
+      if (rows.length > before) used += 1;
     }
   }
 
-  return { rows, games, records, skipped, files: files.length, exists: true };
+  return { rows, games, used, records, skipped, files: files.length, exists: true };
 };
 
 export default loadRealRows;

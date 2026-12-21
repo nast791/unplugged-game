@@ -12,13 +12,13 @@
     :ui="{
       modal_content: 'w-1440',
       modal_header: 'block p-0',
-      modal_body: 'flex flex-col px-24 pt-0 pb-24',
+      modal_body: 'flex flex-col px-24 pt-0 pb-0',
       modal_footer: 'block p-0',
     }"
   >
     <template #header>
       <div class="flex min-h-234 items-start justify-between gap-24 px-24 pt-24">
-        <div class="flex min-w-0 flex-col gap-8">
+        <div class="flex min-w-0 flex-1 flex-col gap-8">
           <h2
             class="text-26 leading-none font-normal tracking-[0.12em] text-white uppercase"
             data-results-title
@@ -26,7 +26,17 @@
             {{ title }}
           </h2>
 
-          <p class="text-16 text-dim" data-results-summary>{{ summaryText }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-x-24 gap-y-6">
+            <p class="text-16 text-dim" data-results-summary>{{ summaryText }}</p>
+
+            <p
+              v-if="selectedEntry"
+              class="text-16 text-dim whitespace-nowrap"
+              data-results-hero-state
+            >
+              {{ selectedStateLine }}
+            </p>
+          </div>
 
           <p v-if="showTimeout" class="text-15 text-dim" data-results-timeout>
             {{ HINTS.results.timeout() }}
@@ -46,7 +56,7 @@
         <AButton
           v-if="canWatch"
           variant="secondary"
-          class="min-w-180"
+          class="h-52 min-w-180 rounded-7 text-20"
           data-results-watch
           @click="emit('watch')"
         >
@@ -55,7 +65,7 @@
 
         <AButton
           variant="bronze"
-          class="min-w-180"
+          class="h-52 min-w-180"
           data-results-leave
           @click="emit('leave')"
         >
@@ -76,6 +86,7 @@ import { HINTS } from '#shared/constants/hints.js';
 import { resultMoodOf } from '#shared/helpers/results.js';
 import { modes } from '#shared/constants/modes.js';
 import { useHeroArt } from '~/composables/api/heroes.js';
+import { resultStateOf } from '~/composables/game/useGameHelpers.js';
 import { WINDOWS } from '~/composables/game/useGameOverState.js';
 
 /**
@@ -120,6 +131,16 @@ const selectedEntry = computed(() => {
       entry => String(entry.playerId) === String(activeTab.value),
     ) ?? null
   );
+});
+
+const resultHeroName = entry =>
+  entry?.heroName ?? nameOf(entry?.heroId) ?? String(entry?.heroId ?? '—');
+
+const selectedStateLine = computed(() => {
+  const entry = selectedEntry.value;
+  if (!entry) return '';
+  const state = resultStateOf(props.results, entry, resultHeroName);
+  return `${state} · ${HINTS.results.health({ hp: entry.hp, maxHp: entry.maxHp })}`;
 });
 
 // «Смотреть партию» есть только в окне поражения: там партия ещё идёт, и досмотр — осмысленный выбор

@@ -3,8 +3,9 @@
  * Таблица «триггер → цвет → свечение» — `.docs/highlights.md`.
  *
  * Клетку подсвечивают: `placementCells` (область расстановки), `highlightedCellIds` (ходы перемещения,
- * клетки окон защиты и выбора), `dropCellId` (перетаскивание карты/фишки), `skillFighterCells` (окно
- * умения героя). Кто из них активен — решает `useBoardMap.js`; цвета и толщины — только здесь.
+ * клетки окон защиты и выбора), `dropCellId` (перетаскивание карты/фишки). Кандидаты-бойцы своих клеток
+ * не подсвечивают — их подсветка живёт на фишках. Кто из них активен — решает `useBoardMap.js`; цвета и
+ * толщины — только здесь.
  */
 import { PLACEMENT } from '~/composables/ui/useBoardGeometry.js';
 import { FRAME_TONES } from '~/constants/frames.js';

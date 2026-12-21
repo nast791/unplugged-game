@@ -3,7 +3,8 @@ import { releaseStatuses } from '#shared/constants/statuses.js';
 import choose from '#shared/phases/choose.js';
 import { clearTemporaryTerrains } from '#shared/actions/terrain.js';
 import { isPlayerAlive } from '#shared/helpers/base.js';
-import { hasMoment, isHandOverLimit } from '#shared/helpers/turn.js';
+import { addStat } from '#shared/helpers/stats.js';
+import { handCards, hasMoment, isHandOverLimit } from '#shared/helpers/turn.js';
 
 export default {
   name: 'turnEnd',
@@ -56,6 +57,11 @@ export default {
       ...partyState,
       _enteredHooks: { ...(partyState._enteredHooks ?? {}), turnEnd: false },
     };
+    // Ход закончен: если у активного игрока не осталось карт в руке, это засчитывается бейджу «Пустые карманы».
+    const activeId = state.turn?.playerId;
+    const active = (state.players ?? []).find(player => String(player.id) === String(activeId));
+    if (active && handCards(state, activeId).length === 0) addStat(active, 'emptyHandTurns', 1);
+
     // временные земли живут до конца хода своего владельца: снимаем после его правил, перед передачей хода
     state = clearTemporaryTerrains(state, state.turn?.playerId);
     for (const player of state.players ?? []) {

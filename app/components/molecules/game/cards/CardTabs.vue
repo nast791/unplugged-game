@@ -1,5 +1,14 @@
 <template>
-  <ATabs v-model="activeType" :items="props.items">
+  <ATabs
+    v-model="activeType"
+    :items="props.items"
+    preset="heroCardTabs"
+    indicator
+    :ui="{
+      tabs_root: 'flex min-h-0 flex-col gap-0',
+      tabs_content: 'flex min-h-0 flex-1 flex-col pt-24',
+    }"
+  >
     <template v-for="item in props.items" :key="item.id" #[item.id]>
       <slot :name="item.id" />
     </template>

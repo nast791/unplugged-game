@@ -43,6 +43,7 @@
  */
 import { profileOf } from './hero-profiles.js';
 import { projectHero, bodyGenesOf } from './genome.js';
+import { CHAMPION_GENES } from './genome-champions.js';
 
 /**
  * Основа «жадного»: числа этапа §12–§14 (рука, добор, цена карты, сила карты в бою, свойства, цель).
@@ -164,9 +165,10 @@ const GREEDY_POSITION = { stepAway: 7, hold: 4, terrain: 5, fatigue: 1 };
 export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva', 'medusa'];
 
 /**
- * Наборы героев: **база плюс профиль**, разложенные по ключам схемы (`genome.js: projectHero`).
- * Собираются один раз при загрузке: профиль — тоже гены, и держать его отдельным слоем на каждый вызов
- * незачем. Порядок наложения тот же, что был у `applyProfile`: база → позиция жадной → профиль героя.
+ * Наборы героев: **база плюс профиль**, разложенные по ключам схемы (`genome.js: projectHero`), плюс
+ * принятые эволюционные чемпионы (`genome-champions.js`). Собираются один раз при загрузке: профиль —
+ * тоже гены, и держать его отдельным слоем на каждый вызов незачем. Порядок наложения: база → позиция
+ * жадной → профиль героя → принятый чемпион.
  */
 const rawOfHero = heroId => situation => {
   const raw = { ...greedyBase(situation), ...GREEDY_POSITION };
@@ -175,15 +177,18 @@ const rawOfHero = heroId => situation => {
 };
 
 export const HERO_GENES = Object.fromEntries(
-  GENOME_HEROES.map(heroId => [heroId, projectHero(rawOfHero(heroId))]),
+  GENOME_HEROES.map(heroId => [
+    heroId,
+    { ...projectHero(rawOfHero(heroId)), ...(CHAMPION_GENES[heroId] ?? {}) },
+  ]),
 );
 
 /**
  * **Оверрайд генома** для эволюции и замеров кандидата: набор героя (`heroId`) или тела
  * (`body:<группа>`), положенный поверх `HERO_GENES`. Меняет и `weightsFor`, и `genesOf` (карты/решения),
  * поэтому кандидат ведёт себя как отдельная особь без правок исходного набора; `BOT_GENE_*` остаётся
- * сильнее (замер одного гена), сброс — `clearBotGenomes`. В браузере оверрайдов нет: там всегда
- * проектные наборы.
+ * сильнее (замер одного гена), сброс — `clearBotGenomes`. В браузере оверрайдов нет: там живой набор с
+ * принятыми чемпионами.
  */
 const genomeOverrides = new Map();
 
@@ -712,13 +717,23 @@ const withEnvGenes = (weights, situation) => {
 };
 
 /**
- * Оверрайд генома героя поверх профиля: полный набор уже применён в `heroSet`, но профиль и составные
- * политики могли переписать часть ключей — здесь кандидат возвращает свои числа. Ключи, которых нет
- * в весах, не появляются (их читают через `genesOf`), а `BOT_GENE_*` накладывается ещё позже.
+ * Замороженные эталоны и фаззер: принятые чемпионы к ним не применяются, иначе `cards` перестаёт быть
+ * «жадным без позиции», а `economy`/`basic`/`random` — прежними этапами. Явный оверрайд кандидата
+ * (`setBotGenome`) по-прежнему сильнее и применяется к любому имени.
  */
-const withGenome = (weights, situation) => {
+const FROZEN_CHAMPION_POLICIES = new Set(['random', 'cards', 'economy', 'basic']);
+
+/**
+ * Оверрайд генома героя поверх профиля: полный набор уже применён в `heroSet`, но профиль и составные
+ * политики могли переписать часть ключей — здесь кандидат возвращает свои числа. Без оверрайда тем же
+ * слоем идут принятые чемпионы (`CHAMPION_GENES`), поэтому они перебивают профиль, но не `BOT_GENE_*`;
+ * эталоны из `FROZEN_CHAMPION_POLICIES` их не получают. Ключи, которых нет в весах, не появляются (их
+ * читают через `genesOf`).
+ */
+const withGenome = (weights, situation, champions = true) => {
   const id = situation?.heroId;
-  const genes = id == null ? null : heroOverride(id);
+  const genes =
+    id == null ? null : (heroOverride(id) ?? (champions ? CHAMPION_GENES[id] : null));
   if (genes == null) return weights;
   let next = null;
   for (const [name, value] of Object.entries(genes)) {
@@ -737,11 +752,19 @@ const withGenome = (weights, situation) => {
  * тихо меняет смысл метрик.
  */
 export const weightsFor = (policy, situation = {}) => {
-  // Порядок: политика → профиль → оверрайд генома → env-гены → план Б → матчап → тело. Оверрайд должен
-  // перебить профиль, но не замер `BOT_GENE_*`; тело (роль) берёт свой набор последним.
+  // Порядок: политика → профиль → оверрайд генома/чемпион → env-гены → план Б → матчап → тело. Оверрайд
+  // должен перебить профиль, но не замер `BOT_GENE_*`; тело (роль) берёт свой набор последним.
+  const useChampions =
+    typeof policy !== 'string' || !FROZEN_CHAMPION_POLICIES.has(policy);
   const wrapped = weights =>
     withBody(
-      withMatchup(withPlanB(withEnvGenes(withGenome(weights, situation), situation), situation), situation),
+      withMatchup(
+        withPlanB(
+          withEnvGenes(withGenome(weights, situation, useChampions), situation),
+          situation,
+        ),
+        situation,
+      ),
       situation,
     );
   const prepared = weights => wrapped(applyProfile(weights, situation));

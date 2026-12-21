@@ -408,13 +408,15 @@ var: 'enemy'` → `$enemy` в действии («Клёв в темноте»).
   2–4 игрока, сквозь своих можно, сквозь врагов нельзя.
 - **Счётчики партии — в состоянии, а не на клиенте** (`shared/helpers/stats.js`, сводка —
   `shared/helpers/results.js: matchResults`). Числовые счётчики (`player.stats`) пишут:
-  `SET_HEALTH` — урон нанёс/получил, лечение, урон истощения, убийства и `maxHit` (максимум урона
-  одному бойцу за действие); `SET_COMBAT` — разыгранные карты и их типы, исход и победы защитой,
-  `maxAttackDamage`, `maxBlocked`, `maxDamageTakenBattle` (урон свойств, лечение и карта защитника к
-  закрытию боя), `maxDefenseStreak` (серия отражённых подряд атак), а `cancelEffects` — отменённые
-  эффекты и карты (`SET_CARDS` — сброшенные карты и
+  `SET_HEALTH` — урон нанёс/получил, лечение, урон истощения, убийства, `maxHit` (максимум урона
+  одному бойцу за действие) и `firstDamageRound` (раунд первого урона по здоровью; автора первого
+  урона хранит `state.firstDamageBy`); `SET_COMBAT` — разыгранные карты и их типы, исход и победы
+  защитой, `maxAttackDamage`, `maxBlocked`, `maxDamageTakenBattle` (урон свойств, лечение и карта
+  защитника к закрытию боя), `maxDefenseStreak` (серия отражённых подряд атак),
+  `combatsAsAttacker`/`combatsLostAsAttacker` и `rangedDamageDealt` (урон атаками с дистанции); а
+  `cancelEffects` — отменённые эффекты и карты (`SET_CARDS` — сброшенные карты и
   дополнительный добор, `choose` — манёвры и разыгранные уловки, закрытие перемещения — пройденные
-  клетки). `SET_FIGHTER_CELL` и маршрут `SET_MOVEMENT` копят `visitedTerrains` (уникальные земли),
+  клетки, `turnEnd` — `emptyHandTurns` за ходы с пустой рукой). `SET_FIGHTER_CELL` и маршрут `SET_MOVEMENT` копят `visitedTerrains` (уникальные земли),
   `SET_CELL_TERRAIN` — `terrainsCreated` (счётчик по землям), `SET_STATUS` — `statusesApplied` и
   `statusesReceived` (счётчики по статусам); это компактные карты и один короткий список, их копирует
   `forkState`. `player.cardStats` — небольшая карта по картам (суммарный урон и спасение от летального
@@ -424,6 +426,10 @@ var: 'enemy'` → `$enemy` в действии («Клёв в темноте»).
   нужны суммы, а не история; карта по картам ограничена числом карт, а не числом событий. Числовые
   счётчики публичны (`playerFields.stats`), `bestCard` приходит в сводке; счётчики переживают
   перезагрузку и доступны окнам итогов, позже их же будет собирать сервер.
+- **Бейджи партии — каталог в движке** (`shared/helpers/badges.js`, `BADGES`): 20 записей с `id`,
+  `title`, `description`, `priority`, `modes` и `check`; проверки читают сводку и счётчики, а
+  `matchAchievements`/`matchBadges` отдают до трёх и до двух бейджей по приоритету. Список и правила
+  отбора — `.docs/game-screen.md`.
 - **Порядок выбывания и правило победы** (`.docs/game-screen.md`, «Итоги партии»): каждый павший боец
   получает `lost[].outSeq` (и `diedRound`, `diedBy`), сдавшийся — `player.outSeq`; счётчик общий
   (`state.outSeq`). По нему `finishedSides` решает партию, когда живых не осталось: **побеждает тот, кто

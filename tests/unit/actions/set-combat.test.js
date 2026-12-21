@@ -291,6 +291,8 @@ describe('SET_COMBAT: защита и расчёт', () => {
     expect(player(state, '1').stats.maxDefenseStreak).toBe(1);
     expect(player(state, '0').stats.combatsLost).toBe(1);
     expect(player(state, '0').stats.defensesWon).toBe(0);
+    expect(player(state, '0').stats.combatsAsAttacker).toBe(1);
+    expect(player(state, '0').stats.combatsLostAsAttacker).toBe(1);
   });
 
   it('swapValues меняет местами значения выложенных карт боя', () => {
@@ -324,6 +326,9 @@ describe('SET_COMBAT: защита и расчёт', () => {
     expect(state.lastCombat.defendedWithCard).toBe(false);
     expect(player(state, '1').fighters[0].currentHp).toBe(9);
     expect(player(state, '1').stats.maxDamageTakenBattle).toBe(4);
+    expect(player(state, '0').stats.rangedDamageDealt).toBe(4);
+    expect(player(state, '0').stats.combatsAsAttacker).toBe(1);
+    expect(player(state, '0').stats.combatsLostAsAttacker).toBe(0);
     expect(discard(player(state, '1'))).toHaveLength(0);
   });
 

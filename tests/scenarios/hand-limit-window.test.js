@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, ref } from 'vue';
 
@@ -9,7 +9,8 @@ import { computed, defineComponent, h, nextTick, ref } from 'vue';
  *
  * Ход не закрывается, пока карт больше лимита (`shared/phases/handLimit.js`), поэтому окно руки
  * открывается само, внизу называет героя и судьбу карты — как окно свойства «сбросьте карту из своей
- * руки», — а клик по карте сразу сбрасывает её: кнопки подтверждения в этом режиме нет.
+ * руки». Выбор копится в окне, отправляется кнопкой «Подтвердить», а карты на экране в это время
+ * не кликаются.
  */
 vi.mock('~/composables/game/useGameView.js', async importOriginal => {
   const original = await importOriginal();
@@ -156,11 +157,13 @@ const setup = () => {
   return { evaId: String(eva.id) };
 };
 
+let mountedSession = null;
+
 const mountWindow = async () => {
   const Host = defineComponent({
     name: 'HandWindowHost',
     setup() {
-      useGameSession();
+      mountedSession = useGameSession();
       return () => h(HandWindow);
     },
   });
@@ -172,10 +175,11 @@ const mountWindow = async () => {
 afterEach(() => remove(PARTY));
 
 describe('переполненная рука в клиенте', () => {
-  it('окно руки открывается само, подписывает сброс героем и сбрасывает карту кликом', async () => {
+  it('окно руки открывается само, копит выбор двух карт и сбрасывает их по «Подтвердить»', async () => {
     const { evaId } = setup();
     useGameView().__start(load(PARTY), evaId);
     const wrapper = await mountWindow();
+    const session = mountedSession;
 
     // фаза держит ход, окно открылось само и показывает свою руку
     expect(isModalOpen('hand')).toBe(true);
@@ -185,21 +189,30 @@ describe('переполненная рука в клиенте', () => {
     );
     expect(wrapper.text()).toContain('выбирает карту из руки');
     expect(wrapper.text()).toContain('она уйдёт в свой сброс');
-    // подтверждать нечего: сброс обязателен, кнопки нет
-    expect(wrapper.find('[data-hand-choice-ok]').exists()).toBe(false);
+    expect(wrapper.find('[data-hand-choice-ok]').exists()).toBe(true);
+    expect(wrapper.find('[data-hand-choice-ok]').attributes('disabled')).toBeDefined();
     expect(wrapper.findAll('[data-hand-choice]')).toHaveLength(rules.maxHandSize + 2);
+    // рука на экране в это время не кликается
+    expect(session.isCardPlayable(session.myHand.value[0])).toBe(false);
+
+    const confirm = () => wrapper.find('[data-hand-choice-ok]');
+    const host = () => useGameView().hostState.value;
+    const evaHand = () => host().players.find(player => String(player.id) === evaId).hand.cards;
 
     await wrapper.findAll('[data-hand-choice]')[0].trigger('click');
     await nextTick();
 
-    // карта ушла в сброс, а окно осталось: рука ещё сверх лимита
-    const host = () => useGameView().hostState.value;
-    const evaHand = () => host().players.find(player => String(player.id) === evaId).hand.cards;
-
-    expect(evaHand()).toHaveLength(rules.maxHandSize + 1);
+    // карта только отмечена: рука ещё не изменилась, окно осталось
+    expect(evaHand()).toHaveLength(rules.maxHandSize + 2);
     expect(isModalOpen('hand')).toBe(true);
+    expect(confirm().attributes('disabled')).toBeDefined();
 
-    await wrapper.findAll('[data-hand-choice]')[0].trigger('click');
+    await wrapper.findAll('[data-hand-choice]')[1].trigger('click');
+    await nextTick();
+    expect(confirm().attributes('disabled')).toBeUndefined();
+
+    await confirm().trigger('click');
+    await flushPromises();
     await nextTick();
 
     // рука влезла в лимит — ход пошёл дальше, окно закрылось само

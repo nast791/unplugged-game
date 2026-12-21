@@ -42,6 +42,17 @@ describe('lifecycle turnEnd', () => {
     expect(exited.players[0]._activePhase).toBeNull();
   });
 
+  it('exit считает завершённый ход с пустой рукой, но не с непустой', () => {
+    const empty = createState({ phase: PHASES.turnEnd, actionsLeft: 0 });
+    player(empty, '0').hand.cards = [];
+    const endedEmpty = turnEnd.exit(turnEnd.enter(empty));
+    expect(player(endedEmpty, '0').stats.emptyHandTurns).toBe(1);
+
+    const full = createState({ phase: PHASES.turnEnd, actionsLeft: 0 });
+    const endedFull = turnEnd.exit(turnEnd.enter(full));
+    expect(player(endedFull, '0').stats?.emptyHandTurns ?? 0).toBe(0);
+  });
+
   it('передача хода: turn → turnEnd → turnStart даёт следующего игрока без нового круга', () => {
     const state = createState({ phase: PHASES.turn, actionsLeft: 0 });
     state.turn = { ...state.turn, index: 1, playerId: '0', actedRound: ['0'] };

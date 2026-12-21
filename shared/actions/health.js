@@ -92,6 +92,17 @@ export const SET_HEALTH = (partyState, action = {}) => {
       addStat(source, 'damageDealt', lost);
       if (action.exhaustion === true) addStat(player, 'exhaustionDamage', lost);
       if (action.playedCard != null) noteCardDamage(source, action.playedCard, lost);
+      // Первый чистый урон по здоровью за партию и первый раунд, в котором боец его получил.
+      if (partyState.firstDamageSeen !== true) {
+        partyState.firstDamageSeen = true;
+        partyState.firstDamageBy = source ? String(source.id) : null;
+      }
+      if (!Number(player.stats?.firstDamageRound)) {
+        player.stats = {
+          ...(player.stats ?? {}),
+          firstDamageRound: Math.max(1, Number(partyState.round) || 1),
+        };
+      }
     }
 
     if (nextHp > hpBefore) {

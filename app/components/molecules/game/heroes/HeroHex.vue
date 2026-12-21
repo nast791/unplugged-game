@@ -20,7 +20,7 @@
               :src="portrait"
               provider="none"
               :alt="name"
-              :ui="pictureUi"
+              :ui="{ picture_img: 'object-contain scale-110' }"
               :style="pictureStyle"
               :class="['size-full', props.dead && 'grayscale']"
             />
@@ -194,13 +194,6 @@ const hexFilter = computed(() => {
 
   return { filter: parts.join(' ') };
 });
-
-/**
- * Кадр героя в гексе — как на странице героев (`molecules/heroes/HeroHex.vue`): арт вписывается
- * целиком, без обрезки низа. Гекс здесь широкий, поэтому по бокам остаются полосы плашки,
- * зато голова и плечи стоят на той же высоте, что и в сетке героев.
- */
-const pictureUi = computed(() => ({ picture_img: 'object-contain' }));
 
 /**
  * Подложка гекса — мягкий градиент из `HEX_PLATE_GRADIENT` (`shared/constants/tuning.js`): сверху

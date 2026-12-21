@@ -10,7 +10,7 @@
 
       <div class="flex min-w-0 flex-col">
         <span class="text-15 min-w-0 truncate font-semibold">{{ side.fighterName }}</span>
-        <span v-if="side.playerName" class="text-13 text-dim min-w-0 truncate">{{
+        <span v-if="side.playerName" class="text-15 text-dim min-w-0 truncate">{{
           side.playerName
         }}</span>
       </div>
@@ -28,7 +28,7 @@
         <span
           v-if="taken > 0"
           data-battle-taken
-          class="text-13 text-brick font-semibold lining-nums"
+          class="text-15 text-brick font-semibold lining-nums"
         >
           урон {{ taken }}
         </span>
@@ -78,7 +78,7 @@
     <span
       v-if="side.valueChanged"
       data-battle-value
-      class="text-14 text-brick text-center font-semibold"
+      class="text-15 text-brick text-center font-semibold"
     >
       значение карты {{ side.valueDelta > 0 ? '+' : '' }}{{ side.valueDelta }}
     </span>

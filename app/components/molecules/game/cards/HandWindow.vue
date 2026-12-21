@@ -12,7 +12,7 @@
         :data-hand-choice="selectable ? keyOf(card) : undefined"
         :class="[
           selectable ? 'cursor-pointer' : null,
-          pickedOf(card) ? 'rounded-12 ring-accent ring-4' : null,
+          pickedOf(card) ? 'rounded-12 ring-gold-light ring-4' : null,
         ]"
         @click="pick(card)"
       >
@@ -23,9 +23,8 @@
     <p v-else class="text-dim text-15">{{ emptyText }}</p>
 
     <template v-if="selectable" #footer>
-      <!-- сброс по лимиту руки применяет сам клик по карте: подтверждать нечего, кнопки нет -->
       <AButton
-        v-if="picking"
+        v-if="picking || limitPick"
         variant="bronze"
         class="min-w-180"
         data-hand-choice-ok
@@ -62,8 +61,9 @@ const {
   choiceRequired,
   choiceConfirmEnabled,
   handLimitPick,
+  handLimitDiscardCount,
+  discardHandCard,
   pickChoiceCard,
-  onCardClick,
   onFinishAction,
 } = useGameSession();
 
@@ -89,6 +89,12 @@ const limitPick = computed(
   () => handLimitPick.value && String(playerId.value) === String(you.value ?? ''),
 );
 
+const limitCount = computed(() => (limitPick.value ? Number(handLimitDiscardCount.value) || 0 : 0));
+
+const selectionCount = computed(() => (limitPick.value ? limitCount.value : choiceCount.value));
+
+const selectionRequired = computed(() => (limitPick.value ? true : choiceRequired.value));
+
 const selectable = computed(() => picking.value || limitPick.value);
 
 const cards = computed(() =>
@@ -113,12 +119,7 @@ const marked = computed(() => {
 });
 
 const pick = card => {
-  // лимит руки: клик по карте и есть сброс — карта уходит в сброс сразу, кнопки в окне нет
-  if (limitPick.value) {
-    onCardClick(card);
-    return;
-  }
-  if (!picking.value) return;
+  if (sending.value || !selectable.value) return;
   const key = keyOf(card);
   // уже отмеченная движком карта — часть набора, снять её кликом нельзя
   if (pickedKeys.value.has(key)) return;
@@ -126,8 +127,13 @@ const pick = card => {
     staged.value = staged.value.filter(entry => keyOf(entry) !== key);
     return;
   }
-  // окно на несколько карт: отметок не больше, чем просит окно
-  if (marked.value >= choiceCount.value) return;
+  // одиночный выбор: клик по другой карте переносит отметку, снимать прежнюю не нужно
+  if (selectionCount.value === 1 && pickedKeys.value.size === 0) {
+    staged.value = [card];
+    return;
+  }
+  // набор: отметок не больше, чем просит окно или лимит руки
+  if (marked.value >= selectionCount.value) return;
   staged.value = [...staged.value, card];
 };
 
@@ -198,8 +204,8 @@ const closeLabel = computed(() => (selectable.value ? 'Свернуть окно
 const status = computed(() =>
   handChoiceStatus({
     picked: marked.value,
-    required: choiceRequired.value || limitPick.value,
-    count: choiceCount.value,
+    required: selectionRequired.value,
+    count: selectionCount.value,
     who: who.value,
     reason: reason.value,
     place: PLACE_NAMES[zone.value] ?? 'руки',
@@ -209,13 +215,14 @@ const status = computed(() =>
 const confirmLabel = computed(() =>
   handChoiceConfirmLabel({
     picked: marked.value,
-    required: choiceRequired.value,
-    count: choiceCount.value,
+    required: selectionRequired.value,
+    count: selectionCount.value,
   }),
 );
 
 const confirmEnabled = computed(() => {
   if (sending.value) return false;
+  if (limitPick.value) return limitCount.value > 0 && marked.value >= limitCount.value;
   if (staged.value.length === 0) return choiceConfirmEnabled.value;
   return !choiceRequired.value || marked.value >= choiceCount.value;
 });
@@ -223,13 +230,24 @@ const confirmEnabled = computed(() => {
 const onConfirm = async () => {
   if (sending.value) return;
   const cards = [...staged.value];
+  if (limitPick.value) {
+    if (cards.length < limitCount.value) return;
+    sending.value = true;
+    try {
+      for (const card of cards) await discardHandCard(card);
+    } finally {
+      staged.value = [];
+      sending.value = false;
+    }
+    return;
+  }
   if (cards.length === 0) {
     onFinishAction();
     return;
   }
-  staged.value = [];
   // пауза боя применяет карту сразу (движок сам сбрасывает её), окно вариантов — отметкой и «Подтвердить»
   if (combat.value?.choice) {
+    staged.value = [];
     pickChoiceCard(cards[0]);
     return;
   }
@@ -239,6 +257,9 @@ const onConfirm = async () => {
     // окно вариантов ещё открыто — подтверждаем его тем же нажатием; если движок применил выбор сам, не шлём лишнего
     if (targeting.value) await onFinishAction();
   } finally {
+    // Отметки держим до конца отправки: иначе на время ответа сервера подпись и статус
+    // успевают показать промежуточное «выбрано 1», хотя набор уже полон.
+    staged.value = [];
     sending.value = false;
   }
 };

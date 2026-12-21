@@ -46,13 +46,14 @@ describe('phase handLimit', () => {
     expect(choose.active(state, '0')).toBe(false);
   });
 
-  it('подсказка считает, сколько сбросить; все карты playable', () => {
+  it('подсказка считает, сколько сбросить; в ui есть число лишних и playable для бота', () => {
     const state = overLimitState(2);
     expect(resolvePhaseHint(handLimit.hints, state, '0')).toContain('сбросьте ещё 2');
 
     const ui = handLimit.ui(state, '0', {}, handLimit);
     expect(ui.playableCardIds).toHaveLength(rules.maxHandSize + 2);
     expect(ui.disabledCardIds).toEqual([]);
+    expect(ui.mustDiscard).toBe(2);
     expect(ui.controls.ok.visible).toBe(false);
     expect(ui.deck.clickable).toBe(false);
   });

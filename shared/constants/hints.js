@@ -37,80 +37,6 @@ const plural = (count, one, few, many) => {
   return many;
 };
 
-const resultBadgeLabels = {
-  firstBlood: 'Первая кровь',
-  lastBreath: 'На волоске',
-  berserker: 'Берсерк',
-  defenseMaster: 'Мастер защиты',
-  terrainMaster: 'Хозяин стихии',
-  heavyHitter: 'Тяжёлая рука',
-  cardMaster: 'Маэстро карт',
-  duelist: 'Победитель битв',
-  stubborn: 'Стойкий',
-  hunter: 'Охотник',
-  veteran: 'Участник партии',
-};
-
-/** Достижения вкладки героя: название и расшифровка для вкладки матча. */
-export const ACHIEVEMENT_TEXTS = {
-  firstBlood: {
-    title: resultBadgeLabels.firstBlood,
-    text: () => 'первым добил бойца соперника',
-  },
-  lastBreath: {
-    title: resultBadgeLabels.lastBreath,
-    text: ({ hp } = {}) => `победа с ${Number(hp) || 0} ОЗ`,
-  },
-  terrainMaster: {
-    title: resultBadgeLabels.terrainMaster,
-    text: ({ count, terrainName } = {}) => {
-      const total = Number(count) || 0;
-      const cells = `${total} ${plural(total, 'клетка', 'клетки', 'клеток')}`;
-      return terrainName ? `создано ${cells}: ${terrainName}` : `создано ${cells}`;
-    },
-  },
-  defenseMaster: {
-    title: resultBadgeLabels.defenseMaster,
-    text: ({ count } = {}) => {
-      const total = Number(count) || 0;
-      return `отражено ${total} ${plural(total, 'атака', 'атаки', 'атак')} подряд`;
-    },
-  },
-  cardMaster: {
-    title: resultBadgeLabels.cardMaster,
-    text: ({ count } = {}) => {
-      const total = Number(count) || 0;
-      return `разыграно ${total} ${plural(total, 'карта', 'карты', 'карт')}`;
-    },
-  },
-  berserker: {
-    title: resultBadgeLabels.berserker,
-    text: ({ count } = {}) => `макс. урон за один удар: ${Number(count) || 0}`,
-  },
-  heavyHitter: {
-    title: resultBadgeLabels.heavyHitter,
-    text: ({ count } = {}) => `нанесено урона: ${Number(count) || 0}`,
-  },
-  duelist: {
-    title: resultBadgeLabels.duelist,
-    text: ({ count } = {}) => {
-      const total = Number(count) || 0;
-      return `выиграно ${total} ${plural(total, 'битва', 'битвы', 'битв')}`;
-    },
-  },
-  hunter: {
-    title: resultBadgeLabels.hunter,
-    text: ({ count } = {}) => {
-      const total = Number(count) || 0;
-      return `убито ${total} ${plural(total, 'боец', 'бойца', 'бойцов')}`;
-    },
-  },
-  stubborn: {
-    title: resultBadgeLabels.stubborn,
-    text: ({ count } = {}) => `получено урона: ${Number(count) || 0}`,
-  },
-};
-
 export const HINTS = {
   /** `pickNumHero` — выбор героя на номерную клетку (у кого героев больше одного). */
   pickNumHero: {
@@ -404,7 +330,6 @@ export const HINTS = {
       const count = Math.max(0, Number(cells) || 0);
       return `${count} ${plural(count, 'клетка', 'клетки', 'клеток')}`;
     },
-    badge: ({ badge } = {}) => resultBadgeLabels[badge] ?? resultBadgeLabels.veteran,
     metricDamage: () => 'Урон',
     metricCombats: () => 'Бои',
     metricCards: () => 'Карты',

@@ -1,14 +1,14 @@
 <template>
   <section
     v-if="options.length || hand"
-    class="rounded-6 border-accent/60 bg-surface/95 backdrop-blur-16 w-full max-w-720 border-2 px-20 py-14 shadow-2xl"
+    class="battle-frame rounded-10 backdrop-blur-12 w-full max-w-720 border-2 border-transparent px-20 py-14 shadow-2xl"
   >
-    <div class="flex items-start gap-14">
-      <Icon name="lucide:list-checks" class="text-accent size-22 shrink-0" aria-hidden="true" />
+    <div class="flex gap-14" :class="options.length ? 'items-start' : 'items-center'">
+      <Icon name="lucide:list-checks" class="text-gold-soft size-22 shrink-0" aria-hidden="true" />
 
       <div class="flex min-w-0 flex-1 flex-col gap-10">
         <template v-if="options.length">
-          <ul class="flex flex-col gap-2">
+          <ul class="flex flex-col gap-4">
             <li v-for="option in options" :key="option.id">
               <button
                 type="button"
@@ -16,7 +16,7 @@
                 :class="
                   option.disabled
                     ? 'text-dim'
-                    : 'text-ink hover:text-accent cursor-pointer transition-colors'
+                    : 'text-ink hover:text-gold-light cursor-pointer transition-colors'
                 "
                 :disabled="option.disabled"
                 @click="onChoiceClick(option.id)"
@@ -28,16 +28,23 @@
                   aria-hidden="true"
                 />
 
-                <span class="text-13 leading-1.1">{{ option.text }}</span>
+                <span class="text-16 leading-1.1">{{ option.text }}</span>
               </button>
             </li>
           </ul>
         </template>
 
         <div v-if="hand" class="flex items-center justify-between gap-12">
-          <span class="text-16 text-dim">{{ handStatus }}</span>
+          <span class="text-15 text-gold-light">{{ handStatus }}</span>
 
-          <AButton data-hand-open @click="openHand">{{ openLabel }}</AButton>
+          <AButton
+            data-hand-open
+            variant="gold"
+            class="h-46 min-w-160 px-16 py-10 text-18"
+            @click="openHand"
+          >
+            {{ openLabel }}
+          </AButton>
         </div>
       </div>
     </div>

@@ -91,11 +91,18 @@ describe('запись реальных партий vs_ai', () => {
     const all = loadRealRows(dir, { sampleEvery: 1, actors: 'all' });
     const ai = loadRealRows(dir, { sampleEvery: 1, actors: 'ai' });
     expect(all.games).toBe(1);
+    expect(all.used).toBe(1);
     expect(all.skipped).toBe(0);
     expect(all.rows.length).toBeGreaterThan(0);
     expect(ai.rows.length).toBeGreaterThan(0);
     expect(ai.rows.length).toBeLessThan(all.rows.length);
     expect(all.rows.every(row => row.source === 'real' && [0, 1].includes(row.label))).toBe(true);
     expect(all.rows[0].features.length).toBeGreaterThan(0);
+
+    const won = loadRealRows(dir, { sampleEvery: 1, actors: 'all', outcomes: 'won' });
+    const lost = loadRealRows(dir, { sampleEvery: 1, actors: 'all', outcomes: 'lost' });
+    expect(won.rows.every(row => row.label === 1)).toBe(true);
+    expect(lost.rows.every(row => row.label === 0)).toBe(true);
+    expect(won.rows.length + lost.rows.length).toBe(all.rows.length);
   });
 });

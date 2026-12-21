@@ -11,9 +11,10 @@
  *
  * **Реальные партии** (`server/real-games.js` → `.data/real-games/games.jsonl`) подмешиваются к самоигре
  * по умолчанию: `bot/learn/real-games.js` проигрывает запись и делает те же позиции. `--real=none`
- * выключает, `--real=<путь>` задаёт другой файл/каталог, `--real-actors=ai|human|all` и
- * `--real-weight=<число>` управляют составом и весом (по умолчанию все решения и вес 1). `--dry-run`
- * считает модель и печатает метрики, но не трогает `value-weights.js`/`matchups.json`.
+ * выключает, `--real=<путь>` задаёт другой файл/каталог, `--real-actors=ai|human|all`,
+ * `--real-outcomes=all|won|lost` и `--real-weight=<число>` управляют составом и весом (по умолчанию все
+ * решения, все исходы и вес 1). `--dry-run` считает модель и печатает метрики, но не трогает
+ * `value-weights.js`/`matchups.json`.
  *
  * Партии считаются в воркерах (`--workers=N`), потому что партия с поиском стоит секунды: 300 партий
  * в одном процессе — это 21 минута, на восьми ядрах — около двух. Быстрый набор даёт `--policy=trade`:
@@ -53,6 +54,7 @@ const realArg = stringArg('real', null);
 const realPath = realArg == null ? process.env.REAL_GAMES_DIR || '.data/real-games' : realArg.trim();
 const realOn = realPath !== '' && !['none', 'off', '0', 'false'].includes(realPath.toLowerCase());
 const realActors = stringArg('real-actors', 'all');
+const realOutcomes = stringArg('real-outcomes', 'all');
 const realWeight = Number.isFinite(numberArg('real-weight', 1)) ? Math.max(0, numberArg('real-weight', 1)) : 1;
 const realSampleEvery = Math.max(1, numberArg('real-sample-every', sampleEvery));
 const requested = stringArg('heroes', '')
@@ -98,9 +100,13 @@ console.log(
     : `позиций самоигры ${selfRows.length} из кэша ${rowsPath} (партии не игрались)`,
 );
 
-let real = { rows: [], games: 0, records: 0, skipped: 0, files: 0, exists: false };
+let real = { rows: [], games: 0, used: 0, records: 0, skipped: 0, files: 0, exists: false };
 if (realOn) {
-  real = loadRealRows(realPath, { sampleEvery: realSampleEvery, actors: realActors });
+  real = loadRealRows(realPath, {
+    sampleEvery: realSampleEvery,
+    actors: realActors,
+    outcomes: realOutcomes,
+  });
   if (real.files === 0) {
     console.log(
       real.exists
@@ -109,8 +115,9 @@ if (realOn) {
     );
   } else {
     console.log(
-      `реальные партии: ${real.games} из ${real.records} записей (файлов ${real.files}, пропущено ` +
-        `${real.skipped}), позиций ${real.rows.length}, актёры ${realActors}, вес ${realWeight}`,
+      `реальные партии: использовано ${real.used} из ${real.records} записей ` +
+        `(воспроизведено ${real.games}, файлов ${real.files}, пропущено ${real.skipped}), ` +
+        `позиций ${real.rows.length}, актёры ${realActors}, исход ${realOutcomes}, вес ${realWeight}`,
     );
   }
   if (realWeight !== 1) for (const row of real.rows) row.weight = realWeight;
@@ -218,8 +225,8 @@ if (!dryRun) {
       ` * позициях ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
       ...(real.rows.length > 0
         ? [
-            ` * Реальные партии: ${real.games} игр (${real.rows.length} позиций, вес ${realWeight}, ` +
-              `актёры ${realActors}).`,
+            ` * Реальные партии: ${real.used} игр (${real.rows.length} позиций, вес ${realWeight}, ` +
+              `актёры ${realActors}, исход ${realOutcomes}).`,
           ]
         : []),
       ' * Члены вне весов (`bot/play/value.js: outsideWorth`) входят в обучение смещением, а не весом:',
@@ -277,9 +284,11 @@ const meta = {
   real: {
     path: realOn ? realPath : null,
     games: real.games,
+    used: real.used,
     positions: real.rows.length,
     skipped: real.skipped,
     actors: realActors,
+    outcomes: realOutcomes,
     weight: realWeight,
   },
 };

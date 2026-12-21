@@ -1,4 +1,5 @@
-import { isPlayerAlive, zoneCards } from '#shared/helpers/base.js';
+import { isPlayerAlive, isTeamFormat, zoneCards } from '#shared/helpers/base.js';
+import { badgeGroups } from '#shared/helpers/badges.js';
 import { STAT_KEYS, statsOf } from '#shared/helpers/stats.js';
 
 /**
@@ -143,7 +144,10 @@ export const resultMoodOf = (results, hero) => {
 export const matchResults = partyState => {
   const players = (partyState?.players ?? []).map(player => playerResults(partyState, player));
   const alive = players.filter(entry => entry.alive);
-  const finished = alive.length <= 1;
+  const aliveSides = isTeamFormat(partyState)
+    ? new Set(alive.filter(entry => entry.team != null).map(entry => String(entry.team))).size
+    : alive.length;
+  const finished = aliveSides <= 1;
   const winner = partyState?.winner == null ? null : String(partyState.winner);
   // место в партии считает сводка, а не игрок: оно зависит от всех выбывших
   const places = placesOf(players, { finished, winner });
@@ -155,143 +159,33 @@ export const matchResults = partyState => {
     round: Number(partyState?.round) || 1,
     turn: Number(partyState?.turn?.index) || 0,
     mode: partyState?.settings?.mode ?? '',
+    format: partyState?.settings?.format ?? '',
     cells: (partyState?.map?.nodes ?? []).length,
     players,
     lastOut: lastOutPlayerId(partyState),
+    firstDamageBy: partyState?.firstDamageBy == null ? null : String(partyState.firstDamageBy),
   };
 };
 
 const BADGE_LIMIT = 2;
 const ACHIEVEMENT_LIMIT = 3;
 
-const achievementCandidates = results => {
-  const players = results?.players ?? [];
-  const candidates = new Map(players.map(entry => [String(entry.playerId), []]));
-  const statOf = (entry, key) => Number(entry?.stats?.[key]) || 0;
-
-  const add = (playerId, badge) => {
-    if (playerId == null) return;
-    const list = candidates.get(String(playerId));
-    if (!list || list.includes(badge)) return;
-    list.push(badge);
-  };
-
-  const leadersBy = (badge, valueOf) => {
-    const values = players.map(entry => Number(valueOf(entry)) || 0);
-    const max = Math.max(0, ...values);
-    if (max <= 0) return;
-    players.forEach((entry, index) => {
-      if (values[index] === max) add(entry.playerId, badge);
-    });
-  };
-
-  const leaders = (key, badge) => leadersBy(badge, entry => statOf(entry, key));
-
-  const fallen = players
-    .filter(entry => Number(entry.outSeq) > 0 && entry.diedBy != null)
-    .sort((left, right) => Number(left.outSeq) - Number(right.outSeq));
-  if (fallen[0]) add(fallen[0].diedBy, 'firstBlood');
-
-  if (results?.finished) {
-    const winner = players.find(entry => String(entry.playerId) === String(results.winner));
-    if (winner?.alive && Number(winner.hp) > 0 && Number(winner.hp) <= 2) {
-      add(winner.playerId, 'lastBreath');
-    }
-  }
-
-  const terrainCount = entry =>
-    Object.values(entry?.terrainsCreated ?? {}).reduce(
-      (total, value) => total + (Number(value) || 0),
-      0,
-    );
-  const maxTerrain = Math.max(0, ...players.map(terrainCount));
-  if (maxTerrain > 0) {
-    players.forEach(entry => {
-      if (terrainCount(entry) === maxTerrain) add(entry.playerId, 'terrainMaster');
-    });
-  }
-
-  leadersBy(
-    'defenseMaster',
-    entry => Number(entry?.stats?.maxDefenseStreak) || statOf(entry, 'defensesWon'),
-  );
-  leaders('cardsPlayed', 'cardMaster');
-  leaders('maxHit', 'berserker');
-  leaders('damageDealt', 'heavyHitter');
-  leaders('combatsWon', 'duelist');
-  leaders('kills', 'hunter');
-  leaders('damageTaken', 'stubborn');
-
-  return candidates;
-};
-
-const mostFrequentTerrain = terrains => {
-  let best = null;
-  for (const [terrain, rawCount] of Object.entries(terrains ?? {})) {
-    const count = Number(rawCount) || 0;
-    if (count <= 0) continue;
-    if (best == null || count > best.count) best = { terrain, count };
-  }
-  return best;
-};
-
-const achievementContext = (entry, id) => {
-  if (id === 'terrainMaster') {
-    const created = entry?.terrainsCreated ?? {};
-    const count = Object.values(created).reduce((total, value) => total + (Number(value) || 0), 0);
-    return { count, terrain: mostFrequentTerrain(created)?.terrain ?? null };
-  }
-  if (id === 'lastBreath') return { hp: Number(entry?.hp) || 0 };
-  if (id === 'defenseMaster') {
-    return {
-      count: Number(entry?.stats?.maxDefenseStreak) || Number(entry?.stats?.defensesWon) || 0,
-    };
-  }
-  const statKey = {
-    cardMaster: 'cardsPlayed',
-    berserker: 'maxHit',
-    heavyHitter: 'damageDealt',
-    duelist: 'combatsWon',
-    hunter: 'kills',
-    stubborn: 'damageTaken',
-  }[id];
-  return statKey ? { count: Number(entry?.stats?.[statKey]) || 0 } : {};
-};
-
-/** Достижения вкладки героя: от 0 до 3 на участника, с данными для расшифровки. */
-export const matchAchievements = results => {
-  const players = results?.players ?? [];
-  const candidates = achievementCandidates(results);
-  return Object.fromEntries(
-    players.map(entry => {
-      const id = String(entry.playerId);
-      return [
-        id,
-        (candidates.get(id) ?? [])
-          .slice(0, ACHIEVEMENT_LIMIT)
-          .map(achievementId => ({ id: achievementId, ...achievementContext(entry, achievementId) })),
-      ];
-    }),
-  );
-};
-
-/** Плашки-достижения участников: 1–2 на игрока по цифрам сводки; id разбирает словарь `HINTS.results`. */
-export const matchBadges = results => {
-  const players = results?.players ?? [];
-  const candidates = achievementCandidates(results);
-  const badges = new Map(
-    players.map(entry => [
-      String(entry.playerId),
-      (candidates.get(String(entry.playerId)) ?? []).slice(0, BADGE_LIMIT),
+/** Достижения вкладки героя: от 0 до 3 на участника, в порядке приоритета. */
+export const matchAchievements = results =>
+  Object.fromEntries(
+    [...badgeGroups(results)].map(([playerId, badges]) => [
+      playerId,
+      badges.slice(0, ACHIEVEMENT_LIMIT),
     ]),
   );
 
-  for (const entry of players) {
-    const list = badges.get(String(entry.playerId));
-    if (!list.length) list.push('veteran');
-  }
-
-  return Object.fromEntries(badges);
-};
+/** Плашки-достижения участников: до двух id на игрока в порядке приоритета. */
+export const matchBadges = results =>
+  Object.fromEntries(
+    [...badgeGroups(results)].map(([playerId, badges]) => [
+      playerId,
+      badges.slice(0, BADGE_LIMIT).map(badge => badge.id),
+    ]),
+  );
 
 export default matchResults;

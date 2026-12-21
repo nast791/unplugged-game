@@ -9,6 +9,7 @@ import {
   takeCardFromZone,
   zoneCards,
 } from '#shared/helpers/base.js';
+import { bfsDistance } from '#shared/helpers/board.js';
 import {
   cardBonus,
   cardKey,
@@ -737,6 +738,15 @@ const resolveCombat = partyState => {
   // была ли атака ближней, а боец к этому времени уже мог уйти в `lost`. Считаем с поправкой
   // на статусы (`effectiveAttackRange`): «Ослеплённый» дальник бьёт как ближник, и это видно итогу.
   const attackerRange = attackerFighter == null ? null : effectiveAttackRange(attackerFighter);
+  const attackDistance =
+    attackerFighter?.currentPosition != null && targetFighter?.currentPosition != null
+      ? bfsDistance(
+          partyState.map?.nodes ?? [],
+          attackerFighter.currentPosition,
+          targetFighter.currentPosition,
+          Math.max(2, Number(attackerRange) || 1),
+        )
+      : Infinity;
 
   partyState.lastCombat = {
     attackerPlayerId: String(combat.attackerPlayerId),
@@ -783,6 +793,9 @@ const resolveCombat = partyState => {
   if (dealt > 0) {
     maxStat(attacker, 'maxAttackDamage', dealt);
     if (combat.attackCard != null) noteCardDamage(attacker, combat.attackCard, dealt);
+    if (Number.isFinite(attackDistance) && attackDistance > 1) {
+      addStat(attacker, 'rangedDamageDealt', dealt);
+    }
   }
 
   const blocked = Math.max(0, outcome.attack - outcome.combatDamage);
@@ -805,6 +818,8 @@ const resolveCombat = partyState => {
   const lost = outcome.winner === 'attacker' ? defender : attacker;
   addStat(won, 'combatsWon', 1);
   addStat(lost, 'combatsLost', 1);
+  addStat(attacker, 'combatsAsAttacker', 1);
+  if (outcome.winner === 'defender') addStat(attacker, 'combatsLostAsAttacker', 1);
   if (outcome.winner === 'defender') {
     addStat(defender, 'defensesWon', 1);
     addStat(defender, 'defenseStreak', 1);

@@ -1,6 +1,8 @@
 <template>
+  <div class="party-menu-divider mx-16 h-2 shrink-0" aria-hidden="true" />
+
   <footer
-    class="flex shrink-0 items-center justify-between gap-12 border-t-2 border-white/10 px-16 py-15"
+    class="flex shrink-0 items-center justify-between gap-12 px-16 py-15"
     :class="props.finished ? 'min-h-46' : 'min-h-46 justify-end'"
     :data-battle-done="props.finished ? '' : undefined"
     :data-battle-ok="!props.finished && props.actionVisible ? '' : undefined"
@@ -10,7 +12,7 @@
         <span
           v-if="side.damage > 0"
           data-battle-result
-          class="text-13 text-brick font-semibold lining-nums"
+          class="text-15 text-brick font-semibold lining-nums"
         >
           {{ side.name }}: урон {{ side.damage }}
         </span>
@@ -20,9 +22,9 @@
     <AButton
       v-if="props.actionVisible"
       :data-battle-close="props.finished ? '' : undefined"
-      variant="bronze"
+      variant="gold"
       :disabled="props.actionDisabled"
-      class="min-w-180"
+      class="h-46 min-w-160 px-16 py-10 text-18"
       @click="emit('action')"
     >
       {{ props.actionLabel }}

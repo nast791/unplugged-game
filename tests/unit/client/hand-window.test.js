@@ -44,9 +44,10 @@ const choicePicked = ref([]);
 const choiceRequired = ref(false);
 const choiceConfirmEnabled = ref(false);
 const handLimitPick = ref(false);
+const handLimitDiscardCount = ref(0);
 const pickChoiceCard = vi.fn();
+const discardHandCard = vi.fn();
 const onChoiceClick = vi.fn();
-const onCardClick = vi.fn();
 const onFinishAction = vi.fn();
 const openModal = vi.fn();
 const closeModal = vi.fn();
@@ -63,9 +64,10 @@ vi.mock('~/composables/game/useGameSession.js', () => ({
     choiceRequired,
     choiceConfirmEnabled,
     handLimitPick,
+    handLimitDiscardCount,
     pickChoiceCard,
+    discardHandCard,
     onChoiceClick,
-    onCardClick,
     onFinishAction,
   }),
 }));
@@ -179,9 +181,10 @@ beforeEach(() => {
   choiceRequired.value = false;
   choiceConfirmEnabled.value = false;
   handLimitPick.value = false;
-  pickChoiceCard.mockClear();
+  handLimitDiscardCount.value = 0;
+  pickChoiceCard.mockReset();
+  discardHandCard.mockReset();
   onChoiceClick.mockClear();
-  onCardClick.mockClear();
   onFinishAction.mockClear();
   openModal.mockClear();
   closeModal.mockClear();
@@ -359,6 +362,39 @@ describe('окно руки выбирает карту из руки', () => {
     expect(onFinishAction).toHaveBeenCalled();
   });
 
+  it('выбор одной карты: клик по другой переносит отметку без снятия прежней', async () => {
+    const top = ['top_1', 'top_2'].map((id, index) => ({
+      optionId: id,
+      cardId: id,
+      id,
+      title: `Верх ${index + 1}`,
+      type: 'effect',
+      value: 0,
+      bonus: 1,
+      text: 'ВОЗЬМИТЕ КАРТУ В РУКУ.',
+      zone: 'deck',
+      ownerId: 'dorothy',
+    }));
+    choiceHand.value = { zone: 'deck', playerId: 'dorothy', name: 'Дороти', cards: top };
+    targeting.value = { kind: 'options', count: 1, required: true, playerId: 'dorothy' };
+    const wrapper = mount(HandWindow);
+    const choices = wrapper.findAll('[data-hand-choice]');
+
+    await choices[1].trigger('click');
+    expect(choices[1].classes()).toContain('ring-gold-light');
+    expect(choices[1].classes()).not.toContain('ring-accent');
+
+    await choices[0].trigger('click');
+    expect(choices[0].classes()).toContain('ring-gold-light');
+    expect(choices[1].classes()).not.toContain('ring-gold-light');
+
+    await wrapper.find('[data-hand-choice-ok]').trigger('click');
+    await flushPromises();
+    expect(pickChoiceCard).toHaveBeenCalledTimes(1);
+    expect(pickChoiceCard.mock.calls[0][0].optionId).toBe('top_1');
+    expect(onFinishAction).toHaveBeenCalled();
+  });
+
   it('окно колоды на две карты: отмечает две карты и применяет их одной кнопкой', async () => {
     const top = ['top_1', 'top_2', 'top_3'].map((id, index) => ({
       optionId: id,
@@ -406,6 +442,55 @@ describe('окно руки выбирает карту из руки', () => {
     expect(onFinishAction).toHaveBeenCalledTimes(1);
   });
 
+  it('подтверждение двух карт не показывает промежуточное «выбрано 1»', async () => {
+    const top = ['top_1', 'top_2'].map(id => ({
+      optionId: id,
+      cardId: id,
+      id,
+      title: id,
+      type: 'attack',
+      value: 5,
+      bonus: 1,
+      zone: 'deck',
+      ownerId: 'dorothy',
+    }));
+    choiceHand.value = { zone: 'deck', playerId: 'dorothy', name: 'Дороти', cards: top };
+    choiceCount.value = 2;
+    choiceRequired.value = true;
+    targeting.value = { kind: 'options', count: 2, required: true, playerId: 'dorothy' };
+    const wrapper = mount(HandWindow);
+    const cards = wrapper.findAll('[data-hand-choice]');
+    await cards[0].trigger('click');
+    await cards[1].trigger('click');
+    const confirm = wrapper.find('[data-hand-choice-ok]');
+    const pending = [];
+    // движок подтверждает карты по одной: пусть первая уже долетела, а вторая ещё в пути
+    pickChoiceCard.mockImplementation(card => new Promise(resolve => {
+      pending.push(() => {
+        choicePicked.value = [...choicePicked.value, String(card.optionId)];
+        resolve();
+      });
+    }));
+
+    await confirm.trigger('click');
+    expect(pending).toHaveLength(1);
+    expect(confirm.text()).toBe('Подтвердить');
+    expect(wrapper.text()).toContain('Выбрано 2 из 2');
+    expect(wrapper.text()).not.toContain('Выбрано 1 из 2');
+
+    pending.shift()();
+    await flushPromises();
+    expect(pending).toHaveLength(1);
+    expect(confirm.text()).toBe('Подтвердить');
+    expect(wrapper.text()).toContain('Выбрано 2 из 2');
+    expect(wrapper.text()).not.toContain('Выбрано 1 из 2');
+
+    pending.shift()();
+    await flushPromises();
+    expect(pickChoiceCard).toHaveBeenCalledTimes(2);
+    expect(onFinishAction).toHaveBeenCalledTimes(1);
+  });
+
   it('выбор из чужой зоны называет адресата: карту берёт выбравший', () => {
     players.value = [
       ...players.value,
@@ -446,25 +531,38 @@ describe('окно руки выбирает карту из руки', () => {
 
 /**
  * Переполненная рука держит конец хода (`shared/phases/handLimit.js`): окно руки открывается само,
- * а клик по карте сразу сбрасывает её — подтверждать нечего, внизу только строка «кто и что».
+ * выбор идёт отметками, а отправляет его общая кнопка «Подтвердить».
  */
 describe('окно руки при переполненной руке', () => {
-  it('открывается само, подписывает сброс героем и сбрасывает карту кликом', async () => {
+  it('открывается само, даёт выбрать все лишние карты и отправляет их по «Подтвердить»', async () => {
     handLimitPick.value = true;
+    handLimitDiscardCount.value = 2;
     const wrapper = mount(HandWindow);
+    const confirm = () => wrapper.find('[data-hand-choice-ok]');
 
     expect(openModal).toHaveBeenCalledWith('hand', { playerId: 'dorothy', picking: true });
     expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Дороти');
     expect(wrapper.text()).toContain('Дороти выбирает карту из руки');
     expect(wrapper.text()).toContain('она уйдёт в свой сброс');
-    // кнопки нет: сброс обязателен, клик по карте и есть сброс
-    expect(wrapper.find('[data-hand-choice-ok]').exists()).toBe(false);
+    expect(confirm().exists()).toBe(true);
+    expect(confirm().attributes('disabled')).toBeDefined();
+    expect(confirm().text()).toBe('Выберите 2 карты');
 
-    await wrapper.findAll('[data-hand-choice]')[0].trigger('click');
+    const cards = wrapper.findAll('[data-hand-choice]');
+    await cards[0].trigger('click');
+    expect(discardHandCard).not.toHaveBeenCalled();
+    expect(confirm().attributes('disabled')).toBeDefined();
+    expect(confirm().text()).toBe('Выберите ещё 1');
 
-    expect(onCardClick).toHaveBeenCalledTimes(1);
-    expect(onCardClick.mock.calls[0][0].instanceId).toBe('c1');
-    // карта не отмечается рамкой и не ждёт «Подтвердить» — она уже ушла
+    await cards[1].trigger('click');
+    expect(confirm().attributes('disabled')).toBeUndefined();
+    expect(confirm().text()).toBe('Подтвердить');
+
+    await confirm().trigger('click');
+    await flushPromises();
+
+    expect(discardHandCard).toHaveBeenCalledTimes(2);
+    expect(discardHandCard.mock.calls.map(call => call[0].instanceId)).toEqual(['c1', 'c2']);
     expect(pickChoiceCard).not.toHaveBeenCalled();
   });
 

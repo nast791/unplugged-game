@@ -470,7 +470,7 @@ describe('useBoardMap: роли боя на доске не подсвечива
   });
 });
 
-describe('useBoardMap: клетки в бою — золото в атаке, циан в защите', () => {
+describe('useBoardMap: выбор бойца светится только на фишке, а не на клетке', () => {
   const cellOf = (board, id) => {
     const token = value(board.placedFighters).find(t => String(t.fighter.id) === id);
     return value(board.nodes).find(
@@ -478,33 +478,20 @@ describe('useBoardMap: клетки в бою — золото в атаке, ц
     );
   };
 
-  /**
-   * Движок в атаке не отдаёт клеток — он отмечает бойцов. Доска выводит подсветку из них: светится
-   * клетка под кандидатом, а не фишка (решение владельца).
-   */
-  it('в атаке клетка под целью светится светлым золотом', () => {
+  it('в атаке клетка под кандидатом не подсвечивается', () => {
     const { board } = mountMap({ phase: 'attack', highlightedFighterIds: ['amat'] });
 
-    const cell = cellOf(board, 'amat');
-    expect(board.isActiveCell(cell)).toBe(true);
-
-    const ring = board.cellRingConfig(cell);
-    expect(ring.stroke).toBe('#f2d29a');
-    expect(ring.strokeWidth).toBe(2);
-    expect(ring.shadowBlur).toBeGreaterThan(0);
+    expect(board.isActiveCell(cellOf(board, 'amat'))).toBe(false);
   });
 
-  it('в защите клетка под целью светится цианом', () => {
+  it('в защите клетка под кандидатом не подсвечивается', () => {
     const { board } = mountMap({ phase: 'defense', framedFighterIds: ['amat'] });
 
-    const cell = cellOf(board, 'amat');
-    expect(board.isActiveCell(cell)).toBe(true);
-    expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
-    expect(board.cellRingConfig(cell).strokeWidth).toBe(2);
+    expect(board.isActiveCell(cellOf(board, 'amat'))).toBe(false);
   });
 
-  it('вне атаки и защиты клетки выведены из бойцов не подсвечиваются', () => {
-    const { board } = mountMap({ phase: 'attack' });
+  it('кандидаты окна умения не подсвечивают клетки', () => {
+    const { board } = mountMap({ skillWindow: true, highlightedFighterIds: ['anubis'] });
 
     expect(value(board.nodes).some(node => board.isActiveCell(node))).toBe(false);
   });
@@ -654,9 +641,8 @@ describe('useBoardMap: окно умения', () => {
     expect(board.cellRingConfig(value(board.nodes)[1]).stroke).toBe('#22d3ee');
   });
 
-  it('кандидат выбора эффекта — красное кольцо как у роли боя, клетка остаётся голубой', () => {
+  it('кандидат выбора эффекта — красноватое кольцо, клетка не подсвечивается', () => {
     const { board } = mountMap({ highlightedFighterIds: ['anubis'], skillWindow: true });
-    const cell = value(board.nodes)[0];
     const token = tokenOf(board, 'anubis');
     const halo = board.fighterHaloConfig(token);
 
@@ -672,14 +658,12 @@ describe('useBoardMap: окно умения', () => {
     expect(halo.shadowBlur).toBe(14);
     expect(halo.shadowOpacity).toBe(0.8);
     expect(halo.shadowForStrokeEnabled).toBe(true);
-    // клетка кандидата остаётся прежней — голубой
-    expect(board.cellRingConfig(cell).stroke).toBe('#22d3ee');
-    expect(board.cellGlowConfig(cell).stroke).toBe('#22d3ee');
+    expect(value(board.nodes).some(node => board.isActiveCell(node))).toBe(false);
     // выбранная цель эффекта — ровное кольцо, без волны
     expect(board.isPulsingFighter(token)).toBe(false);
   });
 
-  it('выбор цели эффекта вне умения красит фишку тем же красным кольцом', () => {
+  it('выбор цели эффекта вне умения красит кандидата тем же красноватым кольцом', () => {
     const { board } = mountMap({
       highlightedFighterIds: ['amat'],
       pickFighters: true,
@@ -696,18 +680,22 @@ describe('useBoardMap: окно умения', () => {
     ]);
   });
 
-  it('отмеченный выбор эффекта — тот же красный контур, без коралловой тени', () => {
+  it('отмеченный выбор эффекта — золотое кольцо атакующего, другой кандидат остаётся красным', () => {
     const { board } = mountMap({
-      highlightedFighterIds: ['amat'],
+      highlightedFighterIds: ['amat', 'anubis'],
       pickedFighterIds: ['amat'],
       skillWindow: true,
     });
     const token = tokenOf(board, 'amat');
     const halo = board.fighterHaloConfig(token);
+    const other = board.fighterHaloConfig(tokenOf(board, 'anubis'));
     const shadow = board.fighterShadowConfig(token);
 
-    expect(halo.stroke).toBe(EFFECT_TONE.solid);
+    expect(halo.stroke).toBe('#f2d29a');
     expect(halo.strokeWidth).toBe(3);
+    expect(other.stroke).toBe(EFFECT_TONE.solid);
+    expect(other.strokeWidth).toBe(3);
+    expect(value(board.nodes).some(node => board.isActiveCell(node))).toBe(false);
     // под фишкой обычная контактная тень, а не коралловый ореол выбора
     expect(shadow.fillRadialGradientColorStops[1]).toBe('rgba(15, 23, 42, 0.55)');
     expect(shadow.y).toBeGreaterThan(0);

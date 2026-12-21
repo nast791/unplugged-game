@@ -5,15 +5,16 @@
  * Фишку подсвечивают: `selectedFighterId` (выбор игрока), `pickedFighterIds` (отметка в окне),
  * `framedFighterIds` (рамка фазы), `highlightedFighterIds` (кандидаты фазы и целей). В атаке и защите
  * кандидаты красятся тоном фазы (`neat`: золото `#f2d29a` / циан `#22d3ee`, тонкое кольцо со
- * свечением), выбор цели эффекта — красным. **Постоянных меток ролей на фишках нет** (решение владельца):
- * кто бьёт и кто защищается, видно в окне битвы. Флаги собирает `fighterStateOf` в `useBoardMap.js`.
+ * свечением), у выбора цели эффекта кандидаты красные, а отмеченная цель — золотая, как у атакующего.
+ * **Постоянных меток ролей на фишках нет** (решение владельца): кто бьёт и кто защищается, видно в окне
+ * битвы. Флаги собирает `fighterStateOf` в `useBoardMap.js`.
  */
 import { tokenRadius } from '~/composables/ui/useBoardGeometry.js';
 import { FRAME_TONES } from '~/constants/frames.js';
 
 /**
- * Тон выбора цели эффекта: та же структура, что у ролей боя, но красная — от светлого `#f87171`
- * к `#ef4444` (просьба владельца).
+ * Тон кандидата выбора цели эффекта: та же структура, что у ролей боя, но красноватая — от светлого
+ * `#f87171` к `#ef4444`. Отмеченная цель в этом же выборе красится золотом атакующего (`FRAME_TONES.active`).
  */
 export const EFFECT_TONE = {
   light: '#f87171',
@@ -82,6 +83,7 @@ export const fighterRoleTone = state => {
 
 /** Тон кольца и волны: роль боя, выбранный — золото, кандидат вне боя — акцент, в бою — тон фазы. */
 export const fighterTone = (state, neat) => {
+  if (state.effectSelected) return FRAME_TONES.active.solid;
   if (state.effect) return EFFECT_TONE.solid;
   const role = fighterRoleTone(state);
   if (role) return role;
@@ -110,6 +112,7 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
   const tone = fighterTone(state, neat);
   const role = fighterRoleTone(state);
   const effect = Boolean(state.effect);
+  const effectSelected = Boolean(state.effectSelected);
   // у роли боя, выбора эффекта, отмеченной цели и кандидата фазы кольцо одной толщины
   const candidateWidth = neat ? FIGHTER_RING.neat : FIGHTER_RING.width;
   const selected = state.selected && state.selectedRing;
@@ -129,13 +132,15 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
   const ringRadius = tokenRadius(radius) + chosen / 2;
   const glowing = selected || effect || role || neat;
   // у роли боя и выбора эффекта обводка — мини-градиент: светлый конец к чуть более тёмному своему тону
-  const ringTone = effect
-    ? EFFECT_TONE
-    : state.attacker
-      ? FRAME_TONES.active
-      : state.defender
-        ? FRAME_TONES.defense
-        : null;
+  const ringTone = effectSelected
+    ? FRAME_TONES.active
+    : effect
+      ? EFFECT_TONE
+      : state.attacker
+        ? FRAME_TONES.active
+        : state.defender
+          ? FRAME_TONES.defense
+          : null;
   const roleRing = ringTone
     ? {
         strokeLinearGradientStartPoint: { x: -ringRadius * 0.9, y: -ringRadius * 0.9 },
@@ -153,7 +158,13 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
     ...roleRing,
     strokeWidth: tone === 'transparent' ? 0 : chosen,
     // мягкое свечение вокруг контура: у выбора, роли боя и выбора эффекта — одна структура
-    shadowColor: effect ? EFFECT_TONE.solid : selected ? SELECTED_GRADIENT.bright : tone,
+    shadowColor: effectSelected
+      ? FRAME_TONES.active.solid
+      : effect
+        ? EFFECT_TONE.solid
+        : selected
+          ? SELECTED_GRADIENT.bright
+          : tone,
     shadowBlur: effect || role ? 14 : selected ? 18 : glowing ? 14 : 0,
     shadowOpacity: effect || role ? 0.8 : selected ? 1 : glowing ? 0.8 : 0,
     shadowForStrokeEnabled: Boolean(glowing),

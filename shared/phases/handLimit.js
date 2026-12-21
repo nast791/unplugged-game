@@ -39,6 +39,7 @@ export default {
       highlightedFighterIds: [],
       playableCardIds: handCardIds(partyState, playerId),
       disabledCardIds: [],
+      mustDiscard: mustDiscardCount(partyState, playerId),
       controls: {
         ok: { visible: false, enabled: false, label: null },
         back: { visible: false, enabled: false, label: null },
@@ -66,10 +67,10 @@ export default {
  1. Активна, когда ход мой, действий не осталось, ни один момент (перемещение, бой, выбор цели) не в работе
     и карт в руке больше rules.maxHandSize. Стоит первой в hook.phases и перебивает choose.
  2. Подсказка сверху показывает, сколько карт осталось сбросить.
- 3. Клик по любой карте руки — сброс (SET_CARDS discard). Окно руки открывается само
-    (`app/.../HandWindow.vue` по `ui.phase === 'handLimit'`) и внизу называет героя и судьбу карты —
-    так же, как окно свойства «сбросьте карту из своей руки». Кнопки нет: сброс обязателен, пока рука
-    сверх лимита.
+ 3. Клиент открывает окно руки (`HandWindow` по `ui.phase === 'handLimit'`) и даёт выбрать сразу
+    столько карт, сколько лишних (`ui.mustDiscard`), затем подтвердить сброс. Клики по картам на
+    экране в это время блокирует `isCardPlayable` (фаза `handLimitPick`), а окно отправляет `PICK`
+    по каждой выбранной карте после нажатия «Подтвердить».
  4. Как только рука влезает в лимит, фаза становится неактивной, turn.body отдаёт ход дальше, и хук
     переходит в turnEnd.
  */

@@ -8,6 +8,7 @@ import {
 } from '../../../bot/play/cards.js';
 import { cardById, resourceTags } from '../../../bot/play/pool.js';
 import { bonusOutcomes } from '../../../bot/play/counting.js';
+import { genesOf } from '../../../bot/play/policy.js';
 import { card as fixtureCard, createState, fighter, player } from '../../fixtures/state.js';
 
 /**
@@ -694,12 +695,13 @@ describe('обещание карты: скрытые числа и отложе
       });
 
     // урон приходит полем `damage`, а не `delta`: без этой ветки карта стоила ноль (было 140 розыгрышей
-    // с пользой 0, §74)
+    // с пользой 0, §74). Цена единицы урона — ген `damageHp` (у Анубиса он мог измениться эволюцией)
+    const damageHp = genesOf('anubis').damageHp;
     effects(3);
-    expect(effectWorth(hall, state, '0').value).toBe(6);
+    expect(effectWorth(hall, state, '0').value).toBeCloseTo(3 * damageHp, 3);
     // пустой сброс: срабатывает вторая ветка правила — ровно 1 урон
     effects(0);
-    expect(effectWorth(hall, state, '0').value).toBe(2);
+    expect(effectWorth(hall, state, '0').value).toBeCloseTo(damageHp, 3);
   });
 
   it('Снежная королева: «Холодный расчёт» обещает действие, только если ворона погибнет', () => {

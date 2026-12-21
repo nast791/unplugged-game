@@ -82,6 +82,9 @@ const RESULTS = {
   winner: 'anubis',
   round: 6,
   turn: 12,
+  mode: 'table',
+  format: 'ffa',
+  firstDamageBy: 'anubis',
   lastOut: 'dorothy',
   players: [
     {
@@ -99,6 +102,7 @@ const RESULTS = {
       stats: stats({
         damageDealt: 12,
         damageTaken: 5,
+        firstDamageRound: 2,
         cardsPlayed: 7,
         combatsWon: 3,
         heroKills: 1,
@@ -121,7 +125,13 @@ const RESULTS = {
       alive: false,
       resigned: false,
       resignReason: null,
-      stats: stats({ damageDealt: 6, damageTaken: 14, cardsPlayed: 5, combatsLost: 4 }),
+      stats: stats({
+        damageDealt: 6,
+        damageTaken: 14,
+        firstDamageRound: 1,
+        cardsPlayed: 5,
+        combatsLost: 4,
+      }),
       outSeq: 2,
       diedRound: 6,
       diedBy: 'anubis',
@@ -216,7 +226,6 @@ describe('сводка партии: вкладки', () => {
     const hero = wrapper.find('[data-stats-hero="dorothy"]');
 
     expect(hero.exists()).toBe(true);
-    expect(hero.text()).toContain('Погиб в 6-м раунде · добил Анубис');
     expect(hero.text()).toContain('Урон: нанёс 6 · получил 14');
     expect(hero.text()).toContain('Битвы: выиграл 0 · проиграл 4');
     expect(hero.text()).toContain('Сыграно: 5 · Сброшено: 0 · Осталось в колоде: 2');
@@ -255,7 +264,7 @@ describe('сводка партии: вкладки', () => {
     expect(indicator.attributes('style')).toContain('width: 90px');
   });
 
-  it('героя без павших бойцов описывает по месту, а не пустой строкой', () => {
+  it('сдавшееся место с таймаутом описано в общей вкладке, а не пустой строкой', () => {
     const resigned = {
       ...RESULTS.players[1],
       alive: false,
@@ -268,10 +277,13 @@ describe('сводка партии: вкладки', () => {
       diedBy: null,
     };
     const wrapper = mount(MatchStats, {
-      props: { results: { ...RESULTS, players: [RESULTS.players[0], resigned] }, ids: ['dorothy'] },
+      props: {
+        results: { ...RESULTS, players: [RESULTS.players[0], resigned] },
+        ids: ['total', 'dorothy'],
+      },
     });
 
-    expect(wrapper.text()).toContain('Выбыл: время вышло');
+    expect(wrapper.find('[data-stats-total]').text()).toContain('Выбыл: время вышло');
   });
 
   it('сдавшееся место с известным только heroId подписано именем героя, а не прочерком', () => {
@@ -310,6 +322,7 @@ describe('сводка партии: вкладки', () => {
           ...RESULTS.players[0],
           place: 1,
           color: '#7DD3FC',
+          hp: 2,
           cardsTotal: 30,
           stats: { ...RESULTS.players[0].stats, maxHit: 5, defensesWon: 2 },
         },
@@ -336,10 +349,12 @@ describe('сводка партии: вкладки', () => {
       expect(badges.length).toBeLessThanOrEqual(2);
     }
     expect(rows[0].findAll('[data-stats-badge]').map(badge => badge.text())).toEqual([
+      'На волоске',
       'Первая кровь',
-      'Мастер защиты',
     ]);
-    expect(rows[1].findAll('[data-stats-badge]').map(badge => badge.text())).toEqual(['Стойкий']);
+    expect(rows[1].findAll('[data-stats-badge]').map(badge => badge.text())).toEqual([
+      'Магнит для тумаков',
+    ]);
 
     expect(rows[0].text()).toContain('Урон');
     expect(rows[0].text()).toContain('12');
@@ -467,6 +482,7 @@ describe('сводка партии: вкладки', () => {
       stats: stats({
         damageDealt: 12,
         damageTaken: 5,
+        firstDamageRound: 2,
         cardsPlayed: 7,
         combatsWon: 3,
         combatsLost: 0,
@@ -497,7 +513,6 @@ describe('сводка партии: вкладки', () => {
     const heroTab = wrapper.find('[data-stats-hero="anubis"]');
     const text = heroTab.text();
 
-    expect(text).toContain('Здоровье: 9 из 15');
     expect(text).toContain('Урон: нанёс 12 · получил 5');
     expect(text).toContain('Битвы: выиграл 3 · проиграл 0');
     expect(text).toContain('Убито: героев 1 · помощников 1');
@@ -510,12 +525,14 @@ describe('сводка партии: вкладки', () => {
     expect(text).toContain('Земли: посещено джунгли, пустыня');
     expect(text).toContain('Статусы: наложено 2 (ослепление, заморозка) · получил 1 (заморозка)');
     expect(heroTab.findAll('[data-stats-achievement]')).toHaveLength(3);
-    expect(text).toContain('Хозяин стихии');
-    expect(text).toContain('создано 5 клеток: лава');
-    expect(text).toContain('Маэстро карт');
-    expect(text).toContain('разыграно 7 карт');
-    expect(text).toContain('Тяжёлая рука');
-    expect(text).toContain('нанесено урона: 12');
+    expect(text).toContain('Вопреки всему');
+    expect(text).toContain('Победил, получив за матч больше всех урона среди всех участников');
+    expect(text).toContain('Универсал');
+    expect(text).toContain(
+      'Разыграл за матч карты всех четырёх типов (атака, защита, гибрид, эффекты) и победил',
+    );
+    expect(text).toContain('Первая кровь');
+    expect(text).toContain('Нанес первый чистый урон по здоровью в этой партии');
     expect(heroTab.find('[data-icon="lucide:swords"]').exists()).toBe(true);
   });
 

@@ -30,7 +30,7 @@
         </span>
         <span
           v-if="place != null"
-          class="h-52 from-gold-soft/10 via-gold-soft/60 to-gold-soft/10 w-3 shrink-0 rounded-full bg-gradient-to-b"
+          class="h-52 from-app/20 via-app/80 to-app/20 w-3 shrink-0 rounded-full bg-gradient-to-b"
         />
       </div>
     </template>
@@ -44,7 +44,7 @@
       <span
         v-for="badge in props.badges"
         :key="badge"
-        class="rounded-2 border-line/70 bg-app/45 text-cream/90 inline-flex shrink-0 items-center justify-center border px-12 py-7 text-16 leading-none whitespace-nowrap"
+        class="rounded-8 border-line bg-surface-2 text-ink inline-flex shrink-0 items-center justify-center border px-12 py-7 text-16 leading-none whitespace-nowrap"
         data-stats-badge
       >
         {{ badge }}
@@ -129,8 +129,9 @@ const healthValue = computed(() =>
 
 const placeTone = computed(() => {
   if (place.value === 1) return 'text-gold-light';
-  if (place.value === 2) return 'text-ink';
-  if (place.value === 3) return 'text-gold-soft';
+  if (place.value === 2) return 'finish-place--silver';
+  if (place.value === 3) return 'finish-place--bronze';
+  if (place.value === 4) return 'finish-place--platinum';
   return 'text-dim';
 });
 

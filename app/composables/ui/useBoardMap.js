@@ -114,31 +114,8 @@ export const useBoardMap = source => {
     };
   });
 
-  // Окно открыто умением героя: клетки под кандидатами подсвечиваются как обычный выбор.
+  // Окно открыто умением героя: отличает выбор умения от карточного.
   const skillWindow = computed(() => read(source.skillWindow) === true);
-
-  // Клетки под бойцами из набора: и окно умения, и бой подсвечивают КЛЕТКИ, а не сами фишки
-  const cellsOfFighters = ids => {
-    const cells = new Set();
-    if (!ids.size) return cells;
-
-    for (const player of read(source.players) || []) {
-      for (const fighter of player.fighters || []) {
-        if (!ids.has(String(fighter.id))) continue;
-        if (fighter.currentPosition == null) continue;
-        cells.add(String(fighter.currentPosition));
-      }
-    }
-
-    return cells;
-  };
-
-  // кандидаты умения подсвечивают КЛЕТКИ, где стоят: сами фишки остаются без колец (m01938)
-  const skillFighterCells = computed(() => {
-    if (!skillWindow.value) return new Set();
-    const marked = pickedFighters.value.size ? pickedFighters.value : highlightedFighters.value;
-    return cellsOfFighters(marked);
-  });
 
   // Тон и стиль подсветки по фазе — таблица `PHASE_HIGHLIGHT` в `useBoardCellHighlights.js`
   const phaseHighlight = () => phaseHighlightOf(read(source.phase));
@@ -147,15 +124,6 @@ export const useBoardMap = source => {
   const effectPick = computed(
     () => skillWindow.value || (read(source.pickFighters) === true && !phaseHighlight()),
   );
-
-  /**
-   * В атаке и защите подсвечиваются клетки под кандидатами, а не фишки (решение владельца):
-   * у бойцов в бою своих колец и волн нет.
-   */
-  const phaseFighterCells = computed(() => {
-    if (!phaseHighlight()) return new Set();
-    return cellsOfFighters(new Set([...highlightedFighters.value, ...framedFighters.value]));
-  });
 
   const phaseTone = () => phaseHighlight()?.tone ?? PLACEMENT.free;
 
@@ -191,11 +159,11 @@ export const useBoardMap = source => {
   });
 
   // подсветка фазы — это всегда ожидание клика по клетке: кольцо живёт на тех же клетках, где и в расстановке
+  // Клетки светятся только из клеточных целей движка, расстановки и перетаскивания:
+  // кандидаты-бойцы своих клеток не подсвечивают.
   const activeCells = computed(() => {
     const ids = new Set(highlightedCells.value);
     for (const id of placementCells.value.keys()) ids.add(id);
-    for (const id of skillFighterCells.value) ids.add(id);
-    for (const id of phaseFighterCells.value) ids.add(id);
     // в перемещении клетка под самим бойцом не горит — только цели шага
     if (movementOpen.value && standingCellId.value != null) ids.delete(standingCellId.value);
     return ids;
@@ -743,9 +711,10 @@ export const useBoardMap = source => {
       attacker,
       defender,
       marked,
-      // выбор цели эффекта: красное кольцо как роль боя, но своим тоном
+      // выбор цели эффекта: кандидаты красные, отмеченная цель — золотая, как у атакующего
       effect:
         effectPick.value && (highlightedFighters.value.has(id) || pickedFighters.value.has(id)),
+      effectSelected: effectPick.value && pickedFighters.value.has(id),
       // клик по фишке: выбранный боец светится новым золотом, а не коралловым акцентом
       selected,
       // выбор виден тонким градиентным кольцом по краю фишки — в любой фазе
@@ -806,7 +775,7 @@ export const useBoardMap = source => {
     return fighterShadowConfigOf({
       radius: radius.value,
       // мягкое свечение под фишкой: у отмеченной цели — заметный тёплый ореол, у выбора эффекта
-      // его заменяет красное кольцо со свечением, как у роли боя
+      // его заменяет золотое кольцо со свечением, как у атакующего
       accent,
       neat: phaseHighlight(),
       selected: state.selected,

@@ -18,11 +18,11 @@
 
     <template #footer>
       <ModalFooter>
-        <AButton variant="secondary" class="min-w-180" @click="cancel">
+        <AButton variant="cancel" class="h-52 min-w-180" @click="cancel">
           {{ request?.cancelLabel ?? 'Отмена' }}
         </AButton>
 
-        <AButton variant="bronze" class="min-w-180" @click="confirm">
+        <AButton variant="bronze" class="h-52 min-w-180" @click="confirm">
           {{ request?.confirmLabel ?? 'Подтвердить' }}
         </AButton>
       </ModalFooter>

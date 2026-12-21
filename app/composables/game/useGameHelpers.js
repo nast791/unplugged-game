@@ -5,6 +5,7 @@ import {
   CARD_TYPE_ORDER,
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
+import { HINTS } from '#shared/constants/hints.js';
 import { formatElapsed } from '~/composables/ui/useClock.js';
 import { battleResultShown } from './useBattleGate.js';
 import { useGameView } from './useGameView.js';
@@ -318,6 +319,44 @@ export const frozenActionsOf = ({ frozen = null, livePlayerId = null } = {}) => 
   if (!frozen) return null;
   if (livePlayerId != null && String(livePlayerId) === frozen.currentPlayerId) return null;
   return frozen;
+};
+
+export const resultFinalPlaceOf = (results, entry) => {
+  const outSeq = Number(entry?.outSeq) || 0;
+  const total = (results?.players ?? []).length;
+  if (outSeq <= 0 || total <= 0) return null;
+  return total - outSeq + 1;
+};
+
+export const resultPlaceOf = (results, entry) => {
+  if (!entry) return null;
+  if (results?.finished === false) {
+    return entry.alive ? null : resultFinalPlaceOf(results, entry);
+  }
+  return entry.place ?? entry.seat ?? null;
+};
+
+export const resultStateOf = (
+  results,
+  entry,
+  resolveHeroName = hero => hero?.heroName ?? String(hero?.heroId ?? '—'),
+) => {
+  if (!entry) return '';
+  if (entry.alive) return HINTS.results.stateAlive();
+  if (entry.resigned) {
+    return entry.resignReason === 'timeout'
+      ? HINTS.results.stateTimeout()
+      : HINTS.results.stateResigned();
+  }
+  const round = Number(entry.diedRound) || 1;
+  const killerEntry =
+    entry.diedBy == null
+      ? null
+      : (results?.players ?? []).find(other => other.playerId === entry.diedBy);
+  const killer = killerEntry ? resolveHeroName(killerEntry) : null;
+  return killer == null
+    ? HINTS.results.stateFallen({ round })
+    : HINTS.results.stateFallenBy({ round, hero: killer });
 };
 
 export const useGameHelpers = () => {

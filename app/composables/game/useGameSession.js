@@ -169,10 +169,11 @@ export const useGameSession = () => {
     return view.value?.ui ?? null;
   });
 
-  // Фаза `handLimit`: рука сверх лимита держит ход, пока игрок не сбросит лишние карты. Окно руки
-  // открывается по этому признаку само, а клик по карте сразу отправляет её в сброс —
-  // подтверждать нечего, сброс обязателен (`shared/phases/handLimit.js`).
+  // Фаза `handLimit`: рука сверх лимита держит ход, пока не сбросят лишние карты. Окно руки
+  // открывается по этому признаку само и копит выбор до «Подтвердить»; рука на экране в это время
+  // не кликается (`shared/phases/handLimit.js`).
   const handLimitPick = computed(() => String(ui.value?.phase ?? '') === 'handLimit');
+  const handLimitDiscardCount = computed(() => Number(ui.value?.mustDiscard) || 0);
 
   const hint = computed(() => {
     if (battleResultShown().value) {
@@ -246,7 +247,8 @@ export const useGameSession = () => {
       : [],
   );
 
-  const isCardPlayable = card => playableCardIds.value.includes(cardKey(card));
+  const isCardPlayable = card =>
+    !handLimitPick.value && playableCardIds.value.includes(cardKey(card));
   const isCardDisabled = card => disabledCardIds.value.includes(cardKey(card));
 
   const choiceCount = computed(() => Number(targeting.value?.count) || 1);
@@ -552,6 +554,12 @@ export const useGameSession = () => {
     return pick({ kind: 'card', id: cardKey(card) });
   };
 
+  // Сброс по лимиту руки: карта на экране не играбельна, но в окне руки её отправляет «Подтвердить».
+  const discardHandCard = card => {
+    if (!handLimitPick.value) return undefined;
+    return pick({ kind: 'card', id: cardKey(card) });
+  };
+
   const onFinishAction = () => send({ type: 'UI_OK' });
 
   /** «Закрыть» в окне битвы: действие заканчивается, и только теперь движок передаёт ход. */
@@ -740,6 +748,7 @@ export const useGameSession = () => {
     hint,
     ui,
     handLimitPick,
+    handLimitDiscardCount,
     isPlacement,
     combat,
     movement,
@@ -802,6 +811,7 @@ export const useGameSession = () => {
     onSwitchPlayer,
     onDeckClick,
     onCardClick,
+    discardHandCard,
     onChoiceClick,
     onFinishAction,
     onCloseBattle,

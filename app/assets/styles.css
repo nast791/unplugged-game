@@ -406,10 +406,19 @@
 
   .finish-row--winner {
     background:
-      radial-gradient(58% 32% at 50% 0%, rgba(232, 203, 150, 0.16) 0%, transparent 100%) padding-box,
-      linear-gradient(180deg, #302e29 0%, #1f2830 40%, #151c23 100%) padding-box,
+      radial-gradient(70% 80% at 50% 0%, rgba(232, 203, 150, 0.16) 0%, transparent 100%) padding-box,
+      radial-gradient(70% 80% at 50% 100%, rgba(232, 203, 150, 0.16) 0%, transparent 100%)
+        padding-box,
+      linear-gradient(180deg, #3a352c 0%, #30302a 50%, #2b2c28 100%) padding-box,
       radial-gradient(
           58% 26% at 50% 0%,
+          rgba(255, 250, 230, 0.85) 0%,
+          rgba(247, 229, 188, 0.5) 24%,
+          transparent 82%
+        )
+        border-box,
+      radial-gradient(
+          58% 26% at 50% 100%,
           rgba(255, 250, 230, 0.85) 0%,
           rgba(247, 229, 188, 0.5) 24%,
           transparent 82%
@@ -430,11 +439,63 @@
       0 0 calc(var(--spacing) * 18) rgba(216, 180, 124, 0.18);
   }
 
+  .finish-place--silver {
+    background: linear-gradient(180deg, #5b5f62 0%, #989b9c 25%, #d3d5d5 48%, #979a9b 68%, #565a5d 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 calc(var(--spacing) * 1) calc(var(--spacing) * 2) rgba(0, 0, 0, 0.55));
+  }
+
+  .finish-place--bronze {
+    background: linear-gradient(180deg, #7a4a36 0%, #b27c5a 25%, #e0b48a 48%, #a4684b 68%, #653526 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 calc(var(--spacing) * 1) calc(var(--spacing) * 2) rgba(0, 0, 0, 0.55));
+  }
+
+  .finish-place--platinum {
+    background: linear-gradient(180deg, #4f5356 0%, #858889 25%, #b1b3b5 48%, #7e8285 68%, #4a4e51 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 calc(var(--spacing) * 1) calc(var(--spacing) * 2) rgba(0, 0, 0, 0.55));
+  }
+
   .achievement-frame {
     display: inline-flex;
     padding: calc(var(--spacing) * 3);
     clip-path: polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%);
-    background: linear-gradient(180deg, #fff5dd 0%, #d8c299 30%, #a98d5f 52%, #d8c299 78%, #fff5dd 100%);
+    background:
+      radial-gradient(
+          70% 120% at 50% 0%,
+          rgba(255, 243, 218, 0.95) 0%,
+          rgba(240, 206, 160, 0.34) 32%,
+          transparent 68%
+        )
+        border-box,
+      radial-gradient(
+          70% 90% at 50% 100%,
+          rgba(231, 193, 146, 0.68) 0%,
+          transparent 55%
+        )
+        border-box,
+      linear-gradient(
+          112deg,
+          #4d3b2c 0%,
+          #7a6b5e 14%,
+          #c8cdd1 30%,
+          #8c7a6a 46%,
+          #574537 62%,
+          #b5bdc3 78%,
+          #d3ac80 92%,
+          #5e4a39 100%
+        )
+        border-box;
     filter: drop-shadow(0 calc(var(--spacing) * 2) calc(var(--spacing) * 6) rgba(0, 0, 0, 0.35));
   }
 
@@ -446,9 +507,27 @@
     padding: calc(var(--spacing) * 8) calc(var(--spacing) * 18);
     clip-path: polygon(7% 0, 93% 0, 100% 50%, 93% 100%, 7% 100%, 0 50%);
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, transparent 52%) padding-box,
-      linear-gradient(180deg, #1f2930 0%, #12181e 100%) padding-box;
-    box-shadow: inset 0 0 0 calc(var(--spacing) * 1) rgba(255, 246, 226, 0.12);
+      radial-gradient(
+          72% 62% at 48% 0%,
+          rgba(255, 245, 220, 0.22) 0%,
+          rgba(255, 245, 220, 0.06) 38%,
+          transparent 72%
+        )
+        padding-box,
+      radial-gradient(42% 58% at 82% 100%, rgba(255, 236, 198, 0.12) 0%, transparent 72%)
+        padding-box,
+      linear-gradient(
+          112deg,
+          rgba(255, 255, 255, 0.1) 0%,
+          transparent 24%,
+          transparent 64%,
+          rgba(0, 0, 0, 0.18) 100%
+        )
+        padding-box,
+      linear-gradient(180deg, #36434c 0%, #232d35 24%, #11171d 58%, #1a232a 100%) padding-box;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 255, 255, 0.16),
+      inset 0 calc(var(--spacing) * -5) calc(var(--spacing) * 12) rgba(0, 0, 0, 0.42);
     color: #f3e6ca;
   }
 
@@ -591,6 +670,92 @@
       inset 0 0 calc(var(--spacing) * 26) rgba(205, 60, 40, 0.34),
       0 0 calc(var(--spacing) * 28) rgba(180, 48, 32, 0.28);
   }
+}
+
+.party-menu-item--gold {
+  background:
+    /* Мягкий тёплый отсвет внутри кнопки снизу и сверху */
+    radial-gradient(
+        46% 80% at 50% 106%,
+        rgba(216, 168, 116, 0.32) 0%,
+        rgba(168, 122, 78, 0.14) 40%,
+        transparent 75%
+      )
+      padding-box,
+    radial-gradient(
+        46% 32% at 50% -4%,
+        rgba(246, 218, 182, 0.26) 0%,
+        rgba(196, 154, 108, 0.08) 52%,
+        transparent 100%
+      )
+      padding-box,
+    /* Базовый нейтральный графитовый фон внутри */
+    linear-gradient(180deg, #232123 0%, #1a191b 48%, #151416 100%) padding-box,
+
+    /* РАМКА (border-box): */
+    /* 1. Яркий кремово-золотой блик в центре снизу */
+    radial-gradient(
+        42% 115% at 50% 100%,
+        rgba(255, 246, 224, 1) 0%,
+        rgba(232, 186, 132, 0.72) 22%,
+        transparent 56%
+      )
+      border-box,
+    /* 2. Яркий кремово-золотой блик в центре сверху */
+    radial-gradient(
+        44% 110% at 50% 0%,
+        rgba(255, 245, 222, 0.96) 0%,
+        rgba(226, 180, 126, 0.65) 24%,
+        transparent 58%
+      )
+      border-box,
+    /* 3. Лёгкие золотистые блики на верхних углах (как на референсе) */
+    radial-gradient(
+        22% 55% at 4% 8%,
+        rgba(255, 240, 212, 0.85) 0%,
+        rgba(214, 168, 114, 0.35) 45%,
+        transparent 80%
+      )
+      border-box,
+    radial-gradient(
+        22% 55% at 96% 8%,
+        rgba(255, 240, 212, 0.85) 0%,
+        rgba(214, 168, 114, 0.35) 45%,
+        transparent 80%
+      )
+      border-box,
+    /* 4. Тёплые бронзово-медные пятна по левому и правому краям */
+    radial-gradient(
+        28% 85% at 0% 52%,
+        #6e452e 0%,
+        #8a593d 48%,
+        transparent 95%
+      )
+      border-box,
+    radial-gradient(
+        28% 85% at 100% 52%,
+        #6e452e 0%,
+        #8a593d 48%,
+        transparent 95%
+      )
+      border-box,
+    /* 5. Базовый золотисто-бронзовый металл рамки */
+    linear-gradient(180deg, #c69d6e 0%, #986b47 35%, #7c5236 68%, #a67b52 100%) border-box;
+
+  color: #f4f2ef;
+  box-shadow:
+    inset 0 calc(var(--spacing) * 1) 0 rgba(255, 240, 214, 0.16),
+    inset 0 0 calc(var(--spacing) * 18) rgba(196, 152, 102, 0.12),
+    0 0 calc(var(--spacing) * 20) rgba(182, 138, 88, 0.18);
+}
+
+.party-menu-item--gold:hover,
+.party-menu-item--gold:focus-visible {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 calc(var(--spacing) * 1) 0 rgba(255, 244, 222, 0.24),
+    inset 0 0 calc(var(--spacing) * 20) rgba(214, 170, 118, 0.18),
+    0 0 calc(var(--spacing) * 24) rgba(204, 160, 108, 0.26);
 }
 
 @keyframes placement-blink {

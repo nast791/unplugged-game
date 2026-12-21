@@ -85,7 +85,7 @@
                     class="pointer-events-none absolute -inset-4 z-10"
                     :ui="{
                       picture_root: 'relative block overflow-visible rounded-none! bg-transparent',
-                      picture_img: 'size-full object-contain',
+                      picture_img: 'size-full object-contain scale-110',
                     }"
                     :style="{
                       clipPath:
@@ -110,7 +110,7 @@
                   >
                     <Icon
                       name="mdi:heart"
-                      class="text-gold-soft size-16 shrink-0"
+                      class="text-dim size-16 shrink-0"
                       aria-hidden="true"
                     />
                     {{ healthOf(slot.heroId) }} HP

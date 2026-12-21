@@ -5,10 +5,12 @@
     :type="props.type"
     :disabled="props.disabled || props.loading"
   >
+    <span v-if="variantBorder" aria-hidden="true" :class="variantBorder" />
+
     <span v-if="props.loading" :class="styles.spinner" aria-hidden="true" />
     <slot v-else name="leading" />
 
-    <span v-if="$slots.default"><slot /></span>
+    <span v-if="$slots.default" class="relative z-10"><slot /></span>
 
     <slot name="trailing" />
   </button>
@@ -36,6 +38,8 @@ const { styles } = useUI(
   () => props.preset,
   () => props.ui,
 );
+
+const variantBorder = computed(() => styles.value[`button_${props.variant}_border`]);
 
 const buttonClass = computed(() =>
   cn(

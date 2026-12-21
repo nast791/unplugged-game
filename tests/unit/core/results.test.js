@@ -45,6 +45,18 @@ describe('счётчики партии (SET_HEALTH)', () => {
     expect(player(state, '1').stats?.damageTaken ?? 0).toBe(0);
   });
 
+  it('первый чистый урон запоминает автора и раунд, повторный их не переписывает', () => {
+    const state = createState({ phase: PHASES.turn });
+    state.round = 3;
+    SET_HEALTH(state, { fighterId: 'beta', delta: -3, playerId: '0' });
+    SET_HEALTH(state, { fighterId: 'alpha', delta: -2, playerId: '1' });
+    SET_HEALTH(state, { fighterId: 'alpha', delta: -1, playerId: '1' });
+
+    expect(state.firstDamageBy).toBe('0');
+    expect(statsOf(state, '1').firstDamageRound).toBe(3);
+    expect(statsOf(state, '0').firstDamageRound).toBe(3);
+  });
+
   it('убийство героя: павший получает номер выбывания, убийца — счёт', () => {
     const state = createState({ phase: PHASES.turn });
     state.round = 4;
@@ -178,6 +190,18 @@ describe('сводка партии (matchResults)', () => {
     expect(results.players.every(entry => entry.outSeq === 0)).toBe(true);
     expect(results.players.every(entry => entry.alive)).toBe(true);
   });
+
+  it('в 2 на 2 победа стороны возможна при обоих живых героях победившей команды', () => {
+    const state = createState({ phase: PHASES.turn });
+    state.settings = { format: 'teams_2v2', mode: 'teams' };
+    state.winner = '0';
+    player(state, '0').team = 'A';
+    player(state, '1').team = 'A';
+
+    const results = matchResults(state);
+    expect(results.format).toBe('teams_2v2');
+    expect(results.finished).toBe(true);
+  });
 });
 
 describe('лучшая карта (bestCard)', () => {
@@ -224,10 +248,13 @@ describe('лучшая карта (bestCard)', () => {
 });
 
 describe('достижения партии (matchAchievements)', () => {
-  it('отдаёт не больше трёх и не выдумывает достижения без повода', () => {
+  it('отдаёт не больше трёх бейджей и сортирует их по приоритету', () => {
     const achievements = matchAchievements({
       finished: true,
       winner: 'a',
+      format: 'ffa',
+      round: 6,
+      firstDamageBy: 'a',
       players: [
         {
           playerId: 'a',
@@ -235,15 +262,13 @@ describe('достижения партии (matchAchievements)', () => {
           hp: 2,
           outSeq: 0,
           diedBy: null,
-          terrainsCreated: { lava: 3 },
           stats: {
-            defensesWon: 3,
-            cardsPlayed: 5,
-            maxHit: 4,
-            damageDealt: 10,
-            combatsWon: 2,
-            kills: 3,
+            firstDamageRound: 1,
             damageTaken: 5,
+            cardsPlayedAttack: 1,
+            cardsPlayedDefense: 1,
+            cardsPlayedHybrid: 1,
+            cardsPlayedEffect: 1,
           },
         },
         { playerId: 'b', alive: false, hp: 0, outSeq: 1, diedBy: 'a', stats: {} },
@@ -251,30 +276,37 @@ describe('достижения партии (matchAchievements)', () => {
     });
 
     expect(achievements.a).toHaveLength(3);
-    expect(achievements.a[0]).toMatchObject({ id: 'firstBlood' });
-    expect(achievements.a[1]).toMatchObject({ id: 'lastBreath', hp: 2 });
-    expect(achievements.a[2]).toMatchObject({
-      id: 'terrainMaster',
-      count: 3,
-      terrain: 'lava',
+    expect(achievements.a.map(entry => entry.id)).toEqual([
+      'on_a_razor_edge',
+      'against_all_odds',
+      'all_rounder',
+    ]);
+    expect(achievements.a[0]).toEqual({
+      id: 'on_a_razor_edge',
+      title: 'На волоске',
+      description: 'Победил, имея меньше 3 единиц здоровья',
+      priority: 1,
     });
     expect(achievements.b).toEqual([]);
   });
 });
 
 describe('бейджи партии (matchBadges)', () => {
-  it('выдаёт яркие моменты: первая кровь, мастер защиты, берсерк, на волоске', () => {
+  it('выдаёт до двух id по приоритету и не добавляет участника без повода', () => {
     const badges = matchBadges({
       finished: true,
       winner: 'a',
+      format: 'ffa',
+      round: 6,
+      firstDamageBy: 'a',
       players: [
         {
           playerId: 'a',
           alive: true,
-          hp: 1,
+          hp: 2,
           outSeq: 0,
           diedBy: null,
-          stats: { maxHit: 5, defensesWon: 2, damageTaken: 5 },
+          stats: { firstDamageRound: 1, damageTaken: 5 },
         },
         {
           playerId: 'b',
@@ -282,30 +314,31 @@ describe('бейджи партии (matchBadges)', () => {
           hp: 0,
           outSeq: 1,
           diedBy: 'a',
-          stats: { maxHit: 2, defensesWon: 0, damageTaken: 7 },
+          stats: { firstDamageRound: 1, damageTaken: 0 },
         },
       ],
     });
 
-    expect(badges.a).toEqual(['firstBlood', 'lastBreath']);
-    expect(badges.b).toContain('stubborn');
+    expect(badges.a).toEqual(['on_a_razor_edge', 'against_all_odds']);
     expect(badges.a.length).toBeLessThanOrEqual(2);
-    expect(badges.b.length).toBeLessThanOrEqual(2);
+    expect(badges.b).toEqual([]);
   });
 
-  it('даёт берсерка и мастера защиты и не оставляет участника без плашки', () => {
+  it('уважает формат партии: командные бейджи не выдаются в FFA', () => {
     const badges = matchBadges({
-      finished: false,
-      winner: null,
+      finished: true,
+      winner: 'a',
+      format: 'ffa',
       players: [
-        { playerId: 'a', outSeq: 0, stats: { maxHit: 5, defensesWon: 2 } },
-        { playerId: 'b', outSeq: 0, stats: { maxHit: 2, defensesWon: 0 } },
+        { playerId: 'a', alive: true, team: 'A', stats: {} },
+        { playerId: 'b', alive: false, team: 'A', stats: {} },
+        { playerId: 'c', alive: false, team: 'B', stats: {} },
+        { playerId: 'd', alive: false, team: 'B', stats: {} },
       ],
     });
 
-    expect(badges.a).toContain('berserker');
-    expect(badges.b).toContain('veteran');
-    expect(Object.values(badges).every(list => list.length >= 1 && list.length <= 2)).toBe(true);
+    expect(badges.a).not.toContain('last_hero');
+    expect(badges.a).not.toContain('united_front');
   });
 });
 

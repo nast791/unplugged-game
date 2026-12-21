@@ -3,6 +3,7 @@
     :name="props.name"
     :title="props.title"
     preset="modalParty"
+    :ui="{ modal_content: 'w-1100' }"
     :close-btn="false"
   >
     <template #header>

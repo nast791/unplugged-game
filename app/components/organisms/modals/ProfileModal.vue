@@ -52,10 +52,10 @@
 
     <template #footer>
       <ModalFooter>
-        <AButton variant="secondary" class="min-w-180" @click="closeModal('profile')">
+        <AButton variant="cancel" class="h-52 min-w-180" @click="closeModal('profile')">
           Отмена
         </AButton>
-        <AButton variant="bronze" class="min-w-180" @click="save">Сохранить</AButton>
+        <AButton variant="bronze" class="h-52 min-w-180" @click="save">Сохранить</AButton>
       </ModalFooter>
     </template>
   </AModal>

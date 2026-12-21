@@ -11,11 +11,11 @@
         class="from-[#fff7e3] via-gold-light to-gold-soft size-84 rounded-12 shrink-0 bg-gradient-to-br p-3 shadow-[0_0_calc(var(--spacing)*18)_rgba(242,210,154,0.18)]"
       >
         <div class="bg-app/90 flex size-full items-center justify-center rounded-8">
-          <Icon :name="icon" class="text-gold-soft size-36" aria-hidden="true" />
+          <Icon :name="icon" class="text-gold-soft size-32!" aria-hidden="true" />
         </div>
       </div>
 
-      <p class="text-gold-light text-14 font-medium tracking-[0.12em] uppercase">{{ code }}</p>
+      <p class="text-gold-light text-24 font-medium tracking-[0.12em] uppercase">{{ code }}</p>
 
       <h1 class="text-26 leading-none font-normal tracking-[0.12em] text-white uppercase">
         {{ title }}

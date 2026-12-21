@@ -52,10 +52,10 @@
 
     <template #footer>
       <ModalFooter :error="errorMessage" :status="busy ? statusText : ''">
-        <AButton variant="secondary" class="min-w-180" @click="cancel">Отмена</AButton>
+        <AButton variant="cancel" class="h-52 min-w-180" @click="cancel">Отмена</AButton>
         <AButton
           variant="bronze"
-          class="min-w-180"
+          class="h-52 min-w-180"
           :ui="{
             spinner: 'size-18 shrink-0 animate-spin rounded-full border-2 border-line border-t-gold-soft',
           }"
