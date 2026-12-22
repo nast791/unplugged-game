@@ -62,6 +62,9 @@ const forkPlayer = player => ({
   statusesApplied: forkMap(player.statusesApplied),
   statusesReceived: forkMap(player.statusesReceived),
   terrainsCreated: forkMap(player.terrainsCreated),
+  killedFighterKeys: Array.isArray(player.killedFighterKeys)
+    ? [...player.killedFighterKeys]
+    : player.killedFighterKeys,
   hand: forkZone(player.hand),
   deck: forkZone(player.deck),
   discard: forkZone(player.discard),
@@ -81,8 +84,8 @@ const forkCombat = combat => {
 };
 
 /**
- * Окно перемещения: правится сам объект, список шагов, бюджет, истоки бойцов и уже получившие
- * урон на проходе. `fighters: null` значит «ходят все» — его нельзя превратить в пустой список.
+ * Окно перемещения: правится сам объект, список шагов, бюджет и истоки бойцов.
+ * `fighters: null` значит «ходят все» — его нельзя превратить в пустой список.
  */
 const forkMovement = movement => {
   if (!isObject(movement)) return movement;
@@ -91,7 +94,6 @@ const forkMovement = movement => {
     fighters: forkList(movement.fighters),
     moves: forkList(movement.moves),
     origins: forkMap(movement.origins),
-    damagedFighterIds: forkList(movement.damagedFighterIds),
   };
 };
 

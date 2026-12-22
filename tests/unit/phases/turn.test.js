@@ -84,7 +84,6 @@ describe('phase choose', () => {
       throughEnemies: false,
       damageOnPass: null,
       healOnPass: null,
-      damagedFighterIds: [],
       moves: [],
       source: null,
       playedCard: null,

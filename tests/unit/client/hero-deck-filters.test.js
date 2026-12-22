@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 
 /**
@@ -90,14 +90,13 @@ describe('молекула HeroDeckFilters', () => {
     expect(text).toContain('2,9');
   });
 
-  it('рисует группы фильтров и точку цвета лейбла у типа', () => {
+  it('рисует группы фильтров', () => {
     const wrapper = mountFilters();
     const rows = wrapper.findAll('[data-deck-row]');
 
     expect(wrapper.text()).toContain('Типы');
     expect(wrapper.text()).toContain('Теги');
     expect(wrapper.text()).toContain('Осколки');
-    expect(wrapper.find('.from-attack').exists()).toBe(true);
     expect(rows).toHaveLength(3);
   });
 

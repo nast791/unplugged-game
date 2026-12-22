@@ -767,7 +767,7 @@ terrain: 'desert', min: 1 }` → `SET_HEALTH { fighterIds: '$foe', delta: -2 }`.
    `FIGHTERS { fighterIds: ['amat'] }` → `SET_HEALTH { fighterIds: ['amat'], delta: '$bonus' }`; Помилование —
    `ITEMS active` + `max: '$mine'` + `FIGHTERS { fighterIds: ['amat'], frozen: false }` + `CELLS { terrain:
    'desert', free: true }, var: 'cells'` → `SET_TARGETING { kind: 'cells', candidates: '$cells', required: false,
-   auto: true }`, а в `picked` — `SET_FIGHTER_CELL { fighterId: 'amat', cellId: '$picked', teleport: true }`;
+   manual: true, moverFighterId: 'amat' }`, а в `picked` — `SET_FIGHTER_CELL { fighterId: 'amat', cellId: '$picked', teleport: true }`;
    Наказание — `over: '$mine'` + герой оппонента (`FIGHTERS { of: '$enemy', type: 'hero' }`) → урон 3. **Есть.**
    **Приём:** лечение на бонус чужой карты, отход на песок и удар по герою.
 5. **Чёрное зеркало** (защита 0/2, ×3, карта Анубиса, весы) — в битве:
@@ -795,7 +795,7 @@ side: 'self', to: '$bonus' }` и следующим шагом того же п�
    отменяет её свойства (числа остаются, тексты молчат), и высокая защита врага перестаёт спасать.
    **Движок:** базовое (после битвы) — `COMBAT { winner: 'self' }` + `COMBAT { select: 'opponent' },
 var: 'foe'` + `FIGHTERS { fighterIds: '$foe', frozen: false }, min: 1` + `CELLS { terrain: 'desert',
-free: true }, var: 'cells'` → `SET_TARGETING { kind: 'cells', candidates: '$cells', auto: true }` → в
+free: true }, var: 'cells'` → `SET_TARGETING { kind: 'cells', candidates: '$cells', required: false, manual: true, moverFighterId: '$foe' }` → в
    `picked` `SET_FIGHTER_CELL { fighterId: '$foe', cellId: '$picked', teleport: true }`; Помилование
    (`immediately`) — `ITEMS active` + `max: '$mine'` → `SET_COMBAT { op: 'value', side: 'opponent', to: 0 }`;
    Наказание (`immediately`) — `ITEMS active` + `over: '$mine'` → `SET_COMBAT { op: 'cancelEffects',
@@ -920,8 +920,8 @@ auto: true }` (герой врага один — движок отмечает 
     добора карты. Теперь это выход из окружения на любое расстояние: перенос не считается движением,
     поэтому покой в этом ходу цел — «Кара стража» бьёт 6, «Суд молчит» срабатывает.
     **Движок:** `FIGHTERS { fighterIds: ['anubis'], frozen: false }` + `CELLS { terrain: 'desert', free: true }`
-    → `SET_TARGETING { op: 'open', kind: 'cells', candidates: '$cells', count: 1, required: true, auto: true }`,
-    момент `picked` → `SET_FIGHTER_CELL { fighterId: 'anubis', cellId: '$picked', teleport: true }`.
+    → `SET_TARGETING { op: 'open', kind: 'cells', candidates: '$cells', count: 1, required: true, auto: true,
+    moverFighterId: 'anubis' }`, момент `picked` → `SET_FIGHTER_CELL { fighterId: 'anubis', cellId: '$picked', teleport: true }`.
     Свободного песка нет (или герой заморожен) — карта не предлагается и остаётся топливом (`effectBrings`).
     **Есть.**
     **Приём:** наш (телепорт за карту; покой при этом не ломается).

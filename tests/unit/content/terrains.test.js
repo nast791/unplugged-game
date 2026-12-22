@@ -16,7 +16,7 @@ import {
 /**
  * Земли — контент: палитра, список для генератора и файлы плиток лежат в `server/content/terrains`.
  * Клиент получает палитру с сервера, движок о землях не знает вовсе. Здесь стережётся состав палитры
- * и мусор в папке картинок. Как это рисуется — `tests/unit/client/board-geometry.test.js`.
+ * и мусор в папке картинок. Как это рисуется — `app/composables/ui/useBoardGeometry.js`.
  */
 const IMAGES = 'server/content/terrains/images';
 

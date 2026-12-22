@@ -420,24 +420,6 @@ describe('доска: перетаскивание бойца на клетку'
     expect(waves().length).toBeGreaterThan(0);
   });
 
-  it('подсветка фазы не перекрашивает границу клетки: и в расстановке, и в движении кольцо голубое', async () => {
-    const strokes = wrapper =>
-      wrapper
-        .findAllComponents({ name: 'VCircle' })
-        .map(node => node.props('config')?.stroke)
-        .filter(Boolean);
-
-    const placement = await mountBoard({
-      highlightedCellIds: [1],
-      placementCells: [{ id: 1, occupied: false }],
-    });
-    expect(strokes(placement)).toContain('#22d3ee');
-
-    const movement = await mountBoard({ highlightedCellIds: [1] });
-    expect(strokes(movement)).toContain('#22d3ee');
-    expect(strokes(movement)).not.toContain('#0284c7');
-  });
-
   it('перетаскивание не показывает «запрещено», даже когда доска сейчас не слушает', async () => {
     const wrapper = await mountBoard({ interactive: false });
     const event = dragEvent('dragover', 100, 100);
@@ -448,19 +430,6 @@ describe('доска: перетаскивание бойца на клетку'
     expect(wrapper.emitted('select-node')).toBeUndefined();
   });
 
-  it('занятая своим бойцом клетка области не обводится ничем', async () => {
-    const wrapper = await mountBoard({
-      placementCells: [{ id: 1, occupied: true }],
-    });
-    const styles = wrapper
-      .findAllComponents({ name: 'VCircle' })
-      .map(node => node.props('config'))
-      .filter(Boolean);
-
-    // ни серого кольца, ни гало, ни волны: у занятой клетки подсветки нет вовсе
-    expect(styles.some(config => config.stroke === '#94a3b8')).toBe(false);
-    expect(styles.some(config => config.pulseRing === true)).toBe(false);
-  });
 });
 
 /**

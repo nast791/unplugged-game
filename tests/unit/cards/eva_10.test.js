@@ -152,6 +152,7 @@ describe('карта eva_10 «Внезапный огурец»', () => {
       kind: 'cells',
       required: false,
       playerId: '0',
+      moverFighterId: 'eva',
     });
     expect(afterBattle.targeting.candidates.map(entry => entry.cellId)).toEqual(['12']);
 

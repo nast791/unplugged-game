@@ -23,7 +23,6 @@ describe('SET_MOVEMENT', () => {
       throughEnemies: false,
       damageOnPass: null,
       healOnPass: null,
-      damagedFighterIds: [],
       moves: [],
       source: null,
       playedCard: null,

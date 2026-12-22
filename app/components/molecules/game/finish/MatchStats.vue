@@ -4,19 +4,19 @@
     :items="items"
     preset="heroCardTabs"
     indicator
-    class="-mt-52 flex min-h-0 w-full flex-col gap-0"
+    class="-mt-48 flex min-h-0 w-full flex-col gap-0"
     :ui="{
       tabs_root: 'flex min-h-0 w-full flex-col gap-0',
       tabs_list:
         'relative flex h-52 w-full flex-nowrap items-center gap-8 overflow-x-auto overflow-y-hidden p-0',
       tabs_trigger:
-        'hover:text-white data-[state=active]:text-gold-soft relative inline-flex h-full items-center rounded-0 px-40 pt-0 pb-0 text-20 text-white whitespace-nowrap transition-colors disabled:text-dim/40 disabled:opacity-50 disabled:hover:text-dim/40 data-[state=active]:bg-transparent',
-      tabs_indicator: 'bg-gold-soft absolute bottom-6 h-2',
+        'hover:text-white data-[state=active]:text-gold-soft relative inline-flex h-full items-center rounded-0 px-24 pt-0 pb-0 text-20 text-white whitespace-nowrap transition-colors disabled:text-dim/40 disabled:opacity-50 disabled:hover:text-dim/40 data-[state=active]:bg-transparent',
+      tabs_indicator: 'bg-gold-soft absolute bottom-4 h-2',
       tabs_content: 'flex min-h-0 flex-1 flex-col',
     }"
   >
     <template v-for="entry in shown" :key="entry.playerId" #[entry.playerId]>
-      <AScroll class="min-h-0" :class="CONTENT_SCROLL" :ui="SCROLL_UI">
+      <AScroll class="min-h-0" preset="scrollMatchStats">
         <HeroMatchTab
           :entry="entry"
           :ongoing="ongoing"
@@ -26,8 +26,8 @@
     </template>
 
     <template v-if="withTotal" #total>
-      <AScroll class="min-h-0" :class="CONTENT_SCROLL" :ui="SCROLL_UI">
-        <ul class="flex flex-col gap-10 pt-24 pb-24" data-stats-total>
+      <AScroll class="min-h-0" preset="scrollMatchStats">
+        <ul class="flex flex-col gap-10 pt-16 pb-24" data-stats-total>
           <HeroResultRow
             v-for="entry in totalEntries"
             :key="entry.playerId"
@@ -103,13 +103,6 @@ const shown = computed(() =>
       .filter(Boolean),
   ),
 );
-
-const CONTENT_SCROLL = 'max-h-[calc(90dvh_-_392*var(--spacing))]';
-const SCROLL_UI = {
-  scroll_root: 'flex-auto',
-  scroll_viewport: 'h-auto min-h-0 w-full flex-auto',
-  scrollbar_y: 'my-24',
-};
 
 const totalEntries = computed(() => sortEntries(props.results?.players ?? []));
 

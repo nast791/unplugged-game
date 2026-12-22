@@ -19,7 +19,7 @@ Nuxt сканирует и `app/utils/`, и `app/composables/`. Две папк�
 - Новый файл кладётся в одну из трёх папок; корень `app/composables/` и `app/utils/` не заводим. Список и
   правила раскладки — `.docs/rules/architecture.mdc`.
 - Константу в `<script setup>` не заводим: только `app/constants/` или `computed`.
-- Тесты берут композаблы по явному пути: `tests/unit/client/board-map.test.js`, `tests/unit/client/cn.test.js`.
+- Тесты берут композаблы по явному пути: `tests/unit/client/card-text.test.js`, `tests/unit/client/cn.test.js`.
 
 ## Альтернативы
 

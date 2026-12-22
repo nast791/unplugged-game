@@ -169,6 +169,13 @@ export const useGameSession = () => {
     return view.value?.ui ?? null;
   });
 
+  // боец, которого окно эффекта двигает/ставит само (единственный в окне): его фишку и клетки
+  // доска подсвечивает сразу, а закрытие окна (в том числе отказ от эффекта) снимает подсветку
+  const moverFighterId = computed(() => {
+    const id = ui.value?.moverFighterId;
+    return id == null ? null : String(id);
+  });
+
   // Фаза `handLimit`: рука сверх лимита держит ход, пока не сбросят лишние карты. Окно руки
   // открывается по этому признаку само и копит выбор до «Подтвердить»; рука на экране в это время
   // не кликается (`shared/phases/handLimit.js`).
@@ -456,15 +463,30 @@ export const useGameSession = () => {
     }
   };
 
-  // По умолчанию боец не активен: выбор появляется только по клику и снимается сам, когда боец пропал.
+  // По умолчанию боец не активен: выбор появляется по клику и снимается сам, когда боец пропал.
   const keepSelectionValid = () => {
     const chosen = String(selectedFighterId.value ?? '');
+    // выбранного движком бойца эффекта его владелец может и не иметь (переносят чужого)
+    if (chosen === String(moverFighterId.value ?? '')) return;
     if (!myFighters.value.some(fighter => String(fighter.id) === chosen)) {
       selectedFighterId.value = null;
     }
   };
 
   watch(myFighters, () => keepSelectionValid(), { immediate: true });
+
+  watch(
+    [moverFighterId, () => ui.value?.selectFighters === true],
+    ([mover, selecting]) => {
+      if (mover != null) {
+        selectedFighterId.value = mover;
+        return;
+      }
+      // окно выбора закрыли, в том числе отказом от эффекта — подсветки не остаётся
+      if (!selecting && selectedFighterId.value != null) selectedFighterId.value = null;
+    },
+    { immediate: true },
+  );
 
   const switchViewer = async id => {
     playerId.value = String(id);
@@ -616,12 +638,14 @@ export const useGameSession = () => {
   };
 
   const selectFighter = fighterId => {
+    // единственного бойца окна эффекта не перебить кликом по другому своему бойцу
+    if (moverFighterId.value != null && String(fighterId) !== moverFighterId.value) return;
     selectedFighterId.value = String(fighterId);
     message.value = '';
   };
 
   const clearFighterSelection = () => {
-    selectedFighterId.value = null;
+    if (moverFighterId.value == null) selectedFighterId.value = null;
     message.value = '';
   };
 
@@ -694,7 +718,9 @@ export const useGameSession = () => {
       return pick({ kind: 'cell', id: cellId });
     }
 
-    if (selectedFighterId.value == null) {
+    // единственного бойца окна эффекта движок выбирает сам: клик по клетке — уже весь шаг
+    const activeFighterId = moverFighterId.value ?? selectedFighterId.value;
+    if (activeFighterId == null) {
       message.value = 'Сначала выберите бойца';
       return undefined;
     }
@@ -702,8 +728,8 @@ export const useGameSession = () => {
     const target = String(cellId);
     const placementTarget = isPlacement.value && freePlacementCellIds.value.includes(target);
     if (highlightedCellIds.value.includes(target) || placementTarget) {
-      const fighterId = selectedFighterId.value;
-      const picked = pick({ kind: 'cell', id: cellId, fighterId });
+      if (selectedFighterId.value == null) selectedFighterId.value = String(activeFighterId);
+      const picked = pick({ kind: 'cell', id: cellId, fighterId: activeFighterId });
       if (isPlacement.value) clearFighterSelection();
       return picked;
     }

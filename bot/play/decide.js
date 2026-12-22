@@ -2329,10 +2329,17 @@ const enumerateActions = (
       // карта уйдёт в сброс, а рука доберётся до лимита: при тонкой колоде слабая польза не стоит карты
       // (`bot/play/policy.js: keepPrice`, запрос владельца m02166)
       const keep = keepPrice(weights, { fuel: situation.fuel, rivalFuel: situation.rivalFuel });
+      // своя цена карты (`effectWorth.cost` — урон своим, сброс своей карты) вычитается из пользы:
+      // иначе «Сжечь всех дотла» игралась по одним своим духам, когда врагов в радиусе нет
+      const gain = Math.max(
+        0,
+        (Number(worth?.value) || 0) - (Number(worth?.cost) || 0),
+      );
+      const harmful = (Number(worth?.cost) || 0) > 0 && gain <= 0;
       const base =
-        worth?.known && worth.fires === 0
+        worth?.known && (worth.fires === 0 || harmful)
           ? 0
-          : weights.card + (Number(weights.effect) || 0) * Math.max(0, worth?.value ?? 0);
+          : weights.card + (Number(weights.effect) || 0) * gain;
       // карта с `noReturn` уходит из партии навсегда («Зал суда»): ранняя трата стоит не напечатанной
       // пользы, а всей карты — «Зал суда» бьёт по числу эффектов в сбросе, и в начале партии он пуст
       const permanent =

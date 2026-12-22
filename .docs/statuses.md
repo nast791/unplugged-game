@@ -178,8 +178,7 @@
 
 Стерегут `tests/unit/content/statuses.test.js` (реестр, постановка, сроки, запрет, «Ослепление»),
 `tests/unit/core/status-attack-range.test.js` (дальность с поправкой на статус: цели атаки, факт
-`FIGHTERS { reachableTo }`, снятие и срок), `tests/unit/client/board-map.test.js` (плашка и подсказка),
-`tests/unit/client/battle-steps.test.js` (строка статуса над свойствами),
+`FIGHTERS { reachableTo }`, снятие и срок), `tests/unit/client/battle-steps.test.js` (строка статуса над свойствами),
 `tests/unit/cards/snow-queen_02.test.js` («Оцепенение» переживает ход атакующего и снимается концом его
 следующего хода) и `tests/unit/skills/snow-queen.test.js` (запрет шага и телепорта). Полный круг «Ослепления»
 `sourceTurnEnd` — `tests/unit/cards/eva-blind-duration.test.js`.

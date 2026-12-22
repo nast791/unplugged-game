@@ -21,6 +21,10 @@ import picture from '~/ui/picture.js';
 import radio from '~/ui/radio.js';
 import radioGroup from '~/ui/radio-group.js';
 import scroll from '~/ui/scroll.js';
+import scrollBattleSteps from '~/ui/scroll-battle-steps.js';
+import scrollCard from '~/ui/scroll-card.js';
+import scrollGameMenu from '~/ui/scroll-game-menu.js';
+import scrollMatchStats from '~/ui/scroll-match-stats.js';
 import select from '~/ui/select.js';
 import switchPreset from '~/ui/switch.js';
 import tabs from '~/ui/tabs.js';
@@ -51,6 +55,10 @@ export default defineAppConfig({
     radio,
     radioGroup,
     scroll,
+    scrollBattleSteps,
+    scrollCard,
+    scrollGameMenu,
+    scrollMatchStats,
     select,
     switch: switchPreset,
     tabs,

@@ -50,7 +50,6 @@ describe('scenario: ход через publicApi.runAction', () => {
       throughEnemies: false,
       damageOnPass: null,
       healOnPass: null,
-      damagedFighterIds: [],
       moves: [],
       source: null,
       playedCard: null,

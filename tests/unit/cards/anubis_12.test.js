@@ -143,6 +143,8 @@ describe('карта anubis_12 «Путь на закат»', () => {
       '4',
     ]);
     expect(runUi(after, '0').highlightedCellIds.sort()).toEqual(['1', '4']);
+    // окно клеток сообщает, кого переносят: доска подсвечивает и фишку Анубиса
+    expect(runUi(after, '0').moverFighterId).toBe('anubis');
     expect(String(fighterOf(after, '0', 'anubis').currentPosition)).toBe('2');
   });
 

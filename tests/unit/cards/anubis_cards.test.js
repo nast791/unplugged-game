@@ -342,12 +342,21 @@ describe('карты Анубиса: позиция и контроль', () => 
     const after = passDefense(attackWith(buildState({ cardInHand: 'anubis_05' }), 'anubis_05_1'));
 
     expect(after.lastCombat.winner).toBe('attacker');
-    // свободный песок на линии один (клетка 1), поэтому движок отмечает его сам
-    expect(after.targeting ?? null).toBeNull();
-    expect(String(fighterOf(after, '1', 'beta').currentPosition)).toBe('1');
+    // свободный песок на линии один (клетка 1), но «можете» — окно ждёт решения игрока
+    expect(after.targeting).toMatchObject({
+      kind: 'cells',
+      required: false,
+      manual: true,
+      moverFighterId: 'beta',
+    });
+    expect(after.targeting.candidates.map(entry => String(entry.cellId))).toEqual(['1']);
+
+    const moved = runAction(after, { type: 'PICK', kind: 'cell', id: '1', playerId: '0' });
+
+    expect(String(fighterOf(moved, '1', 'beta').currentPosition)).toBe('1');
     // постановка, а не шаг: движения «в этом ходу» у чужого бойца не появляется
-    expect(fighterOf(after, '1', 'beta').movedThisTurn ?? false).toBe(false);
-    expect(ids(discard(player(after, '0')))).toEqual(['anubis_05']);
+    expect(fighterOf(moved, '1', 'beta').movedThisTurn ?? false).toBe(false);
+    expect(ids(discard(player(moved, '0')))).toEqual(['anubis_05']);
   });
 
   it('«Врата Дуата»: свободного песка несколько — окно необязательное, от переноса можно отказаться', () => {
@@ -1202,7 +1211,18 @@ describe('карты Анубиса: весы при целой пелене', (
       foeHand: [betaDefense('bdef', 2, { bonus: 2 }), betaDefense('spare', 1)],
     });
     fighterOf(pardoned, '0', 'amat').currentHp = 5;
-    const moved = defendWith(attackWith(pardoned, 'anubis_13_1'), 'bdef_1');
+    const waiting = defendWith(attackWith(pardoned, 'anubis_13_1'), 'bdef_1');
+
+    // свободный песок один, но «можете» — окно ждёт выбора или отказа
+    expect(waiting.targeting).toMatchObject({
+      kind: 'cells',
+      required: false,
+      manual: true,
+      moverFighterId: 'amat',
+    });
+    expect(waiting.targeting.candidates.map(entry => String(entry.cellId))).toEqual(['1']);
+
+    const moved = runAction(waiting, { type: 'PICK', kind: 'cell', id: '1', playerId: '0' });
 
     expect(hpOf(moved, '0', 'amat')).toBe(7);
     expect(String(fighterOf(moved, '0', 'amat').currentPosition)).toBe('1');

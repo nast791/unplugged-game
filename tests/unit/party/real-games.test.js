@@ -104,5 +104,18 @@ describe('запись реальных партий vs_ai', () => {
     expect(won.rows.every(row => row.label === 1)).toBe(true);
     expect(lost.rows.every(row => row.label === 0)).toBe(true);
     expect(won.rows.length + lost.rows.length).toBe(all.rows.length);
+
+    const future = loadRealRows(dir, { sampleEvery: 1, actors: 'all', since: '9999-01-01' });
+    expect(future.rows).toHaveLength(0);
+    expect(future.games).toBe(0);
+    expect(future.filtered).toBe(1);
+    expect(future.skipped).toBe(0);
+
+    const threePlayers = loadRealRows(dir, { sampleEvery: 1, actors: 'all', players: 3 });
+    expect(threePlayers.rows).toHaveLength(0);
+    expect(threePlayers.filtered).toBe(1);
+    const duel = loadRealRows(dir, { sampleEvery: 1, actors: 'all', players: 2 });
+    expect(duel.used).toBe(1);
+    expect(duel.rows.length).toBe(all.rows.length);
   });
 });

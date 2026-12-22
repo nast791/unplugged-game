@@ -276,7 +276,7 @@ export const HINTS = {
         ? `Лучшая карта: ${title} (спасла от летального удара)`
         : `Лучшая карта: ${title} (${Number(value) || 0} урона)`;
     },
-    sectionCombat: () => 'Бой',
+    sectionCombat: () => 'Битва',
     maxAttack: ({ value } = {}) => `Макс. урон за одну атаку: ${Number(value) || 0}`,
     maxStrike: ({ value } = {}) => `Макс. удар: ${Number(value) || 0}`,
     maxReceived: ({ value } = {}) => `Макс. получено: ${Number(value) || 0}`,

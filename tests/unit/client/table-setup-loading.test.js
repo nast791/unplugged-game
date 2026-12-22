@@ -20,6 +20,20 @@ globalThis.computed = computed;
 globalThis.ref = ref;
 globalThis.watch = watch;
 
+// В приложении `$fetch` — автоимпорт Nuxt (`#build/fetch`), а не глобальная функция:
+// заглушка в `globalThis` через него не проходит, поэтому подменяем источник сам.
+vi.mock('ofetch', async importOriginal => {
+  const actual = await importOriginal();
+  // Nuxtовый `#build/fetch` создаёт свой экземпляр через `$fetch.create`, поэтому `.create` тоже
+  // возвращает вызывающего заглушку, а не настоящий сетевой запрос
+  const fetchStub = (...args) => globalThis.$fetch(...args);
+  fetchStub.create = () => (...args) => globalThis.$fetch(...args);
+  return {
+    ...actual,
+    $fetch: fetchStub,
+  };
+});
+
 const seedCalls = [];
 const seedViewCalls = [];
 const discardCalls = [];

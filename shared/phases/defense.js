@@ -233,6 +233,7 @@ export default {
     return {
       deck: { clickable: false },
       highlightedCellIds: windowCells,
+      moverFighterId: target?.moverFighterId ?? null,
       highlightedFighterIds:
         windowFighters.length > 0
           ? windowFighters

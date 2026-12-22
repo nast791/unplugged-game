@@ -140,8 +140,11 @@ describe('карта medusa_06 «Ускорение»', () => {
     // участвовала Медуза; Гарпия в бою не была, поэтому её двигать нельзя
     expect(paused.movement.fighters).toEqual(['medusa']);
     expect(movableFighterIds(paused, '0')).toEqual(['medusa']);
-    // своего бойца выбирают кликом по фишке — рамки на клетке нет
-    expect(runUi(paused, '0').highlightedFighterIds).toEqual([]);
+    // эффект двигает единственного бойца: клетки видны сразу, а доска подсвечивает его фишку
+    const ui = runUi(paused, '0');
+    expect(ui.moverFighterId).toBe('medusa');
+    expect(ui.highlightedCellIds).toEqual(['2', '3']);
+    expect(ui.highlightedFighterIds).toEqual([]);
     expect(movementDestinations(paused, '0', 'harpies_1')).toEqual([]);
 
     // из клетки 1 Медуза идёт до трёх шагов: 2 и 3 (4 занята Бетой, дальше неё пути нет)

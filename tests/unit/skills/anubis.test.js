@@ -127,7 +127,7 @@ describe('способность Анубиса (Суд Осириса)', () => 
     ]);
     expect(anubis.items[0].description).toContain('Амат');
     expect(anubis.items[0].description).toContain('навсегда');
-    expect(anubis.tags).toEqual(['scales']);
+    expect(anubis.tags).toEqual([{ id: 'scales', name: 'Весы' }]);
     expect(anubis.terrainAffinity).toEqual(['desert']);
   });
 

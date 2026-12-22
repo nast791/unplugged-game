@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col gap-16 pt-24 pb-24" :data-stats-hero="props.entry.playerId">
+  <div class="flex flex-col gap-16 pt-16 pb-24" :data-stats-hero="props.entry.playerId">
     <div class="grid grid-cols-2 gap-16">
-      <div class="finish-panel rounded-8 flex flex-col gap-24 px-24 py-16">
+      <div class="finish-panel rounded-8 flex flex-col gap-16 px-24 py-24">
         <div class="flex flex-col gap-16">
           <h3 class="text-24 text-gold-light leading-none font-normal tracking-[0.08em] uppercase">
             {{ HINTS.results.sectionCombat() }}
@@ -69,7 +69,7 @@
         </div>
       </div>
 
-      <div class="finish-panel rounded-8 flex flex-col gap-24 px-24 py-16">
+      <div class="finish-panel rounded-8 flex flex-col gap-16 px-24 py-24">
         <div class="flex flex-col gap-16">
           <h3 class="text-24 text-gold-light leading-none font-normal tracking-[0.08em] uppercase">
             {{ HINTS.results.sectionField() }}
@@ -119,7 +119,7 @@
               data-stats-achievement
             >
               <div class="flex w-260 shrink-0 items-center">
-                <span class="achievement-frame w-240 shrink-0">
+                <span class="achievement-frame w-260 shrink-0">
                   <span class="achievement-frame__body text-20 leading-none font-normal whitespace-nowrap">
                     {{ achievementTitle(achievement) }}
                   </span>

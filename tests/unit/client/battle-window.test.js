@@ -754,7 +754,6 @@ describe('окно битвы: стороны и карты', () => {
     const slot = wrapper.find('[data-side="attacker"] [data-battle-back]');
     expect(slot.exists()).toBe(true);
     expect(slot.find('img').exists()).toBe(false);
-    expect(slot.attributes('style')).toContain('#22d3ee');
     expect(wrapper.text()).not.toContain('Карта закрыта');
   });
 
@@ -864,33 +863,6 @@ describe('окно битвы: лента шагов с паузами', () => {
 
     const rows = wrapper.findAll('[data-battle-step-property]').map(row => row.text());
     expect(rows).toContain('Амат: следующая атака — значение карты +2');
-  });
-
-  it('клик по строке свойства не меняет её цвет', async () => {
-    openBattle();
-    const wrapper = mountWindow();
-    await nextTick();
-
-    await finishBattle();
-    await passTime(ANIMATION_DURATIONS.battleReveal);
-    await passTime(ANIMATION_DURATIONS.battleStep);
-    await passTime(ANIMATION_DURATIONS.battleStep);
-    await passTime(ANIMATION_DURATIONS.battleDamage);
-
-    const rows = wrapper.findAll('[data-battle-step]');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].classes()).not.toContain('bg-brick/15');
-
-    await rows[0].trigger('mouseenter');
-    expect(rows[0].classes()).not.toContain('bg-brick/15');
-
-    await rows[0].trigger('click');
-    expect(rows[0].classes()).not.toContain('bg-brick/15');
-    expect(rows[1].classes()).not.toContain('bg-brick/15');
-
-    // повторный клик тоже ничего не меняет
-    await rows[0].trigger('click');
-    expect(rows[0].classes()).not.toContain('bg-brick/15');
   });
 
   it('показывает итог битвы: числа, урон и по кому он пришёлся', async () => {

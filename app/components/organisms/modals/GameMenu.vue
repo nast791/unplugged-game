@@ -19,7 +19,7 @@
 
       <div class="party-menu-divider mx-24 h-2 shrink-0" aria-hidden="true" />
 
-      <AScroll class="min-h-0 flex-1" :ui="scrollUi">
+      <AScroll class="min-h-0 flex-1" preset="scrollGameMenu">
         <div class="flex flex-col gap-12 px-24 pt-22 pb-19">
           <AButton variant="party" class="party-menu-item" @click="openProfile">Профиль</AButton>
 
@@ -60,12 +60,6 @@ import { notify } from '~/composables/ui/useToast';
 
 const { open } = useGameMenu();
 const { isGameOver, onResign } = useGameSession();
-
-const scrollUi = {
-  scrollbar_y: 'm-2 flex w-1 cursor-grab justify-center rounded-8 bg-transparent',
-  thumb_y:
-    'relative w-full! cursor-grab rounded-8 bg-gold-soft/50 hover:bg-gold-soft/80 active:cursor-grabbing',
-};
 
 const escapeTaken = () =>
   getActiveModals().value.length > 0 || Boolean(document.querySelector('[data-esc-layer]'));

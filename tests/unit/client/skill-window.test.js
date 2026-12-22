@@ -162,7 +162,6 @@ describe('признак окна умения: источник окна све
         origins: {},
         moves: [],
         fighters: [],
-        damagedFighterIds: [],
       },
     });
 

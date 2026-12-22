@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SET_HEALTH } from '#shared/actions/health.js';
+import { REVIVE_FIGHTER } from '#shared/actions/revive.js';
 import { SET_RESIGNED } from '#shared/actions/base.js';
 import { finishedSides } from '#shared/facts/players.js';
+import { badgeGroups } from '#shared/helpers/badges.js';
 import {
   matchAchievements,
   matchBadges,
@@ -82,6 +84,20 @@ describe('счётчики партии (SET_HEALTH)', () => {
     // в счёт убийцы идут обе фигуры, а героев среди них один
     expect(statsOf(state, '1').kills).toBe(2);
     expect(statsOf(state, '1').heroKills).toBe(1);
+  });
+
+  it('возврат героя после гибели не делает из него две убитые головы', () => {
+    const state = createState({ phase: PHASES.turn, settings: { format: 'ffa' } });
+    SET_HEALTH(state, { fighterId: 'beta', delta: -20, playerId: '0' });
+    REVIVE_FIGHTER(state, { playerId: '1', group: 'beta', cellId: 10 });
+    SET_HEALTH(state, { fighterId: 'beta', delta: -20, playerId: '0' });
+
+    expect(statsOf(state, '0').kills).toBe(1);
+    expect(statsOf(state, '0').heroKills).toBe(1);
+    const ids = badgeGroups(matchResults(state))
+      .get('0')
+      .map(badge => badge.id);
+    expect(ids).not.toContain('headhunter');
   });
 });
 
@@ -277,15 +293,15 @@ describe('достижения партии (matchAchievements)', () => {
 
     expect(achievements.a).toHaveLength(3);
     expect(achievements.a.map(entry => entry.id)).toEqual([
-      'on_a_razor_edge',
       'against_all_odds',
+      'on_a_razor_edge',
       'all_rounder',
     ]);
     expect(achievements.a[0]).toEqual({
-      id: 'on_a_razor_edge',
-      title: 'На волоске',
-      description: 'Победил, имея меньше 3 единиц здоровья',
-      priority: 1,
+      id: 'against_all_odds',
+      title: 'Вопреки всему',
+      description: 'Победил, получив за матч больше всех урона среди всех участников',
+      priority: 9,
     });
     expect(achievements.b).toEqual([]);
   });
@@ -319,7 +335,7 @@ describe('бейджи партии (matchBadges)', () => {
       ],
     });
 
-    expect(badges.a).toEqual(['on_a_razor_edge', 'against_all_odds']);
+    expect(badges.a).toEqual(['against_all_odds', 'on_a_razor_edge']);
     expect(badges.a.length).toBeLessThanOrEqual(2);
     expect(badges.b).toEqual([]);
   });

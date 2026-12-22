@@ -5,9 +5,7 @@ import { computed, ref } from 'vue';
 
 /**
  * Полка расстановки: над кнопкой «Завершить» стоят аватарки тех, кого **мне** ещё надо поставить.
- * Ждущий боец — голубое кольцо (`border-info`) и мигающая подсветка (`placement-blink`), у выбранной
- * аватарки — светлое золото (`border-gold-light`, новый акцент); клик выбирает бойца, захват мышью —
- * выбирает и тащит его на клетку (клетку под курсором считает доска).
+ * Клик выбирает бойца, захват мышью — выбирает и тащит его на клетку (клетку под курсором считает доска).
  *
  * `PlacementTray.vue` — SFC приложения: `computed`/`cn` приходят автоимпортами Nuxt, в тесте кладём
  * `computed` в `globalThis` до импорта компонента (так же, как `player-card.test.js`).
@@ -92,29 +90,6 @@ describe('PlacementTray: кого ещё ставить', () => {
     expect(mountTray().findAll('[draggable="true"]')).toHaveLength(0);
   });
 
-  it('рисует аватарку на каждого бойца с подсказкой', () => {
-    const wrapper = mountTray();
-
-    expect(avatars(wrapper)).toHaveLength(2);
-    expect(
-      avatars(wrapper)[0].element.closest('[data-tooltip]').getAttribute('data-tooltip'),
-    ).toContain('Амат');
-  });
-
-  it('показывает на полке арт бойца, а не только инициалы', () => {
-    setFighters([
-      fighter('dorothy', 'Дороти', '/api/content/heroes/dorothy/images/avatar-dorothy.webp'),
-      fighter('toto', 'Тото', '/api/content/heroes/dorothy/images/avatar-toto.webp'),
-    ]);
-
-    const pictures = mountTray().findAll('img');
-
-    expect(pictures).toHaveLength(2);
-    expect(pictures[1].attributes('src')).toBe(
-      '/api/content/heroes/dorothy/images/avatar-toto.webp',
-    );
-  });
-
   it('клик по аватарке выбирает бойца', async () => {
     const wrapper = mountTray();
 
@@ -123,23 +98,6 @@ describe('PlacementTray: кого ещё ставить', () => {
     expect(session.selectedFighterId.value).toBe('harpies_1');
   });
 
-  /**
-   * Новый акцент выбора — светлое золото `#f2d29a` (`--color-gold-light`): выбранная аватарка
-   * выделяется золотым кольцом и золотым свечением, а не прежним коралловым (решение владельца).
-   */
-  it('выбранная аватарка обведена светлым золотом, а ждущая — голубым', async () => {
-    const wrapper = mountTray();
-    const [waiting, picked] = avatars(wrapper);
-
-    expect(waiting.classes()).toContain('border-info');
-    expect(waiting.classes()).toContain('placement-blink');
-
-    await picked.trigger('click');
-
-    expect(picked.classes()).toContain('border-gold-light');
-    expect(picked.classes()).not.toContain('border-accent');
-    expect(picked.classes().join(' ')).toContain('--color-gold-light');
-  });
 });
 
 describe('PlacementTray: перетаскивание', () => {

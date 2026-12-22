@@ -10,8 +10,8 @@ import { card, createState, deck, discard, fighter, hand, player } from '../../f
  * «Метель из осколков»: боец идёт сквозь бойцов противника, и каждый, через кого он прошёл, получает
  * `damageOnPass` урона. Шаг в игре — «откуда → куда», поэтому маршрут достраивается по клеткам радиуса
  * (кратчайшим путём), а урон идёт обычным SET_HEALTH: герой теряет здоровье, помощник гибнет на нуле
- * и срабатывает момент `lost` его владельца. Свои не страдают, повторный вход в ту же клетку не
- * удваивает урон, а без `damageOnPass` поведение перемещения прежнее.
+ * и срабатывает момент `lost` его владельца. Свои не страдают, каждый проход считается отдельно
+ * (тот же боец, пройденный дважды, получает урон дважды), а без `damageOnPass` поведение прежнее.
  */
 const LINE = 8;
 
@@ -134,19 +134,19 @@ describe('проход с уроном: damageOnPass', () => {
     expect(hpOf(state, '1', 'rival_pawn')).toBe(6);
   });
 
-  it('повторный вход в ту же клетку урон не удваивает', () => {
+  it('повторный проход через тех же бойцов наносит урон снова', () => {
     // бюджета хватает на дорогу туда и обратно: шаги считаются, а не расстояние от истока
     const state = blizzard(lineState(), { budget: 8 });
     walk(state, [2, 3, 4, 5]);
-    const first = { rival: hpOf(state, '1', 'rival'), pawn: hpOf(state, '1', 'rival_pawn') };
+    expect(hpOf(state, '1', 'rival')).toBe(13);
+    expect(hpOf(state, '1', 'rival_pawn')).toBe(4);
 
-    // обратно сквозь тех же бойцов: один и тот же боец получает такой урон один раз за перемещение
+    // обратно сквозь тех же бойцов: каждый проход даёт ещё по 2 урона
     walk(state, [4, 3, 2, 1]);
 
     expect(fighterOf(state, '0', 'queen').currentPosition).toBe(1);
-    expect(hpOf(state, '1', 'rival')).toBe(first.rival);
-    expect(hpOf(state, '1', 'rival_pawn')).toBe(first.pawn);
-    expect(state.movement.damagedFighterIds).toEqual(['rival', 'rival_pawn']);
+    expect(hpOf(state, '1', 'rival')).toBe(11);
+    expect(hpOf(state, '1', 'rival_pawn')).toBe(2);
   });
 
   it('свои бойцы урона не получают', () => {
@@ -303,14 +303,19 @@ describe('проход с кражей здоровья: healOnPass', () => {
     expect(hpOf(state, '0', 'queen')).toBe(16);
   });
 
-  it('повторный проход через тех же врагов здоровья не добавляет', () => {
+  it('повторный проход через тех же врагов лечит и бьёт снова', () => {
     const state = wound(steal(lineState(), { damageOnPass: 1, budget: 8 }));
 
     walk(state, [2, 3, 4, 5]);
-    const stolen = hpOf(state, '0', 'queen');
+    expect(hpOf(state, '0', 'queen')).toBe(12);
+    expect(hpOf(state, '1', 'rival')).toBe(14);
+    expect(hpOf(state, '1', 'rival_pawn')).toBe(5);
+
     walk(state, [4, 3, 2, 1]);
 
-    expect(hpOf(state, '0', 'queen')).toBe(stolen);
+    expect(hpOf(state, '0', 'queen')).toBe(14);
+    expect(hpOf(state, '1', 'rival')).toBe(13);
+    expect(hpOf(state, '1', 'rival_pawn')).toBe(4);
   });
 });
 
@@ -517,7 +522,6 @@ describe('пустое перемещение не открывается', () =
       optional: false,
       throughEnemies: false,
       damageOnPass: 2,
-      damagedFighterIds: [],
       moves: [],
       source: 'snow-queen_11_0',
       playedCard: null,

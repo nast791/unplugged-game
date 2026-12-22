@@ -72,8 +72,8 @@
 
 ## 4. Правила отрисовки доски
 
-Всё это уже сделано в клиенте (`app/composables/ui/useBoardGeometry.js` + `app/components/organisms/game/Board.vue`),
-проверяется тестами `tests/unit/client/board-geometry.test.js`.
+Всё это уже сделано в клиенте (`app/composables/ui/useBoardGeometry.js` + `app/components/organisms/game/Board.vue`);
+вёрстку смотрит владелец глазами (AGENTS.md §6).
 
 1. **Доска — основная площадь экрана:** примерно две трети высоты окна и вся ширина, кроме боковой панели;
    масштаб подгоняется по контейнеру целиком. **Край поля с каждой стороны — самая крайняя клетка** вместе

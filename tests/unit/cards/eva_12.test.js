@@ -161,8 +161,12 @@ describe('карта eva_12 «Инвентаризация поверхност�
     expect(played.targeting.candidates.map(entry => entry.fighterId)).toEqual(['beta']);
 
     const pickedFighter = pickFighter(played, 'beta');
-    // рядом с 9 свободны 8 и 10
-    expect(pickedFighter.targeting).toMatchObject({ kind: 'cells', required: true });
+    // рядом с 9 свободны 8 и 10; окно клеток знает, кого переносит
+    expect(pickedFighter.targeting).toMatchObject({
+      kind: 'cells',
+      required: true,
+      moverFighterId: 'beta',
+    });
     expect(pickedFighter.targeting.candidates.map(entry => entry.cellId)).toEqual(['8', '10']);
 
     const moved = pickCell(pickedFighter, '10');

@@ -65,12 +65,16 @@ export default {
   hints: {
     moveFighters: {
       active: () => true,
-      text: (partyState, playerId, clientContext = {}) =>
-        HINTS.movement.moveFighters({
-          fromEffect: partyState.movement?.source != null,
-          picked: clientContext.selectedFighterId != null,
+      text: (partyState, playerId, clientContext = {}) => {
+        const fromEffect = partyState.movement?.source != null;
+        const soleMover = fromEffect && movableFighterIds(partyState, playerId).length === 1;
+        return HINTS.movement.moveFighters({
+          fromEffect,
+          // единственного бойца эффекта движок выбирает сам — подсказка сразу говорит о шагах
+          picked: clientContext.selectedFighterId != null || soleMover,
           throughEnemies: partyState.movement?.throughEnemies === true,
-        }),
+        });
+      },
     },
   },
 
@@ -90,15 +94,20 @@ export default {
           fighterId => findOwnedFighter(partyState, playerId, fighterId).fighter == null,
         )
       : movable;
+    // эффект с единственным бойцом не спрашивает, кого вести: его клетки и фишка подсвечены сразу
+    const moverFighterId = fromEffect && movable.length === 1 ? movable[0] : null;
+    // единственного бойца эффекта не перебивает чужой клик: ведёт всегда он
+    const activeFighterId = moverFighterId ?? selectedFighterId;
 
     return {
       // бойца выбирают кликом по фишке, и тогда загораются клетки: в окне эффекта своих не метят
       selectFighters: true,
       deck: { clickable: false },
       highlightedCellIds:
-        selectedFighterId == null
+        activeFighterId == null
           ? []
-          : movementDestinations(partyState, playerId, selectedFighterId),
+          : movementDestinations(partyState, playerId, activeFighterId),
+      moverFighterId,
       // кого вообще можно двигать в этом перемещении: у эффекта это список из правила
       highlightedFighterIds: markedFighters,
       playableCardIds: playable,

@@ -381,12 +381,7 @@ describe('окно руки выбирает карту из руки', () => {
     const choices = wrapper.findAll('[data-hand-choice]');
 
     await choices[1].trigger('click');
-    expect(choices[1].classes()).toContain('ring-gold-light');
-    expect(choices[1].classes()).not.toContain('ring-accent');
-
     await choices[0].trigger('click');
-    expect(choices[0].classes()).toContain('ring-gold-light');
-    expect(choices[1].classes()).not.toContain('ring-gold-light');
 
     await wrapper.find('[data-hand-choice-ok]').trigger('click');
     await flushPromises();

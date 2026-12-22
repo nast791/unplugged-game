@@ -1,7 +1,7 @@
 import { findFighter, findPlayer, isTeamFormat } from '#shared/helpers/base.js';
 import { noteDamageDealt } from '#shared/helpers/damage.js';
 import { runDeathMoment } from '#shared/helpers/death.js';
-import { addStat, maxStat, nextOutSeq, noteCardDamage } from '#shared/helpers/stats.js';
+import { addStat, maxStat, nextOutSeq, noteCardDamage, noteKill } from '#shared/helpers/stats.js';
 
 /**
  * id бойцов из параметров. Факты отдают объекты (FIGHTERS → { fighterId, … }), поэтому
@@ -112,8 +112,7 @@ export const SET_HEALTH = (partyState, action = {}) => {
     if (nextHp <= 0) {
       player.fighters.splice(index, 1);
       player.lost = [...(player.lost ?? []), fallenEntry(fighter)];
-      addStat(source, 'kills', 1);
-      if (fighter.type === 'hero') addStat(source, 'heroKills', 1);
+      noteKill(source, player.id, fighter);
 
       // Где боец погиб: клетку ещё видно здесь, а в `lost` он уже без позиции. По ней факты считают
       // «область бойца», когда он вне поля (урон по области в момент гибели — «Мастер акупунктуры»
@@ -142,7 +141,7 @@ export const SET_HEALTH = (partyState, action = {}) => {
         );
         player.lost = [...(player.lost ?? []), ...retinue];
         player.fighters = [];
-        addStat(source, 'kills', retinue.length);
+        for (const assistant of retinue) noteKill(source, player.id, assistant);
       }
       continue;
     }

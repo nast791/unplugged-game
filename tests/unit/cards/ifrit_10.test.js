@@ -218,6 +218,26 @@ describe('карта ifrit_10 «Пепельный ветер»', () => {
     expect(fighterOf(back, '0', 'ifrit').currentHp).toBe(11);
   });
 
+  it('повторный проход через того же врага снова крадёт здоровье', () => {
+    const state = buildState({ spirits: [] });
+    player(state, '0').lost = [1, 2, 3].map(deadSpirit);
+    player(state, '0').fighters[0] = unit('ifrit', 1, 10, { attackRange: 3, startHp: 14 });
+
+    const played = play(state);
+    const first = step(played, 2);
+    expect(fighterOf(first, '1', 'beta').currentHp).toBe(13);
+    expect(fighterOf(first, '0', 'ifrit').currentHp).toBe(11);
+
+    // уход с клетки Беты не считается проходом, а возврат на неё — второй проход
+    const away = step(first, 1);
+    expect(fighterOf(away, '1', 'beta').currentHp).toBe(13);
+    expect(fighterOf(away, '0', 'ifrit').currentHp).toBe(11);
+
+    const back = step(away, 2);
+    expect(fighterOf(back, '1', 'beta').currentHp).toBe(12);
+    expect(fighterOf(back, '0', 'ifrit').currentHp).toBe(12);
+  });
+
   it('от перемещения можно отказаться: Ифрит остаётся на месте', () => {
     const played = play(buildState({ spirits: [1, 2, 3] }));
     const declined = runAction(played, { type: 'UI_OK', playerId: '0' });

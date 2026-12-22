@@ -48,8 +48,8 @@ description: Промт для кадра (фон, арт, аватар) — о�
 - Промт: русский текст целиком, один абзац, без поля негатива.
 - Кадр лёг в контент, запись добавлена — `GET /api/content/backgrounds` отдаёт новый
   фон, `/api/content/backgrounds/images/<файл>` — `200 image/webp`.
-- Тон записан по выводу `image-tone.mjs`; если фон выбирается в настройках —
-  `node node_modules\vitest\vitest.mjs run tests/unit/client/board-geometry.test.js --pool=threads`.
+- Тон записан по выводу `image-tone.mjs`; если фон выбирается в настройках, новый кадр смотрит владелец
+  глазами (`AGENTS.md` §6).
 - Вкус и вёрстку кадра агент не оценивает (`AGENTS.md` §6) — смотрит владелец.
 
 ## Отчёт

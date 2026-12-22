@@ -150,15 +150,11 @@ describe('«Тыгыдык в три ночи» в клиенте', () => {
     await session.onCardClick(card);
     await nextTick();
 
-    // карта открыла окно эффекта: противника рамкой не метят, своего выбирают кликом
+    // карта открыла окно эффекта с одним бойцом: Ева выбрана сама, её клетки подсвечены сразу
     expect(session.ui.value?.phase).toBe('movement');
     expect(session.view.value?.movement?.throughEnemies).toBe(true);
     expect(session.view.value?.movement?.stepwise).toBe(true);
-    expect(session.highlightedCellIds.value).toEqual([]);
-
-    session.onFighterClick({ fighterId: 'eva' });
-    await nextTick();
-
+    expect(session.selectedFighterId.value).toBe('eva');
     expect(session.highlightedCellIds.value).toContain(mid);
     expect(session.ui.value?.hint).toContain('сквозь бойцов противника');
 
@@ -177,5 +173,12 @@ describe('«Тыгыдык в три ночи» в клиенте', () => {
     expect(String(fighterOf(session, 'eva')?.currentPosition)).toBe(far);
     expect(session.okControl.value?.label).toBe('Закончить эффект');
     expect(session.okControl.value?.enabled).toBe(true);
+
+    await session.onFinishAction();
+    await nextTick();
+
+    // эффект закрыт — подсветки бойца и клеток погасли
+    expect(session.selectedFighterId.value).toBe(null);
+    expect(session.highlightedCellIds.value).toEqual([]);
   });
 });

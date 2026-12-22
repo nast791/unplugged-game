@@ -144,7 +144,7 @@ describe('карта anubis_05 «Врата Дуата»', () => {
     ]);
     for (const rule of card.rules) expect(isMoment(rule.moment)).toBe(true);
     expect(card.hook).toBeUndefined();
-    // «можете поместить»: окно необязательное, единственный свободный песок движок отмечает сам
+    // «можете поместить»: окно необязательное и решает игрок даже при одном свободном песке
     expect(card.rules[0].then).toEqual([
       {
         action: 'SET_TARGETING',
@@ -153,7 +153,8 @@ describe('карта anubis_05 «Врата Дуата»', () => {
         candidates: '$cells',
         count: 1,
         required: false,
-        auto: true,
+        manual: true,
+        moverFighterId: '$foe',
       },
     ]);
     expect(card.rules[1].then).toEqual([
@@ -161,16 +162,33 @@ describe('карта anubis_05 «Врата Дуата»', () => {
     ]);
   });
 
-  it('победа и единственный свободный песок: враг перенесён на него без прохода', () => {
+  it('победа и единственный свободный песок: окно открыто, игрок сам решает', () => {
     const after = battle(buildState());
 
     expect(after.lastCombat.winner).toBe('attacker');
-    // свободный песок на линии один (1) — движок отметил его сам, окна нет
-    expect(after.targeting ?? null).toBeNull();
-    expect(String(fighterOf(after, '1', 'beta').currentPosition)).toBe('1');
+    // свободный песок на линии один (1), но «можете» — решает игрок, а не движок
+    expect(after.targeting).toMatchObject({
+      kind: 'cells',
+      count: 1,
+      required: false,
+      manual: true,
+      moverFighterId: 'beta',
+    });
+    expect(after.targeting.candidates.map(entry => String(entry.cellId))).toEqual(['1']);
+    expect(String(fighterOf(after, '1', 'beta').currentPosition)).toBe('3');
+
+    const declined = runAction(after, { type: 'UI_OK', playerId: '0' });
+    expect(declined.targeting ?? null).toBeNull();
+    expect(String(fighterOf(declined, '1', 'beta').currentPosition)).toBe('3');
+    expect(discard(player(declined, '0')).map(entry => entry.id)).toEqual(['anubis_05']);
+    // окно закрыто — подсветки бойца и клеток нет
+    expect(runUi(declined, '0').moverFighterId).toBeNull();
+    expect(runUi(declined, '0').highlightedCellIds).toEqual([]);
+
+    const moved = runAction(after, { type: 'PICK', kind: 'cell', id: '1', playerId: '0' });
+    expect(String(fighterOf(moved, '1', 'beta').currentPosition)).toBe('1');
     // перенос, а не шаг: «двигался в этом ходу» у чужого бойца не появляется
-    expect(fighterOf(after, '1', 'beta').movedThisTurn ?? false).toBe(false);
-    expect(discard(player(after, '0')).map(entry => entry.id)).toEqual(['anubis_05']);
+    expect(fighterOf(moved, '1', 'beta').movedThisTurn ?? false).toBe(false);
   });
 
   it('песка два — окно необязательное, от переноса можно отказаться', () => {

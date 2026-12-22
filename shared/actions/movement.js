@@ -54,12 +54,12 @@ const stepRoute = (partyState, movement, playerId, fighter, cellId) => {
 };
 
 /**
- * Урон на проходе (`damageOnPass`): бойцы противника, стоящие на клетках маршрута. Свои не страдают,
- * а один и тот же боец получает такой урон не больше одного раза за окно движения — повторный вход
- * в его клетку (шаг туда и обратно) урона не удваивает. Урон идёт обычным `SET_HEALTH`: герой теряет
- * здоровье, помощник гибнет на нуле (с моментом `lost` его владельца).
+ * Урон на проходе (`damageOnPass`): бойцы противника, стоящие на клетках, в которые боец **вошёл**
+ * этим шагом. Свои не страдают. Каждый проход считается отдельно: пройти сквозь того же бойца дважды —
+ * два урона. Урон идёт обычным `SET_HEALTH`: герой теряет здоровье, помощник гибнет на нуле
+ * (с моментом `lost` его владельца).
  *
- * `healOnPass` («крадёт здоровье») — идущий получает столько же за каждого пройденного: лечение идёт
+ * `healOnPass` («крадёт здоровье») — идущий получает столько же за каждый проход: лечение идёт
  * тем же `SET_HEALTH`, поэтому выше начального здоровья боец не поднимается.
  */
 const damagePassedFighters = (
@@ -70,19 +70,16 @@ const damagePassedFighters = (
   damage,
   { heal = 0, moverId } = {},
 ) => {
-  const done = new Set((movement.damagedFighterIds ?? []).map(String));
   const hurt = [];
 
   for (const cellId of route) {
     for (const { player, fighter } of fightersOnCell(partyState, cellId)) {
       const fighterId = String(fighter.id);
-      if (done.has(fighterId) || !isEnemyPlayer(partyState, playerId, player)) continue;
-      done.add(fighterId);
+      if (!isEnemyPlayer(partyState, playerId, player)) continue;
       hurt.push(fighterId);
     }
   }
 
-  movement.damagedFighterIds = [...done];
   if (hurt.length === 0) return partyState;
 
   let state = partyState;
@@ -190,10 +187,12 @@ const canExtendMovement = (partyState, playerId) => bonusCardIds(partyState, pla
  * обычное перемещение с картой усиления в руке: она расширяет радиус, значит выбор всё-таки есть.
  * params: { op: 'open', playerId?, budget?, fighters?, optional?, throughEnemies?, damageOnPass?,
  *           healOnPass?, statusOnPass?, terrainOnStep?, source?, playedCard? }
+ * `damageOnPass` / `healOnPass` считают каждый проход: вернуться и пройти сквозь того же бойца ещё раз —
+ * ещё урон и ещё лечение.
  * `statusOnPass` — статус всем бойцам противника, чьи клетки боец прошёл за это перемещение:
  * `{ status: 'blinded', until: 'sourceTurnEnd' }` (Ева, «Тыгыдык в три ночи»: Ослепление висит целый
  * раунд — до конца следующего хода того, кто его наложил). Телепорт — не шаг,
- * статусов не ставит; один боец получает статус не больше одного раза за окно движения.
+ * статусов не ставит; каждый проход через бойца накладывает статус заново (тот же статус не усиливается).
  */
 const openMovement = (partyState, action) => {
   if (partyState.movement) {
@@ -259,7 +258,6 @@ const openMovement = (partyState, action) => {
     // статус на проходе: то же поле черновика, что урон, — маршрут считается и для него
     ...(statusOnPass != null ? { statusOnPass } : {}),
     terrainOnStep: stepTerrain,
-    damagedFighterIds: [],
     moves: [],
     source: action.source == null ? null : String(action.source),
     playedCard: action.playedCard ?? null,
@@ -372,9 +370,10 @@ const stepMovement = (partyState, action) => {
       route.flatMap(cellId => cellTerrains(state, cellId)),
     );
 
-    // шаги кончились и подсвеченных клеток больше нет — эффект закрывается сам (см. ниже)
+    // шаги кончились и подсвеченных клеток больше нет — эффект закрывается сам (см. ниже).
+    // Проход считается по клетке, в которую вошли: старт-клетка шага уже была пройдена раньше
     return closeExhaustedMovement(
-      damagePassedFighters(state, movement, playerId, route, damage, {
+      damagePassedFighters(state, movement, playerId, [String(action.cellId)], damage, {
         heal,
         moverId: fighterId,
       }),

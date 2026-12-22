@@ -274,7 +274,7 @@ assistantImportance`: у вороны 0,645 вместо 0,915 против 1,0 
   стала «Книга мёртвых» (`anubis_11`): `SET_MOVEMENT { budget, teleport, once }` — перенос Анубиса или Амат на
   свободную клетку в трёх шагах без движения, добор 1 карты; **весов на эффекте нет** — на карту эффекта
   картой не отвечают, сравнивать усиления не с чем. Тесты — `tests/unit/skills/anubis.test.js`, `tests/unit/cards/anubis_cards.test.js`,
-  `tests/unit/client/card-scales-icon.test.js`, `tests/unit/core/teleport.test.js`; движку добавлено:
+  `tests/unit/core/teleport.test.js`; движку добавлено:
   `max` в `HAND`, `COMBAT { bonus }` с границами `min/max/over/under`, `HAND { over }`, тег `scales` и
   значок на карточке, `SET_MOVEMENT { teleport, once }`, `SET_COMBAT { op: 'replaceDefense' }`,
   `SET_REVEAL { op: 'bottom' }`, признак `teleport` и правило «телепорт — не движение» (`.docs/engine.md`).

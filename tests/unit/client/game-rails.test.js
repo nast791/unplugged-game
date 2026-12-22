@@ -272,10 +272,6 @@ describe('рельс героев', () => {
     const names = rowsOf(wrapper).map(node => node.attributes('data-hex'));
 
     expect(names).toEqual(['Медуза', 'Анубис']);
-    expect(rowsOf(wrapper).map(node => node.attributes('data-color'))).toEqual([
-      '#8b5cf6',
-      '#e5c07b',
-    ]);
   });
 
   it('сдвигает ряд на одно место, когда ход переходит дальше', async () => {
@@ -404,18 +400,8 @@ describe('верхние действия', () => {
 
   const topButtons = wrapper => wrapper.findAll('button');
 
-  it('ставит настройки правым слотом и открывает ими меню', async () => {
+  it('открывает меню партии кнопкой настроек', async () => {
     const wrapper = mountTop();
-    const icons = wrapper
-      .findAll('[data-icon-name]')
-      .map(node => node.attributes('data-icon-name'));
-
-    expect(icons).toEqual([
-      'lucide:check',
-      'lucide:maximize-2',
-      'lucide:scroll-text',
-      'lucide:settings',
-    ]);
 
     await topButtons(wrapper)[4].trigger('click');
     expect(openGameMenu).toHaveBeenCalled();

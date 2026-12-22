@@ -12,7 +12,7 @@
 
     <div class="h-[calc(var(--spacing)*0.25)] w-full shrink-0 bg-[var(--card-line)]" />
 
-    <AScroll class="-mr-8 min-h-0 flex-1" :ui="scrollUi">
+    <AScroll class="-mr-8 min-h-0 flex-1" preset="scrollCard">
       <CardText
         :text="card.text"
         :highlight="props.highlight"
@@ -53,15 +53,6 @@ const props = defineProps({
 });
 
 const { cardFighterLabel } = useGameSession();
-
-// Скролл текста — та же вторая тонкая рамка карты: волосяная полоса в её тоне (`--card-line`),
-// а не светлый жёлоб пресета `app/ui/scroll.js`. Курсор — рука захвата: полоса тянется мышью,
-// поэтому при нажатии она сжимается (`cursor-grabbing`)
-const scrollUi = {
-  scroll_viewport: 'pr-8',
-  scrollbar_y: 'm-2 flex w-1 cursor-grab justify-center rounded-8 bg-transparent',
-  thumb_y: 'relative w-full! cursor-grab rounded-8 bg-[var(--card-line)] active:cursor-grabbing',
-};
 
 const titleInset = computed(() => (props.card.bonus || props.mode !== 'hand' ? 'pr-32' : null));
 const options = computed(() => props.card.options ?? []);

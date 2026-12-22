@@ -1,5 +1,5 @@
 <template>
-  <AScroll class="min-h-0 flex-1 px-12" type="auto" :ui="SCROLL_UI">
+  <AScroll class="min-h-0 flex-1 px-12" preset="scrollBattleSteps" type="auto">
     <ol v-if="props.steps.length && props.revealed" class="flex flex-col gap-4 py-8">
       <li
         v-for="(step, index) in props.steps"
@@ -80,11 +80,6 @@ import AScroll from '~/components/atoms/AScroll.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import CardOptions from '~/components/molecules/game/cards/CardOptions.vue';
 import CardText from '~/components/molecules/game/cards/CardText.vue';
-
-const SCROLL_UI = {
-  scrollbar_y: 'flex w-2 justify-center rounded-8 bg-white/10 transition-colors',
-  thumb_y: 'relative w-full! rounded-8 bg-gold-light transition-colors hover:bg-gold-pale',
-};
 
 const props = defineProps({
   steps: { type: Array, default: () => [] },

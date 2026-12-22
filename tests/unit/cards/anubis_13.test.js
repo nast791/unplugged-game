@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
-import { runAction } from '#shared/publicApi.js';
+import { runAction, runUi } from '#shared/publicApi.js';
 import anubisCards from '../../../server/content/heroes/anubis/cards.js';
 import { createState, fighter, hand, PHASES, player } from '../../fixtures/state.js';
 
@@ -67,7 +67,7 @@ const betaDefense = (id, bonus = 1, value = 2) => ({
 });
 
 /** Амат на 2 бьёт Бету на 3; Анубис стоит на 4, чтобы окно помилования было из кого выбирать. */
-const buildState = ({ shroudState = 'inactive', foeHand = [], amatHp = 5 } = {}) =>
+const buildState = ({ shroudState = 'inactive', foeHand = [], amatHp = 5, anubisCell = 4 } = {}) =>
   createState({
     phase: PHASES.turn,
     map: lineMap,
@@ -77,7 +77,7 @@ const buildState = ({ shroudState = 'inactive', foeHand = [], amatHp = 5 } = {})
         'Анубис',
         1,
         [
-          unit('anubis', 4, 15, { attackRange: 2 }),
+          unit('anubis', anubisCell, 15, { attackRange: 2 }),
           unit('amat', 2, amatHp, { type: 'assistant', group: 'amat', startHp: 8 }),
         ],
         [{ ...card, instanceId: 'anubis_13_1' }],
@@ -151,7 +151,8 @@ describe('карта anubis_13 «Амат ждёт»', () => {
         candidates: '$cells',
         count: 1,
         required: false,
-        auto: true,
+        manual: true,
+        moverFighterId: 'amat',
       },
     ]);
     expect(card.rules[2].when).toEqual([{ fact: 'PICKED', var: 'picked' }]);
@@ -200,6 +201,8 @@ describe('карта anubis_13 «Амат ждёт»', () => {
     // базовое лечение за победу уже сработало до окна выбора клетки
     expect(fighterOf(waiting, '0', 'amat').currentHp).toBe(7);
     expect(waiting.targeting).toMatchObject({ kind: 'cells', count: 1, required: false });
+    // кого ставят, движок сообщает доске: подсвечивается и фишка Амат
+    expect(runUi(waiting, '0').moverFighterId).toBe('amat');
     expect(waiting.targeting.candidates.map(entry => String(entry.cellId)).sort()).toEqual([
       '1',
       '5',
@@ -216,6 +219,34 @@ describe('карта anubis_13 «Амат ждёт»', () => {
     expect(fighterOf(moved, '0', 'amat').currentHp).toBe(7);
     // Анубис в это время цел: лечится только Амат, Анубис не участвует
     expect(fighterOf(moved, '0', 'anubis').currentHp).toBe(15);
+  });
+
+  it('помилование: свободный песок один — окно всё равно открыто, игрок решает сам', () => {
+    // Анубис встал на песок 5: единственная свободная клетка пустыни — 1
+    const state = buildState({
+      shroudState: 'active',
+      foeHand: [betaDefense('bdef', 2), betaDefense('spare')],
+      anubisCell: 5,
+    });
+    const waiting = battle(state, 'bdef_1');
+
+    expect(waiting.targeting).toMatchObject({
+      kind: 'cells',
+      count: 1,
+      required: false,
+      manual: true,
+      moverFighterId: 'amat',
+    });
+    expect(waiting.targeting.candidates.map(entry => String(entry.cellId))).toEqual(['1']);
+    expect(String(fighterOf(waiting, '0', 'amat').currentPosition)).toBe('2');
+
+    const moved = runAction(waiting, {
+      type: 'PICK',
+      kind: 'cell',
+      id: '1',
+      playerId: '0',
+    });
+    expect(String(fighterOf(moved, '0', 'amat').currentPosition)).toBe('1');
   });
 
   it('наказание: чужое усиление 4 больше нашего 3 — герою оппонента 3 урона', () => {

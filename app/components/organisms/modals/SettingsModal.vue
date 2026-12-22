@@ -18,7 +18,7 @@
       <div class="flex min-w-0 flex-col gap-16">
         <div class="flex items-center gap-8">
           <h3 class="text-20 text-ink">Фон стола</h3>
-          <AHelp text="Фон для экрана игры" label="Подсказка: фон стола" />
+          <AHelp :text="TOOLTIPS.settings.background()" label="Подсказка: фон стола" />
         </div>
 
         <div class="grid grid-cols-2 gap-12 md:grid-cols-3" role="group" aria-label="Фон стола">
@@ -85,6 +85,7 @@ import SettingsForm from '~/components/molecules/forms/SettingsForm.vue';
 import ModalFooter from '~/components/molecules/modals/ModalFooter.vue';
 import ModalHeader from '~/components/molecules/modals/ModalHeader.vue';
 import { ANIMATION_SPEED_OPTIONS } from '~/constants/animation.js';
+import { TOOLTIPS } from '~/constants/tooltips.js';
 import { closeModal } from '~/composables/ui/useModal.js';
 import { useScreenBackground } from '~/composables/ui/useScreenBackground.js';
 import { useSettings } from '~/composables/ui/useSettings.js';

@@ -127,7 +127,6 @@ const myTurnParty = phase => {
           budget: null,
           optional: false,
           throughEnemies: false,
-          damagedFighterIds: [],
           moves: [],
           source: null,
           playedCard: null,

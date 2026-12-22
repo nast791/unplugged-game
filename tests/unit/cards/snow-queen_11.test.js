@@ -1,7 +1,7 @@
 /**
  * «Метель из осколков» (snow-queen_11): эффект; королева идёт до 4 клеток сквозь бойцов
- * противника, и каждый пройденный получает 1 урон. Тест проверяет параметры перемещения, урон
- * на проходе без удвоения, исчерпание четырёх шагов и замороженную королеву.
+ * противника, и каждый проход через бойца наносит ему 1 урон. Тест проверяет параметры перемещения,
+ * урон за каждый проход, исчерпание четырёх шагов и замороженную королеву.
  */
 import { describe, expect, it } from 'vitest';
 import { runAction, runUi } from '#shared/publicApi.js';
@@ -114,7 +114,7 @@ describe('карта snow-queen_11 «Метель из осколков»', () =
     expect(discard(player(played, '0')).map(entry => entry.id)).toEqual(['snow-queen_11']);
   });
 
-  it('каждый, через кого прошла королева, получает 1 урон; повторный проход не удваивает', () => {
+  it('каждый проход через бойца наносит урон: повторный проход бьёт снова', () => {
     const state = buildState({
       foes: [
         { id: 'ifrit', cell: 2, hp: 5 },
@@ -126,13 +126,15 @@ describe('карта snow-queen_11 «Метель из осколков»', () =
     expect(String(fighterOf(first, '0', 'snow-queen').currentPosition)).toBe('2');
     expect(fighterOf(first, '1', 'ifrit').currentHp).toBe(4);
 
+    // уход с клетки Ифрита — не проход через него: второй урон ему не идёт
     const second = step(first, 3);
     expect(String(fighterOf(second, '0', 'snow-queen').currentPosition)).toBe('3');
     expect(fighterOf(second, '1', 'ifrit').currentHp).toBe(4);
     expect(fighterOf(second, '1', 'gamma').currentHp).toBe(4);
 
-    const third = step(second, 4);
-    expect(fighterOf(third, '1', 'ifrit').currentHp).toBe(4);
+    // снова входим на клетку Ифрита — второй проход, ещё 1 урон
+    const third = step(second, 2);
+    expect(fighterOf(third, '1', 'ifrit').currentHp).toBe(3);
     expect(fighterOf(third, '1', 'gamma').currentHp).toBe(4);
   });
 

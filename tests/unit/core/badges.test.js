@@ -30,26 +30,26 @@ describe('каталог бейджей', () => {
   it('содержит 20 бейджей с уникальными id, приоритетами и описаниями', () => {
     expect(BADGES).toHaveLength(20);
     expect(BADGES.map(item => item.id)).toEqual([
-      'on_a_razor_edge',
       'last_hero',
       'united_front',
+      'headhunter',
+      'empty_pockets',
       'marathoner',
+      'tourist',
+      'unlucky',
       'untouchable',
       'against_all_odds',
+      'on_a_razor_edge',
       'warmup_king',
-      'headhunter',
-      'sniper',
-      'all_rounder',
-      'unlucky',
-      'punching_bag',
-      'first_blood',
-      'empty_pockets',
-      'effect_master',
-      'bookworm',
       'second_wind',
+      'all_rounder',
+      'punching_bag',
+      'sniper',
+      'first_blood',
       'elusive',
+      'bookworm',
+      'effect_master',
       'traveler',
-      'tourist',
     ]);
     expect(BADGES.map(item => item.priority)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     for (const item of BADGES) {

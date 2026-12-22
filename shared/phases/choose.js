@@ -208,6 +208,12 @@ const targetingCells = (partyState, playerId) =>
 const targetingFighters = (partyState, playerId) =>
   partyState.targeting?.kind === 'cells' ? [] : targetingCandidates(partyState, playerId);
 
+/** Кого окно клеток двигает/ставит: его фишку доска подсвечивает рядом с клетками. */
+const targetingMover = (partyState, playerId) =>
+  isTargetingMine(partyState, playerId) && partyState.targeting.kind === 'cells'
+    ? (partyState.targeting.moverFighterId ?? null)
+    : null;
+
 /** Отмеченные цели окна: клиент обводит их рамкой активности — видно, что именно применит общая кнопка. */
 const pickedFighters = (partyState, playerId) =>
   isTargetingMine(partyState, playerId) &&
@@ -357,6 +363,7 @@ export default {
       deck: { clickable: !foreign && remainingActions(partyState) > 0 },
       highlightedCellIds: targetingCells(partyState, playerId),
       highlightedFighterIds: targets,
+      moverFighterId: targetingMover(partyState, playerId),
       // отмеченные цели окна: доска обводит их рамкой активности, как выбранного бойца
       pickedFighterIds: pickedFighters(partyState, playerId),
       // окно цели с бойцами: клик по бойцу уходит в движок, остальное — выбор для хода

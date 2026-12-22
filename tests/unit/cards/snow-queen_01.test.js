@@ -81,8 +81,9 @@ describe('карта snow-queen_01 «Холод уводит во льды»', (
     expect(next.targeting?.playerId).toBe('0');
     // свободен только третий лёд: клетки 1 и 2 заняты участниками боя
     expect(next.targeting?.candidates.map(entry => String(entry.cellId))).toEqual(['3']);
-    // окно необязательное: отказаться от переноса можно общей кнопкой
+    // окно необязательное: отказаться от переноса можно общей кнопкой, кого переносят — известно
     expect(next.targeting?.required).toBe(false);
+    expect(next.targeting?.moverFighterId).toBe('beta');
   });
 
   it('отмеченный лёд переносит врага, но не считается шагом', () => {

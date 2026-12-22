@@ -12,10 +12,13 @@ import { createState, player } from '../../fixtures/state.js';
  * Проверяется в двух местах: оценка (`effectWorth`) и то, как из неё получается вес решения
  * (`bot/play/decide.js`): `known: false` → базовый вес `weights.card`, `known && fires === 0` → ноль.
  */
-const weightFrom = (worth, weights) =>
-  worth?.known && worth.fires === 0
+const weightFrom = (worth, weights) => {
+  const gain = Math.max(0, (Number(worth?.value) || 0) - (Number(worth?.cost) || 0));
+  const harmful = (Number(worth?.cost) || 0) > 0 && gain <= 0;
+  return worth?.known && (worth.fires === 0 || harmful)
     ? 0
-    : weights.card + (Number(weights.effect) || 0) * Math.max(0, worth?.value ?? 0);
+    : weights.card + (Number(weights.effect) || 0) * gain;
+};
 
 const stateWith = cards => {
   const state = createState({ turn: { index: 1, playerId: '0', actionsLeft: 2 } });
@@ -86,6 +89,21 @@ describe('оценка эффекта: карта без свойств и ка�
     const worth = effectWorth(empty, { players: [] }, '0');
 
     expect(weightFrom(worth, weights)).toBeGreaterThan(0);
+  });
+
+  it('своя цена без чужой пользы: «Сжечь всех дотла» по одним своим духам не играется', () => {
+    const burn = ifritCards.find(card => card.id === 'ifrit_13');
+    const state = stateWith([{ ...burn, instanceId: 'burn_0' }]);
+    // Ифрит на 8, свой дух на 10 — в радиусе; враг убран с поля
+    player(state, '1').fighters[0].currentPosition = null;
+
+    const worth = effectWorth(burn, state, '0');
+    expect(worth.value).toBe(0);
+    expect(worth.cost).toBeGreaterThan(0);
+    expect(weightFrom(worth, weights)).toBe(0);
+
+    const options = actionsFor(state, '0', { policy: 'trade' });
+    expect(weightOfCard(options, 'burn_0')).toBe(0);
   });
 
   describe('карта как запас колоды', () => {

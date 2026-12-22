@@ -43,6 +43,18 @@ describe('SET_TARGETING', () => {
     expect(state.targeting.required).toBe(false);
   });
 
+  it('open с moverFighterId запоминает, кого двигает окно клеток (список — первый id)', () => {
+    const state = SET_TARGETING(createState(), {
+      op: 'open',
+      playerId: '0',
+      kind: 'cells',
+      candidates: ['9'],
+      moverFighterId: ['amat'],
+    });
+
+    expect(state.targeting.moverFighterId).toBe('amat');
+  });
+
   it('open с toggle: true — окно-переключатель: повторный клик снимает отметку', () => {
     const state = SET_TARGETING(createState(), {
       op: 'open',
@@ -87,6 +99,8 @@ describe('SET_TARGETING', () => {
 
     expect(state.targeting.kind).toBe('cells');
     expect(state.targeting.candidates).toEqual([{ cellId: '9' }, { cellId: '10' }]);
+    // без moverFighterId окно прежнее: доске нечего подсвечивать, кроме клеток
+    expect(state.targeting.moverFighterId).toBeUndefined();
 
     const picked = SET_TARGETING(state, {
       op: 'pick',

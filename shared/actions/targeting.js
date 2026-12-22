@@ -82,6 +82,13 @@ const buildWindow = (partyState, action) => {
     throw new Error('SET_TARGETING: auto и manual — взаимоисключающие');
   }
 
+  // кого именно двигают/ставят этим окном: подсветка бойца даёт понять, о ком речь
+  const moverRaw = Array.isArray(action.moverFighterId)
+    ? action.moverFighterId[0]
+    : action.moverFighterId;
+  const moverFighterId =
+    moverRaw == null || moverRaw === '' ? null : String(moverRaw);
+
   const candidates = normalizeCandidates(action.candidates, kind);
   if (candidates.length === 0) {
     throw new Error('SET_TARGETING: нужны candidates (хотя бы один)');
@@ -103,6 +110,8 @@ const buildWindow = (partyState, action) => {
     auto: action.auto === true,
     // окно «решает игрок»: движок цель не отмечает сам даже при единственном кандидате (`manual` в правилах карты)
     ...(action.manual === true ? { manual: true } : {}),
+    // боец, которого это окно клеток двигает/ставит: по нему доска подсвечивает фишку
+    ...(moverFighterId == null ? {} : { moverFighterId }),
     // окно-переключатель: клик только отмечает или снимает цель, применяет отметку общая кнопка (UI_OK)
     ...(action.toggle === true ? { toggle: true } : {}),
     kind,
@@ -152,6 +161,7 @@ export const refreshWindowCandidates = (partyState, window, evaluate) => {
     required: window.required,
     auto: window.auto,
     manual: window.manual,
+    moverFighterId: window.moverFighterId,
     toggle: window.toggle,
     kind: window.kind,
     count: window.count,
@@ -259,12 +269,15 @@ const closeTargeting = (partyState, action) => {
  * SET_TARGETING — выбор цели: подсветка кандидатов и клик по одному из них.
  * Движок открывает окно (`open` с кандидатами и `count`), отмечает клик (`pick`) и закрывает окно (`close`).
  * Эффект применяет тот, кто открыл выбор, а не сам выбор.
- * params: { op: 'open' | 'pick' | 'close', playerId?, source?, candidates?, count?, required?, auto?, manual?, toggle?, fighterId? }
+ * params: { op: 'open' | 'pick' | 'close', playerId?, source?, candidates?, count?, required?, auto?, manual?,
+ *           moverFighterId?, toggle?, fighterId? }
  * `count` (`max` — синоним) — сколько целей отметить. Одна цель — отметка закрывает окно;
  * несколько — окно собирает список (`picked` — массив id, `complete` — набран ли весь набор):
  * закрывает такое окно общая кнопка (`UI_OK`), а `required: false` позволяет закрыть его раньше срока.
  * `auto: true` — выбора нет: если кандидатов ровно столько, сколько просит окно, движок отмечает их сам.
  * `manual: true` — решает игрок: кандидата движок не отмечает сам даже при единственном выборе.
+ * `moverFighterId` — боец, которого окно клеток двигает/ставит: доска подсвечивает его фишку (у окна
+ * клеток иначе светятся только клетки, и не видно, кого переносят).
  * Отсутствие `auto` означает то же, но `manual` пишут там, где автовыбор был бы соблазнителен
  * (жертва своего бойца): признак стоит в самой карте, а не в памяти того, кто правит движок.
  * `toggle: true` — окно-переключатель: клик только отмечает цель или снимает отметку с неё,

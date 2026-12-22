@@ -89,6 +89,22 @@ export const maxStat = (player, key, value) => {
   player.stats = stats;
 };
 
+/**
+ * Убийство бойца без повторов: возврат после гибели не превращает одного героя в двух.
+ * Ключ несёт владельца и id бойца — у разных игроков герой с тем же id не один и тот же.
+ */
+export const noteKill = (player, victimPlayerId, fighter) => {
+  if (!player || !fighter) return;
+  const id = fighter.id == null ? '' : String(fighter.id);
+  if (!id) return;
+  const key = `${String(victimPlayerId)}:${id}`;
+  const killed = player.killedFighterKeys ?? [];
+  if (killed.includes(key)) return;
+  player.killedFighterKeys = [...killed, key];
+  addStat(player, 'kills', 1);
+  if (fighter.type === 'hero') addStat(player, 'heroKills', 1);
+};
+
 export const noteCardPlayed = (player, card) => {
   if (!player || !card) return;
   addStat(player, 'cardsPlayed', 1);

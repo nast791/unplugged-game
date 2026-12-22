@@ -37,7 +37,7 @@
 
     <div class="flex w-360 shrink-0 flex-col gap-4">
       <span class="text-22 truncate leading-none font-semibold text-white">{{ props.name }}</span>
-      <span class="text-16 text-dim truncate leading-[1.25]">{{ props.stateText }}</span>
+      <span class="text-16 truncate leading-[1.25]" :class="subtleTone">{{ props.stateText }}</span>
     </div>
 
     <div class="flex min-w-0 flex-1 items-center gap-8">
@@ -54,7 +54,7 @@
     <div class="flex shrink-0 items-end gap-20">
       <div class="flex w-130 flex-col gap-7" data-stats-metric="damage">
         <span class="flex items-baseline justify-between gap-8">
-          <span class="text-16 text-dim">{{ HINTS.results.metricDamage() }}</span>
+          <span class="text-16" :class="subtleTone">{{ HINTS.results.metricDamage() }}</span>
           <span class="text-18 text-cream font-semibold lining-nums">{{ damage }}</span>
         </span>
         <span class="bg-surface-3/80 block h-5 overflow-hidden rounded-full" aria-hidden="true">
@@ -67,7 +67,7 @@
 
       <div class="flex w-130 flex-col gap-7" data-stats-metric="combats">
         <span class="flex items-baseline justify-between gap-8">
-          <span class="text-16 text-dim">{{ HINTS.results.metricCombats() }}</span>
+          <span class="text-16" :class="subtleTone">{{ HINTS.results.metricCombats() }}</span>
           <span class="text-18 text-cream font-semibold lining-nums">{{ combats }}</span>
         </span>
         <span class="bg-surface-3/80 block h-5 overflow-hidden rounded-full" aria-hidden="true">
@@ -80,7 +80,7 @@
 
       <div class="flex w-130 flex-col gap-7" data-stats-metric="cards">
         <span class="flex items-baseline justify-between gap-8">
-          <span class="text-16 text-dim">{{ HINTS.results.metricCards() }}</span>
+          <span class="text-16" :class="subtleTone">{{ HINTS.results.metricCards() }}</span>
           <span class="text-18 text-cream font-semibold lining-nums">{{ cardsValue }}</span>
         </span>
         <span class="bg-surface-3/80 block h-5 overflow-hidden rounded-full" aria-hidden="true">
@@ -118,6 +118,8 @@ const place = computed(() => {
 });
 
 const isWinner = computed(() => place.value === 1);
+
+const subtleTone = computed(() => (isWinner.value ? 'text-cream' : 'text-dim'));
 
 const showHealth = computed(() => props.ongoing && props.entry?.alive === true);
 
