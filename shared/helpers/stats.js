@@ -10,8 +10,8 @@
  * Что где лежит:
  * - `player.stats` — суммы и максимумы (`import { statsOf }`): их пишут `SET_HEALTH` (урон, лечение,
  *   истощение, убийства, `maxHit`, `firstDamageRound`), `SET_COMBAT` (карты, бои, блок, отмены,
- *   `combatsAsAttacker`, `rangedDamageDealt`), `SET_CARDS` (сброс и дополнительный добор), перемещение
- *   (клетки, манёвры) и `turnEnd` (`emptyHandTurns`);
+ *   `combatsAsAttacker`, `rangedDamageDealt`), `SET_CARDS` (сброс, дополнительный добор и максимум руки), перемещение
+ *   (клетки, манёвры, телепорты) и `turnEnd` (`emptyHandTurns`);
  * - `player.cardStats` — вклад карт: суммарный урон и спасение от летального удара; из неё сводка
  *   (`results.js`) выбирает `bestCard`;
  * - `player.visitedTerrains` — уникальные земли, где стоял игрок; `terrainsCreated` — счётчик
@@ -37,6 +37,7 @@ export const STAT_KEYS = [
   'cardsPlayedEffect',
   'cardsDiscarded',
   'cardsDrawnExtra',
+  'maxHand',
   'combatsWon',
   'combatsLost',
   'defensesWon',
@@ -49,6 +50,7 @@ export const STAT_KEYS = [
   'effectsCancelled',
   'cardsCancelled',
   'cellsMoved',
+  'teleports',
   'maneuvers',
   'kills',
   'heroKills',

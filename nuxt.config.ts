@@ -85,6 +85,7 @@ export default defineNuxtConfig({
   routeRules: {
     '/game': { ssr: false },
     '/heroes': { ssr: false },
+    '/achievements': { ssr: false },
     '/fonts/**': { headers: { 'cache-control': 'public, max-age=31536000, immutable' } },
   },
   app: {

@@ -68,7 +68,6 @@ describe('словарь подсказок интерфейса', () => {
       'card.bonus': { bonus: 2 },
       'card.fighter': { name: 'Гарпия' },
       'card.copies': { count: 3 },
-      'profile.currency': { label: '12 500' },
       'tableSetup.heroPage': { name: 'Медуза' },
       'placementTray.moveFighter': { name: 'Амат' },
       'rail.ok': { label: 'Завершить действие' },

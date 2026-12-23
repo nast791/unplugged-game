@@ -46,15 +46,6 @@ const stub = name =>
         h('span', slots.default?.()),
   });
 
-/** Тултип — обвязка reka-ui: полосе от него нужен только элемент-триггер. */
-const TooltipStub = defineComponent({
-  name: 'ATooltip',
-  props: { text: { type: String, default: '' } },
-  setup(_props, { slots }) {
-    return () => h('span', { 'data-tooltip': _props.text }, slots.default?.());
-  },
-});
-
 const mountBar = () =>
   mount(ProfileBar, {
     global: {
@@ -62,8 +53,8 @@ const mountBar = () =>
         Icon: IconStub,
         NuxtIcon: IconStub,
         AButton: stub('AButton'),
+        APicture: stub('APicture'),
         AAvatar: stub('AAvatar'),
-        ATooltip: TooltipStub,
       },
     },
   });

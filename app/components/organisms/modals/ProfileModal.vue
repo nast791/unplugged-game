@@ -4,6 +4,7 @@
     title="Профиль"
     preset="modalParty"
     :close-btn="false"
+    :error="saveError"
     :ui="{ modal_content: 'w-560' }"
   >
     <template #header>
@@ -31,7 +32,7 @@
       <span class="text-17 text-ink">Аватар</span>
       <div class="flex flex-wrap gap-8">
         <AButton
-          v-for="icon in AVATAR_ICONS"
+          v-for="icon in PROFILE_AVATAR_ICONS"
           :key="icon"
           icon
           variant="ghost"
@@ -52,10 +53,23 @@
 
     <template #footer>
       <ModalFooter>
-        <AButton variant="cancel" class="h-52 min-w-180" @click="closeModal('profile')">
+        <AButton
+          variant="cancel"
+          class="h-52 min-w-180"
+          :disabled="saving"
+          @click="closeModal('profile')"
+        >
           Отмена
         </AButton>
-        <AButton variant="bronze" class="h-52 min-w-180" @click="save">Сохранить</AButton>
+        <AButton
+          variant="bronze"
+          class="h-52 min-w-180"
+          :disabled="saving"
+          :loading="saving"
+          @click="save"
+        >
+          Сохранить
+        </AButton>
       </ModalFooter>
     </template>
   </AModal>
@@ -63,6 +77,7 @@
 
 <script setup>
 // Профиль
+import { PROFILE_AVATAR_ICONS } from '#shared/constants/ui.js';
 import AButton from '~/components/atoms/AButton.vue';
 import AInput from '~/components/atoms/AInput.vue';
 import AModal from '~/components/atoms/AModal.vue';
@@ -72,34 +87,37 @@ import { DEFAULT_NICK, useProfile } from '~/composables/ui/useProfile';
 import { closeModal, useIsModalOpen } from '~/composables/ui/useModal';
 import { notify } from '~/composables/ui/useToast';
 
-const AVATAR_ICONS = [
-  'lucide:user-round',
-  'lucide:cat',
-  'lucide:ghost',
-  'lucide:flame',
-  'lucide:snowflake',
-  'lucide:bird',
-];
-
-const { profile, avatar, setNick, setAvatar } = useProfile();
+const { profile, avatar, saveProfile } = useProfile();
 
 const draftNick = ref(profile.value?.nick ?? '');
-const draftAvatar = ref(avatar.value || AVATAR_ICONS[0]);
+const draftAvatar = ref(avatar.value || PROFILE_AVATAR_ICONS[0]);
 const nickInput = ref(null);
+const saving = ref(false);
+const saveError = ref('');
 
 const isOpen = useIsModalOpen('profile');
 
 watch(isOpen, open => {
   if (!open) return;
+  saveError.value = '';
   draftNick.value = profile.value?.nick ?? '';
-  draftAvatar.value = avatar.value || AVATAR_ICONS[0];
+  draftAvatar.value = avatar.value || PROFILE_AVATAR_ICONS[0];
   nextTick(() => nickInput.value?.focus());
 });
 
-const save = () => {
-  setNick(draftNick.value);
-  setAvatar(draftAvatar.value);
-  notify('Профиль сохранён');
-  closeModal('profile');
+const save = async () => {
+  if (saving.value) return;
+  saving.value = true;
+  saveError.value = '';
+  try {
+    await saveProfile({ name: draftNick.value, avatar: draftAvatar.value });
+    notify('Профиль сохранён');
+    closeModal('profile');
+  } catch (error) {
+    saveError.value =
+      error?.data?.message || error?.message || 'Не удалось сохранить профиль';
+  } finally {
+    saving.value = false;
+  }
 };
 </script>

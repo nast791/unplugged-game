@@ -139,9 +139,9 @@ alwaysApply: true
   уже `size-full object-cover`, его `picture_root` (`rounded-4 bg-surface-2`) под гексом не виден —
   переопределять его на `rounded-0 bg-transparent` незачем.
 - Состав атомов: `AScroll` (общий скролл — применяется и внутри других атомов), `AModal` (по имени:
-  `openModal(name, payload)`, `closeAllModals()`), `AButton`, `ASelect`, `ADropdown`, `ARadio`,
-  `ARadioGroup`, `ACheckbox`, `ACheckboxGroup`, `AAvatar`, `APicture`, `ATabs`, `ATooltip`, `ASwitch`,
-  `ALoader`.
+  `openModal(name, payload)`, `closeAllModals()`), `AAchievementBadge` (бейдж достижения и плашка
+  титула), `AButton`, `ASelect`, `ADropdown`, `ARadio`, `ARadioGroup`, `ACheckbox`, `ACheckboxGroup`,
+  `AAvatar`, `APicture`, `ATabs`, `ATooltip`, `ASwitch`, `ALoader`.
 - **`APicture` — замена `BasePicture`:** растровые файлы у нас всегда WebP (пропов формата нет),
   art-direction по брейкпоинтам (`lg:src="…"`, имена из `app/ui/screens.js`), прелоад вешается ссылками
   с `media` — браузер тянет только текущее разрешение, по умолчанию `loading="lazy"`.
@@ -200,9 +200,10 @@ alwaysApply: true
 - Шрифты интерфейса — **файлы проекта**: `public/fonts/*.woff2` + `@font-face` с `unicode-range` в
   `app/assets/styles.css`, прелоад в `app.head.link`, кэш папки — `routeRules['/fonts/**']`. Пакетов
   `@fontsource-variable/*` в проекте нет.
-- Заголовок вкладки — `useSeoTitle` в файле страницы-роута: строка для статики («Лобби»), функция для
-  динамики («Партия: Анубис против Теслы»). `definePageMeta({ title })` в head не выводится — Nuxt
-  файловую мету сам не читает.
+- Заголовок вкладки — `meta.seo.title` в `app/router.options.js` (без префикса, его добавит
+  `titleTemplate`); `app/app.vue` читает его через `useRouteSeoTitle`. Динамическая страница вызывает
+  `useSeoTitle` (строка или функция) — это оверрайд на текущий маршрут. `definePageMeta({ title })` в
+  head не выводится — Nuxt файловую мету сам не читает.
 
 ## Именование
 

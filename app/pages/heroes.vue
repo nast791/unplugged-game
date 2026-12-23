@@ -27,9 +27,6 @@ import { useTerrains } from '~/composables/api/terrains.js';
 import { heroCardModel } from '~/composables/ui/useHeroCardModel.js';
 import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
 import { usePagePending } from '~/composables/ui/usePagePending.js';
-import { useSeoTitle } from '~/composables/ui/useSeoTitle';
-
-useSeoTitle('Герои');
 
 const route = useRoute();
 const { ready, content, boot } = useLobbyBoot();

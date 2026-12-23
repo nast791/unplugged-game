@@ -18,6 +18,8 @@
 
     <Footer v-if="chrome.footer" />
 
+    <ProfileModal v-if="chrome.header" />
+
     <ALoader v-if="loading" class="fixed inset-0 z-30" />
   </div>
 </template>
@@ -26,12 +28,14 @@
 import ALoader from '~/components/atoms/ALoader.vue';
 import Footer from '~/components/organisms/layout/Footer.vue';
 import Header from '~/components/organisms/layout/Header.vue';
+import ProfileModal from '~/components/organisms/modals/ProfileModal.vue';
 import { useLobbyReady } from '~/composables/ui/useLobbyBoot.js';
 import { usePagesPending } from '~/composables/ui/usePagePending.js';
 
 const CHROME = {
   lobby: { frame: true, header: true, footer: true, loader: true },
   heroes: { frame: true, header: true, footer: false, loader: true },
+  achievements: { frame: true, header: true, footer: false, loader: false },
   game: { frame: false, header: false, footer: false, loader: false },
 };
 

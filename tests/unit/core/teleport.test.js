@@ -34,6 +34,21 @@ describe('телепорт не считается движением', () => {
     expect(fact(state, '0', { fighterIds: ['alpha'], movedThisTurn: true, max: 0 }).ok).toBe(true);
   });
 
+  it('считает телепортации игроку, а обычный шаг не считает', () => {
+    const state = createState();
+    SET_FIGHTER_CELL(state, { fighterId: 'alpha', cellId: 9, teleport: true, playerId: '0' });
+    SET_FIGHTER_CELL(state, { fighterId: 'alpha', cellId: 8 });
+
+    expect(player(state, '0').stats.teleports).toBe(1);
+  });
+
+  it('обмен местами — одна телепортация на игрока', () => {
+    const state = createState();
+    SWAP_FIGHTERS(state, { a: 'alpha', b: 'pawn', playerId: '0' });
+
+    expect(player(state, '0').stats.teleports).toBe(1);
+  });
+
   it('обмен местами — телепорт: оба бойца остаются «не двигавшимися»', () => {
     const state = createState();
     SWAP_FIGHTERS(state, { a: 'alpha', b: 'pawn' });

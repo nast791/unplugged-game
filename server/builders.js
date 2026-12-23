@@ -1,8 +1,21 @@
 import { rules } from '#shared/constants/rules.js';
 import { stacks } from '#shared/constants/deck.js';
+import {
+  ACHIEVEMENT_FILTER_IDS,
+  ACHIEVEMENT_STATUSES,
+  DEFAULT_ACHIEVEMENT_FILTER,
+} from '#shared/constants/achievements.js';
 import { statuses, season, terrains, tips } from './content/index.js';
 import { backgrounds, DEFAULT_BACKGROUND_ID } from './content/backgrounds/index.js';
+import { achievements } from './content/achievements/index.js';
+import { playerProfile } from './content/profile/index.js';
 import {
+  achievementProgress,
+  isAchievementVisible,
+  profileStatsOf,
+} from './achievements.js';
+import {
+  achievementImageUrl,
   heroImageUrl,
   shuffle,
   statusArtUrl,
@@ -323,3 +336,102 @@ export const buildBackgrounds = () => ({
     url: backgroundImageUrl(background.file),
   })),
 });
+
+// Каталог достижений: условия, пороги, награды и зависимости — без прогресса игрока.
+const catalogAchievement = achievement => {
+  const target = Number(achievement.progress?.target) || 0;
+  const requires = achievement.requires ? String(achievement.requires) : null;
+  return {
+    id: achievement.id,
+    title: achievement.title,
+    image: achievementImageUrl(achievement.image),
+    description: achievement.description,
+    counter: achievement.showCounter === true && target > 0 ? { target } : null,
+    reward: achievement.reward
+      ? {
+          currency: Number(achievement.reward.currency) || 0,
+          title: achievement.reward.title ?? null,
+        }
+      : null,
+    requires,
+  };
+};
+
+const profileAchievement = (achievement, stats, profile) => {
+  const state = profile.achievements?.[achievement.id] ?? {};
+  const completed = state.completed === true;
+  const catalog = catalogAchievement(achievement);
+  const { current, target } = achievementProgress(stats, achievement);
+
+  return {
+    ...catalog,
+    counter: achievement.showCounter === true && target > 0 ? { current, target } : null,
+    status: completed ? ACHIEVEMENT_STATUSES.completed : ACHIEVEMENT_STATUSES.incomplete,
+    completedAt: completed && state.completedAt ? String(state.completedAt) : null,
+  };
+};
+
+const visibleAchievements = (profile, catalog = achievements) =>
+  catalog.filter(achievement => isAchievementVisible(profile, achievement));
+
+const achievementCounts = items => {
+  const completed = items.filter(item => item.status === ACHIEVEMENT_STATUSES.completed).length;
+  return { total: items.length, completed, incomplete: items.length - completed };
+};
+
+const byCompletedAt = (left, right) =>
+  (Date.parse(right.completedAt) || 0) - (Date.parse(left.completedAt) || 0);
+
+export const buildAchievementCatalog = () => ({
+  items: achievements.map(catalogAchievement),
+});
+
+// Каталог склеен со статусами, фильтр применён на сервере; скрытые зависимые не попадают
+// ни в список, ни в счётчики. completedAt — дата, counter.current — накопленный прогресс.
+export const buildProfileAchievements = (
+  filter = DEFAULT_ACHIEVEMENT_FILTER,
+  profile = playerProfile,
+  catalog = achievements,
+) => {
+  if (!ACHIEVEMENT_FILTER_IDS.includes(filter)) {
+    throw new Error(`неизвестный фильтр достижений: ${filter}`);
+  }
+  const stats = profileStatsOf(profile);
+  const entries = visibleAchievements(profile, catalog).map(achievement =>
+    profileAchievement(achievement, stats, profile),
+  );
+  const completed = entries
+    .filter(item => item.status === ACHIEVEMENT_STATUSES.completed)
+    .sort(byCompletedAt);
+  const incomplete = entries.filter(
+    item => item.status === ACHIEVEMENT_STATUSES.incomplete,
+  );
+  const items =
+    filter === 'completed'
+      ? completed
+      : filter === 'incomplete'
+        ? incomplete
+        : [...completed, ...incomplete];
+  return { filter, counts: achievementCounts(entries), items };
+};
+
+export const buildProfile = (profile = playerProfile) => {
+  const stats = profileStatsOf(profile);
+  const entries = visibleAchievements(profile).map(achievement =>
+    profileAchievement(achievement, stats, profile),
+  );
+  return {
+    id: profile.id,
+    name: profile.name,
+    avatar: profile.avatar,
+    email: profile.email,
+    currency: Number(profile.currency) || 0,
+    createdAt: profile.createdAt ?? null,
+    titles: (profile.titles ?? []).map(title => ({
+      id: String(title.id ?? ''),
+      title: String(title.title ?? ''),
+    })),
+    stats,
+    achievements: achievementCounts(entries),
+  };
+};

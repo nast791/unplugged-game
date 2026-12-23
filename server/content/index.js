@@ -59,3 +59,7 @@ export { season } from './season/index.js';
 
 /** Советы лобби — контент: клиент получает их список с сервера (`/api/content/tips`). */
 export { tips } from './tips/index.js';
+
+// Достижения и профиль игрока — контент: списки и статусы отдают /api/content/achievements и /api/profile.
+export { achievements } from './achievements/index.js';
+export { playerProfile } from './profile/index.js';

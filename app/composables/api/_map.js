@@ -34,6 +34,16 @@ export const API = {
     key: ['lobby-tips'],
     method: 'get',
   },
+  profile: {
+    route: '/api/profile',
+    key: ['profile'],
+    method: 'get',
+  },
+  profileAchievements: {
+    route: '/api/profile/achievements',
+    key: ['profile-achievements'],
+    method: 'get',
+  },
 };
 
 export default API;

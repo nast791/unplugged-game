@@ -297,7 +297,12 @@ const rollbackOtherFighter = (partyState, movement, fighterId) => {
   if (moves.length === 0) return;
 
   const home = movement.origins?.[String(activeId)] ?? moves[0].from;
-  SET_FIGHTER_CELL(partyState, { fighterId: activeId, cellId: home, teleport: true });
+  SET_FIGHTER_CELL(partyState, {
+    fighterId: activeId,
+    cellId: home,
+    teleport: true,
+    skipTeleportStat: true,
+  });
   movement.moves = (movement.moves ?? []).filter(
     move => String(move.fighterId) !== String(activeId),
   );
@@ -392,7 +397,7 @@ const stepMovement = (partyState, action) => {
   let state = SET_FIGHTER_CELL(partyState, {
     fighterId: action.fighterId,
     cellId: action.cellId,
-    ...(movement.teleport === true ? { teleport: true } : {}),
+    ...(movement.teleport === true ? { teleport: true, playerId } : {}),
   });
 
   // временная земля ложится на весь пройденный путь, а не только на клетку прихода: телепорт — не шаг

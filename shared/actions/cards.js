@@ -9,7 +9,7 @@ import {
 } from '#shared/helpers/base.js';
 import { cardKey } from '#shared/helpers/cards.js';
 import { randomPick, randomValue } from '#shared/helpers/random.js';
-import { addStat } from '#shared/helpers/stats.js';
+import { addStat, maxStat } from '#shared/helpers/stats.js';
 
 const ZONES = ['deck', 'hand', 'discard'];
 
@@ -71,6 +71,7 @@ const putCards = (player, name, cards) => {
   const zone = zoneCards(player[name]);
   zone.push(...cards);
   setZoneCards(player, name, zone);
+  if (name === 'hand') maxStat(player, 'maxHand', zone.length);
 };
 
 /**

@@ -421,9 +421,9 @@ var: 'enemy'` → `$enemy` в действии («Клёв в темноте»).
   защитой, `maxAttackDamage`, `maxBlocked`, `maxDamageTakenBattle` (урон свойств, лечение и карта
   защитника к закрытию боя), `maxDefenseStreak` (серия отражённых подряд атак),
   `combatsAsAttacker`/`combatsLostAsAttacker` и `rangedDamageDealt` (урон атаками с дистанции); а
-  `cancelEffects` — отменённые эффекты и карты (`SET_CARDS` — сброшенные карты и
-  дополнительный добор, `choose` — манёвры и разыгранные уловки, закрытие перемещения — пройденные
-  клетки, `turnEnd` — `emptyHandTurns` за ходы с пустой рукой). `SET_FIGHTER_CELL` и маршрут `SET_MOVEMENT` копят `visitedTerrains` (уникальные земли),
+  `cancelEffects` — отменённые эффекты и карты (`SET_CARDS` — сброшенные карты,
+  дополнительный добор и `maxHand` — максимум карт в руке, `choose` — манёвры и разыгранные уловки, закрытие перемещения — пройденные
+  клетки, `turnEnd` — `emptyHandTurns` за ходы с пустой рукой). `SET_FIGHTER_CELL` считает `teleports` (успешная постановка без прохода, обмен — одной телепортацией) и вместе с маршрутом `SET_MOVEMENT` копит `visitedTerrains` (уникальные земли),
   `SET_CELL_TERRAIN` — `terrainsCreated` (счётчик по землям), `SET_STATUS` — `statusesApplied` и
   `statusesReceived` (счётчики по статусам); это компактные карты и один короткий список, их копирует
   `forkState`. `player.cardStats` — небольшая карта по картам (суммарный урон и спасение от летального
@@ -433,7 +433,7 @@ var: 'enemy'` → `$enemy` в действии («Клёв в темноте»).
   нужны суммы, а не история; карта по картам ограничена числом карт, а не числом событий. Числовые
   счётчики публичны (`playerFields.stats`), `bestCard` приходит в сводке; счётчики переживают
   перезагрузку и доступны окнам итогов, позже их же будет собирать сервер.
-- **Бейджи партии — каталог в движке** (`shared/helpers/badges.js`, `BADGES`): 20 записей с `id`,
+- **Бейджи партии — каталог в движке** (`shared/helpers/badges.js`, `BADGES`): 36 записей с `id`,
   `title`, `description`, `priority`, `modes` и `check`; проверки читают сводку и счётчики, а
   `matchAchievements`/`matchBadges` отдают до трёх и до двух бейджей по приоритету — от самых редких и
   сложно достижимых к частым. Список и правила отбора — `.docs/game-screen.md`.

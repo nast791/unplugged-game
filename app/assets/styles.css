@@ -59,6 +59,7 @@
   --color-ink: #e6eaf0;
   --color-cream: #f3e6ca;
   --color-dim: #98a2ae;
+  --color-ash: #a6a4a1;
   --color-accent: #ff7f50;
   --color-brick: #ef4444;
   --color-accent-hover: #ff9a73;
@@ -76,6 +77,11 @@
 }
 
 @layer base {
+  html,
+  body {
+    background-color: var(--color-app);
+  }
+
   :root {
     --min-width-number: 360;
     --max-width-number: 1920;
@@ -531,6 +537,158 @@
     color: #f3e6ca;
   }
 
+  .achievement-progress-fill {
+    transform-origin: left center;
+    animation: achievement-progress-fill calc(0.9s * var(--anim-scale)) cubic-bezier(0.22, 1, 0.36, 1)
+      both;
+  }
+
+  .achievement-plate {
+    --ap-fill-top: #2a2d31;
+    --ap-fill-mid: #1d2024;
+    --ap-fill-bottom: #121417;
+    --ap-border-top: #cbd2d9;
+    --ap-border-mid: #6a737c;
+    --ap-border-bottom: #2f353c;
+    --ap-border-glow: rgba(232, 240, 248, 0.72);
+    --ap-border-side: rgba(188, 198, 208, 0.32);
+    --ap-glow: rgba(170, 182, 194, 0.08);
+    --ap-fill-glow: rgba(182, 189, 196, 0.1);
+    --ap-fill-glow-side: rgba(182, 189, 196, 0.04);
+    border: calc(var(--spacing) * 2) solid transparent;
+    background:
+      radial-gradient(64% 48% at 50% 0%, var(--ap-fill-glow) 0%, transparent 72%)
+        padding-box,
+      radial-gradient(38% 72% at 86% 100%, var(--ap-fill-glow-side) 0%, transparent 74%)
+        padding-box,
+      linear-gradient(
+          180deg,
+          var(--ap-fill-top) 0%,
+          var(--ap-fill-mid) 48%,
+          var(--ap-fill-bottom) 100%
+        )
+        padding-box,
+      radial-gradient(46% 120% at 50% 0%, var(--ap-border-glow) 0%, transparent 64%) border-box,
+      radial-gradient(34% 82% at 88% 100%, var(--ap-border-side) 0%, transparent 72%) border-box,
+      linear-gradient(
+          180deg,
+          var(--ap-border-top) 0%,
+          var(--ap-border-mid) 36%,
+          var(--ap-border-bottom) 70%,
+          var(--ap-border-side) 100%
+        )
+        border-box;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 255, 255, 0.08),
+      inset 0 calc(var(--spacing) * -8) calc(var(--spacing) * 18) rgba(0, 0, 0, 0.32),
+      0 calc(var(--spacing) * 6) calc(var(--spacing) * 18) rgba(0, 0, 0, 0.38),
+      0 0 calc(var(--spacing) * 18) var(--ap-glow);
+  }
+
+  .achievement-plate--completed {
+    --ap-fill-top: #2b2e30;
+    --ap-fill-mid: #1e2123;
+    --ap-fill-bottom: #131516;
+    --ap-border-top: #f3dfb0;
+    --ap-border-mid: #bc9554;
+    --ap-border-bottom: #5b4321;
+    --ap-border-glow: rgba(255, 247, 221, 0.94);
+    --ap-border-side: rgba(235, 196, 126, 0.56);
+    --ap-glow: rgba(255, 226, 160, 0.14);
+    --ap-fill-glow: rgba(255, 240, 196, 0.16);
+    --ap-fill-glow-side: rgba(255, 224, 155, 0.07);
+  }
+
+  .achievement-plate--featured {
+    --ap-border-glow: rgba(255, 250, 233, 0.98);
+    --ap-glow: rgba(255, 236, 186, 0.22);
+  }
+
+  .achievement-plate__divider,
+  .achievement-plate__divider-horizontal {
+    position: absolute;
+    background: linear-gradient(
+      180deg,
+      rgba(198, 206, 214, 0.04) 0%,
+      rgba(214, 221, 228, 0.08) 22%,
+      rgba(232, 237, 242, 0.2) 50%,
+      rgba(214, 221, 228, 0.08) 78%,
+      rgba(198, 206, 214, 0.04) 100%
+    );
+    box-shadow: 0 0 calc(var(--spacing) * 6) rgba(208, 218, 228, 0.02);
+    pointer-events: none;
+  }
+
+  .achievement-plate__divider {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: calc(var(--spacing) * 2);
+  }
+
+  .achievement-plate__divider-horizontal {
+    top: 0;
+    right: calc(var(--spacing) * 24);
+    left: calc(var(--spacing) * 24);
+    height: calc(var(--spacing) * 2);
+    background: linear-gradient(
+      90deg,
+      rgba(198, 206, 214, 0.04) 0%,
+      rgba(214, 221, 228, 0.08) 22%,
+      rgba(232, 237, 242, 0.2) 50%,
+      rgba(214, 221, 228, 0.08) 78%,
+      rgba(198, 206, 214, 0.04) 100%
+    );
+    box-shadow: none;
+  }
+
+  .achievement-filter {
+    --af-fill-top: #23282e;
+    --af-fill-mid: #1a1f24;
+    --af-fill-bottom: #12161a;
+    --af-border-top: #737d87;
+    --af-border-mid: #414951;
+    --af-border-bottom: #2b3036;
+    --af-border-glow: rgba(222, 230, 238, 0.44);
+    --af-border-side: rgba(188, 198, 208, 0.24);
+    --af-fill-glow: rgba(220, 228, 236, 0.1);
+    --af-fill-glow-side: rgba(200, 210, 220, 0.04);
+    background:
+      radial-gradient(60% 46% at 50% 0%, var(--af-fill-glow) 0%, transparent 72%) padding-box,
+      radial-gradient(34% 72% at 86% 100%, var(--af-fill-glow-side) 0%, transparent 74%) padding-box,
+      linear-gradient(180deg, var(--af-fill-top) 0%, var(--af-fill-mid) 48%, var(--af-fill-bottom) 100%)
+        padding-box,
+      radial-gradient(60% 120% at 50% 0%, var(--af-border-glow) 0%, transparent 66%) border-box,
+      radial-gradient(30% 80% at 88% 100%, var(--af-border-side) 0%, transparent 72%) border-box,
+      linear-gradient(180deg, var(--af-border-top) 0%, var(--af-border-mid) 42%, var(--af-border-bottom) 100%)
+        border-box;
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 255, 255, 0.08),
+      inset 0 calc(var(--spacing) * -4) calc(var(--spacing) * 8) rgba(0, 0, 0, 0.28),
+      0 calc(var(--spacing) * 2) calc(var(--spacing) * 8) rgba(0, 0, 0, 0.3);
+  }
+
+  .achievement-filter--active {
+    --af-fill-top: #2b2e30;
+    --af-fill-mid: #1e2123;
+    --af-fill-bottom: #131516;
+    --af-border-top: #e8cc91;
+    --af-border-mid: #ae8348;
+    --af-border-bottom: #59421f;
+    --af-border-glow: rgba(255, 245, 216, 0.9);
+    --af-border-side: rgba(238, 200, 132, 0.52);
+    --af-fill-glow: rgba(255, 240, 196, 0.16);
+    --af-fill-glow-side: rgba(255, 224, 155, 0.07);
+    box-shadow:
+      inset 0 calc(var(--spacing) * 1) 0 rgba(255, 244, 214, 0.18),
+      inset 0 calc(var(--spacing) * -4) calc(var(--spacing) * 8) rgba(0, 0, 0, 0.32),
+      0 0 calc(var(--spacing) * 14) rgba(255, 236, 186, 0.22);
+  }
+
+  .achievement-filter:hover {
+    filter: brightness(1.08);
+  }
+
   .party-menu-item {
     --pm-fill-top: #2a3339;
     --pm-fill-mid: #1c242a;
@@ -758,6 +916,15 @@
     0 0 calc(var(--spacing) * 24) rgba(204, 160, 108, 0.26);
 }
 
+@keyframes achievement-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes placement-blink {
   0%,
   100% {
@@ -827,6 +994,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .achievement-progress-fill,
   .lobby-backdrop,
   .loader-dot,
   .placement-blink,

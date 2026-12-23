@@ -1,5 +1,6 @@
 import { SET_FIGHTER_CELL } from '#shared/actions/fighter.js';
-import { findFighter } from '#shared/helpers/base.js';
+import { findFighter, findPlayer } from '#shared/helpers/base.js';
+import { addStat } from '#shared/helpers/stats.js';
 
 /**
  * SWAP_FIGHTERS — обмен местами двух бойцов: оба остаются на поле, меняются клетками.
@@ -43,13 +44,21 @@ export const SWAP_FIGHTERS = (partyState, action = {}) => {
     cellId: rightCell,
     teleport: true,
     ignoreForbids,
+    skipTeleportStat: true,
   });
   SET_FIGHTER_CELL(partyState, {
     fighterId: b,
     cellId: leftCell,
     teleport: true,
     ignoreForbids,
+    skipTeleportStat: true,
   });
+
+  if (String(leftCell) !== String(rightCell)) {
+    const actorId = action.playerId ?? partyState.turn?.playerId;
+    const actor = actorId == null ? null : findPlayer(partyState, actorId);
+    if (actor) addStat(actor, 'teleports', 1);
+  }
 
   return partyState;
 };

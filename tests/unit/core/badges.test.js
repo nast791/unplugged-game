@@ -27,31 +27,47 @@ const check = (id, player, others, extra) =>
   badge(id).check(player, results([player, ...others], extra));
 
 describe('каталог бейджей', () => {
-  it('содержит 20 бейджей с уникальными id, приоритетами и описаниями', () => {
-    expect(BADGES).toHaveLength(20);
+  it('содержит 36 бейджей с уникальными id, приоритетами и описаниями', () => {
+    expect(BADGES).toHaveLength(36);
     expect(BADGES.map(item => item.id)).toEqual([
-      'last_hero',
-      'united_front',
+      'ghost',
+      'illusionist',
       'headhunter',
       'empty_pockets',
-      'marathoner',
-      'tourist',
       'unlucky',
-      'untouchable',
-      'against_all_odds',
-      'on_a_razor_edge',
-      'warmup_king',
+      'double_diagnosis',
+      'unscathed_win',
+      'punisher',
+      'duelist',
+      'anti_mage',
       'second_wind',
-      'all_rounder',
-      'punching_bag',
-      'sniper',
-      'first_blood',
+      'spellcaster',
+      'gardener',
+      'diplomat',
+      'marathoner',
+      'jack_of_all_trades',
+      'vampire',
+      'last_leaf',
+      'empty_hand_win',
+      'untouchable',
+      'titan',
+      'hoarder',
       'elusive',
-      'bookworm',
+      'long_game',
+      'reaper',
       'effect_master',
+      'hammer_of_fate',
+      'impenetrable',
+      'stay_at_home',
+      'economist',
+      'on_a_razor_edge',
+      'no_defense',
+      'surgeon',
+      'gravedigger',
+      'sniper',
       'traveler',
     ]);
-    expect(BADGES.map(item => item.priority)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(BADGES.map(item => item.priority)).toEqual(Array.from({ length: 36 }, (_, i) => i + 1));
     for (const item of BADGES) {
       expect(item.title.length).toBeGreaterThan(0);
       expect(item.description.length).toBeGreaterThan(0);
@@ -61,47 +77,234 @@ describe('каталог бейджей', () => {
 
   it('фильтрует бейджи по формату партии', () => {
     const players = [
-      entry('a', { alive: true, team: 'A' }),
+      entry('a', { alive: true, team: 'A', stats: { heroKills: 2 } }),
       entry('b', { alive: true, team: 'A' }),
       entry('c', { team: 'B' }),
       entry('d', { team: 'B' }),
     ];
     const ids = format => badgeGroups(results(players, { format })).get('a').map(item => item.id);
 
-    expect(ids('ffa')).not.toContain('last_hero');
-    expect(ids('ffa')).not.toContain('united_front');
-    expect(ids('teams_2v2')).toContain('united_front');
+    expect(ids('ffa')).toContain('headhunter');
+    expect(ids('teams_2v2')).not.toContain('headhunter');
   });
 });
 
 describe('проверки бейджей', () => {
-  it('На волоске — победитель с здоровьем меньше 3', () => {
-    expect(check('on_a_razor_edge', entry('a', { hp: 2 }), [], {})).toBe(true);
-    expect(check('on_a_razor_edge', entry('a', { hp: 3 }), [], {})).toBe(false);
+  it('Призрак — победа без шага, но с телепортом', () => {
+    expect(
+      check('ghost', entry('a', { alive: true, stats: { cellsMoved: 0, teleports: 1 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('ghost', entry('a', { alive: true, stats: { cellsMoved: 1, teleports: 1 } }), [], {}),
+    ).toBe(false);
+    expect(
+      check('ghost', entry('a', { alive: true, stats: { cellsMoved: 0, teleports: 0 } }), [], {}),
+    ).toBe(false);
   });
 
-  it('Последний герой — победа в 2 на 2 без напарника', () => {
-    const partner = entry('b', { alive: false, team: 'A' });
-    const extra = { format: 'teams_2v2' };
-    expect(check('last_hero', entry('a', { alive: true, team: 'A' }), [partner], extra)).toBe(true);
+  it('Иллюзионист — 10 и более телепортаций', () => {
+    expect(check('illusionist', entry('a', { stats: { teleports: 10 } }), [], {})).toBe(true);
+    expect(check('illusionist', entry('a', { stats: { teleports: 9 } }), [], {})).toBe(false);
   });
 
-  it('Единый фронт — победила вся команда', () => {
-    const partner = entry('b', { alive: true, team: 'A' });
+  it('Охотник за головами — два убитых героя в FFA', () => {
+    expect(
+      check('headhunter', entry('a', { alive: true, stats: { heroKills: 2 } }), [], {
+        format: 'ffa',
+      }),
+    ).toBe(true);
+  });
+
+  it('Пустые карманы — три хода без карт в руке', () => {
+    expect(
+      check('empty_pockets', entry('a', { alive: true, stats: { emptyHandTurns: 3 } }), [], {}),
+    ).toBe(true);
+  });
+
+  it('Невезучий — все атаки проиграны', () => {
     expect(
       check(
-        'united_front',
-        entry('a', { alive: true, team: 'A' }),
-        [partner],
-        { format: 'teams_2v2' },
+        'unlucky',
+        entry('a', { alive: true, stats: { combatsAsAttacker: 2, combatsLostAsAttacker: 2 } }),
+        [],
+        {},
       ),
     ).toBe(true);
+  });
+
+  it('Двойной диагноз — два разных статуса', () => {
+    expect(
+      check(
+        'double_diagnosis',
+        entry('a', { statusesReceived: { frozen: 1, blinded: 1 } }),
+        [],
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      check('double_diagnosis', entry('a', { statusesReceived: { frozen: 2 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Без единой царапины — победа без полученного урона', () => {
+    expect(
+      check('unscathed_win', entry('a', { alive: true, stats: { damageTaken: 0 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('unscathed_win', entry('a', { alive: true, stats: { damageTaken: 1 } }), [], {}),
+    ).toBe(false);
+    expect(
+      check(
+        'unscathed_win',
+        entry('b', { alive: true, stats: { damageTaken: 0 } }),
+        [entry('a')],
+        {},
+      ),
+    ).toBe(false);
+  });
+
+  it('Каратель — 30 и более нанесённого урона', () => {
+    expect(check('punisher', entry('a', { stats: { damageDealt: 30 } }), [], {})).toBe(true);
+    expect(check('punisher', entry('a', { stats: { damageDealt: 29 } }), [], {})).toBe(false);
+  });
+
+  it('Дуэлянт — 13 и более атак в качестве атакующего', () => {
+    expect(check('duelist', entry('a', { stats: { combatsAsAttacker: 13 } }), [], {})).toBe(true);
+    expect(check('duelist', entry('a', { stats: { combatsAsAttacker: 12 } }), [], {})).toBe(false);
+  });
+
+  it('Антимаг — победа без карт эффектов', () => {
+    expect(
+      check(
+        'anti_mage',
+        entry('a', { alive: true, stats: { cardsPlayedEffect: 0 } }),
+        [],
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      check(
+        'anti_mage',
+        entry('a', { alive: true, stats: { cardsPlayedEffect: 1 } }),
+        [],
+        {},
+      ),
+    ).toBe(false);
+  });
+
+  it('Второе дыхание — 6 и более восстановленного здоровья', () => {
+    expect(check('second_wind', entry('a', { alive: true, stats: { healed: 6 } }), [], {})).toBe(
+      true,
+    );
+    expect(check('second_wind', entry('a', { alive: true, stats: { healed: 5 } }), [], {})).toBe(
+      false,
+    );
+  });
+
+  it('Заклинатель — 5 и более наложенных статусов', () => {
+    expect(
+      check(
+        'spellcaster',
+        entry('a', { statusesApplied: { burn: 2, freeze: 3 } }),
+        [],
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      check(
+        'spellcaster',
+        entry('a', { statusesApplied: { burn: 2, freeze: 2 } }),
+        [],
+        {},
+      ),
+    ).toBe(false);
+  });
+
+  it('Садовник — 3 и более созданных клеток временной земли', () => {
+    expect(
+      check('gardener', entry('a', { terrainsCreated: { forest: 2, lava: 1 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('gardener', entry('a', { terrainsCreated: { forest: 2 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Дипломат — победа без карт атаки', () => {
+    expect(
+      check(
+        'diplomat',
+        entry('a', { alive: true, stats: { cardsPlayedAttack: 0 } }),
+        [],
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      check(
+        'diplomat',
+        entry('a', { alive: true, stats: { cardsPlayedAttack: 1 } }),
+        [],
+        {},
+      ),
+    ).toBe(false);
   });
 
   it('Марафонец — победа с пустой колодой', () => {
     expect(
       check('marathoner', entry('a', { alive: true, deckLeft: 0 }), [], {}),
     ).toBe(true);
+  });
+
+  it('Мастер на все руки — 10 и более гибридных карт', () => {
+    expect(
+      check('jack_of_all_trades', entry('a', { stats: { cardsPlayedHybrid: 10 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('jack_of_all_trades', entry('a', { stats: { cardsPlayedHybrid: 9 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Вампир — 20 и более урона и 4 и более восстановленного здоровья', () => {
+    expect(
+      check(
+        'vampire',
+        entry('a', { stats: { damageDealt: 20, healed: 4 } }),
+        [],
+        {},
+      ),
+    ).toBe(true);
+    expect(
+      check(
+        'vampire',
+        entry('a', { stats: { damageDealt: 19, healed: 4 } }),
+        [],
+        {},
+      ),
+    ).toBe(false);
+    expect(
+      check(
+        'vampire',
+        entry('a', { stats: { damageDealt: 20, healed: 3 } }),
+        [],
+        {},
+      ),
+    ).toBe(false);
+  });
+
+  it('На дне — 5 и более урона от истощения', () => {
+    expect(check('last_leaf', entry('a', { stats: { exhaustionDamage: 5 } }), [], {})).toBe(true);
+    expect(check('last_leaf', entry('a', { stats: { exhaustionDamage: 4 } }), [], {})).toBe(false);
+  });
+
+  it('С пустыми руками — победа с пустой рукой', () => {
+    expect(
+      check('empty_hand_win', entry('a', { alive: true, handLeft: 0 }), [], {}),
+    ).toBe(true);
+    expect(
+      check('empty_hand_win', entry('a', { alive: true, handLeft: 1 }), [], {}),
+    ).toBe(false);
+    expect(
+      check('empty_hand_win', entry('b', { alive: true, handLeft: 0 }), [entry('a')], {}),
+    ).toBe(false);
   });
 
   it('Неприкасаемый — три раунда без урона по здоровью', () => {
@@ -117,144 +320,150 @@ describe('проверки бейджей', () => {
     ).toBe(false);
   });
 
-  it('Вопреки всему — победитель с наибольшим полученным уроном', () => {
-    const rival = entry('b', { stats: { damageTaken: 2 } });
+  it('Титан — победа с полным здоровьем', () => {
     expect(
-      check('against_all_odds', entry('a', { alive: true, stats: { damageTaken: 8 } }), [rival], {}),
+      check('titan', entry('a', { alive: true, hp: 14, maxHp: 14 }), [], {}),
     ).toBe(true);
+    expect(
+      check('titan', entry('a', { alive: true, hp: 13, maxHp: 14 }), [], {}),
+    ).toBe(false);
   });
 
-  it('Король разминки — первый удар и первое выбывание', () => {
-    const rival = entry('b', { outSeq: 2 });
-    expect(
-      check('warmup_king', entry('a', { outSeq: 1 }), [rival], { firstDamageBy: 'a' }),
-    ).toBe(true);
+  it('Барахольщик — 9 и более карт в руке', () => {
+    expect(check('hoarder', entry('a', { stats: { maxHand: 9 } }), [], {})).toBe(true);
+    expect(check('hoarder', entry('a', { stats: { maxHand: 8 } }), [], {})).toBe(false);
   });
 
-  it('Охотник за головами — два убитых героя в FFA', () => {
-    expect(
-      check('headhunter', entry('a', { alive: true, stats: { heroKills: 2 } }), [], {
-        format: 'ffa',
-      }),
-    ).toBe(true);
+  it('Мастер кайта — 100 и более пройденных клеток', () => {
+    expect(check('elusive', entry('a', { alive: true, stats: { cellsMoved: 100 } }), [], {})).toBe(
+      true,
+    );
+    expect(check('elusive', entry('a', { alive: true, stats: { cellsMoved: 99 } }), [], {})).toBe(
+      false,
+    );
   });
 
-  it('Снайпер — наибольший урон с дистанции', () => {
-    const rival = entry('b', { stats: { rangedDamageDealt: 2 } });
-    expect(
-      check('sniper', entry('a', { alive: true, stats: { rangedDamageDealt: 9 } }), [rival], {}),
-    ).toBe(true);
+  it('Вечный бой — победа в партии длиной 17 и более раундов', () => {
+    expect(check('long_game', entry('a', { alive: true }), [], { round: 17 })).toBe(true);
+    expect(check('long_game', entry('a', { alive: true }), [], { round: 16 })).toBe(false);
+    expect(check('long_game', entry('b', { alive: true }), [entry('a')], { round: 17 })).toBe(
+      false,
+    );
   });
 
-  it('Универсал — все четыре типа карт и победа', () => {
+  it('Жнец — 5 и более добитых бойцов', () => {
+    expect(check('reaper', entry('a', { stats: { kills: 5 } }), [], {})).toBe(true);
+    expect(check('reaper', entry('a', { stats: { kills: 4 } }), [], {})).toBe(false);
+  });
+
+  it('Мастер эффектов — 6 и более карт эффектов', () => {
+    expect(
+      check('effect_master', entry('a', { alive: true, stats: { cardsPlayedEffect: 6 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('effect_master', entry('a', { alive: true, stats: { cardsPlayedEffect: 5 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Молот судьбы — 7 и более урона одним действием', () => {
+    expect(check('hammer_of_fate', entry('a', { stats: { maxHit: 7 } }), [], {})).toBe(true);
+    expect(check('hammer_of_fate', entry('a', { stats: { maxHit: 6 } }), [], {})).toBe(false);
+  });
+
+  it('Непробиваемый — 6 и более заблокированного урона в одной битве', () => {
+    expect(check('impenetrable', entry('a', { stats: { maxBlocked: 6 } }), [], {})).toBe(true);
+    expect(check('impenetrable', entry('a', { stats: { maxBlocked: 5 } }), [], {})).toBe(false);
+  });
+
+  it('Домосед — победа с не более чем 10 пройденными клетками', () => {
+    expect(
+      check('stay_at_home', entry('a', { alive: true, stats: { cellsMoved: 10 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('stay_at_home', entry('a', { alive: true, stats: { cellsMoved: 11 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Экономист — победа с не более чем 9 сыгранными картами', () => {
+    expect(
+      check('economist', entry('a', { alive: true, stats: { cardsPlayed: 9 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('economist', entry('a', { alive: true, stats: { cardsPlayed: 10 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('На волоске — победитель с здоровьем меньше 3', () => {
+    expect(check('on_a_razor_edge', entry('a', { hp: 2 }), [], {})).toBe(true);
+    expect(check('on_a_razor_edge', entry('a', { hp: 3 }), [], {})).toBe(false);
+  });
+
+  it('Без страховки — победа без карт защиты', () => {
+    expect(
+      check('no_defense', entry('a', { alive: true, stats: { cardsPlayedDefense: 0 } }), [], {}),
+    ).toBe(true);
+    expect(
+      check('no_defense', entry('a', { alive: true, stats: { cardsPlayedDefense: 1 } }), [], {}),
+    ).toBe(false);
+  });
+
+  it('Хирург — 5 и более атак без проигранных', () => {
     expect(
       check(
-        'all_rounder',
-        entry('a', {
-          alive: true,
-          stats: {
-            cardsPlayedAttack: 1,
-            cardsPlayedDefense: 1,
-            cardsPlayedHybrid: 1,
-            cardsPlayedEffect: 1,
-          },
-        }),
+        'surgeon',
+        entry('a', { stats: { combatsAsAttacker: 5, combatsLostAsAttacker: 0 } }),
         [],
         {},
       ),
     ).toBe(true);
-  });
-
-  it('Невезучий — все атаки проиграны', () => {
     expect(
       check(
-        'unlucky',
-        entry('a', { alive: true, stats: { combatsAsAttacker: 2, combatsLostAsAttacker: 2 } }),
+        'surgeon',
+        entry('a', { stats: { combatsAsAttacker: 4, combatsLostAsAttacker: 0 } }),
         [],
         {},
       ),
-    ).toBe(true);
-  });
-
-  it('Магнит для тумаков — первый выбывший с наибольшим уроном', () => {
-    const rival = entry('b', { outSeq: 2, stats: { damageTaken: 2 } });
+    ).toBe(false);
     expect(
       check(
-        'punching_bag',
-        entry('a', { outSeq: 1, stats: { damageTaken: 9 } }),
-        [rival],
+        'surgeon',
+        entry('a', { stats: { combatsAsAttacker: 5, combatsLostAsAttacker: 1 } }),
+        [],
         {},
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
-  it('Первая кровь — первый чистый урон по здоровью', () => {
-    expect(check('first_blood', entry('a', { alive: true }), [], { firstDamageBy: 'a' })).toBe(
-      true,
-    );
+  it('Могильщик — 6 и более сброшенных карт', () => {
+    expect(check('gravedigger', entry('a', { stats: { cardsDiscarded: 6 } }), [], {})).toBe(true);
+    expect(check('gravedigger', entry('a', { stats: { cardsDiscarded: 5 } }), [], {})).toBe(false);
   });
 
-  it('Пустые карманы — три хода без карт в руке', () => {
+  it('Снайпер — 13 и более урона с дистанции', () => {
     expect(
-      check('empty_pockets', entry('a', { alive: true, stats: { emptyHandTurns: 3 } }), [], {}),
+      check('sniper', entry('a', { alive: true, stats: { rangedDamageDealt: 13 } }), [], {}),
     ).toBe(true);
-  });
-
-  it('Мастер эффектов — больше всех карт эффектов', () => {
-    const rival = entry('b', { stats: { cardsPlayedEffect: 1 } });
     expect(
-      check('effect_master', entry('a', { alive: true, stats: { cardsPlayedEffect: 4 } }), [rival], {}),
-    ).toBe(true);
+      check('sniper', entry('a', { alive: true, stats: { rangedDamageDealt: 12 } }), [], {}),
+    ).toBe(false);
   });
 
-  it('Книжный червь — больше всех добранных карт', () => {
-    const rival = entry('b', { stats: { cardsDrawnExtra: 1 } });
-    expect(
-      check('bookworm', entry('a', { alive: true, stats: { cardsDrawnExtra: 4 } }), [rival], {}),
-    ).toBe(true);
-  });
-
-  it('Второе дыхание — больше всех лечения', () => {
-    const rival = entry('b', { stats: { healed: 1 } });
-    expect(check('second_wind', entry('a', { alive: true, stats: { healed: 4 } }), [rival], {})).toBe(
-      true,
-    );
-  });
-
-  it('Неуловимый — больше всех пройденных клеток', () => {
-    const rival = entry('b', { stats: { cellsMoved: 1 } });
-    expect(check('elusive', entry('a', { alive: true, stats: { cellsMoved: 4 } }), [rival], {})).toBe(
-      true,
-    );
-  });
-
-  it('Путешественник — шесть разных земель', () => {
+  it('Путешественник — восемь разных земель', () => {
     expect(
       check(
         'traveler',
-        entry('a', { alive: true, visitedTerrains: ['a', 'b', 'c', 'd', 'e', 'f'] }),
+        entry('a', { alive: true, visitedTerrains: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] }),
         [],
         {},
       ),
     ).toBe(true);
-  });
-
-  it('Турист — больше всех клеток, разные земли, меньше всех урона', () => {
-    const rival = entry('b', {
-      stats: { cellsMoved: 2, damageDealt: 6 },
-      visitedTerrains: ['a'],
-    });
     expect(
       check(
-        'tourist',
-        entry('a', {
-          alive: true,
-          visitedTerrains: ['a', 'b'],
-          stats: { cellsMoved: 4, damageDealt: 1 },
-        }),
-        [rival],
+        'traveler',
+        entry('a', { alive: true, visitedTerrains: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }),
+        [],
         {},
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

@@ -45,8 +45,8 @@ description: Новый компонент, молекула, организм �
 10. **Где живёт остальное.** Константы — `app/constants/` (`cards.js`, `health.js`, `animation.js`,
     `tooltips.js`, `heart.js`, `token.js`), в композаблах их нет. Логика — `app/composables/`: `game/` —
     правила и состояние партии, `ui/` — интерфейс, `animations/` — движение. Каталога `app/utils/` нет.
-11. **Экран** дополнительно: страница в `app/pages/`, маршрут — в `app/router.options.js`, заголовок
-    вкладки — `useSeoTitle` в файле роута.
+11. **Экран** дополнительно: страница в `app/pages/`, маршрут — в `app/router.options.js` с
+    `meta.seo.title`; динамический заголовок — `useSeoTitle` в файле страницы.
 
 ## Что смотреть в проекте
 

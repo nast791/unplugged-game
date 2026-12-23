@@ -21,4 +21,14 @@ export const HERO_CARD_TABS = [
   { id: 'deck', label: 'Колода' },
 ];
 
-export default { HERO_CARD_TABS, MENU_ITEMS };
+/** Доступные аватары профиля: список общий для окна профиля и проверки на сервере. */
+export const PROFILE_AVATAR_ICONS = [
+  'lucide:user-round',
+  'lucide:cat',
+  'lucide:ghost',
+  'lucide:flame',
+  'lucide:snowflake',
+  'lucide:bird',
+];
+
+export default { HERO_CARD_TABS, MENU_ITEMS, PROFILE_AVATAR_ICONS };

@@ -252,6 +252,8 @@ export const HINTS = {
     watch: () => 'Смотреть партию',
     leave: () => 'Выйти',
     totalTab: () => 'Общее',
+    /** Подпись над владельцем героя в «Общем»: ник места или «бот». */
+    playedBy: () => 'Играл',
     round: ({ round }) => `Раунд ${round}`,
     stateAlive: () => 'Жив',
     stateFallen: ({ round }) => `Погиб в ${round}-м раунде`,
@@ -286,7 +288,7 @@ export const HINTS = {
     healed: ({ value } = {}) => `Восстановлено здоровья: ${Number(value) || 0}`,
     sectionDeck: () => 'Колода и карты',
     sectionField: () => 'Поле и статусы',
-    sectionAchievements: () => 'Достижения в матче',
+    sectionAchievements: () => 'Достижения в партии',
     cardBreakdown: ({ attack, defense, hybrid, effect } = {}) =>
       `По типам: атаки ${Number(attack) || 0} · защиты ${Number(defense) || 0} · универсальные ${Number(hybrid) || 0} · уловки (эффекты) ${Number(effect) || 0}`,
     bestCard: ({ title = '—', value = 0, kind = 'damage' } = {}) =>

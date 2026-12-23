@@ -34,7 +34,6 @@
             :entry="entry"
             :name="heroNameOf(entry)"
             :state-text="resultStateOf(props.results, entry, heroNameOf)"
-            :badges="ongoing ? [] : badgesOf(entry)"
             :place="resultPlaceOf(props.results, entry)"
             :ongoing="ongoing"
             :damage-max="maxDamage"
@@ -109,13 +108,6 @@ const totalEntries = computed(() => sortEntries(props.results?.players ?? []));
 const achievementMap = computed(() => matchAchievements(props.results));
 
 const achievementsOf = entry => achievementMap.value[String(entry?.playerId)] ?? [];
-
-const badgesOf = entry => {
-  if (Array.isArray(entry?.badges)) return entry.badges.slice(0, 2);
-  return achievementsOf(entry)
-    .slice(0, 2)
-    .map(achievement => achievement.title ?? achievement.id);
-};
 
 const maxDamage = computed(() =>
   Math.max(0, ...totalEntries.value.map(entry => Number(entry.stats?.damageDealt) || 0)),

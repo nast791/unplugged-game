@@ -1,11 +1,16 @@
 <template>
   <section class="relative flex items-center gap-16">
-    <ATooltip :text="currencyTooltip">
-      <span class="text-ink flex items-center gap-6">
-        <Icon name="lucide:coins" class="text-gold size-24!" aria-hidden="true" />
-        <span class="text-16 lining-nums">{{ currencyLabel }}</span>
-      </span>
-    </ATooltip>
+    <span class="text-ink flex items-center gap-6">
+      <APicture
+        :src="CURRENCY_ART"
+        provider="none"
+        preset="heroArt"
+        alt=""
+        aria-hidden="true"
+        class="size-24 shrink-0"
+      />
+      <span class="text-16 lining-nums">{{ currencyLabel }}</span>
+    </span>
 
     <AButton
       variant="ghost"
@@ -28,8 +33,8 @@
 <script setup>
 import AAvatar from '~/components/atoms/AAvatar.vue';
 import AButton from '~/components/atoms/AButton.vue';
-import ATooltip from '~/components/atoms/ATooltip.vue';
-import { TOOLTIPS } from '~/constants/tooltips.js';
+import APicture from '~/components/atoms/APicture.vue';
+import { CURRENCY_ART } from '~/constants/currency.js';
 import { useProfile } from '~/composables/ui/useProfile';
 import { openModal } from '~/composables/ui/useModal';
 
@@ -40,8 +45,6 @@ const DEFAULT_AVATAR = 'lucide:user-round';
 const currencyLabel = computed(() =>
   String(Math.max(0, Math.trunc(currency.value))).replace(/\B(?=(\d{3})+(?!\d))/g, ' '),
 );
-
-const currencyTooltip = computed(() => TOOLTIPS.profile.currency({ label: currencyLabel.value }));
 
 const openProfile = () => openModal('profile');
 </script>

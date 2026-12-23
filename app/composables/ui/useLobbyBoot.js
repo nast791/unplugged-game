@@ -17,9 +17,9 @@ export const useLobbyBoot = () => {
   const boot = async () => {
     if (ready.value) return;
     const startedAt = Date.now();
-    load();
 
     await Promise.all([
+      load().catch(() => {}),
       $fetch('/api/content/setup')
         .then(data => {
           content.value = data;

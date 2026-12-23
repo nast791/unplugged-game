@@ -24,7 +24,7 @@
 | **истощение**      | урон герою за карту, которой не нашлось в колоде                              | exhaustion    | `rules.exhaustionDamage`                          |
 | **сдача**          | игрок прекращает партию                                                       | resign        | `RESIGN`, `SET_RESIGNED`                          |
 | **сид**            | число, из которого детерминированно рождается вся случайность партии          | seed          | `state.settings.seed`, `shared/helpers/random.js` |
-| **хотсит**         | режим, где за одним экраном играют оба игрока                                 | hotseat       | `app/composables/game/useGameSession.js`               |
+| **хотсит**         | за одним экраном один человек играет за все человеческие места (до четырёх); сколько людей физически — не считается | hotseat       | `app/composables/game/useGameSession.js` |
 | **выбывание**      | игрок ушёл из партии: герой пал или место сдалось. Порядок выбывания решает победу, когда живых не осталось | — | `outSeq`, `lost[].outSeq`, `shared/helpers/stats.js` |
 | **окно поражения** | окно «Вы проиграли», когда выбыли все мои места, а партия идёт; мимо кнопок его не закрыть | `defeat` | `organisms/modals/ResultsModal.vue`, `useGameOverState` |
 | **окно итога**     | окно конца партии: победитель, «Общее» и разбор по вкладкам героев           | `final`       | `organisms/modals/ResultsModal.vue`                |

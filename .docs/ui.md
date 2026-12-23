@@ -154,7 +154,9 @@
   перекрывать пресет** — иначе квадрат пресета (`size-36`) побеждал правку `h-48 w-192` порядком утилит
   в CSS и размер приходилось помечать `!`; стережёт `tests/unit/client/cn.test.js`). Состав атомов: `AScroll` (общий скролл,
   применяется и внутри других атомов), `AModal` (по имени: `openModal(name, payload)`,
-  `closeAllModals()`; `scroll=false` убирает общий `AScroll` тела), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
+  `closeAllModals()`; `scroll=false` убирает общий `AScroll` тела), `AAchievementBadge` (скошенный
+  металлический бейдж с произвольным содержимым; им подписаны достижения в итогах партии и титул в
+  карточке достижения), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
   `ATooltip`, `ASwitch`, `ALoader`, `ACheckbox`, `ACheckboxGroup`, `ADropdown`, `ATabs`, `AHexagon`
   (гексагон: слой-рамка и слой-тело режутся одним `clip-path`; базовый пресет `app/ui/hexagon.js` —
   плоский верх и низ (`hex-side-clip`), `app/ui/hexagon-point.js` — вершина вверх (`hex-point-clip`)
@@ -241,11 +243,12 @@
 - **`AAvatar`: `delay-ms` не передаём нулём.** reka-ui считает `delayMs === undefined` разрешением рисовать
   фолбэк, а `0` — falsy для его проверки `if (props.delayMs && isClient)`, поэтому `canRender` не поднимался
   никогда и аватар оставался пустым кругом. Проп объявлен `default: undefined` — не задавай ему `0`.
-- **Заголовок вкладки — `useSeoTitle` в файле роута** (`app/pages/*.vue`): строка — статичный заголовок
-  («Лобби»), функция — динамический («Партия: Анубис против Ифрита» в `game.vue`). Композабл кладёт
-  значение в `<title>` (`app/composables/ui/useSeoTitle.js`), базовый заголовок — в `app/app.vue`, шаблон —
-  `app.head.titleTemplate`. **`definePageMeta({ title })` в head не выводится:** Nuxt файловую мету сам
-  не читает (проверено — заголовок оставался пустым).
+- **Заголовок вкладки берётся из маршрута.** В `app/router.options.js` у маршрута есть
+  `meta.seo.title` (строка без префикса); `app/app.vue` вызывает `useRouteSeoTitle` и кладёт заголовок в
+  `<title>` через `useHead`, а `app.head.titleTemplate` добавляет `UnPlugged: `. Страница с динамическим
+  заголовком вызывает `useSeoTitle` — это оверрайд на текущий маршрут (сейчас только партия:
+  «Расстановка» / «Партия» в `game.vue`). **`definePageMeta({ title })` и `route.meta` сами в head не
+  попадают:** Nuxt их не читает, пока их не возьмёт композабл.
 - **Шрифты — файлы проекта:** `public/fonts/*.woff2` + `@font-face` с `unicode-range` в
   `app/assets/styles.css`, прелоад в `app.head.link`, кэш папки — `routeRules['/fonts/**']`. Пакетов
   `@fontsource-variable/*` в проекте нет: браузер берёт шрифт по своему URL, и он виден в конфиге.

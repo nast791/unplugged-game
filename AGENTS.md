@@ -15,6 +15,10 @@
 Стек: Nuxt 4 (Vue 3 SFC), Tailwind 4, konva/vue-konva, vitest 4, pnpm; Node 24, Windows (PowerShell 5.1).
 Документация проекта — `.docs/`, вход и правила ведения — `.docs/README.md`.
 
+**Игрок и профиль:** хотсит — это один человек за все человеческие места, сколько людей физически сидит
+за компьютером — не важно. Пока один демо-профиль на сервере, авторизация и реальный бэкенд — позже;
+устройство — `.docs/achievements.md`.
+
 ## 2. Как работаем
 
 1. **Уточнили.** Непонятное в задаче — вопрос, а не догадка. Если задача совпадает со скилом
@@ -48,6 +52,7 @@
 | Возможности карт по типам | `.docs/card-capabilities.md` |
 | Механики игры: эффекты, условия, кто из героев что использует | `.docs/mechanics.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
+| Достижения, профиль, статистика игрока | `.docs/achievements.md` |
 | Оси героев для бота | `.docs/hero-bot-axes.md` |
 | Гены бота: схема, решения, волны, наборы героев и тел | `.docs/bot-genes/README.md` |
 | Журнал работ по героям: замечания, правки бота, замеры | `.docs/hero-bot-work.md` |
@@ -81,8 +86,8 @@
 | `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры); `heroDifficulty.js` — балл сложности героя и шкала 1–5; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
 | `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js`; `season/index.js` — текущий сезон (номер, название, описание), клиент берёт его с `/api/content/season`; `tips/index.js` — советы лобби (строки под меню), клиент берёт их с `/api/content/tips` |
-| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
-| `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `error.vue`; композаблы в трёх папках `game/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
+| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `achievements.js` (статистика игрока и правила достижений — `.docs/achievements.md`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
+| `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `achievements.vue` (достижения), `error.vue`; композаблы в трёх папках `game/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
 | `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`, `token.js`; в композаблах констант нет |
 | `app/ui/*.js`, `app/app.config.js` | пресеты на повторяющийся стилевой набор, склейка классов `cn` (`app/ui/cn.js`) — подробности в `.docs/rules/code-style.mdc` |

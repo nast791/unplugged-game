@@ -40,15 +40,21 @@
       <span class="text-16 truncate leading-[1.25]" :class="subtleTone">{{ props.stateText }}</span>
     </div>
 
-    <div class="flex min-w-0 flex-1 items-center gap-8">
-      <span
-        v-for="badge in props.badges"
-        :key="badge"
-        class="rounded-8 border-line bg-surface-2 text-ink inline-flex shrink-0 items-center justify-center border px-12 py-7 text-16 leading-none whitespace-nowrap"
-        data-stats-badge
-      >
-        {{ badge }}
-      </span>
+    <div class="flex min-w-0 flex-1 items-center" data-stats-owner>
+      <div class="flex min-w-0 flex-col gap-6">
+        <span
+          class="text-11 leading-none font-medium tracking-[0.16em] uppercase"
+          :class="subtleTone"
+        >
+          {{ HINTS.results.playedBy() }}
+        </span>
+        <span
+          class="text-18 truncate leading-none font-semibold text-white"
+          :title="ownerName"
+        >
+          {{ ownerName }}
+        </span>
+      </div>
     </div>
 
     <div class="flex shrink-0 items-end gap-20">
@@ -103,7 +109,6 @@ const props = defineProps({
   entry: { type: Object, required: true },
   name: { type: String, default: '' },
   stateText: { type: String, default: '' },
-  badges: { type: Array, default: () => [] },
   place: { type: Number, default: null },
   ongoing: { type: Boolean, default: false },
   damageMax: { type: Number, default: 0 },
@@ -120,6 +125,12 @@ const place = computed(() => {
 const isWinner = computed(() => place.value === 1);
 
 const subtleTone = computed(() => (isWinner.value ? 'text-cream' : 'text-dim'));
+
+// кто играл за героя: у места компьютера имени нет, поэтому подписываем его ролью
+const ownerName = computed(() => {
+  if (String(props.entry?.control ?? 'human') === 'ai') return HINTS.results.ownerBot();
+  return String(props.entry?.name ?? '').trim() || HINTS.results.ownerPlayer();
+});
 
 const showHealth = computed(() => props.ongoing && props.entry?.alive === true);
 

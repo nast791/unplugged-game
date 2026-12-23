@@ -1,3 +1,4 @@
+import achievementBadge from '~/ui/achievement-badge.js';
 import avatar from '~/ui/avatar.js';
 import button from '~/ui/button.js';
 import checkbox from '~/ui/checkbox.js';
@@ -32,6 +33,7 @@ import tooltip from '~/ui/tooltip.js';
 
 export default defineAppConfig({
   ui: {
+    achievementBadge,
     avatar,
     button,
     checkbox,

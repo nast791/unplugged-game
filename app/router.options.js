@@ -13,7 +13,7 @@ export default {
           component: () => import('@/pages/lobby.vue'),
           meta: {
             seo: {
-              title: 'UnPlugged: Лобби',
+              title: 'Лобби',
             },
           },
         },
@@ -23,7 +23,17 @@ export default {
           component: () => import('@/pages/heroes.vue'),
           meta: {
             seo: {
-              title: 'UnPlugged: Герои',
+              title: 'Герои',
+            },
+          },
+        },
+        {
+          path: 'achievements',
+          name: 'achievements',
+          component: () => import('@/pages/achievements.vue'),
+          meta: {
+            seo: {
+              title: 'Достижения',
             },
           },
         },
@@ -33,7 +43,7 @@ export default {
           component: () => import('@/pages/game.vue'),
           meta: {
             seo: {
-              title: 'UnPlugged: Партия',
+              title: 'Партия',
             },
           },
         },

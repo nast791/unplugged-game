@@ -276,11 +276,13 @@ describe('достижения партии (matchAchievements)', () => {
           playerId: 'a',
           alive: true,
           hp: 2,
+          handLeft: 0,
           outSeq: 0,
           diedBy: null,
           stats: {
             firstDamageRound: 1,
-            damageTaken: 5,
+            damageTaken: 0,
+            maxHit: 7,
             cardsPlayedAttack: 1,
             cardsPlayedDefense: 1,
             cardsPlayedHybrid: 1,
@@ -293,15 +295,13 @@ describe('достижения партии (matchAchievements)', () => {
 
     expect(achievements.a).toHaveLength(3);
     expect(achievements.a.map(entry => entry.id)).toEqual([
-      'against_all_odds',
-      'on_a_razor_edge',
-      'all_rounder',
+      'unscathed_win',
+      'empty_hand_win',
+      'hammer_of_fate',
     ]);
-    expect(achievements.a[0]).toEqual({
-      id: 'against_all_odds',
-      title: 'Вопреки всему',
-      description: 'Победил, получив за матч больше всех урона среди всех участников',
-      priority: 9,
+    expect(achievements.a[0]).toMatchObject({
+      id: 'unscathed_win',
+      priority: 7,
     });
     expect(achievements.b).toEqual([]);
   });
@@ -322,7 +322,16 @@ describe('бейджи партии (matchBadges)', () => {
           hp: 2,
           outSeq: 0,
           diedBy: null,
-          stats: { firstDamageRound: 1, damageTaken: 5 },
+          stats: {
+            firstDamageRound: 1,
+            damageTaken: 5,
+            maxHit: 7,
+            cardsPlayed: 10,
+            cardsPlayedAttack: 1,
+            cardsPlayedDefense: 1,
+            cardsPlayedEffect: 1,
+            cellsMoved: 20,
+          },
         },
         {
           playerId: 'b',
@@ -335,26 +344,25 @@ describe('бейджи партии (matchBadges)', () => {
       ],
     });
 
-    expect(badges.a).toEqual(['against_all_odds', 'on_a_razor_edge']);
+    expect(badges.a).toEqual(['hammer_of_fate', 'on_a_razor_edge']);
     expect(badges.a.length).toBeLessThanOrEqual(2);
     expect(badges.b).toEqual([]);
   });
 
-  it('уважает формат партии: командные бейджи не выдаются в FFA', () => {
+  it('уважает формат партии: FFA-бейджи не выдаются в командной игре', () => {
     const badges = matchBadges({
       finished: true,
       winner: 'a',
-      format: 'ffa',
+      format: 'teams_2v2',
       players: [
-        { playerId: 'a', alive: true, team: 'A', stats: {} },
+        { playerId: 'a', alive: true, team: 'A', stats: { heroKills: 2 } },
         { playerId: 'b', alive: false, team: 'A', stats: {} },
         { playerId: 'c', alive: false, team: 'B', stats: {} },
         { playerId: 'd', alive: false, team: 'B', stats: {} },
       ],
     });
 
-    expect(badges.a).not.toContain('last_hero');
-    expect(badges.a).not.toContain('united_front');
+    expect(badges.a).not.toContain('headhunter');
   });
 });
 

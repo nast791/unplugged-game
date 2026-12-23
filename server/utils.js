@@ -45,3 +45,7 @@ export const statusArtUrl = file => (file ? `/api/content/statuses/images/${file
  * меняет только сборку пути.
  */
 export const backgroundImageUrl = file => (file ? `/api/content/backgrounds/images/${file}` : null);
+
+// Адрес картинки достижения: в контенте имя файла, наружу — маршрут контента.
+export const achievementImageUrl = file =>
+  file ? `/api/content/achievements/images/${file}` : null;

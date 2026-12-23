@@ -118,13 +118,11 @@
               class="flex items-center gap-16"
               data-stats-achievement
             >
-              <div class="flex w-260 shrink-0 items-center">
-                <span class="achievement-frame w-260 shrink-0">
-                  <span class="achievement-frame__body text-20 leading-none font-normal whitespace-nowrap">
-                    {{ achievementTitle(achievement) }}
-                  </span>
+              <AAchievementBadge class="w-260 shrink-0">
+                <span class="text-20 leading-none font-normal whitespace-nowrap">
+                  {{ achievementTitle(achievement) }}
                 </span>
-              </div>
+              </AAchievementBadge>
               <span class="text-16 text-gold-pale leading-[1.25]">{{ achievementText(achievement) }}</span>
             </li>
           </ul>
@@ -137,6 +135,7 @@
 <script setup>
 // Вкладка героя в окне итогов партии
 import { HINTS } from '#shared/constants/hints.js';
+import AAchievementBadge from '~/components/atoms/AAchievementBadge.vue';
 import { cardType } from '~/constants/cards.js';
 import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';

@@ -15,6 +15,15 @@ describe('SET_CARDS', () => {
     expect(hand(player(state, '0'))).toHaveLength(4);
   });
 
+  it('maxHand помнит наибольшее число карт в руке', () => {
+    const state = createState();
+    SET_CARDS(state, { playerId: '0', op: 'draw', count: 2 });
+    expect(player(state, '0').stats.maxHand).toBe(5);
+
+    SET_CARDS(state, { playerId: '0', op: 'discard', cardIds: ['atk_0'] });
+    expect(player(state, '0').stats.maxHand).toBe(5);
+  });
+
   it('draw не перетасовывает сброс: пустая колода бьёт героя истощением', () => {
     const state = createState();
     SET_CARDS(state, { playerId: '0', op: 'draw', count: 5 });
