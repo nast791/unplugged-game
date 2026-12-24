@@ -8,7 +8,7 @@
 
 <script setup>
 // Подсветка клетки поля: конфиги собирает `useBoardMap.highlightOf` из
-// `useBoardCellHighlights.js` (цвета, толщины, свечение — `.docs/highlights.md`)
+// `useBoardCellHighlights.js` (данные — `app/constants/highlights.js`, `.docs/highlights.md`)
 import { useBoardMapContext } from '~/composables/ui/useBoardMapContext.js';
 
 const props = defineProps({

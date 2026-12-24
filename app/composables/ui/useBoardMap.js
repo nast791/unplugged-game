@@ -14,7 +14,6 @@ import { useStatuses } from '~/composables/api/statuses.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import { frameColorsOf } from '~/composables/game/useGameHelpers.js';
 import {
-  PLACEMENT,
   SHADOW,
   STROKE,
   avatarDrawBox,
@@ -52,6 +51,7 @@ import {
   fighterPulseLayers as fighterPulseLayersOf,
   fighterShadowConfig as fighterShadowConfigOf,
 } from '~/composables/ui/useBoardFighterHighlights.js';
+import { CELL_TONE } from '~/constants/highlights.js';
 import { HEART_ART, HEART_PLACE } from '~/constants/heart.js';
 import {
   TOKEN_ART,
@@ -117,7 +117,7 @@ export const useBoardMap = source => {
   // Окно открыто умением героя: отличает выбор умения от карточного.
   const skillWindow = computed(() => read(source.skillWindow) === true);
 
-  // Тон и стиль подсветки по фазе — таблица `PHASE_HIGHLIGHT` в `useBoardCellHighlights.js`
+  // Тон и стиль подсветки по фазе — таблица `PHASE_HIGHLIGHT` в `app/constants/highlights.js`
   const phaseHighlight = () => phaseHighlightOf(read(source.phase));
 
   // Выбор цели эффекта: окно умения или любой выбор бойца вне фаз атаки/защиты (после боя в том числе)
@@ -125,7 +125,7 @@ export const useBoardMap = source => {
     () => skillWindow.value || (read(source.pickFighters) === true && !phaseHighlight()),
   );
 
-  const phaseTone = () => phaseHighlight()?.tone ?? PLACEMENT.free;
+  const phaseTone = () => phaseHighlight()?.tone ?? CELL_TONE;
 
   const placementCells = computed(() => {
     const cells = new Map();
@@ -303,7 +303,8 @@ export const useBoardMap = source => {
     };
   };
 
-  // Подсветка клеток целиком живёт в `useBoardCellHighlights.js` — здесь только выбор клетки и флаги
+  // Данные подсветки — `app/constants/highlights.js`, сборка — `useBoardCellHighlights.js`;
+  // здесь только выбор клетки и флаги
   const cellGlowLevel = node =>
     cellGlowLevelOf({
       busy: isBusyCell(node),
@@ -697,7 +698,8 @@ export const useBoardMap = source => {
   /**
    * Флаги фишки для подсветки: кого обвела фаза, кого отметили, кто подсвечен фазой, кто выбран.
    * Роли боя (`attacker`/`defender`) остаются только для непрозрачности: своих колец у них нет —
-   * цвета и толщины живут в `useBoardFighterHighlights.js`. **В перемещении фишки не подсвечиваются**
+   * данные — `app/constants/highlights.js`, сборка — `useBoardFighterHighlights.js`.
+   * **В перемещении фишки не подсвечиваются**
    * (решение владельца): горят только клетки-цели, а кликнутая фишка становится отмеченной целью.
    */
   const fighterStateOf = token => {
@@ -765,7 +767,7 @@ export const useBoardMap = source => {
 
   // Тень под фишкой: мягкое пятно снизу, чтобы фишка стояла на поле, а не лежала на нём.
   // У выбранной фишки это ровное свечение вокруг — со всех сторон одинаково, без перекоса вниз.
-  // Цвета и мягкость ореола — в `useBoardFighterHighlights.js`.
+  // Данные и сборка ореола — `app/constants/highlights.js` и `useBoardFighterHighlights.js`.
   const fighterShadowConfig = token => {
     const state = fighterStateOf(token);
     const accent = state.accent && !state.effect;

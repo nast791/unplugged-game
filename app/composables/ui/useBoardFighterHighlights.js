@@ -1,40 +1,31 @@
-/**
- * Вся подсветка ФИШЕК БОЙЦОВ на доске — в одном месте: кольцо-гало, свечение под фишкой и волна.
- * Таблица «триггер → цвет → свечение» — `.docs/highlights.md`.
- *
- * Фишку подсвечивают: `selectedFighterId` (выбор игрока), `pickedFighterIds` (отметка в окне),
- * `framedFighterIds` (рамка фазы), `highlightedFighterIds` (кандидаты фазы и целей). В атаке и защите
- * кандидаты красятся тоном фазы (`neat`: золото `#f2d29a` / циан `#22d3ee`, тонкое кольцо со
- * свечением), у выбора цели эффекта кандидаты красные, а отмеченная цель — золотая, как у атакующего.
- * **Постоянных меток ролей на фишках нет** (решение владельца): кто бьёт и кто защищается, видно в окне
- * битвы. Флаги собирает `fighterStateOf` в `useBoardMap.js`.
- */
+// Сборка конфигов подсветки ФИШЕК БОЙЦОВ: кто и когда подсвечивается — решает useBoardMap, данные
+// (цвета, толщины, свечение) — app/constants/highlights.js, таблица триггеров — .docs/highlights.md.
+// Фишку подсвечивают: `selectedFighterId` (выбор игрока), `pickedFighterIds` (отметка в окне),
+// `framedFighterIds` (рамка фазы), `highlightedFighterIds` (кандидаты фазы и целей). Постоянных меток
+// ролей на фишках нет: кто бьёт и кто защищается, видно в окне битвы. Флаги собирает `fighterStateOf`.
 import { tokenRadius } from '~/composables/ui/useBoardGeometry.js';
-import { FRAME_TONES } from '~/constants/frames.js';
-
-/**
- * Тон кандидата выбора цели эффекта: та же структура, что у ролей боя, но красноватая — от светлого
- * `#f87171` к `#ef4444`. Отмеченная цель в этом же выборе красится золотом атакующего (`FRAME_TONES.active`).
- */
-export const EFFECT_TONE = {
-  light: '#f87171',
-  deep: '#ef4444',
-  solid: '#ef4444',
-};
-
-/**
- * Обводка выбора — насыщенный градиент в три стопа (решение владельца):
- * светлое золото `#f2d29a` → `--color-accent-bright` `#ff8f60` → красный `#df301c`.
- */
-export const SELECTED_GRADIENT = {
-  gold: FRAME_TONES.active.solid,
-  bright: '#ff8f60',
-  red: '#df301c',
-};
+import {
+  ACTIVE_TONE,
+  DEFENSE_TONE,
+  EFFECT_TONE,
+  FIGHTER_GLOW,
+  FIGHTER_HALO,
+  FIGHTER_RING,
+  FIGHTER_SHADOW,
+  FIGHTER_WAVE,
+  RING_GRADIENT_SPREAD,
+  SELECTED_GRADIENT,
+} from '~/constants/highlights.js';
 
 const selectedRingGradient = radius => ({
-  strokeLinearGradientStartPoint: { x: -radius * 0.9, y: -radius * 0.9 },
-  strokeLinearGradientEndPoint: { x: radius * 0.9, y: radius * 0.9 },
+  strokeLinearGradientStartPoint: {
+    x: -radius * RING_GRADIENT_SPREAD,
+    y: -radius * RING_GRADIENT_SPREAD,
+  },
+  strokeLinearGradientEndPoint: {
+    x: radius * RING_GRADIENT_SPREAD,
+    y: radius * RING_GRADIENT_SPREAD,
+  },
   // три тона без плоских участков: золото → accent-bright → красный
   strokeLinearGradientColorStops: [
     0,
@@ -46,57 +37,25 @@ const selectedRingGradient = radius => ({
   ],
 });
 
-/** Кольцо фишки: обычное, отмеченной цели, «аккуратное» для атаки и защиты (как у отмеченной) и у выбора. */
-export const FIGHTER_RING = { width: 5, picked: 7, neat: 3, selected: 3 };
-
-/**
- * Волна фишки: как у клеток, но чуть мельче; у кандидата фазы — тоньше.
- */
-export const FIGHTER_WAVE = { near: 2, far: 14, width: 5, peak: 0.3, neat: 4 };
-
-/**
- * Свечение под фишкой: у выбранной и отмеченной — ровный ореол (как у карты, без пульса),
- * у остальных — контактная тень. Отмеченная цель светится светлым золотом (решение владельца),
- * остальные кандидаты — прежним коралловым.
- */
-export const FIGHTER_GLOW = {
-  tone: '255, 127, 80',
-  // у отмеченной цели ореол тёплый, из рампы обводки (accent-bright), и заметный
-  selectedTone: '255, 143, 96',
-  alpha: 0.9,
-  tail: 0.75,
-  neatAlpha: 0.62,
-  neatTail: 0.46,
-  selectedAlpha: 0.6,
-  selectedTail: 0.28,
-};
-
-// сколько клетки может занять тень фишки: дальше начинается соседняя клетка
-const SHADOW_ROOM = 0.93;
-
-/** Тон роли боя: атакующий — светлое золото, защитник — циан (как рамки карт в окне битвы). */
+// Тон роли боя: атакующий — светлое золото, защитник — циан (как рамки карт в окне битвы).
 export const fighterRoleTone = state => {
-  if (state.attacker) return FRAME_TONES.active.solid;
-  if (state.defender) return FRAME_TONES.defense.solid;
+  if (state.attacker) return ACTIVE_TONE.solid;
+  if (state.defender) return DEFENSE_TONE.solid;
   return null;
 };
 
-/** Тон кольца и волны: роль боя, выбранный — золото, кандидат вне боя — акцент, в бою — тон фазы. */
+// Тон кольца и волны: роль боя, выбранный — золото, кандидат вне боя — акцент, в бою — тон фазы.
 export const fighterTone = (state, neat) => {
-  if (state.effectSelected) return FRAME_TONES.active.solid;
+  if (state.effectSelected) return ACTIVE_TONE.solid;
   if (state.effect) return EFFECT_TONE.solid;
   const role = fighterRoleTone(state);
   if (role) return role;
-  if (state.selected) return FRAME_TONES.active.solid;
+  if (state.selected) return ACTIVE_TONE.solid;
   if (!(state.framed || state.highlighted || state.picked)) return 'transparent';
   return neat ? neat.tone : 'transparent';
 };
 
-/**
- * Кольцо фишки — **всегда вплотную к краю фишки** (`tokenRadius` + половина обводки): и у кандидата фазы,
- * и у отмеченной цели. Раньше кандидат стоял на границе клетки, и вокруг фишки оставался зияющий отступ
- * (замечание владельца: «обводка вокруг фишки героя, а не вокруг клетки»).
- */
+// Кольцо фишки — всегда вплотную к краю фишки (`tokenRadius` + половина обводки), а не по границе клетки.
 export const fighterHaloConfig = ({ radius, state, neat }) => {
   const alive = Boolean(
     state.attacker ||
@@ -133,25 +92,31 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
   const glowing = selected || effect || role || neat;
   // у роли боя и выбора эффекта обводка — мини-градиент: светлый конец к чуть более тёмному своему тону
   const ringTone = effectSelected
-    ? FRAME_TONES.active
+    ? ACTIVE_TONE
     : effect
       ? EFFECT_TONE
       : state.attacker
-        ? FRAME_TONES.active
+        ? ACTIVE_TONE
         : state.defender
-          ? FRAME_TONES.defense
+          ? DEFENSE_TONE
           : null;
   const roleRing = ringTone
     ? {
-        strokeLinearGradientStartPoint: { x: -ringRadius * 0.9, y: -ringRadius * 0.9 },
-        strokeLinearGradientEndPoint: { x: ringRadius * 0.9, y: ringRadius * 0.9 },
+        strokeLinearGradientStartPoint: {
+          x: -ringRadius * RING_GRADIENT_SPREAD,
+          y: -ringRadius * RING_GRADIENT_SPREAD,
+        },
+        strokeLinearGradientEndPoint: {
+          x: ringRadius * RING_GRADIENT_SPREAD,
+          y: ringRadius * RING_GRADIENT_SPREAD,
+        },
         strokeLinearGradientColorStops: [0, ringTone.light, 1, ringTone.deep],
       }
     : null;
   return {
     radius: ringRadius,
     fill: 'transparent',
-    opacity: alive ? 1 : 0.35,
+    opacity: alive ? 1 : FIGHTER_HALO.idleOpacity,
     stroke: tone,
     // у выбора обводка градиентная: светлое золото → кирпичный
     ...(selected ? selectedRingGradient(ringRadius) : null),
@@ -159,24 +124,38 @@ export const fighterHaloConfig = ({ radius, state, neat }) => {
     strokeWidth: tone === 'transparent' ? 0 : chosen,
     // мягкое свечение вокруг контура: у выбора, роли боя и выбора эффекта — одна структура
     shadowColor: effectSelected
-      ? FRAME_TONES.active.solid
+      ? ACTIVE_TONE.solid
       : effect
         ? EFFECT_TONE.solid
         : selected
           ? SELECTED_GRADIENT.bright
           : tone,
-    shadowBlur: effect || role ? 14 : selected ? 18 : glowing ? 14 : 0,
-    shadowOpacity: effect || role ? 0.8 : selected ? 1 : glowing ? 0.8 : 0,
+    shadowBlur:
+      effect || role
+        ? FIGHTER_HALO.blur.candidate
+        : selected
+          ? FIGHTER_HALO.blur.selected
+          : glowing
+            ? FIGHTER_HALO.blur.candidate
+            : 0,
+    shadowOpacity:
+      effect || role
+        ? FIGHTER_HALO.opacity.candidate
+        : selected
+          ? FIGHTER_HALO.opacity.selected
+          : glowing
+            ? FIGHTER_HALO.opacity.candidate
+            : 0,
     shadowForStrokeEnabled: Boolean(glowing),
     listening: false,
   };
 };
 
-/** Волна фишки: расходится от того же радиуса, что и кольцо; у кандидата фазы — тоньше. */
+// Волна фишки: расходится от того же радиуса, что и кольцо; у кандидата фазы — тоньше.
 export const fighterPulseConfig = ({ radius, state, neat }) => {
   const tone = fighterTone(state, neat);
   const width = neat ? FIGHTER_WAVE.neat : FIGHTER_WAVE.width;
-  const base = radius * 0.92;
+  const base = radius * FIGHTER_WAVE.base;
   return {
     radius: base,
     stroke: tone,
@@ -192,24 +171,22 @@ export const fighterPulseConfig = ({ radius, state, neat }) => {
   };
 };
 
-/** Волна фишки пачкой: пока одна дорожка — массив ради единой отрисовки в `FighterToken`. */
+// Волна фишки пачкой: пока одна дорожка — массив ради единой отрисовки в `FighterToken`.
 export const fighterPulseLayers = args => [fighterPulseConfig(args)];
 
-/**
- * Свечение под фишкой: ровный ореол (отмеченная цель — тёплым тоном рампы, кандидат — акцентом,
- * в атаке и защите — тоном фазы, мягче) или контактная тень снизу, если фишка не выделена.
- * Радиальный градиент — единственный надёжно видимый «мягкий свет»: тень Konva от обводки на канве
- * не читалась (замечание владельца).
- */
+// Свечение под фишкой: ровный ореол (отмеченная цель — тёплым тоном рампы, кандидат — акцентом,
+// в атаке и защите — тоном фазы, мягче) или контактная тень снизу, если фишка не выделена.
 export const fighterShadowConfig = ({ radius, accent, neat, selected, glowTone }) => {
   const body = tokenRadius(radius);
-  const room = radius * SHADOW_ROOM;
-  const dropY = body * 0.42;
+  const room = radius * FIGHTER_SHADOW.room;
+  const dropY = body * FIGHTER_SHADOW.drop;
   // у отмеченной цели ореол выходит за фишку совсем немного: мягкое свечение у края портрета
-  const reach = selected ? 1.2 : 1.18;
+  const reach = selected ? FIGHTER_SHADOW.reach.selected : FIGHTER_SHADOW.reach.plain;
   const glow = accent ? Math.min(body * reach, room) : 0;
-  const radiusX = accent ? glow : Math.min(body * 1.06, room);
-  const radiusY = accent ? glow : Math.min(body * 0.92, Math.max(2, room - dropY));
+  const radiusX = accent ? glow : Math.min(body * FIGHTER_SHADOW.xScale, room);
+  const radiusY = accent
+    ? glow
+    : Math.min(body * FIGHTER_SHADOW.yScale, Math.max(FIGHTER_SHADOW.yMin, room - dropY));
   // плотное кольцо света начинается сразу за фишкой и тает к краю клетки
   const edge = glow > 0 ? body / glow : 0;
   const tone = selected ? FIGHTER_GLOW.selectedTone : (glowTone ?? FIGHTER_GLOW.tone);
@@ -236,14 +213,14 @@ export const fighterShadowConfig = ({ radius, accent, neat, selected, glowTone }
       ? [
           0,
           `rgba(${tone}, ${alpha})`,
-          Math.max(0, edge - 0.02),
+          Math.max(0, edge - FIGHTER_SHADOW.edge.start),
           `rgba(${tone}, ${alpha})`,
-          Math.min(0.95, edge + 0.16),
+          Math.min(FIGHTER_SHADOW.edge.end, edge + FIGHTER_SHADOW.edge.fade),
           `rgba(${tone}, ${tail})`,
           1,
           `rgba(${tone}, 0)`,
         ]
-      : [0, 'rgba(15, 23, 42, 0.55)', 1, 'rgba(15, 23, 42, 0)'],
+      : [0, FIGHTER_SHADOW.dropFill.solid, 1, FIGHTER_SHADOW.dropFill.clear],
     fillPriority: 'radial-gradient',
     listening: false,
   };

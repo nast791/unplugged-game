@@ -89,7 +89,7 @@
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `achievements.js` (статистика игрока и правила достижений — `.docs/achievements.md`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `achievements.vue` (достижения), `error.vue`; композаблы в трёх папках `game/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
-| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`, `token.js`; в композаблах констант нет |
+| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`, `token.js`, `highlights.js` (все данные подсветок доски: цвета, толщины, свечение, волны); в композаблах констант нет |
 | `app/ui/*.js`, `app/app.config.js` | пресеты на повторяющийся стилевой набор, склейка классов `cn` (`app/ui/cn.js`) — подробности в `.docs/rules/code-style.mdc` |
 | `app/components/organisms/game/Board.vue` | доска на konva (в `pages/game.vue` — `<GameBoard>`); геометрия `useBoardMap`, вид `useBoardView` — `.docs/board.md` |
 | `app/composables/` | три папки: `game/` — логика партии, `ui/` — интерфейс, `api/` — запросы контента; `app/utils/` нет, полный список — `.docs/rules/architecture.mdc` |
