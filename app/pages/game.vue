@@ -15,7 +15,6 @@
       class="absolute inset-0"
       :interactive="boardReady"
       hp-badges
-      :fit-units="64"
       @select-node="onCellClick"
       @select-fighter="onFighterClick"
     />
@@ -103,7 +102,7 @@ import LimitPlaque from '~/components/molecules/game/controls/LimitPlaque.vue';
 import StatusPlaque from '~/components/molecules/game/controls/StatusPlaque.vue';
 import PlacementTray from '~/components/molecules/game/heroes/PlacementTray.vue';
 import BattleWindow from '~/components/organisms/game/BattleWindow.vue';
-import GameBoard from '~/components/organisms/game/Board.vue';
+import GameBoard from '~/components/board/Board.vue';
 import HandFan from '~/components/organisms/game/HandFan.vue';
 import HeroRail from '~/components/organisms/game/HeroRail.vue';
 import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
@@ -325,16 +324,8 @@ const boardReady = computed(
 
 // Окна итогов: «Вы проиграли» (мои герои выбыли, партия идёт) и итог партии. Кнопки «Смотреть партию»
 // и «Выйти» — единственный выход из них: оверлей и Esc окно не закрывают (`useGameOver`)
-const {
-  kind,
-  results,
-  defeatHero,
-  defeatReason,
-  winner,
-  canWatch,
-  watchGame,
-  close,
-} = useGameOver();
+const { kind, results, defeatHero, defeatReason, winner, canWatch, watchGame, close } =
+  useGameOver();
 
 const resultsDuration = ref(0);
 watch(

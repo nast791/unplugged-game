@@ -3,7 +3,7 @@
     <SelectTrigger :class="styles.select_trigger" :aria-label="props.ariaLabel || undefined">
       <slot name="trigger">
         <SelectValue :class="styles.select_value" :placeholder="props.placeholder" />
-        <SelectIcon class="shrink-0">
+        <SelectIcon :class="styles.select_icon_wrapper">
           <Icon name="lucide:chevron-down" :class="styles.select_icon" aria-hidden="true" />
         </SelectIcon>
       </slot>
@@ -24,7 +24,11 @@
                 >
                   <SelectItemText>{{ option.label }}</SelectItemText>
                   <SelectItemIndicator :class="styles.select_item_indicator">
-                    <Icon name="lucide:check" class="size-16" aria-hidden="true" />
+                    <Icon
+                      name="lucide:check"
+                      :class="styles.select_item_indicator_icon"
+                      aria-hidden="true"
+                    />
                   </SelectItemIndicator>
                 </SelectItem>
               </template>

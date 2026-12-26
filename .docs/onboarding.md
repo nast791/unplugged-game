@@ -42,7 +42,7 @@ pnpm clean                                    # = nuxt cleanup, затем по�
 4. `.docs/rules/code-style.mdc` — стиль кода, Vue/Tailwind, язык текстов — целиком один раз, до первой правки.
 5. Дальше по задаче:
    - движок и правила карт — `.docs/engine.md`;
-   - доска на konva — `.docs/board.md`;
+   - 3D-доска — `.docs/board.md`;
    - экран партии — `.docs/game-screen.md`;
    - карты в интерфейсе — `.docs/cards-ui.md`;
    - контракт плитки и земли — `.docs/terrain.md`;

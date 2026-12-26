@@ -12,7 +12,7 @@
 
 Браузерная настольная игра в духе Unmatched: hotseat за одним экраном, логика целиком в движке,
 клиент только рисует и шлёт клики. Стиль доски примитивный: кружки, линии, сектора, текстуры.
-Стек: Nuxt 4 (Vue 3 SFC), Tailwind 4, konva/vue-konva, vitest 4, pnpm; Node 24, Windows (PowerShell 5.1).
+Стек: Nuxt 4 (Vue 3 SFC), Tailwind 4, TresJS/three, vitest 4, pnpm; Node 24, Windows (PowerShell 5.1).
 Документация проекта — `.docs/`, вход и правила ведения — `.docs/README.md`.
 
 **Игрок и профиль:** хотсит — это один человек за все человеческие места, сколько людей физически сидит
@@ -40,7 +40,7 @@
 | Стиль кода, Vue/Tailwind, именование | `.docs/rules/code-style.mdc` |
 | Чек-лист полного аудита | `.docs/rules/audit.mdc` |
 | Клиент: компоненты, пресеты, вёрстка | `.docs/ui.md` |
-| Доска: геометрия, слои конвы, текстуры, зум | `.docs/board.md` |
+| Доска: 3D-сцена, геометрия, текстуры, камера | `.docs/board.md` |
 | Подсветки клеток и фишек: триггеры, цвета, свечение, где живёт код | `.docs/highlights.md` |
 | Экран партии: раскладка, шапка, меню, битва | `.docs/game-screen.md` |
 | Карты и окна выбора | `.docs/cards-ui.md` |
@@ -59,7 +59,7 @@
 | Стратегии живых игроков: что из них умеет бот, что нет и почём | `.docs/bot-strategies.md` |
 | Справочники по референсам | `.docs/reference-heroes.md`, `.docs/reference-stats.md`, `.docs/reference-skills.md` |
 | Словарь терминов | `.docs/glossary.md` |
-| Мир, мета, кампания | `.docs/world.md`, `.docs/campaign-season-1.md`, `.docs/campaign-season-1-script.md` |
+| Лор: мир, законы, действующие лица, сюжет | `.docs/lore/world.md`, `.docs/lore/chapter-1-characters.md`, `.docs/lore/chapter-1-plot.md` |
 | План интерфейса и экранов | `.docs/ui-plan.md` |
 | Стиль иллюстраций и промты | `.docs/illustrations.md` |
 | Грабли: что уже ломалось | `.docs/pitfalls.md` |
@@ -87,13 +87,13 @@
 | `shared/skills/` | способности героев и их моменты |
 | `server/content/` | `heroes/{anubis,dorothy,ifrit,medusa,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); Медуза — эталон оригинала, в лобби не выбирается (`selectableHeroes` в `index.js`); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js`; `season/index.js` — текущий сезон (номер, название, описание), клиент берёт его с `/api/content/season`; `tips/index.js` — советы лобби (строки под меню), клиент берёт их с `/api/content/tips` |
 | `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `achievements.js` (статистика игрока и правила достижений — `.docs/achievements.md`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
-| `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `achievements.vue` (достижения), `error.vue`; композаблы в трёх папках `game/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
-| `app/components/{atoms,molecules,organisms}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым); каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
-| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js`, `token.js`, `highlights.js` (все данные подсветок доски: цвета, толщины, свечение, волны); в композаблах констант нет |
+| `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `achievements.vue` (достижения), `error.vue`; композаблы в четырёх папках `game/`, `board/`, `ui/`, `api/` — полный список и правила в `.docs/rules/architecture.mdc` |
+| `app/components/{atoms,molecules,organisms,board}/` | атомы на `reka-ui` (префикс `A`), молекулы, организмы-секции (`<section>` первым), компоненты доски в `board/`; каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
+| `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `heart.js` (адрес картинки сердца), `board.js` (доска и фигуры: `HIGHLIGHTS`, цвета по тону, геометрия 3D); в композаблах констант нет |
 | `app/ui/*.js`, `app/app.config.js` | пресеты на повторяющийся стилевой набор, склейка классов `cn` (`app/ui/cn.js`) — подробности в `.docs/rules/code-style.mdc` |
-| `app/components/organisms/game/Board.vue` | доска на konva (в `pages/game.vue` — `<GameBoard>`); геометрия `useBoardMap`, вид `useBoardView` — `.docs/board.md` |
-| `app/composables/` | три папки: `game/` — логика партии, `ui/` — интерфейс, `api/` — запросы контента; `app/utils/` нет, полный список — `.docs/rules/architecture.mdc` |
-| `server/content/backgrounds/` | фоны экрана партии — **контент**: `index.js` (`id`, `title`, `file`, `tone`) и `images/*.webp` (1312×736). Клиент берёт список с `/api/content/backgrounds`, кадры — с `/api/content/backgrounds/images/{файл}`; в настройках — плитки по `url` с подписью `title` («Фон стола»), экран берёт `url`, а тон уходит в `screenTone`, по нему красятся обводки поля (`BOARD_STROKE` в `tuning.js`). Новый фон — файл в `images/` и запись в `index.js` |
+| `app/components/board/Board.vue` | доска страницы (`pages/game.vue` импортирует как `<GameBoard>`) на TresJS/three; данные — `useBoardSession`/`useBoardMap`, сцена — `useBoardScene`, камера — `useBoardCamera` — `.docs/board.md` |
+| `app/composables/` | четыре папки: `game/` — логика партии, `board/` — доска (данные, подсветки, геометрия, сцена, камера, текстуры), `ui/` — интерфейс, `api/` — запросы контента; `app/utils/` нет, полный список — `.docs/rules/architecture.mdc` |
+| `server/content/backgrounds/` | фоны экрана партии — **контент**: `index.js` (`id`, `title`, `file`, `tone`) и `images/*.webp` (1312×736). Клиент берёт список с `/api/content/backgrounds`, кадры — с `/api/content/backgrounds/images/{файл}`; в настройках — плитки по `url` с подписью `title` («Фон стола»), экран берёт `url`, а тон уходит в `screenTone`, по нему красятся цвета доски (`BOARD_TONE` в `app/constants/board.js`). Новый фон — файл в `images/` и запись в `index.js` |
 | `public/fonts/*.woff2` | вариативные шрифты интерфейса (Manrope 200–800: кириллица, латиница и расширенные разрезы) — **файлы проекта, а не пакет**: `@font-face` с `unicode-range` в `app/assets/styles.css`, прелоад и кэш папки — `nuxt.config.ts`; пакетов `@fontsource-variable/*` в проекте нет |
 | `app/svg/*.svg` | SVG интерфейса (импортируются как компоненты): `app/svg/brand/` — знак (пиксельная сетка 3×3) и логотип со словом в кривых, собирают `tests/support/bake-wordmark.py` (логотип) и `bake-brand.mjs` (знак и иконки); прошлый знак — `app/svg/brand/legacy/`. В `public/` остаются только те SVG/PNG, что браузер берёт по URL: `favicon*`, `icon-{192,512}.png` |
 | `bot/` | `play/` (игра), `learn/` (обучение), `tools/` (замеры) — карта `bot/README.md` |
@@ -166,7 +166,7 @@ node node_modules\nuxt\bin\nuxt.mjs build    # ожидаем BUILD_EXIT=0
   есть frontmatter, относительные ссылки живые.
 - **Текст файлов правим только инструментами правки** (`read`/`edit`/`write` или Node с `fs` в UTF-8).
   `Get-Content`/`Set-Content` в PowerShell 5.1 читают UTF-8 как ANSI и превращают кириллицу в мусор
-  (`app/composables/ui/useBoardMap.js` и `server/utils.js` уже пострадали; лечится обратным маппингом
+  (`app/composables/board/useBoardMap.js` и `server/utils.js` уже пострадали; лечится обратным маппингом
   cp1251 → UTF-8, но лучше не доводить).
 
 ## 7. Скилы

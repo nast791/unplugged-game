@@ -11,7 +11,7 @@
 
     <ScrollAreaScrollbar
       v-if="props.vertical"
-      :class="[styles.scrollbar_y, !props.scrollbar && 'pointer-events-none opacity-0']"
+      :class="[styles.scrollbar_y, !props.scrollbar && styles.scrollbar_hidden]"
       orientation="vertical"
     >
       <ScrollAreaThumb :class="styles.thumb_y" />
@@ -19,7 +19,7 @@
 
     <ScrollAreaScrollbar
       v-if="props.horizontal"
-      :class="[styles.scrollbar_x, !props.scrollbar && 'pointer-events-none opacity-0']"
+      :class="[styles.scrollbar_x, !props.scrollbar && styles.scrollbar_hidden]"
       orientation="horizontal"
     >
       <ScrollAreaThumb :class="styles.thumb_x" />

@@ -18,6 +18,7 @@ export default {
   button_danger: 'bg-brick text-app hover:opacity-90',
   button_icon: 'px-10 py-10',
   button_block: 'w-full',
+  button_label: 'relative z-10',
   button_loading: 'pointer-events-none',
   spinner: 'size-18 shrink-0 animate-spin rounded-full border-4 border-line border-t-gold-soft',
 };

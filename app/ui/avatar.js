@@ -4,4 +4,5 @@ export default {
   avatar_image: 'size-full object-cover',
   avatar_fallback: 'text-dim',
   avatar_icon: 'size-20',
+  avatar_initials: 'text-16',
 };

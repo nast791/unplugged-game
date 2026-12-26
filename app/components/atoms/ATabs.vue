@@ -1,6 +1,9 @@
 <template>
   <TabsRoot v-model="model" :class="rootClass" :orientation="props.orientation">
-    <TabsList ref="list" :class="[styles.tabs_list, props.indicator && 'relative']">
+    <TabsList
+      ref="list"
+      :class="[styles.tabs_list, props.indicator && styles.tabs_list_indicator]"
+    >
       <span
         v-if="props.indicator"
         :class="styles.tabs_indicator"

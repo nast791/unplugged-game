@@ -12,7 +12,7 @@
 
 В `nuxt.config.ts` стоит `components: []` — автоимпорта компонентов нет. Каждый импортируется явно:
 `import AButton from '~/components/atoms/AButton.vue'`. Nuxt даёт сам `NuxtLink`, `ClientOnly`, `NuxtPage`;
-`Icon` — из `@nuxt/icon`, `v-stage` — из `vue-konva` через `app/plugins/konva.client.js`.
+`Icon` — из `@nuxt/icon`, 3D-сцена — модуль `@tresjs/nuxt`.
 
 ## Следствия
 

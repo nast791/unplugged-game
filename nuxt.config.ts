@@ -32,7 +32,16 @@ export default defineNuxtConfig({
       screens: parseBreakpoints(stylesCss),
     },
   },
-  modules: ['@nuxt/test-utils/module', '@nuxt/image', '@peterbud/nuxt-query', '@nuxt/icon'],
+  modules: [
+    '@nuxt/test-utils/module',
+    '@nuxt/image',
+    '@peterbud/nuxt-query',
+    '@nuxt/icon',
+    '@tresjs/nuxt',
+  ],
+  tres: {
+    devtools: false,
+  },
   alias: {
     '#shared': fileURLToPath(new URL('./shared', import.meta.url)),
   },
@@ -49,7 +58,6 @@ export default defineNuxtConfig({
   },
   vite: {
     optimizeDeps: {
-      include: ['vue-konva', 'konva'],
       rolldownOptions: {
         transform: {
           define: {

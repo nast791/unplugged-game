@@ -1,6 +1,6 @@
 import { computed, watchEffect } from 'vue';
 import { useBackgrounds } from '~/composables/api/backgrounds.js';
-import { screenTone } from '~/composables/ui/useScreenTone.js';
+import { screenTone } from '~/composables/board/useBoardGeometry.js';
 import { useSettings } from '~/composables/ui/useSettings.js';
 
 /**

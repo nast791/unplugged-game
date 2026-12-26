@@ -2,12 +2,12 @@
  * Тона рамок карты и гекса бойца в окне битвы. Одна таблица на оба места: золото — активная карта
  * (те же тона, что у гекса героя, чей ход), `defense` — карта и гекс на позиции защиты (цвет роли,
  * как обводка аватара защитника), сталь — задизейбленная карта. Базовые тона выбора приходят из
- * `highlights.js` — там же, где подсветки доски.
+ * `board.js` — там же, где подсветки доски.
  *
  * `line` — тон второй тонкой рамки; его же берут разделитель под заголовком карты и бегунок скролла
  * (`--card-line` в `Card.vue`). `glow` — цвет и альфы трёх слоёв ореола (ближний, средний, дальний).
  */
-import { ACTIVE_TONE, DEFENSE_TONE } from './highlights.js';
+import { HIGHLIGHTS } from './board.js';
 import { CARD_TYPE_COLORS } from './cards.js';
 
 /**
@@ -37,15 +37,15 @@ const CARD_TONES = Object.fromEntries(
 export const FRAME_TONES = {
   active: {
     line: 'rgba(242, 210, 154, 0.2)',
-    gradient: `linear-gradient(${ACTIVE_TONE.light}, ${ACTIVE_TONE.deep})`,
+    gradient: `linear-gradient(${HIGHLIGHTS.attack.light}, ${HIGHLIGHTS.attack.deep})`,
     // концы градиента для конвы: одним цветом — кольцо фишки, парой — мини-градиент обводки
-    ...ACTIVE_TONE,
+    ...HIGHLIGHTS.attack,
     glow: { tone: 'var(--color-gold-soft)', alphas: [85, 65, 40] },
   },
   defense: {
     line: 'rgba(34, 211, 238, 0.28)',
-    gradient: `linear-gradient(${DEFENSE_TONE.light}, ${DEFENSE_TONE.deep})`,
-    ...DEFENSE_TONE,
+    gradient: `linear-gradient(${HIGHLIGHTS.defense.light}, ${HIGHLIGHTS.defense.deep})`,
+    ...HIGHLIGHTS.defense,
     glow: { tone: 'var(--color-info)', alphas: [85, 65, 40] },
   },
   ...CARD_TONES,

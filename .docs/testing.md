@@ -12,7 +12,7 @@
 | сценарии                | `tests/scenarios/**` — те же тесты, играют партию целиком | движок, фазы, контент                        |
 | прогон бота             | `bot/tools/run.js`, `bot/tools/hotseat.js`, `test:matrix` | движок, генератор, контент, бот              |
 | клиентский прогон стола | `tests/scenarios/hotseat-ui.test.js` + `$env:UI_SEEDS`    | сессия партии, панели, клики по подсветке    |
-| браузерный обход        | `tests/support/hotseat-browser.mjs`                       | когда нужна живая канва, а не happy-dom      |
+| браузерный обход        | `tests/support/hotseat-browser.mjs`                       | когда нужна живая 3D-сцена, а не happy-dom   |
 | сборка                  | `node node_modules\nuxt\bin\nuxt.mjs build`               | системная правка, конфиг сборки, зависимости |
 
 ## Чего в проекте нет
@@ -47,6 +47,7 @@
 | `tests/unit/skills/`                            | умения героев: по файлу на героя (обязателен) плюс `run.test.js`      |
 | `tests/unit/content/`                           | схемы контента: имена, типы, колода, умения, генератор, подсказки     |
 | `tests/unit/client/`                            | композаблы и компоненты под happy-dom                                 |
+| `tests/unit/client/atoms/`                      | атомы: логика и поведение каждого кирпичика                           |
 | `tests/unit/bot/`                               | политика, поиск, оценка, счёт карт, метрики                           |
 | `tests/unit/party/`, `tests/unit/party.test.js` | сборка партии и проекция `view`                                       |
 
@@ -72,6 +73,14 @@
 паку (`server/content/heroes/<герой>/cards.js`), поэтому правка карты падает в тесте, а не проходит молча.
 Обязательность стережёт `tests/unit/content/cards-coverage.test.js`: у каждой карты колоды есть файл
 теста, иначе проверка падает.
+
+**Атом — обязательный тест.** У каждого `app/components/atoms/A*.vue` есть файл
+`tests/unit/client/atoms/a-<имя>.test.js` (kebab-case: `AButton` → `a-button.test.js`). Тест проверяет
+логику и поведение: `v-model`, события, состояния `disabled`/`loading`, слоты, `defineExpose`, атрибуты
+доступности, связку с реестром модалок; не проверяет классы, цвета, размеры, `style`, иконки и
+расположение. `preset`/`ui` и отсутствие зашитых стилей — правило `.docs/rules/code-style.mdc`;
+обязательность стережёт `tests/unit/client/atoms/coverage.test.js`: атом без своего теста, без пропсов
+`preset`/`ui` или с зашитым `class`/`style` в разметке не готов.
 
 Один файл — одна команда:
 

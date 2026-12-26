@@ -16,9 +16,14 @@ import { useUI } from '~/composables/ui/useUI';
 const props = defineProps({
   label: { type: String, default: 'Закрыть' },
   icon: { type: String, default: 'lucide:x' },
+  preset: { type: String, default: 'close' },
+  ui: { type: Object, default: () => ({}) },
 });
 
 const emit = defineEmits(['click']);
 
-const { styles } = useUI('close');
+const { styles } = useUI(
+  () => props.preset,
+  () => props.ui,
+);
 </script>

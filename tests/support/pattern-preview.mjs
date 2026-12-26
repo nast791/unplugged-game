@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { cellPatterns, nodeRadius } from '../../app/composables/ui/useBoardGeometry.js';
+import { patternSectors, nodeRadius } from '../../app/composables/board/useBoardGeometry.js';
 import { terrains, terrainColor, terrainName } from '../../server/content/terrains/index.js';
 
 /**
@@ -53,7 +53,7 @@ const sectorPath = (start, end, radius) => {
 const round = value => Math.round(value * 100) / 100;
 
 const cellSvg = (cellTerrains, cx, cy) => {
-  const patterns = cellPatterns(cellTerrains, RADIUS);
+  const patterns = patternSectors(cellTerrains);
   const sectors = cellTerrains.length > 1 ? cellTerrains.length : 0;
   const step = 360 / (sectors || 1);
   const parts = [

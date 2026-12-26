@@ -8,10 +8,10 @@
 Конвенция владельца, соблюдаем без исключений (полностью — `.docs/rules/code-style.mdc`):
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
-  `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); молекулы поля-канвы экрана
-  партии — **только** в `molecules/game/board/` (`BoardCell`, `BoardTips`, `CellHighlight`, `FighterToken`, `HealthHeart`, `StartMarker`, `StatusBadge`); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `HeroResultRow` — плашка героя со счётом, `HeroMatchTab` — вкладка героя с разбором матча, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
+  `board/` — компоненты игровой доски (`Board.vue`, `BoardCell.vue`, `BoardToken.vue`, `BoardHeart.vue`, `BoardMarker.vue`, `BoardBeam.vue`, `BoardStatuses.vue`, `BoardTooltip.vue`);
+  `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `HeroResultRow` — плашка героя со счётом, `HeroMatchTab` — вкладка героя с разбором матча, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
   `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Header`, `Footer`, `ProfileBar`),
-  `organisms/game/` (`Board` — поле на конве, `HeroRail`, `HandFan`,
+  `organisms/game/` (`HeroRail`, `HandFan`,
   `TopActions`, `HintsWindow`, `BattleWindow`),
   `organisms/modals/` (`GameMenu`, `ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
   режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
@@ -157,13 +157,16 @@
   `closeAllModals()`; `scroll=false` убирает общий `AScroll` тела), `AAchievementBadge` (скошенный
   металлический бейдж с произвольным содержимым; им подписаны достижения в итогах партии и титул в
   карточке достижения), `AButton`, `ASelect`, `ARadio`, `ARadioGroup`, `AAvatar`, `APicture`,
-  `ATooltip`, `ASwitch`, `ALoader`, `ACheckbox`, `ACheckboxGroup`, `ADropdown`, `ATabs`, `AHexagon`
+  `ATooltip`, `ASwitch`, `ALoader`, `ACheckbox`, `ACheckboxGroup`, `ADropdown`, `ATabs`, `AInput`,
+  `AHelp`, `AClose`, `AHexagon`
   (гексагон: слой-рамка и слой-тело режутся одним `clip-path`; базовый пресет `app/ui/hexagon.js` —
   плоский верх и низ (`hex-side-clip`), `app/ui/hexagon-point.js` — вершина вверх (`hex-point-clip`)
   для страницы героев; входы только `preset` и `ui`, размер и цвет задаёт вызывающая сторона — классом
   на атоме (склеивает его Vue) и правкой слотов через `ui`). **Атомы не удаляем даже без вызовов**
   (правило владельца, m00511): набор атомов — это библиотека кирпичиков, а не только то, что
-  пригодилось сегодня; чистить имеет смысл логику, а не атомы и их пресеты.
+  пригодилось сегодня; чистить имеет смысл логику, а не атомы и их пресеты. Контракт атома — обязательные
+  `preset`/`ui`, стили только в слотах пресета, свой unit-тест на логику и поведение и переиспользуемость —
+  `.docs/rules/code-style.mdc`, `.docs/testing.md`.
 - **Прокрутка — только атомом `AScroll`, нативных `overflow-y-auto` в разметке нет** (правило владельца,
   m00010 п.9): у скролла один вид — тонкая дорожка, свой ползунок и цвета темы, поэтому окно, список или
   карта, которым нужна прокрутка, оборачиваются в `AScroll` с классом высоты (`:class="CONTENT_SCROLL"`,
@@ -173,14 +176,16 @@
   Дорожка узкая (`w-1`, как у карт в подробном виде — `CardBody`) и без внешнего отступа — прижата к краю
   скролла; если у блока есть паддинг, его держит содержимое, а не `AScroll`, иначе полоса уезжает внутрь
   блока (лор героя, `HeroOverviewTab`).
-- **Композаблы разложены по папкам: `ui/` — интерфейс, `game/` — игровая логика**
-  (`ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
+- **Композаблы разложены по папкам: `board/` — доска, `ui/` — интерфейс, `game/` — игровая логика**
+  (`board/`: `useBoardSession`, `useBoardMap`, `useBoardHighlights`, `useBoardHints`, `useBoardGeometry`,
+  `useBoardScene`, `useBoardCamera`, `useBoardTextures`; `ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
   `useLobbyBoot`, `usePagePending`, `useSeoTitle`, `useSettings`, `useDraggable`, `useSortable`,
-  `useDragScroll`, `useClock`, `useBoardGeometry`/`useBoardMap`/`useBoardView`, `useReactiveOptions`,
+  `useDragScroll`, `useClock`, `useReactiveOptions`,
   `useInitials`/`useHero`; `game/`: `useGameView`,
   `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `api/` — запросы контента:
-  паки героев `useHeroPacks`, палитра земель `useTerrains`). **Правило: рисует и слушает — в `ui/`,
-  состояние партии и правила — в `game/`, запросы — в `api/`**; композабла вне этих папок нет.
+  паки героев `useHeroPacks`, палитра земель `useTerrains`). **Правило: доска — в `board/`, рисует и
+  слушает — в `ui/`, состояние партии и правила — в `game/`, запросы — в `api/`**; композабла вне этих
+  папок нет.
   **Состояние у них модульное
   (`ref` в модуле), а не `useState`**: модалку, тост, экран выхода и меню партии открывает клиент, в
   SSR-рендере они пусты, а `useState` раздал бы одно состояние сразу всем запросам (первая версия
@@ -230,7 +235,7 @@
   сборка остаётся зелёной.
 - **Комментариев в разметке нет** (правило владельца): в `.vue` комментарии живут только в `<script>`
   и в композаблах, `<template>` — чистая разметка; первая строка `<script setup>` — название компонента
-  по-русски (`// Клетка поля на канве`).
+  по-русски (`// Доска партии в 3D`).
 - **Очевидное не комментируем** (правило владельца): комментарий — только неочевидное (готча библиотеки,
   решение владельца, ссылка на § документа). Пересказ кода — «собираем массив», «передаём проп»,
   «организм — секция» — шум, его не пишем.

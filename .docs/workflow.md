@@ -59,7 +59,7 @@ git commit -m "docs: описать уровни проверок и рабоч�
 | Цвета, отступы, шрифты, иконки, разметка | ничем: смотрит владелец глазами (`AGENTS.md` §6)                                                    |
 | Тексты карт, подсказки, тултипы          | тест затронутого файла (`tests/unit/cards/`, `tests/unit/content/hints.test.js`)                    |
 | Композабл клиента (`app/composables/`)   | unit-тест затронутого файла (`tests/unit/client/`)                                                  |
-| Экран партии и панели                    | `tests/scenarios/hotseat-ui.test.js` с `$env:UI_SEEDS='10'`; канва — `hotseat-browser.mjs`          |
+| Экран партии и панели                    | `tests/scenarios/hotseat-ui.test.js` с `$env:UI_SEEDS='10'`; 3D-сцена — `hotseat-browser.mjs`       |
 | Движок (`shared/`)                       | его unit-тесты (`tests/unit/actions/` — по файлу на экшен, `tests/unit/core/`) + `tests/unit/core/immutability.test.js` + `node bot/tools/run.js --seeds=200` |
 | Генератор, земли, старты                | `tests/unit/content/generator.test.js` + `tests/scenarios/hotseat.test.js`                          |
 | Контент героя или колоды                 | `tests/unit/cards/` (по файлу на карту), `tests/unit/content/`, `tests/unit/skills/` + `pnpm test:matrix -- --games=20` |
@@ -136,7 +136,7 @@ git commit -m "docs: описать уровни проверок и рабоч�
   `pnpm update` по всему дереву.
 - Порядок: правка `package.json` → `pnpm install` (обновляет `pnpm-lock.yaml`) → `pnpm run postinstall`, если
   `.nuxt` пуст → проверки по таблице выше → сборка.
-- Мажор Nuxt, Vue, konva или vitest — отдельная задача: CHANGELOG прочитан, полный набор и сборка прогнаны.
+- Мажор Nuxt, Vue, three/TresJS или vitest — отдельная задача: CHANGELOG прочитан, полный набор и сборка прогнаны.
   В одном диффе с фичей обновление не едет.
 - Новая зависимость заводится, когда без неё нельзя, и с объяснением зачем. `playwright-core`, `sharp` и
   `fast-glob` уже стоят ради браузерного обхода и пекарей, а не ради рантайма игры.

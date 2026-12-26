@@ -6,6 +6,7 @@ import checkboxDeck from '~/ui/checkbox-deck.js';
 import checkboxGroup from '~/ui/checkbox-group.js';
 import close from '~/ui/close.js';
 import dropdown from '~/ui/dropdown.js';
+import help from '~/ui/help.js';
 import heroArt from '~/ui/hero-art.js';
 import heroCardTabs from '~/ui/hero-card-tabs.js';
 import heroFlag from '~/ui/hero-flag.js';
@@ -41,6 +42,7 @@ export default defineAppConfig({
     checkboxGroup,
     close,
     dropdown,
+    help,
     heroArt,
     heroCardTabs,
     heroFlag,

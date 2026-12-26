@@ -127,7 +127,7 @@ const settingsFields = computed(() => [
     label: 'Скорость анимации',
     stack: true,
     value: draft.animation,
-    props: { options: ANIMATION_SPEED_OPTIONS, 'aria-label': 'Скорость анимации' },
+    props: { 'options': ANIMATION_SPEED_OPTIONS, 'aria-label': 'Скорость анимации' },
   },
   {
     key: 'landHints',

@@ -10,7 +10,7 @@
     <span v-if="props.loading" :class="styles.spinner" aria-hidden="true" />
     <slot v-else name="leading" />
 
-    <span v-if="$slots.default" class="relative z-10"><slot /></span>
+    <span v-if="$slots.default" :class="styles.button_label"><slot /></span>
 
     <slot name="trailing" />
   </button>

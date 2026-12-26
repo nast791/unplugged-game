@@ -24,7 +24,7 @@
             v-for="item in ACHIEVEMENT_FILTERS"
             :key="item.id"
             variant="ghost"
-            class="achievement-filter h-42 rounded-full px-24 py-0 text-16"
+            class="achievement-filter h-42 rounded-20 px-24 py-0 text-16"
             :class="
               filter === item.id
                 ? 'achievement-filter--active text-gold-light hover:text-gold-light'

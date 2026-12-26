@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { colorLuminance } from '#shared/helpers/color.js';
-import { BOARD_STROKE } from '#shared/constants/tuning.js';
+import { BOARD_TONE } from '../../app/constants/board.js';
 
 /**
  * Тон фона для записи в контенте (`server/content/backgrounds/index.js`): мерит картинку и говорит, какая
@@ -36,8 +36,8 @@ for (let index = 0; index < data.length; index += info.channels) {
 luminances.sort((a, b) => a - b);
 
 const median = luminances[Math.floor(luminances.length / 2)] ?? 0;
-const withDarkTone = contrast(colorLuminance(BOARD_STROKE.dark.edge), median);
-const withLightTone = contrast(colorLuminance(BOARD_STROKE.light.edge), median);
+const withDarkTone = contrast(colorLuminance(BOARD_TONE.dark.edge), median);
+const withLightTone = contrast(colorLuminance(BOARD_TONE.light.edge), median);
 const tone = withDarkTone >= withLightTone ? 'dark' : 'light';
 
 console.log(`фон: ${FILE}`);

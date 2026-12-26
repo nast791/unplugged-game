@@ -12,7 +12,7 @@ Nuxt сканирует и `app/utils/`, и `app/composables/`. Две папк�
 
 Клиентская логика — только в `app/composables/` по папкам: `game/` (партия), `ui/` (интерфейс),
 `api/` (запросы). Композабл импортируется явно:
-`import { useBoardMap } from '~/composables/ui/useBoardMap.js'`. Константы клиента — только `app/constants/`.
+`import { useBoardMap } from '~/composables/board/useBoardMap.js'`. Константы клиента — только `app/constants/`.
 
 ## Следствия
 

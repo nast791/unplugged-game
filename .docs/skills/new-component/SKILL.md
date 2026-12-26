@@ -18,22 +18,23 @@ description: Новый компонент, молекула, организм �
    (`.docs/rules/code-style.mdc`).
 2. **Определить уровень по месту, а не по вкусу:**
    - атом — `app/components/atoms/`, на `reka-ui`, имя всегда с `A` (`AButton.vue`, `AScroll.vue`);
-     классов в разметке атома нет — только слоты пресета через `cn`;
-   - молекула — `app/components/molecules/<раздел>/Name.vue`, без префикса; молекулы поля-канвы экрана
-     партии — только в `molecules/game/board/`;
+     обязательны `preset` и `ui`, классов в разметке атома нет — только слоты пресета через `cn`; свой
+     unit-тест на логику и поведение — `tests/unit/client/atoms/`;
+   - молекула — `app/components/molecules/<раздел>/Name.vue`, без префикса;
    - организм — `app/components/organisms/<раздел>/Name.vue`, корневой тег `<section>` первым.
 3. **Имя = имя файла** (`HeroRail.vue` → `<HeroRail>`); префикс есть только у атомов и у доски
    (`Game` → `<GameBoard>`).
 4. **Структура файла:** `<template>` первым, `<script setup>` вторым, блока `<style>` нет; классы Tailwind —
    прямо в разметке; комментариев в шаблоне нет; первая строка `<script setup>` — название компонента
-   по-русски (`// Клетка поля на канве`).
+   по-русски (`// Доска партии в 3D`).
 5. **Проверить, есть ли уже кирпичик.** Атомы: `AButton`, `ASelect`, `ADropdown`, `ARadio`,
    `ARadioGroup`, `ACheckbox`, `ACheckboxGroup`, `AAvatar`, `APicture`, `ATabs`, `ATooltip`, `ASwitch`,
-   `ALoader`, `AInput`, `AModal`, `AScroll`, `AHexagon`. Свой `<input>`, селект, модалка и скролл руками
-   не пишутся.
-6. **Пресет — только если стилевой набор повторяется:** `app/ui/<атом>.js` + сборка в `app/app.config.js`
-   (импорт через alias `~/ui/button.js`), чтение — `useUI(key)` из `app/composables/ui/useUI.js`, склейка
-   классов — только `cn` из `app/ui/cn.js`. Одиночная разметка классы в пресет не выносит; правка пресета
+   `ALoader`, `AInput`, `AModal`, `AScroll`, `AHexagon`, `AAchievementBadge`, `AClose`, `AHelp`. Свой
+   `<input>`, селект, модалка и скролл руками не пишутся.
+6. **Пресет — у атома всегда, у остальных — если стилевой набор повторяется:**
+   `app/ui/<атом>.js` + сборка в `app/app.config.js` (импорт через alias `~/ui/button.js`), чтение —
+   `useUI(key)` из `app/composables/ui/useUI.js`, склейка классов — только `cn` из `app/ui/cn.js`.
+   Одиночная разметка классы в пресет не выносит; правка пресета
    пропом `ui` обязана его перекрывать.
 7. **Откуда состояние.** Общее состояние компонент читает композаблом сам: `useGameSession`,
    `useProfile`, `ui/useModal`, `ui/useToast`. Проп — только меняющийся вход (`:stage-label`, `:season`,
@@ -43,8 +44,9 @@ description: Новый компонент, молекула, организм �
 9. **Данные и картинки.** Картинка — только `APicture` (art-direction через `lg:src`, `loading="lazy"`);
    чистого `<img>` в разметке нет. SVG — файл в `app/svg/` и импорт как компонента.
 10. **Где живёт остальное.** Константы — `app/constants/` (`cards.js`, `health.js`, `animation.js`,
-    `tooltips.js`, `heart.js`, `token.js`), в композаблах их нет. Логика — `app/composables/`: `game/` —
-    правила и состояние партии, `ui/` — интерфейс, `animations/` — движение. Каталога `app/utils/` нет.
+    `tooltips.js`, `heart.js`), в композаблах их нет. Логика — `app/composables/`: `game/` —
+    правила и состояние партии, `board/` — доска, `ui/` — интерфейс, `api/` — запросы контента.
+    Каталога `app/utils/` нет.
 11. **Экран** дополнительно: страница в `app/pages/`, маршрут — в `app/router.options.js` с
     `meta.seo.title`; динамический заголовок — `useSeoTitle` в файле страницы.
 
