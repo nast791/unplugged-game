@@ -115,6 +115,7 @@ describe('способность Ифрита (Пламя преисподней
     expect(ui.hint).toContain('Завершить умение');
     expect(ui.controls.ok.label).toBe('Завершить умение');
     expect(ui.pickedFighterIds).toEqual([]);
+    expect(ui.pickComplete).toBe(false);
   });
 
   it('клик по духу только отмечает его: дух жив, окно ждёт кнопку', () => {
@@ -130,6 +131,7 @@ describe('способность Ифрита (Пламя преисподней
     expect(lostIds(after)).toEqual([]);
     expect(after.targeting.picked).toBe('ash_2');
     expect(runUi(after, '0').pickedFighterIds).toEqual(['ash_2']);
+    expect(runUi(after, '0').pickComplete).toBe(true);
     expect(ap(after)).toBe(2);
     expect(after.turn.actionsTotal).toBe(2);
   });
@@ -153,6 +155,7 @@ describe('способность Ифрита (Пламя преисподней
     expect(lostIds(after)).toEqual([]);
     expect(ap(after)).toBe(2);
     expect(runUi(after, '0').pickedFighterIds).toEqual([]);
+    expect(runUi(after, '0').pickComplete).toBe(false);
   });
 
   it('клик по другому духу переносит отметку', () => {
@@ -191,6 +194,8 @@ describe('способность Ифрита (Пламя преисподней
     expect(ap(after)).toBe(3);
     expect(after.turn.actionsTotal).toBe(3);
     expect(after.targeting).toBeNull();
+    // жертва своим духом — не убийство вражеского бойца (не идёт в «Жнеца»)
+    expect(player(after, '0').stats?.kills ?? 0).toBe(0);
   });
 
   it('дух остался один — окно всё равно открывается, автоматически его не убивают', () => {

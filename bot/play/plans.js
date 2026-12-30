@@ -582,9 +582,9 @@ export const PLANS = {
       {
         id: 'mass-blind',
         kind: 'technique',
-        title: 'Массовое ослепление «Тыгыдыком» и «Сюрпризом»',
+        title: 'Ослепление «Сюрпризом»',
         when: 'в руке эффект, враги стоят кучей',
-        bot: '✅ `statusOnPass` в обещании шага (`movementStatusWorth`), а `Сюрприз` — `SET_STATUS` по всем в области (`FIGHTERS { side: \'any\', areaOf, excludeFighterIds }`); своя сторона в цене — минус, а не плюс',
+        bot: '✅ `Сюрприз` — `SET_STATUS` по всем в области (`FIGHTERS { side: \'any\', areaOf, excludeFighterIds }`); своя сторона в цене — минус, а не плюс',
       },
       {
         id: 'finish-on-low-hp',
@@ -602,7 +602,6 @@ export const PLANS = {
       'играть «Инвентаризацию» в замороженного: телепорт заморозка закрывает, свойство не сработает',
     ],
   },
-  'medusa': { id: 'medusa', state: 'draft' },
 };
 
 /** id героев с планом: порядок — порядок объявления. */

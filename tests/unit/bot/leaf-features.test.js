@@ -146,7 +146,7 @@ describe('признаки листа про сроки и важность по
     expect(feature(state, '0', 'statusLong')).toBeCloseTo(-0.5);
   });
 
-  it('важный помощник весит в листе отдельно от обычного тела', () => {
+  it('важный помощник весит в листе отдельно', () => {
     const { state } = stateOf();
     // у Анубиса Амат важна (8 hp, на ней пелена)
     state.players[0].fighters.push({
@@ -158,18 +158,6 @@ describe('признаки листа про сроки и важность по
       currentPosition: 2,
     });
     expect(feature(state, '1', 'keyBodies')).toBeCloseTo(-0.5); // глазами Ифрита это чужой важный
-    expect(feature(state, '0', 'keyBodies')).toBeCloseTo(0.5);
-
-    // у Медузы гарпия — обычный рой, важной не считается
-    state.players[1].fighters.push({
-      id: 'harpy',
-      name: 'Гарпия',
-      type: 'assistant',
-      group: 'harpies',
-      currentHp: 1,
-      currentPosition: 2,
-    });
-    state.players[1].heroId = 'medusa';
     expect(feature(state, '0', 'keyBodies')).toBeCloseTo(0.5);
   });
 });

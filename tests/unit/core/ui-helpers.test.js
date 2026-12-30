@@ -50,10 +50,10 @@ describe('fighterPickExpected: где клик по бойцу уходит в �
   });
 
   it('перемещение и расстановка — нет: там клик только выбирает бойца', () => {
-    expect(fighterPickExpected({ phase: 'movement', highlightedFighterIds: ['medusa'] })).toBe(
+    expect(fighterPickExpected({ phase: 'movement', highlightedFighterIds: ['anubis'] })).toBe(
       false,
     );
-    expect(fighterPickExpected({ phase: 'place', highlightedFighterIds: ['medusa'] })).toBe(false);
+    expect(fighterPickExpected({ phase: 'place', highlightedFighterIds: ['anubis'] })).toBe(false);
   });
 
   it('нет ui — нет', () => {

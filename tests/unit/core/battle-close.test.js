@@ -66,6 +66,12 @@ describe('UI_CLOSE_BATTLE', () => {
     expect(() => UI_CLOSE_BATTLE(stateOf(twoHumans), { playerId: 'two' })).toThrow(/участник/);
   });
 
+  it('после конца партии окно закрывает любой игрок', () => {
+    const twoHumans = [...bots, { id: 'two', control: 'human' }];
+    const state = stateOf(twoHumans, { hook: 'gameEnd' });
+    expect(UI_CLOSE_BATTLE(state, { playerId: 'two' }).awaitingBattleClose).toBeUndefined();
+  });
+
   it('без ожидающего итога закрывать нечего', () => {
     expect(() =>
       UI_CLOSE_BATTLE(stateOf(bots, { awaitingBattleClose: null }), { playerId: 'me' }),

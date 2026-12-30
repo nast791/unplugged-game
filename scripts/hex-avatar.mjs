@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 /**
- * Кадр гекса героя из присланного квадратного PNG с прозрачным фоном: вырезает квадрат по голове,
- * вписывает арт в 512² с полем сверху, прижимает к низу кадра и пишет WebP с альфой.
+ * Кадр гекса героя из присланного квадратного PNG с прозрачным фоном: вырезает квадрат исходника
+ * и пишет WebP с альфой 512², без добавленного поля и масштабирования.
  *
- *   node scripts/hex-avatar.mjs .workbuddy/generated-images/dorothy-hex-source.png dorothy \
- *     --crop=760 --scale=0.96
+ *   node scripts/hex-avatar.mjs .workbuddy/generated-images/dorothy-hex-source.png dorothy
  *
  * Второй аргумент — id героя (файл ляжет в `server/content/heroes/<id>/images/avatar-<id>-hex.webp`)
- * или готовый путь к .webp. `--crop` — сторона квадрата в исходнике (860), `--scale` — доля кадра
- * под арт (0.94), `--center` — центр кадра по X (середина исходника), `--quality` (92).
+ * или готовый путь к .webp. `--crop` — сторона квадрата в исходнике (весь исходник), `--scale` — доля
+ * кадра под арт (1), `--center` — центр кадра по X (середина исходника), `--quality` (92).
  *
- * После сборки печатается запас до грани гекса: он должен быть ≥ 3 px, «срезано» — 0.
  * Порядок работы целиком — `.docs/skills/hex-avatar/SKILL.md`.
  */
 import { access, mkdir, writeFile } from 'node:fs/promises';
@@ -21,10 +19,6 @@ import sharp from 'sharp';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const SIZE = 512;
-// гекс страницы героев: 120 × 139 единиц вёрстки, на экране 1400×820 это 96,64 px ширины
-const HEX_RATIO = 139 / 120;
-const HEX_WIDTH = 96.64;
-const ALPHA_CUT = 8;
 
 const args = process.argv.slice(2);
 const paths = args.filter(arg => !arg.startsWith('--'));
@@ -39,16 +33,16 @@ if (!sourcePath || !target) {
   process.exit(1);
 }
 
-const crop = Math.round(option('crop', 860));
-const scale = option('scale', 0.94);
-const quality = option('quality', 92);
-
 const source = path.resolve(ROOT, sourcePath);
 const meta = await sharp(source).metadata();
 if (!meta.width || !meta.height) {
   console.error(`не читается как картинка: ${sourcePath}`);
   process.exit(1);
 }
+
+const crop = Math.round(option('crop', Math.min(meta.width, meta.height)));
+const scale = option('scale', 1);
+const quality = option('quality', 92);
 if (crop > Math.min(meta.width, meta.height)) {
   console.error(`кадр ${crop} больше исходника ${meta.width}×${meta.height}`);
   process.exit(1);
@@ -84,24 +78,6 @@ const composed = await sharp({
   .png()
   .toBuffer();
 
-/** Запас до грани остроконечного гекса: минимальное расстояние от силуэта до верхних граней. */
-const { data, info } = await sharp(composed)
-  .ensureAlpha()
-  .raw()
-  .toBuffer({ resolveWithObject: true });
-let gap = Number.POSITIVE_INFINITY;
-for (let y = 0; y < info.height; y += 1) {
-  for (let x = 0; x < info.width; x += 1) {
-    if (data[((y * info.width + x) << 2) + 3] <= ALPHA_CUT) continue;
-    const dx = (x / info.width) * HEX_RATIO - (HEX_RATIO - 1) / 2;
-    const dy = y / info.height;
-    // ниже 45% гекс уже широкий: там силуэт не режется, а упирается в нижние грани
-    if (dy > 0.45) continue;
-    gap = Math.min(gap, 2 * dy - Math.abs(dx - 0.5));
-  }
-}
-const gapPx = gap * HEX_WIDTH;
-
 await mkdir(path.dirname(output), { recursive: true });
 await writeFile(
   output,
@@ -109,6 +85,5 @@ await writeFile(
 );
 
 console.log(
-  `${path.relative(ROOT, output)}: ${SIZE}×${SIZE}, кадр ${crop}, арт ${Math.round(scale * 100)}%, ` +
-    `запас ${gapPx.toFixed(1)} px${gapPx < 0 ? ' — срезано, уменьши --scale' : ''}`,
+  `${path.relative(ROOT, output)}: ${SIZE}×${SIZE}, кадр ${crop}, арт ${Math.round(scale * 100)}%`,
 );

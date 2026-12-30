@@ -14,7 +14,7 @@ vi.mock('~/composables/game/useGameView.js', async () => {
   const view = makeRef(null);
   const hostState = makeRef(null);
   const gameId = makeRef('owner_label');
-  const playerId = makeRef('medusa');
+  const playerId = makeRef('dorothy');
   const steps = makeRef(0);
   const selectedFighterId = makeRef(null);
   const sendAction = vi.fn(async () => view.value);
@@ -76,7 +76,7 @@ vi.mock('~/composables/game/useGameHelpers.js', async () => {
 globalThis.computed = computed;
 globalThis.ref = ref;
 
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const { computed: makeComputed } = await import('vue');
   return { useProfile: () => ({ nick: makeComputed(() => 'Игрок') }) };
 });
@@ -85,24 +85,24 @@ const { createGameResponse } = await import('../../../server/create.js');
 const { useGameView } = await import('~/composables/game/useGameView.js');
 const { useGameSession } = await import('~/composables/game/useGameSession.js');
 
-/** Партия двоих: Медуза (смотрящий) против Анубиса, оба уже расставлены. */
+/** Партия двоих: Дороти (смотрящий) против Анубиса, оба уже расставлены. */
 const party = () => {
   const { host } = createGameResponse({
     mapId: 'generated',
     mode: 'hotseat',
     seed: 11,
     heroes: [
-      { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+      { heroId: 'dorothy', team: 'A', order: 1, control: 'human' },
       { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
     ],
-    playerId: 'medusa',
+    playerId: 'dorothy',
   });
 
   host.hook = 'turn';
   host._enteredHooks = { ...(host._enteredHooks ?? {}), gameStart: true, turn: true };
   for (const player of host.players ?? []) {
     player.placementReady = true;
-    player._activePhase = player.id === 'medusa' ? 'movement' : 'waiting';
+    player._activePhase = player.id === 'dorothy' ? 'movement' : 'waiting';
     for (const fighter of player.fighters ?? []) {
       if (fighter.currentPosition == null) fighter.currentPosition = fighter.startPosition ?? 1;
     }
@@ -112,13 +112,13 @@ const party = () => {
 };
 
 const seed = (host = party()) => {
-  useGameView().__seed(host, 'medusa');
+  useGameView().__seed(host, 'dorothy');
   return useGameSession();
 };
 
 describe('подпись владельца карты: имя бойца, а не привязка', () => {
   it('своя карта называет своего бойца по-русски', () => {
-    expect(seed().cardFighterLabel({ fighter: 'medusa' })).toBe('Медуза');
+    expect(seed().cardFighterLabel({ fighter: 'dorothy' })).toBe('Дороти');
   });
 
   it('чужая карта тоже называет бойца — по-русски, а не английским id', () => {

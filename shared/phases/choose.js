@@ -2,13 +2,13 @@ import { SET_CARDS } from '#shared/actions/cards.js';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
-import { effectBrings, openEffect, runEffectMoment } from '#shared/cards/run.js';
+import { effectBrings, openEffect, pickedLabelsOf, runEffectMoment } from '#shared/cards/run.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { findPlayer } from '#shared/helpers/base.js';
+import { findPlayer, playerLabel } from '#shared/helpers/base.js';
 import { cardKey, hasFighterForCard, isAttackCard, isEffectCard } from '#shared/helpers/cards.js';
 import { attackCandidates, attackRejection } from '#shared/helpers/combat.js';
 import { addStat, noteCardPlayed } from '#shared/helpers/stats.js';
-import { windowCount, windowPicked, windowReady } from '#shared/helpers/targeting.js';
+import { windowComplete, windowCount, windowPicked, windowReady } from '#shared/helpers/targeting.js';
 import {
   endGameIfFinished,
   handCardIds,
@@ -116,8 +116,14 @@ const closeSkillWindow = (partyState, playerId) =>
 const declineLabel = (partyState, playerId) =>
   skillWindowOf(partyState, playerId) ? 'Завершить умение' : 'Закончить эффект';
 
-/** Пока разыгранная карта ждёт цель, объявлять новое действие нельзя — эффект уже оплачен. */
+/** Пока разыгранная карта ждёт цель или анимацию, объявлять новое действие нельзя — эффект уже оплачен. */
 const requireNoPendingEffect = (partyState, playerId) => {
+  if (partyState.effect?.awaitingReveal === true) {
+    throw new Error('PICK: сначала доиграйте разыгранную карту');
+  }
+  if (partyState.effect?.awaitingResult === true) {
+    throw new Error('PICK: сначала дочитайте результат эффекта');
+  }
   if (requiredTargetingOf(partyState, playerId)) {
     throw new Error('PICK: сначала выберите цель разыгранной карты');
   }
@@ -167,8 +173,9 @@ const startAttack = (partyState, playerId, cardId) => {
  * Клик по эффектной карте = действие: −1 действие, карта открыто уходит в сброс и в слот `state.effect`,
  * её правила идут шаг за шагом (момент `effect`), а очередь шагов видна всем — как очередь эффектов боя.
  * Если правило открыло обязательное окно выбора, слот живёт до отметки цели, иначе эффект закончен сразу.
+ * С `reveal: true` (клиент с анимацией) правила ждут действия `UI_EFFECT_REVEAL` после показа карты.
  */
-const startEffectCard = (partyState, playerId, cardId) => {
+const startEffectCard = (partyState, playerId, cardId, reveal = false) => {
   requireNoPendingEffect(partyState, playerId);
   requireNoSkillWindow(partyState, playerId);
 
@@ -193,6 +200,19 @@ const startEffectCard = (partyState, playerId, cardId) => {
   });
 
   openEffect(state, { playerId, card });
+  // карта была показана клиенту: выбор вариантов после неё тоже показываем всем с паузой на чтение
+  state.effect.presented = reveal === true;
+  state.effectReveal = {
+    seq: (Number(state.effectReveal?.seq) || 0) + 1,
+    playerId: String(playerId),
+    card,
+    awaiting: reveal === true,
+  };
+  // Эффект в браузере сначала показывает карту: правила идут отдельным действием после анимации.
+  if (reveal === true) {
+    state.effect.awaitingReveal = true;
+    return state;
+  }
   state = runEffectMoment(state, 'effect');
   if (!state.targeting && !state.movement) state.effect = null;
 
@@ -235,7 +255,7 @@ const pickTarget = (partyState, playerId, pick) => {
 
   // окно вариантов свойства клик только отмечает: применяет выбор общая кнопка (`ok.onPress`)
   if (state.targeting?.kind === 'options') return state;
-  // окно-переключатель (способности Ифрита, Анубиса и Медузы) клик только отмечает или снимает: применяет кнопка
+  // окно-переключатель (способности Ифрита и Анубиса) клик только отмечает или снимает: применяет кнопка
   if (state.targeting?.toggle === true) return state;
   // окно на несколько целей собирается по отметке за клик: правила `picked` разыгрывает та же кнопка
   if (windowCount(state.targeting) > 1) return state;
@@ -260,6 +280,7 @@ const closePickedWindow = (partyState, playerId) => {
     ? runSkillMoment(partyState, playerId, 'picked')
     : runEffectMoment(partyState, 'picked');
 
+  if (state.effect?.awaitingResult === true) return state;
   if (state.targeting === window) state = SET_TARGETING(state, { op: 'close', playerId });
   if (!state.targeting && !state.movement) state.effect = null;
 
@@ -270,6 +291,13 @@ const closePickedWindow = (partyState, playerId) => {
 const pickedOptionOf = (partyState, playerId) => {
   const window = optionWindowOf(partyState, playerId);
   return window && windowReady(window) ? window : null;
+};
+
+/** Вариант разыгранной эффектной карты, готовый к подтверждению: его выбор показываем всем. */
+const effectOptionWindowOf = (partyState, playerId) => {
+  const window = pickedOptionOf(partyState, playerId);
+  if (!window || !partyState.effect) return null;
+  return String(window.source ?? '') === String(partyState.effect.source ?? '') ? window : null;
 };
 
 /**
@@ -300,6 +328,27 @@ export default {
   name: 'choose',
 
   hints: {
+    // выбор вариантов эффекта показан всем на паузе: имя того, кто выбирал, и его выбор
+    effectChoice: {
+      active: partyState => partyState.effect?.awaitingChoice === true,
+      text: partyState => {
+        const reveal = partyState.effect?.choiceReveal;
+        return HINTS.choose.effectChoice({
+          name: playerLabel(partyState, reveal?.playerId ?? partyState.effect?.playerId),
+          choices: reveal?.picked ?? [],
+        });
+      },
+    },
+    effectDamage: {
+      active: partyState => partyState.effect?.awaitingResult === true,
+      text: partyState => {
+        const reveal = partyState.effect?.resultReveal;
+        return HINTS.choose.effectDamage({
+          name: reveal?.attacker ?? '',
+          targets: reveal?.targets ?? [],
+        });
+      },
+    },
     skillWindow: {
       active: (partyState, playerId) => Boolean(skillWindowOf(partyState, playerId)),
       text: (partyState, playerId) => {
@@ -347,27 +396,32 @@ export default {
   ui(partyState, playerId) {
     // своё окно в чужой ход: доступен только выбор цели — ни колоды, ни руки, ни объявления действий
     const foreign = answersForeignWindow(partyState, playerId);
+    const held =
+      partyState.effect?.awaitingChoice === true || partyState.effect?.awaitingResult === true;
     // умение в работе: действие принадлежит ему, карты руки ждут (решение владельца, m00194)
     const playable =
-      foreign || skillWindowOf(partyState, playerId) ? [] : playableCardIds(partyState, playerId);
-    const targets = targetingFighters(partyState, playerId);
-    const optional = optionalWindowOf(partyState, playerId);
-    const picked = Boolean(pickedOptionOf(partyState, playerId));
-    const pickedTargets = Boolean(pickedTargetWindow(partyState, playerId));
+      held || foreign || skillWindowOf(partyState, playerId)
+        ? []
+        : playableCardIds(partyState, playerId);
+    const targets = held ? [] : targetingFighters(partyState, playerId);
+    const optional = held ? null : optionalWindowOf(partyState, playerId);
+    const picked = !held && Boolean(pickedOptionOf(partyState, playerId));
+    const pickedTargets = !held && Boolean(pickedTargetWindow(partyState, playerId));
 
     // кнопка нужна и там, где от окна можно отказаться, и там, где отметка ждёт подтверждения:
     // готовый выбор (у окна на несколько целей — весь набор) делает кнопку доступной
-    const finishable = Boolean(optional) || picked || pickedTargets;
+    const finishable = !held && (Boolean(optional) || picked || pickedTargets);
 
     return {
-      deck: { clickable: !foreign && remainingActions(partyState) > 0 },
-      highlightedCellIds: targetingCells(partyState, playerId),
+      deck: { clickable: !held && !foreign && remainingActions(partyState) > 0 },
+      highlightedCellIds: held ? [] : targetingCells(partyState, playerId),
       highlightedFighterIds: targets,
-      moverFighterId: targetingMover(partyState, playerId),
+      moverFighterId: held ? null : targetingMover(partyState, playerId),
       // отмеченные цели окна: доска обводит их рамкой активности, как выбранного бойца
-      pickedFighterIds: pickedFighters(partyState, playerId),
+      pickedFighterIds: held ? [] : pickedFighters(partyState, playerId),
       // окно цели с бойцами: клик по бойцу уходит в движок, остальное — выбор для хода
       pickFighters: targets.length > 0,
+      pickComplete: !held && windowComplete(partyState.targeting),
       playableCardIds: playable,
       disabledCardIds: foreign
         ? []
@@ -388,6 +442,7 @@ export default {
   ok: {
     label: 'Закончить эффект',
     enabled: (partyState, playerId) =>
+      partyState.effect?.awaitingChoice !== true &&
       Boolean(
         optionalWindowOf(partyState, playerId) ||
         pickedOptionOf(partyState, playerId) ||
@@ -399,6 +454,26 @@ export default {
      */
     onPress: (partyState, action) => {
       const playerId = action.playerId;
+      if (partyState.effect?.awaitingChoice === true) {
+        throw new Error('UI_OK: выбор эффекта уже сделан — его показывают игрокам');
+      }
+      if (partyState.effect?.awaitingResult === true) {
+        throw new Error('UI_OK: сначала дочитайте результат эффекта');
+      }
+      // показ карты клиенту: выбор варианта сначала показываем всем, правила применит UI_EFFECT_CHOICE
+      const effectWindow = effectOptionWindowOf(partyState, playerId);
+      if (effectWindow && partyState.effect?.presented === true) {
+        const state = { ...partyState, effect: { ...partyState.effect } };
+        state.effect.awaitingChoice = true;
+        state.effect.choiceReveal = {
+          seq: Number(partyState.effectReveal?.seq) || 0,
+          playerId: String(playerId),
+          cardTitle: String(state.effect.card?.title ?? ''),
+          picked: pickedLabelsOf(effectWindow, state.effect.card),
+          awaiting: true,
+        };
+        return state;
+      }
       if (pickedOptionOf(partyState, playerId) || pickedTargetWindow(partyState, playerId)) {
         return endGameIfFinished(closePickedWindow(partyState, playerId));
       }
@@ -419,6 +494,12 @@ export default {
 
   moves: {
     PICK: (partyState, action) => {
+      if (partyState.effect?.awaitingChoice === true) {
+        throw new Error('PICK: сначала дочитайте выбор эффекта');
+      }
+      if (partyState.effect?.awaitingResult === true) {
+        throw new Error('PICK: сначала дочитайте результат эффекта');
+      }
       if (
         answersForeignWindow(partyState, action.playerId) &&
         !WINDOW_PICK_KINDS.includes(action.kind)
@@ -435,7 +516,7 @@ export default {
           entry => cardKey(entry) === String(action.id),
         );
         return card && isEffectCard(card)
-          ? startEffectCard(partyState, action.playerId, action.id)
+          ? startEffectCard(partyState, action.playerId, action.id, action.reveal === true)
           : startAttack(partyState, action.playerId, action.id);
       }
       if (action.kind === 'fighter') {
@@ -490,7 +571,7 @@ export default {
     хода). Если правило открыло окно выбора цели, кандидаты подсвечены, а сверху висит текст способности
     (hint skillWindow). Обычное окно: клик по подсвеченному бойцу отмечает цель (SET_TARGETING pick),
     движок прогоняет момент picked и сам закрывает окно. Окно-переключатель (`SET_TARGETING toggle`,
-    «Пламя преисподней» Ифрита, «Взвешивание сердца» Анубиса, «Взгляд Медузы» Медузы): клик только
+    «Пламя преисподней» Ифрита, «Взвешивание сердца» Анубиса): клик только
     отмечает цель или снимает отметку, момент picked разыгрывает общая кнопка, а `auto` рядом с `toggle`
     применяет безальтернативный выбор сам. У необязательного окна без отметки кнопка пропускает
     способность, обязательное (Анубис с несколькими целями) закрывается только выбором. Списка вариантов окну не нужно: «Серебряные башмачки» Дороти

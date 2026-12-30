@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heroes } from '../../../server/content/index.js';
-import { buildHeroSummary } from '../../../server/builders.js';
+import { buildHeroSummary, heroCosmeticOptions } from '../../../server/builders.js';
 import { heroImageUrl } from '../../../server/utils.js';
 
 /**
@@ -35,10 +35,6 @@ describe('buildHeroSummary', () => {
 
     const bite = buildHeroSummary(heroes.eva).cards.find(card => card.id === 'eva_02');
     expect(bite.statuses).toEqual(['blinded']);
-
-    const plain = buildHeroSummary(heroes.medusa).cards[0];
-    expect(plain.terrains).toEqual([]);
-    expect(plain.statuses).toEqual([]);
   });
 
   it('кадры настроения героев отдаются окну итогов', () => {
@@ -93,14 +89,63 @@ describe('buildHeroSummary', () => {
     expect(dorothy.cardBack).toBe(heroImageUrl('dorothy', 'card-back.webp'));
 
     const anubis = buildHeroSummary(heroes.anubis);
-    expect(anubis.cardBack).toBe(null);
+    expect(anubis.cardBack).toBe(heroImageUrl('anubis', 'card-back.webp'));
+
+    const eva = buildHeroSummary(heroes.eva);
+    expect(eva.cardBack).toBe(heroImageUrl('eva', 'card-back.webp'));
+
+    const snowQueen = buildHeroSummary(heroes['snow-queen']);
+    expect(snowQueen.cardBack).toBe(heroImageUrl('snow-queen', 'card-back.webp'));
+  });
+
+  it('косметика: базовые аватар и рубашка есть, финишеров пока нет', () => {
+    for (const id of Object.keys(heroes)) {
+      const summary = buildHeroSummary(heroes[id]);
+      expect(summary.cosmetics.avatars[0]).toMatchObject({ id: 'default' });
+      expect(summary.cosmetics.avatars[0].image).toContain(`/api/content/heroes/${id}/images/`);
+      expect(summary.cosmetics.cardBacks[0]).toMatchObject({ id: 'default' });
+      expect(summary.cosmetics.cardBacks[0].image).toContain(`/api/content/heroes/${id}/images/`);
+      expect(summary.cosmetics.finishers).toEqual([]);
+    }
+  });
+
+  it('дополнительные варианты косметики объявляет сам пак', () => {
+    const pack = {
+      ...heroes.dorothy,
+      cosmetics: {
+        avatars: [
+          { id: 'reward', file: 'avatar-dorothy-hex.webp', label: 'Награда' },
+        ],
+        cardBacks: [{ id: 'shop', file: 'card-back.webp', label: 'Магазин' }],
+      },
+    };
+    const options = heroCosmeticOptions(pack);
+
+    expect(options.avatars.map(option => option.id)).toEqual(['default', 'reward']);
+    expect(options.cardBacks.map(option => option.id)).toEqual(['default', 'shop']);
+    expect(options.avatars[1]).toMatchObject({
+      label: 'Награда',
+      image: heroImageUrl('dorothy', 'avatar-dorothy-hex.webp'),
+    });
+    expect(options.finishers).toEqual([]);
+  });
+
+  it('у Анубиса в настройках есть дополнительные аватары', () => {
+    const avatars = buildHeroSummary(heroes.anubis).cosmetics.avatars;
+    expect(avatars.map(option => option.id)).toEqual(['default', 'scarab', 'shadow']);
+    expect(avatars[1].image).toBe(heroImageUrl('anubis', 'avatar-anubis-scarab.webp'));
+    expect(avatars[2].image).toBe(heroImageUrl('anubis', 'avatar-anubis-shadow.webp'));
+  });
+
+  it('у Евы в настройках есть второй аватар', () => {
+    const avatars = buildHeroSummary(heroes.eva).cosmetics.avatars;
+    expect(avatars.map(option => option.id)).toEqual(['default', 'grumpy']);
+    expect(avatars[1].image).toBe(heroImageUrl('eva', 'avatar-eva-grumpy.webp'));
   });
 
   it('отдаёт номер героя: по нему сетка страницы героев расставляет гексы', () => {
     expect(buildHeroSummary(heroes.dorothy).num).toBe(1);
     expect(buildHeroSummary(heroes.anubis).num).toBe(4);
-    // у эталона номера нет — такой герой в сетке встаёт в конец по алфавиту
-    expect(buildHeroSummary(heroes.medusa).num).toBe(null);
   });
 
   it('неизвестный пак — null, а не пустая карточка', () => {

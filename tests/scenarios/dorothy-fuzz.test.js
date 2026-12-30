@@ -13,13 +13,13 @@ import { failuresOf, plural, runSweep, showReport } from '../../bot/tools/sweep.
 const SEED_COUNT = Number(process.env.FUZZ_SEEDS) || 40;
 const SEEDS = Array.from({ length: SEED_COUNT }, (_, index) => index + 1);
 const MATCHUPS = [
-  { heroA: 'dorothy', heroB: 'medusa' },
+  { heroA: 'dorothy', heroB: 'eva' },
   { heroA: 'dorothy', heroB: 'anubis' },
 ];
 
 describe('фаззинг: дуэли с Дороти', () => {
   it('колода собирается в 30 карт и 13 уникальных', () => {
-    const state = createDuel(1, 'dorothy_deck_check', { heroA: 'dorothy', heroB: 'medusa' });
+    const state = createDuel(1, 'dorothy_deck_check', { heroA: 'dorothy', heroB: 'eva' });
     const dorothy = (state.players ?? []).find(player => String(player.id) === 'dorothy');
     const cards = [...(dorothy?.deck?.cards ?? []), ...(dorothy?.hand?.cards ?? [])];
 

@@ -1,15 +1,24 @@
 import { nextTick } from 'vue';
 import { runUi } from '#shared/core.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { cardKey } from '#shared/helpers/cards.js';
+import { cardKey, isEffectCard } from '#shared/helpers/cards.js';
 import {
   fighterClickIntent,
   fighterPickExpected,
   fighterSelectExpected,
 } from '#shared/helpers/ui.js';
-import { battleResultShown, battleResultSummary } from '~/composables/game/useBattleGate.js';
+import { battleResultShown, battleResultSummary } from '~/composables/battle/useBattleGate.js';
+import {
+  battleRevealActive,
+  battleRevealMounted,
+} from '~/composables/battle/useBattleRevealGate.js';
 import { useGameView } from '~/composables/game/useGameView.js';
-import { useProfile } from '~/composables/ui/useProfile.js';
+import {
+  effectRevealMounted,
+  effectRevealShown,
+  waitForEffectReveal,
+} from '~/composables/game/useEffectReveal.js';
+import { useProfile } from '~/composables/profile/useProfile.js';
 import { playerLabel, useGameHelpers } from './useGameHelpers.js';
 
 export const timeoutLosers = ({ placement = false, players = [], actorId = null } = {}) => {
@@ -64,6 +73,27 @@ export const handoverTarget = ({
  * Кто сейчас действует: открытое окно (защита, карта боя, выбор цели) важнее хода,
  * а конец хода с окном способности («Серебряные башмачки») ждёт клика хозяина хода.
  */
+/** Нужен ли показ битвы перед эффектами: ответ защитника без открытых окон и со смонтированным показом. */
+export const defenseRevealNeeded = ({
+  mounted = false,
+  combat = null,
+  targeting = false,
+  movement = false,
+} = {}) =>
+  mounted === true &&
+  combat?.stage === 'defense' &&
+  !targeting &&
+  !movement &&
+  !combat?.choice;
+
+/** Пауза выбора эффекта: держим её, пока `awaitingChoice` есть хотя бы в одном из состояний. */
+export const effectChoiceHeld = ({ hostState = null, view = null } = {}) =>
+  hostState?.effect?.awaitingChoice === true || view?.effect?.awaitingChoice === true;
+
+/** Пауза показа урона эффекта: держим её, пока `awaitingResult` есть в одном из состояний. */
+export const effectResultHeld = ({ hostState = null, view = null } = {}) =>
+  hostState?.effect?.awaitingResult === true || view?.effect?.awaitingResult === true;
+
 export const actingPlayerOf = view => {
   if (!view) return null;
   if (view.phase === 'gameEnd') return null;
@@ -74,8 +104,18 @@ export const actingPlayerOf = view => {
 };
 
 export const useGameSession = () => {
-  const { view, hostState, gameId, playerId, sendAction, refresh, steps, selectedFighterId } =
-    useGameView();
+  const {
+    view,
+    hostState,
+    gameId,
+    playerId,
+    sendAction,
+    refresh,
+    steps,
+    selectedFighterId,
+    movementReplay,
+    stepStatusReveal,
+  } = useGameView();
 
   const {
     you,
@@ -106,11 +146,24 @@ export const useGameSession = () => {
   const targeting = computed(() => view.value?.targeting ?? null);
   const lastCombat = computed(() => view.value?.lastCombat ?? null);
   const lastSkill = computed(() => view.value?.lastSkill ?? null);
+  const effectReveal = computed(() => view.value?.effectReveal ?? null);
+  // выбор вариантов эффекта показан всем на паузе: окна выбора и кнопки действия ждут чтения.
+  // Считаем по обоим состояниям: после UI_EFFECT_CHOICE локальный hostState уже без паузы,
+  // а view ещё какое-то время держит старое окно — иначе оно успевает открыться повторно.
+  const effectChoiceAwaiting = computed(() =>
+    effectChoiceHeld({ hostState: hostState.value, view: view.value }),
+  );
+  const effectResultAwaiting = computed(() =>
+    effectResultHeld({ hostState: hostState.value, view: view.value }),
+  );
   // итог битвы ещё не закрыт окном: ход держится за атакующим, пока не нажали «Закрыть»
   const awaitingBattleClose = computed(() => view.value?.awaitingBattleClose ?? null);
 
   const battleRoles = computed(() => {
-    const current = combat.value;
+    // Пока окно итога не закрыто, combat уже снят, но роли должны жить до «Закрыть».
+    const current =
+      combat.value ??
+      (awaitingBattleClose.value ? (lastCombat.value ?? awaitingBattleClose.value) : null);
     const key = value => (value == null ? null : String(value));
     return {
       attackerPlayerId: key(current?.attackerPlayerId),
@@ -192,6 +245,7 @@ export const useGameSession = () => {
   const highlightedCellIds = computed(() => (ui.value?.highlightedCellIds ?? []).map(String));
   const highlightedFighterIds = computed(() => (ui.value?.highlightedFighterIds ?? []).map(String));
   const pickedFighterIds = computed(() => (ui.value?.pickedFighterIds ?? []).map(String));
+  const pickComplete = computed(() => ui.value?.pickComplete === true);
   const framedFighterIds = computed(() => (ui.value?.framedFighterIds ?? []).map(String));
   const playableCardIds = computed(() => (ui.value?.playableCardIds ?? []).map(String));
   const disabledCardIds = computed(() => (ui.value?.disabledCardIds ?? []).map(String));
@@ -230,17 +284,23 @@ export const useGameSession = () => {
   );
 
   const choices = computed(() =>
-    (ui.value?.choices ?? []).map(entry => ({
-      ...entry,
-      optionId: String(entry.optionId),
-      title: entry.title ?? String(entry.optionId),
-      disabled: entry.disabled === true,
-    })),
+    effectRevealShown().value || effectChoiceAwaiting.value || effectResultAwaiting.value
+      ? []
+      : (ui.value?.choices ?? []).map(entry => ({
+          ...entry,
+          optionId: String(entry.optionId),
+          title: entry.title ?? String(entry.optionId),
+          disabled: entry.disabled === true,
+        })),
   );
 
   const showTargetingOptions = computed(
     () =>
-      targeting.value?.kind === 'options' && String(targeting.value.playerId) === String(you.value),
+      !effectRevealShown().value &&
+      !effectChoiceAwaiting.value &&
+      !effectResultAwaiting.value &&
+      targeting.value?.kind === 'options' &&
+      String(targeting.value.playerId) === String(you.value),
   );
 
   const targetingChoices = computed(() =>
@@ -260,6 +320,7 @@ export const useGameSession = () => {
 
   const choiceCount = computed(() => Number(targeting.value?.count) || 1);
   const choicePicked = computed(() => {
+    if (effectChoiceAwaiting.value || effectResultAwaiting.value) return [];
     const ids = [targeting.value?.picked]
       .flatMap(value => (Array.isArray(value) ? value : [value]))
       .filter(value => value != null && value !== '')
@@ -436,6 +497,7 @@ export const useGameSession = () => {
       !pending.value &&
       !isGameOver.value &&
       !battleResultShown().value &&
+      !effectRevealShown().value &&
       (isPlacement.value ||
         fighterClickPhase.value ||
         highlightedCellIds.value.length > 0 ||
@@ -521,6 +583,16 @@ export const useGameSession = () => {
   // Окно итога битвы держит и передачу экрана: пока его не закрыли, следующий игрок не садится
   const syncHotseat = async () => {
     await nextTick();
+    await waitForEffectReveal();
+
+    const combat = view.value?.combat ?? null;
+    const revealHold =
+      battleRevealActive().value === true &&
+      (awaitingBattleClose.value != null ||
+        (combat?.revealMode === true &&
+          !view.value?.targeting &&
+          !view.value?.movement &&
+          !combat?.choice));
 
     const target = handoverTarget({
       placement: isPlacement.value,
@@ -528,7 +600,7 @@ export const useGameSession = () => {
       players: players.value,
       actingId: actingPlayerId.value,
       viewerId: playerId.value,
-      battleResult: battleResultShown().value,
+      battleResult: battleResultShown().value || revealHold,
     });
     if (target == null) {
       keepSelectionValid();
@@ -550,6 +622,7 @@ export const useGameSession = () => {
 
   const send = action =>
     run(async () => {
+      if (effectRevealShown().value) return;
       if (battleResultShown().value) {
         message.value = HINTS.client.battleWait();
         return;
@@ -568,12 +641,67 @@ export const useGameSession = () => {
     return pick({ kind: 'deck' });
   };
 
+  // Защита в бою сначала проходит показ карт: движок ждёт переворота, поэтому ответ защитника
+  // помечается `reveal`. Фазу не проверяем: у клиента это hook партии (`turn`), а не фаза защиты —
+  // именно из-за этой проверки защита человека раньше проскакивала мимо показа.
+  const defenseShowsBattle = () =>
+    defenseRevealNeeded({
+      mounted: battleRevealMounted().value,
+      combat: combat.value,
+      targeting: Boolean(targeting.value),
+      movement: Boolean(movement.value),
+    });
+
   const onCardClick = card => {
     if (!isCardPlayable(card)) {
       message.value = 'Эту карту сейчас разыграть нельзя';
       return;
     }
-    return pick({ kind: 'card', id: cardKey(card) });
+    return pick({
+      kind: 'card',
+      id: cardKey(card),
+      ...((isEffectCard(card) && effectRevealMounted().value) || defenseShowsBattle()
+        ? { reveal: true }
+        : {}),
+    });
+  };
+
+  /** Карта эффекта доиграна, пора применить её свойства. */
+  const finishEffectReveal = async played => {
+    const reveal = effectReveal.value;
+    if (!reveal || reveal.awaiting !== true) return;
+    if (played?.seq != null && String(played.seq) !== String(reveal.seq)) return;
+    try {
+      await sendAction({
+        type: 'UI_EFFECT_REVEAL',
+        playerId: String(reveal.playerId ?? playerId.value ?? ''),
+        seq: reveal.seq,
+      });
+    } catch (err) {
+      message.value = err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  /** Выбор вариантов эффекта дочитан: применяем его правила после общей паузы. */
+  const finishEffectChoice = async () => {
+    const reveal = view.value?.effect?.choiceReveal;
+    if (effectChoiceAwaiting.value !== true) return;
+    try {
+      await sendAction({ type: 'UI_EFFECT_CHOICE', seq: reveal?.seq });
+    } catch (err) {
+      message.value = err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  /** Урон эффекта дочитан: продолжаем очередь его шагов. */
+  const finishEffectResult = async () => {
+    const reveal = view.value?.effect?.resultReveal;
+    if (view.value?.effect?.awaitingResult !== true) return;
+    try {
+      await sendAction({ type: 'UI_EFFECT_RESULT', seq: reveal?.seq });
+    } catch (err) {
+      message.value = err instanceof Error ? err.message : String(err);
+    }
   };
 
   // Сброс по лимиту руки: карта на экране не играбельна, но в окне руки её отправляет «Подтвердить».
@@ -582,7 +710,20 @@ export const useGameSession = () => {
     return pick({ kind: 'card', id: cardKey(card) });
   };
 
-  const onFinishAction = () => send({ type: 'UI_OK' });
+  const onFinishAction = () =>
+    send({ type: 'UI_OK', ...(defenseShowsBattle() ? { reveal: true } : {}) });
+
+  /** Карты битвы перевёрнуты: движок готовит первый шаг свойств. */
+  const finishBattleReveal = () =>
+    run(async () => {
+      await sendAction({ type: 'UI_BATTLE_REVEAL' });
+    });
+
+  /** Строка свойства показана — движок применяет шаг и готовит следующий. */
+  const nextBattleStep = () =>
+    run(async () => {
+      await sendAction({ type: 'UI_BATTLE_STEP' });
+    });
 
   /** «Закрыть» в окне битвы: действие заканчивается, и только теперь движок передаёт ход. */
   const onCloseBattle = () =>
@@ -807,12 +948,17 @@ export const useGameSession = () => {
     expectsFighterPick,
     combatInfo,
     revealedCards,
+    effectReveal,
+    effectChoiceAwaiting,
+    effectResultAwaiting,
+    finishEffectResult,
     deckClickable,
     playableCardIds,
     disabledCardIds,
     highlightedCellIds,
     highlightedFighterIds,
     pickedFighterIds,
+    pickComplete,
     framedFighterIds,
     placementCells,
     placementFighters,
@@ -822,6 +968,8 @@ export const useGameSession = () => {
     showPickNumHero,
     selectedFighterId,
     selectedNumHeroId,
+    movementReplay,
+    stepStatusReveal,
     mapSummary,
     viewJson,
     isCardPlayable,
@@ -837,6 +985,10 @@ export const useGameSession = () => {
     onSwitchPlayer,
     onDeckClick,
     onCardClick,
+    finishBattleReveal,
+    nextBattleStep,
+    finishEffectReveal,
+    finishEffectChoice,
     discardHandCard,
     onChoiceClick,
     onFinishAction,

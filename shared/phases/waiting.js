@@ -25,7 +25,7 @@ const combatNumbers = combat => {
 };
 
 /**
- * Сторона боя словами: боец с игроком, а пока боец не выбран — сам игрок («Медуза»).
+ * Сторона боя словами: боец с игроком, а пока боец не выбран — сам игрок («Анубис»).
  * Без этого сводка начиналась бы с «null».
  */
 const sideLabel = (partyState, fighterId, playerId) =>
@@ -56,6 +56,27 @@ export default {
           ),
           numbers: combatNumbers(partyState.combat),
         }),
+    },
+    // выбор вариантов эффекта показан всем на паузе: имя того, кто выбирал, и его выбор
+    effectChoice: {
+      active: partyState => partyState.effect?.awaitingChoice === true,
+      text: partyState => {
+        const reveal = partyState.effect?.choiceReveal;
+        return HINTS.waiting.effectChoice({
+          name: playerName(partyState, reveal?.playerId ?? partyState.effect?.playerId),
+          choices: reveal?.picked ?? [],
+        });
+      },
+    },
+    effectDamage: {
+      active: partyState => partyState.effect?.awaitingResult === true,
+      text: partyState => {
+        const reveal = partyState.effect?.resultReveal;
+        return HINTS.waiting.effectDamage({
+          name: reveal?.attacker ?? '',
+          targets: reveal?.targets ?? [],
+        });
+      },
     },
     waitingMovement: {
       active: partyState => Boolean(partyState.movement),

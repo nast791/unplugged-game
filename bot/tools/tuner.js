@@ -50,8 +50,8 @@ const PAIRS = [
   ['anubis', 'dorothy'],
   ['anubis', 'ifrit'],
   ['dorothy', 'ifrit'],
-  ['medusa', 'anubis'],
-  ['snow-queen', 'medusa'],
+  ['eva', 'anubis'],
+  ['eva', 'snow-queen'],
   ['ifrit', 'snow-queen'],
 ];
 

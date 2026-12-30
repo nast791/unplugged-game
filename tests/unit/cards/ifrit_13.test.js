@@ -104,6 +104,36 @@ describe('карта ifrit_13 «Сжечь всех дотла»', () => {
     });
   });
 
+  it('с анимацией карты свойства применяются только после её окончания', () => {
+    const shown = runAction(buildState(), {
+      type: 'PICK',
+      kind: 'card',
+      id: 'ifrit_13_1',
+      playerId: '0',
+      reveal: true,
+    });
+
+    expect(shown.effectReveal).toMatchObject({ awaiting: true });
+    expect(fighterOf(shown, '1', 'beta').currentHp).toBe(13);
+    expect(fighterOf(shown, '0', 'ash_1').currentHp).toBe(3);
+
+    const stale = runAction(shown, {
+      type: 'UI_EFFECT_REVEAL',
+      playerId: '0',
+      seq: 999,
+    });
+    expect(fighterOf(stale, '1', 'beta').currentHp).toBe(13);
+
+    const applied = runAction(shown, {
+      type: 'UI_EFFECT_REVEAL',
+      playerId: '0',
+      seq: shown.effectReveal.seq,
+    });
+
+    expect(fighterOf(applied, '1', 'beta').currentHp).toBe(11);
+    expect(fighterOf(applied, '0', 'ash_1').currentHp).toBe(1);
+  });
+
   it('бьёт всех в радиусе 2 — и своих тоже; боец в трёх шагах цел', () => {
     const played = play(buildState());
 

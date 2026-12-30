@@ -3,7 +3,7 @@ import {
   findFighter,
   findOwnedFighter,
   findPlayer,
-  isTeamFormat,
+  isEnemyPlayer,
 } from '#shared/helpers/base.js';
 import { bfsDistance } from '#shared/helpers/board.js';
 import {
@@ -20,12 +20,6 @@ import { handCards } from '#shared/helpers/turn.js';
 /** Боец, который может действовать: жив и стоит на клетке. */
 const isReady = fighter =>
   Boolean(fighter) && fighter.currentPosition != null && Number(fighter.currentHp) > 0;
-
-const isEnemyPlayer = (partyState, playerId, other) => {
-  if (String(other.id) === String(playerId)) return false;
-  if (!isTeamFormat(partyState)) return true;
-  return String(other.team) !== String(findPlayer(partyState, playerId)?.team);
-};
 
 const enemiesOf = (partyState, playerId) => {
   const out = [];
@@ -106,7 +100,8 @@ export const combatSides = [
  * что правило может открыть паузу (выбор, перемещение) и ждать её конца, а следующее правило того же
  * момента начинается своим шагом: два ожидания в одном шаге не уживаются (сначала толчок бойца
  * противника, потом выбор). В очередь попадают только карты, у которых в этом моменте
- * есть правило. Статус шага: pending → applied | skipped | waiting | declined | cancelled.
+ * есть правило. `ruleOrder` — номер правила в карте: окно битвы держит по нему свойства в порядке
+ * карты, а не по моментам. Статус шага: pending → applied | skipped | waiting | declined | cancelled.
  */
 export const buildCombatEffects = combat => {
   const effects = [];
@@ -114,8 +109,11 @@ export const buildCombatEffects = combat => {
   for (const moment of combatMoments) {
     for (const entry of combatSides) {
       const card = combat?.[entry.cardKey];
-      const rules = (card?.rules ?? []).filter(rule => rule.moment === moment);
-      if (rules.length === 0) continue;
+      const sources = (card?.rules ?? [])
+        .map((rule, ruleOrder) => ({ rule, ruleOrder }))
+        .filter(entry => entry.rule.moment === moment);
+      if (sources.length === 0) continue;
+      const rules = sources.map(entry => entry.rule);
 
       const playerId = combat[entry.playerKey];
 
@@ -129,7 +127,11 @@ export const buildCombatEffects = combat => {
           last.rules.push(index);
           continue;
         }
-        groups.push({ property: rule.property ?? null, rules: [index] });
+        groups.push({
+          property: rule.property ?? null,
+          ruleOrder: sources[index].ruleOrder,
+          rules: [index],
+        });
       }
 
       for (const group of groups) {
@@ -141,6 +143,8 @@ export const buildCombatEffects = combat => {
           cardId: cardKey(card),
           playerId: playerId == null ? null : String(playerId),
           status: 'pending',
+          // номер правила в карте: по нему окно битвы держит свойства в порядке карты
+          ruleOrder: group.ruleOrder,
           // ветки одного свойства разыгрываются одним шагом: порядок правил нужен, чтобы
           // прогон знал все ветки, а в строке осталась та, чьи условия сошлись
           ...(group.rules.length > 1 ? { rules: [...group.rules] } : {}),

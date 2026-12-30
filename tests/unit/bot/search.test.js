@@ -173,7 +173,7 @@ describe('выбор действия поиском', { timeout: 30000 }, () =>
     // Проход сквозь бойцов идёт по одной клетке — решений в партии стало больше (m02680)
     const report = playDuel({
       seed: 1,
-      heroA: 'medusa',
+      heroA: 'eva',
       heroB: 'anubis',
       policy: 'search',
       policyB: 'greedy',
@@ -273,7 +273,7 @@ describe('лист на границе хода', () => {
   it('политика `turn` играет партию до конца', () => {
     const report = playDuel({
       seed: 13,
-      heroA: 'medusa',
+      heroA: 'eva',
       heroB: 'anubis',
       policy: 'turn',
       policyB: 'greedy',

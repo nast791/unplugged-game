@@ -3,23 +3,21 @@ import setup from '../../../server/api/content/setup.get.js';
 import { heroes, selectableHeroes } from '../../../server/content/index.js';
 
 /**
- * Медуза — эталон оригинала, в сезон она не идёт (`.docs/hero-balance.md` §7). Пак с картами остаётся
- * в реестре ради бота и замеров, а в лобби его быть не должно: там список выбора героев.
+ * В лобби приходят все герои игрового пула: отдельного неиграбельного эталона нет.
  */
 describe('выбор героев в лобби', () => {
-  it('эталон есть в реестре, но не в списке выбора', () => {
+  it('в реестре ровно пять играбельных героев', () => {
     expect(Object.keys(heroes).sort()).toEqual([
       'anubis',
       'dorothy',
       'eva',
       'ifrit',
-      'medusa',
       'snow-queen',
     ]);
-    expect(Object.keys(selectableHeroes)).not.toContain('medusa');
+    expect(Object.keys(selectableHeroes).sort()).toEqual(Object.keys(heroes).sort());
   });
 
-  it('в лобби приходят все играбельные герои, кроме эталона', () => {
+  it('в лобби приходят все герои игры', () => {
     const ids = setup().heroes.map(hero => hero.id);
 
     expect(ids).toEqual(['anubis', 'dorothy', 'eva', 'ifrit', 'snow-queen']);

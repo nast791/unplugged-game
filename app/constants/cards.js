@@ -69,4 +69,3 @@ export const cardType = type =>
     plate: 'bg-surface-2',
   };
 
-export default CARD_TYPES;

@@ -1,9 +1,10 @@
 <template>
   <DialogRoot :open="open" :modal="props.modal" @update:open="onOpenChange">
     <DialogPortal>
-      <DialogOverlay :class="styles.modal_overlay" />
+      <DialogOverlay data-keep-selection :class="styles.modal_overlay" />
 
       <DialogContent
+        data-keep-selection
         :class="styles.modal_content"
         @pointer-down-outside="onPointerDownOutside"
         @interact-outside="onInteractOutside"

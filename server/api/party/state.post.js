@@ -1,6 +1,7 @@
 import { createError, defineEventHandler, readBody } from 'h3';
 import { load, save, timing, view } from '../../party.js';
 import { recordCompletedMatch } from '../../achievements.js';
+import { loadProfileStore, saveProfileStore } from '../../profile-store.js';
 import { recordRealAction } from '../../real-games.js';
 
 /** Записать state партии. Клиент присылает уже посчитанный next state и сыгранное действие. */
@@ -23,7 +24,8 @@ export default defineEventHandler(async event => {
     });
   }
   recordRealAction(body.gameId, body.action, body.state);
-  recordCompletedMatch(current, body.state);
+  loadProfileStore();
+  if (recordCompletedMatch(current, body.state)) saveProfileStore();
   save(structuredClone(body.state));
   return { ...view(body.state, body.playerId), clock: timing(body.gameId) };
 });

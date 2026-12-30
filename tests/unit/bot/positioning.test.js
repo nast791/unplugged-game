@@ -189,10 +189,9 @@ describe('позиция: вес шага с перекрытием и подс�
 describe('позиция: за кого платить картой', () => {
   const weights = weightsFor('trade', {});
 
-  it('важность помощника: Амат и ворона важны, рой гарпий — нет', () => {
+  it('важность помощника: Амат и ворона важны', () => {
     expect(assistantImportance('anubis', 'amat')).toBeGreaterThanOrEqual(0.5);
     expect(assistantImportance('snow-queen', 'crow')).toBeGreaterThanOrEqual(0.5);
-    expect(assistantImportance('medusa', 'harpies')).toBeLessThan(0.5);
     expect(assistantImportance('dorothy', null)).toBe(0);
   });
 

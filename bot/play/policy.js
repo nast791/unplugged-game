@@ -161,8 +161,8 @@ const NO_POSITION = {
 /** Признаки позиции самой жадной политики: набор героя строится уже вместе с ними. */
 const GREEDY_POSITION = { stepAway: 7, hold: 4, terrain: 5, fatigue: 1 };
 
-/** Герои с набором: пул и эталон. */
-export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva', 'medusa'];
+/** Герои с набором: пул. */
+export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva'];
 
 /**
  * Наборы героев: **база плюс профиль**, разложенные по ключам схемы (`genome.js: projectHero`), плюс

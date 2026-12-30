@@ -20,7 +20,7 @@ const createVsAi = () => {
       mapId: 'generated',
       mode: 'vs_ai',
       heroes: [
-        { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+        { heroId: 'dorothy', team: 'A', order: 1, control: 'human' },
         { heroId: 'anubis', team: 'B', order: 2, control: 'ai' },
       ],
     },
@@ -36,7 +36,7 @@ const humanPick = (state, fighterId, cellId) =>
     kind: 'cell',
     id: Number(cellId),
     fighterId,
-    playerId: 'medusa',
+    playerId: 'dorothy',
   });
 
 /**
@@ -64,7 +64,7 @@ describe('расстановка: компьютер ставит своих, п
     const created = createVsAi();
 
     expect(await pendingAiPlacer(created)).toBe('anubis');
-    expect(player(created, 'medusa').placementReady).toBe(false);
+    expect(player(created, 'dorothy').placementReady).toBe(false);
     expect(player(created, 'anubis').fighters.some(f => f.currentPosition == null)).toBe(true);
 
     const { state, moves } = await aiCycle(created);
@@ -74,7 +74,7 @@ describe('расстановка: компьютер ставит своих, п
     expect(player(state, 'anubis').fighters.every(f => f.currentPosition != null)).toBe(true);
     // главное: слот подтверждён сам, человек в это время ещё не нажимал «ОК»
     expect(player(state, 'anubis').placementReady).toBe(true);
-    expect(player(state, 'medusa').placementReady).toBe(false);
+    expect(player(state, 'dorothy').placementReady).toBe(false);
     expect(state.hook).toBe('gameStart');
   });
 
@@ -88,9 +88,9 @@ describe('расстановка: компьютер ставит своих, п
 
   it('человек расставляется после компьютера и партия стартует его «ОК»', async () => {
     const { state: aiDone } = await aiCycle(createVsAi());
-    const me = player(aiDone, 'medusa');
-    const free = new Set(startAreaCellIds(aiDone, 'medusa').map(String));
-    free.delete(String(numberedCellId(aiDone, 'medusa')));
+    const me = player(aiDone, 'dorothy');
+    const free = new Set(startAreaCellIds(aiDone, 'dorothy').map(String));
+    free.delete(String(numberedCellId(aiDone, 'dorothy')));
 
     let run = aiDone;
     for (const fighter of me.fighters) {
@@ -104,7 +104,7 @@ describe('расстановка: компьютер ставит своих, п
     }
 
     expect(run.hook).toBe('gameStart');
-    const ready = runAction(run, { type: 'UI_OK', playerId: 'medusa' });
+    const ready = runAction(run, { type: 'UI_OK', playerId: 'dorothy' });
     expect(ready.hook).toBe('turn');
     expect(player(ready, 'anubis').placementReady).toBe(true);
   });

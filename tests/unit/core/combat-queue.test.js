@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UI_BATTLE_REVEAL, UI_BATTLE_STEP } from '#shared/actions/moves.js';
 import { runCombatPicked, waitingCombatCard } from '#shared/cards/run.js';
 import { createState, player } from '../../fixtures/state.js';
 
@@ -81,6 +82,145 @@ describe('очередь боя: ответ адресуется окну, а н
     runCombatPicked(state);
 
     expect(betaHp(state)).toBe(before - 5);
+  });
+});
+
+describe('показ битвы по шагам: свойство не срабатывает до своей строки', () => {
+  const revealState = () => {
+    const state = createState();
+    state.combat = {
+      stage: 'reveal',
+      attackerPlayerId: '0',
+      defenderPlayerId: '1',
+      attackerFighterId: 'alpha',
+      targetFighterId: 'beta',
+      attackCard: {
+        id: 'reveal',
+        instanceId: 'reveal_1',
+        title: 'Reveal',
+        type: 'attack',
+        value: 1,
+        bonus: 0,
+        rules: [
+          {
+            moment: 'duringCombat',
+            text: 'Первый',
+            then: [{ action: 'SET_HEALTH', fighterIds: ['beta'], delta: -1 }],
+          },
+          {
+            moment: 'duringCombat',
+            text: 'Второй',
+            then: [{ action: 'SET_HEALTH', fighterIds: ['beta'], delta: -2 }],
+          },
+        ],
+      },
+      defenseCard: null,
+      attackValue: 1,
+      defenseValue: 0,
+      revealMode: true,
+      awaitingReveal: true,
+      effects: [
+        {
+          order: 0,
+          cardId: 'reveal_1',
+          side: 'attacker',
+          moment: 'duringCombat',
+          status: 'pending',
+          playerId: '0',
+        },
+        {
+          order: 1,
+          cardId: 'reveal_1',
+          side: 'attacker',
+          moment: 'duringCombat',
+          status: 'pending',
+          playerId: '0',
+        },
+      ],
+    };
+    return state;
+  };
+
+  const betaHp = state =>
+    player(state, '1').fighters.find(fighter => fighter.id === 'beta').currentHp;
+
+  it('переворот готовит строку, но не применяет свойство', () => {
+    const state = revealState();
+    const before = betaHp(state);
+
+    UI_BATTLE_REVEAL(state);
+
+    expect(state.combat.awaitingReveal).toBeUndefined();
+    expect(state.combat.awaitingStep?.text).toBe('Первый');
+    expect(betaHp(state)).toBe(before);
+  });
+
+  it('после строки шаг применяется и готовится следующий', () => {
+    const state = revealState();
+    const before = betaHp(state);
+    UI_BATTLE_REVEAL(state);
+
+    UI_BATTLE_STEP(state);
+
+    expect(betaHp(state)).toBe(before - 1);
+    expect(state.combat.awaitingStep?.text).toBe('Второй');
+  });
+
+  it('окно выбора цели не открывается до строки свойства и её шага', () => {
+    const state = createState();
+    state.combat = {
+      stage: 'reveal',
+      attackerPlayerId: '0',
+      defenderPlayerId: '1',
+      attackerFighterId: 'alpha',
+      targetFighterId: 'beta',
+      attackCard: {
+        id: 'target',
+        instanceId: 'target_1',
+        title: 'Target',
+        type: 'attack',
+        value: 1,
+        bonus: 0,
+        rules: [
+          {
+            moment: 'afterCombat',
+            text: 'Выберите одно свойство',
+            then: [
+              {
+                action: 'SET_TARGETING',
+                op: 'open',
+                kind: 'options',
+                count: 1,
+                required: true,
+                candidates: ['heal', 'draw'],
+              },
+            ],
+          },
+        ],
+      },
+      defenseCard: null,
+      attackValue: 1,
+      defenseValue: 0,
+      revealMode: true,
+      awaitingReveal: true,
+      effects: [
+        {
+          order: 0,
+          cardId: 'target_1',
+          side: 'attacker',
+          moment: 'afterCombat',
+          status: 'pending',
+          playerId: '0',
+        },
+      ],
+    };
+
+    UI_BATTLE_REVEAL(state);
+    expect(state.targeting == null).toBe(true);
+    expect(state.combat.awaitingStep?.text).toBe('Выберите одно свойство');
+
+    UI_BATTLE_STEP(state);
+    expect(state.targeting?.kind).toBe('options');
   });
 });
 

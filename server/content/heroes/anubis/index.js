@@ -12,6 +12,7 @@ export default {
       id: 'anubis',
       name: 'Анубис',
       type: 'hero',
+      gender: 'male',
       hp: 15,
       move: 2,
       attackRange: 2,
@@ -24,12 +25,14 @@ export default {
       id: 'amat',
       name: 'Амат',
       type: 'assistant',
+      gender: 'female',
       count: 1,
       hp: 8,
       move: 2,
       attackRange: 1,
       size: 1,
       image: 'avatar-amat.webp',
+      hex: 'avatar-amat-hex.webp',
     },
   ],
   items: [
@@ -54,14 +57,21 @@ export default {
   ],
   images: {
     hero: 'hero.webp',
+    back: 'card-back.webp',
     hex: 'avatar-anubis-hex.webp',
     victory: 'avatar-anubis-victory.webp',
     defeat: 'avatar-anubis-defeat.webp',
   },
+  cosmetics: {
+    avatars: [
+      { id: 'scarab', file: 'avatar-anubis-scarab.webp', label: 'Скарабей' },
+      { id: 'shadow', file: 'avatar-anubis-shadow.webp', label: 'Тень' },
+    ],
+  },
   tags: [{ id: 'scales', name: 'Весы' }],
   terrainAffinity: ['desert'],
   tactics: {
-    role: 'Позиционный контролер-судья, строящий игру от неподвижности, пустыни и сравнения бонусов карт на «Весах». Пока жива его помощница Амат и активна Пелена, ключевые карты Анубиса карают врага за сильные карты и вознаграждают против слабых, а сам герой уничтожает карты в сбросе и уводит Амат на песок.',
+    role: 'Позиционный контролер-судья, строящий игру от неподвижности, пустыни и сравнения бонусов карт на «Весах». Пока жива его помощница Амат и активна Пелена, ключевые карты Анубиса карают врага за сильные карты и вознаграждают против слабых, а сам герой уничтожает карты в чужом сбросе и уводит Амат на песок.',
     strategies: [
       {
         id: '1',

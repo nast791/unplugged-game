@@ -54,7 +54,7 @@ describe('ресурс героя из пака', () => {
   });
 
   it('у героя без запаса ресурса нет', () => {
-    for (const heroId of ['dorothy', 'ifrit', 'medusa', 'unknown-hero']) {
+    for (const heroId of ['dorothy', 'ifrit', 'unknown-hero']) {
       expect(resourceSpec(heroId), heroId).toBe(null);
     }
   });

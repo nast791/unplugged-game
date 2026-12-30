@@ -20,7 +20,7 @@ import {
  *    открывает её окно;
  * 3) **гекс несёт аватар героя** — портрет берётся из вида партии, а не из пака героя.
  *
- * `HeroRail.vue`/`TopActions.vue`/`HandFan.vue` — SFC приложения: `ref`/`computed`/`watch`/`onMounted`
+ * `GameHeroList.vue`/`TopActions.vue`/`HandFan.vue` — SFC приложения: `ref`/`computed`/`watch`/`onMounted`
  * приходят автоимпортами Nuxt, в тесте кладём их в `globalThis` до импорта компонентов (как
  * `board-clicks.test.js`).
  */
@@ -67,12 +67,12 @@ const players = [
     discardCount: 1,
   },
   {
-    id: 'medusa',
+    id: 'dorothy',
     order: 2,
     control: 'ai',
     name: '',
     color: '#8b5cf6',
-    fighters: [hero('medusa-hero', 'Медуза', 16), sidekick('gorgon', 'Горгона', 0, 4)],
+    fighters: [hero('dorothy-hero', 'Дороти', 16), sidekick('gorgon', 'Горгона', 0, 4)],
     lost: [sidekick('harpy', 'Гарпия', 0, 5)],
     items: [{ id: 'bow', name: 'Лук', state: 'active' }],
     hand: [
@@ -105,6 +105,7 @@ vi.mock('~/composables/game/useGameSession.js', async () => {
     targetingChoices: ref([]),
     movement: ref(null),
     movementBonus: ref(0),
+    battleRoles: ref({ attackerPlayerId: null, defenderPlayerId: null }),
     deckClickable: computed(() => true),
     okControl: ref({ visible: false, enabled: false, label: null }),
     choicePicked: ref([]),
@@ -128,11 +129,12 @@ vi.mock('~/composables/ui/useModal.js', () => ({
   openModal,
   closeModal: vi.fn(),
   isAnyModalOpen: () => ref(false),
+  useIsModalOpen: () => ref(false),
   getActiveModals: () => ref([]),
   useModalPayload: () => ref(null),
 }));
 
-vi.mock('~/composables/ui/useGameMenu.js', async () => {
+vi.mock('~/composables/game/useGameMenu.js', async () => {
   const { ref } = await import('vue');
   return {
     openGameMenu,
@@ -155,22 +157,24 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
 });
 
 // Гекс героя: здесь проверяется только его состояние, гексагон и аватар рисует он сам.
-vi.mock('~/components/molecules/game/heroes/HeroHex.vue', async () => {
+vi.mock('~/components/game/GameHeroHex.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
-      name: 'HeroHex',
+      name: 'GameHeroHex',
       props: {
         name: { type: String, default: '' },
         color: { type: String, default: '' },
         hp: { type: [Number, String], default: null },
-        actions: { type: String, default: '' },
+        hpPercent: { type: Number, default: null },
+        item: { type: String, default: '' },
         actionLeft: { type: Number, default: null },
         actionTotal: { type: Number, default: null },
         active: { type: Boolean, default: false },
         dead: { type: Boolean, default: false },
         silent: { type: Boolean, default: false },
         portrait: { type: String, default: '' },
+        battleRole: { type: String, default: '' },
       },
       setup(props) {
         return () =>
@@ -182,17 +186,19 @@ vi.mock('~/components/molecules/game/heroes/HeroHex.vue', async () => {
             'data-silent': String(props.silent),
             'data-color': props.color,
             'data-hp': String(props.hp ?? ''),
-            'data-actions': props.actions,
+            'data-hp-percent': props.hpPercent == null ? '' : String(props.hpPercent),
+            'data-item': props.item,
             'data-action-left': props.actionLeft == null ? '' : String(props.actionLeft),
             'data-action-total': props.actionTotal == null ? '' : String(props.actionTotal),
             'data-portrait': props.portrait,
+            'data-battle-role': props.battleRole,
           });
       },
     }),
   };
 });
 
-vi.mock('~/components/molecules/game/heroes/PilesPanel.vue', async () => {
+vi.mock('~/components/game/PilesPanel.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -215,7 +221,7 @@ vi.mock('~/components/molecules/game/heroes/PilesPanel.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
+vi.mock('~/components/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -232,11 +238,12 @@ vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   };
 });
 
-const { default: HeroRail } = await import('../../../app/components/organisms/game/HeroRail.vue');
-const { default: TopActions } =
-  await import('../../../app/components/organisms/game/TopActions.vue');
-const { default: HandFan } = await import('../../../app/components/organisms/game/HandFan.vue');
+const { default: GameHeroList } =
+  await import('../../../app/components/game/GameHeroList.vue');
+const { default: TopActions } = await import('../../../app/components/game/TopActions.vue');
+const { default: HandFan } = await import('../../../app/components/game/HandFan.vue');
 const { session } = await import('~/composables/game/useGameSession.js');
+const { useConfirm, answerConfirm } = await import('~/composables/ui/useConfirm.js');
 const IconStub = defineComponent({
   name: 'Icon',
   props: { name: { type: String, default: '' } },
@@ -248,7 +255,7 @@ const IconStub = defineComponent({
 const wrappers = [];
 
 const mountRail = () => {
-  const wrapper = mount(HeroRail, { global: { components: { Icon: IconStub } } });
+  const wrapper = mount(GameHeroList, { global: { components: { Icon: IconStub } } });
   wrappers.push(wrapper);
   return wrapper;
 };
@@ -264,6 +271,8 @@ afterEach(() => {
   session.targetingChoices.value = [];
   session.isPlacement.value = false;
   session.currentPlayerId.value = 'anubis';
+  session.movement.value = null;
+  session.battleRoles.value = { attackerPlayerId: null, defenderPlayerId: null };
 });
 
 describe('рельс героев', () => {
@@ -271,31 +280,47 @@ describe('рельс героев', () => {
     const wrapper = mountRail();
     const names = rowsOf(wrapper).map(node => node.attributes('data-hex'));
 
-    expect(names).toEqual(['Медуза', 'Анубис']);
+    expect(names).toEqual(['Дороти', 'Анубис']);
   });
 
   it('сдвигает ряд на одно место, когда ход переходит дальше', async () => {
     const wrapper = mountRail();
 
-    session.currentPlayerId.value = 'medusa';
+    session.currentPlayerId.value = 'dorothy';
     await nextTick();
 
-    expect(rowsOf(wrapper).map(node => node.attributes('data-hex'))).toEqual(['Анубис', 'Медуза']);
+    expect(rowsOf(wrapper).map(node => node.attributes('data-hex'))).toEqual(['Анубис', 'Дороти']);
   });
 
   it('подсвечивает гекс героя, чей ход, и гасит остальные', () => {
     const wrapper = mountRail();
-    const [medusa, anubis] = rowsOf(wrapper);
+    const [dorothy, anubis] = rowsOf(wrapper);
 
     expect(anubis.attributes('data-active')).toBe('true');
-    expect(medusa.attributes('data-active')).toBe('false');
+    expect(dorothy.attributes('data-active')).toBe('false');
+  });
+
+  it('в битве отдаёт гексам роли атакующего и защитника', async () => {
+    const wrapper = mountRail();
+
+    session.battleRoles.value = { attackerPlayerId: 'anubis', defenderPlayerId: 'dorothy' };
+    await nextTick();
+
+    expect(
+      Object.fromEntries(
+        rowsOf(wrapper).map(node => [
+          node.attributes('data-hex'),
+          node.attributes('data-battle-role'),
+        ]),
+      ),
+    ).toEqual({ Дороти: 'defender', Анубис: 'attacker' });
   });
 
   it('отдаёт гексу аватар героя из вида партии', () => {
     const wrapper = mountRail();
 
     expect(rowsOf(wrapper).map(node => node.attributes('data-portrait'))).toEqual([
-      'medusa-hero.png',
+      'dorothy-hero.png',
       'anubis-hero.png',
     ]);
   });
@@ -306,22 +331,30 @@ describe('рельс героев', () => {
     expect(rowsOf(wrapper).map(node => node.attributes('data-hp'))).toEqual(['16', '14']);
   });
 
-  it('считает действие в подсказке только у того гекса, чей ход', () => {
+  it('передаёт гексу долю здоровья от стартового', () => {
     const wrapper = mountRail();
-    const [medusa, anubis] = rowsOf(wrapper);
+    const [dorothy, anubis] = rowsOf(wrapper);
 
-    expect(anubis.attributes('data-actions')).toBe('Осталось действий: 2 из 2');
-    expect(medusa.attributes('data-actions')).toBe('');
+    expect(Number(anubis.attributes('data-hp-percent'))).toBeCloseTo((14 / 15) * 100);
+    expect(Number(dorothy.attributes('data-hp-percent'))).toBe(100);
+  });
+
+  it('отдаёт гексу строку предмета только когда предмет есть', () => {
+    const wrapper = mountRail();
+    const [dorothy, anubis] = rowsOf(wrapper);
+
+    expect(anubis.attributes('data-item')).toBe('');
+    expect(dorothy.attributes('data-item')).not.toBe('');
   });
 
   it('отдаёт гексу счёт действий числами — их показывает пузырёк', () => {
     const wrapper = mountRail();
-    const [medusa, anubis] = rowsOf(wrapper);
+    const [dorothy, anubis] = rowsOf(wrapper);
 
     expect(anubis.attributes('data-action-left')).toBe('2');
     expect(anubis.attributes('data-action-total')).toBe('2');
-    expect(medusa.attributes('data-action-left')).toBe('');
-    expect(medusa.attributes('data-action-total')).toBe('');
+    expect(dorothy.attributes('data-action-left')).toBe('');
+    expect(dorothy.attributes('data-action-total')).toBe('');
   });
 
   it('показывает остаток действий: потратил действие — пузырёк стал 1/2', async () => {
@@ -330,10 +363,9 @@ describe('рельс героев', () => {
     session.actionsLeft.value = 1;
     await nextTick();
 
-    const [medusa, anubis] = rowsOf(wrapper);
+    const [dorothy, anubis] = rowsOf(wrapper);
     expect(anubis.attributes('data-action-left')).toBe('1');
-    expect(anubis.attributes('data-actions')).toBe('Осталось действий: 1 из 2');
-    expect(medusa.attributes('data-actions')).toBe('');
+    expect(dorothy.attributes('data-action-left')).toBe('');
   });
 
   it('отмечает убитого героя', () => {
@@ -351,7 +383,7 @@ describe('рельс героев', () => {
     const panels = wrapper.findAll('[data-piles]');
 
     expect(panels).toHaveLength(2);
-    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['medusa', 'anubis']);
+    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['dorothy', 'anubis']);
   });
 });
 
@@ -360,7 +392,7 @@ describe('панель карт героя', () => {
     const wrapper = mountRail();
     const panels = wrapper.findAll('[data-piles]');
 
-    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['medusa', 'anubis']);
+    expect(panels.map(node => node.attributes('data-piles'))).toEqual(['dorothy', 'anubis']);
     expect(wrapper.findAll('[data-piles-open]')).toHaveLength(6);
   });
 
@@ -375,9 +407,9 @@ describe('панель карт героя', () => {
   it('открывает сброс того героя, чья панель нажата', async () => {
     const wrapper = mountRail();
 
-    await wrapper.find('[data-piles="medusa"] [data-piles-open="discard"]').trigger('click');
+    await wrapper.find('[data-piles="dorothy"] [data-piles-open="discard"]').trigger('click');
 
-    expect(openModal).toHaveBeenCalledWith('discard', { playerId: 'medusa' });
+    expect(openModal).toHaveBeenCalledWith('discard', { playerId: 'dorothy' });
   });
 
   it('открывает модалку героя по клику на гекс', async () => {
@@ -461,6 +493,34 @@ describe('рука без слайдера', () => {
     expect(cards.map(card => card.attributes('data-card-key'))).toEqual(['h1', 'h2']);
 
     await cards[0].trigger('click');
+    await nextTick();
+
+    expect(playCard).toHaveBeenCalledWith(session.myHand.value[0]);
+  });
+});
+
+describe('рука: подтверждение сброса карты ради бонуса', () => {
+  it('спрашивает подтверждение и играет карту только после ответа', async () => {
+    playCard.mockClear();
+    session.movement.value = { source: null, bonusUsed: false, bonus: 0 };
+    session.myHand.value = [
+      { id: 'a', instanceId: 'h1', title: 'Суд молчит', type: 'attack', value: 4, bonus: 2 },
+    ];
+
+    const wrapper = mount(HandFan, {
+      attachTo: document.body,
+      global: { components: { Icon: IconStub } },
+    });
+    wrappers.push(wrapper);
+
+    await wrapper.find('[data-hand-card]').trigger('click');
+    await nextTick();
+
+    const { request } = useConfirm();
+    expect(request.value?.keepHand).toBe(true);
+    expect(playCard).not.toHaveBeenCalled();
+
+    answerConfirm(true);
     await nextTick();
 
     expect(playCard).toHaveBeenCalledWith(session.myHand.value[0]);

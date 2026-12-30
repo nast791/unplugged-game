@@ -3,9 +3,11 @@ import { soleHumanPlayerIds } from '#shared/helpers/combat.js';
 import { LIMITS, TIMEOUTS } from '#shared/constants/tuning.js';
 import { ANIMATION_DURATIONS } from '~/constants/animation.js';
 import { useGameView } from '~/composables/game/useGameView.js';
-import { battleResultShown } from '~/composables/game/useBattleView.js';
-import { gameOverOpen } from '~/composables/game/useGameOverState.js';
-import { useSettings } from '~/composables/ui/useSettings.js';
+import { effectRevealMounted, waitForEffectReveal } from '~/composables/game/useEffectReveal.js';
+import { battleResultShown } from '~/composables/battle/useBattleGate.js';
+import { battleRevealMounted } from '~/composables/battle/useBattleRevealGate.js';
+import { gameOverOpen } from '~/composables/results/useGameOverState.js';
+import { useSettings } from '~/composables/settings/useSettings.js';
 
 export const AI_TIME_MS = TIMEOUTS.aiThink;
 export const AI_PAUSE_MS = ANIMATION_DURATIONS.aiPause;
@@ -50,14 +52,19 @@ export const runAiCycle = async (state, apply, options = {}) => {
     onMove = null,
     onStall = null,
     stopWhen = null,
+    sync = null,
     maxSteps = AI_MAX_STEPS,
   } = options;
   let current = state;
 
   for (let step = 0; step < maxSteps; step += 1) {
     if (current == null) return null;
+    // Пока карта эффекта на экране, её свойства ещё не применены — ход не считаем.
+    await waitForEffectReveal();
+    // Анимация могла применить свойства карты отдельным действием — цикл берёт свежее состояние.
+    if (typeof sync === 'function') current = sync() ?? current;
     // Пауза «снаружи»: пока на экране окно итогов, компьютер не ходит — цикл продолжится, когда
-    // игрок выберет «Смотреть партию» или уйдёт в лобби (`app/composables/game/useGameOver.js`)
+    // игрок выберет «Смотреть партию» или уйдёт в лобби (`app/composables/results/useGameOver.js`)
     if (stopWhen != null && stopWhen()) return current;
 
     const placer = await pendingAiPlacer(current);
@@ -92,6 +99,38 @@ export const waitForBattleResult = () => {
       stop();
       resolve();
     });
+  });
+};
+
+/** Пока выбор вариантов эффекта показан всем на паузе, компьютер ждёт его применения. */
+export const waitForEffectChoice = hostState => {
+  if (hostState.value?.effect?.awaitingChoice !== true) return Promise.resolve();
+
+  return new Promise(resolve => {
+    const stop = watch(
+      () => hostState.value?.effect?.awaitingChoice === true,
+      waiting => {
+        if (waiting) return;
+        stop();
+        resolve();
+      },
+    );
+  });
+};
+
+/** Пока урон эффекта показан всем на паузе, компьютер ждёт, пока страница его дочитает. */
+export const waitForEffectResult = hostState => {
+  if (hostState.value?.effect?.awaitingResult !== true) return Promise.resolve();
+
+  return new Promise(resolve => {
+    const stop = watch(
+      () => hostState.value?.effect?.awaitingResult === true,
+      waiting => {
+        if (waiting) return;
+        stop();
+        resolve();
+      },
+    );
   });
 };
 
@@ -176,6 +215,8 @@ export const useGameAi = () => {
         hostState.value,
         async move => {
           await waitForBattleResult();
+          await waitForEffectChoice(hostState);
+          await waitForEffectResult(hostState);
           // Бой закрывает компьютер — но только там, где людей нет: сначала даём дочитать окно,
           // потом жмём «Закрыть». Бой с живым игроком (и любой бой в партии «один человек против
           // ботов») ждёт его самого: компьютер просто ждёт, пока окно закроют, и дальше считает ход
@@ -190,13 +231,40 @@ export const useGameAi = () => {
             // человек (или таймер) уже закрыл бой — решение устарело, цикл пойдёт от свежего состояния
             if (hostState.value?.awaitingBattleClose == null) return hostState.value;
           }
-          await sendAction({ ...move.action, playerId: move.playerId });
+          await waitForEffectReveal();
+          const action = { ...move.action, playerId: move.playerId };
+          if (
+            action.type === 'PICK' &&
+            action.kind === 'card' &&
+            effectRevealMounted().value === true
+          ) {
+            action.reveal = true;
+          }
+          const battleDefense =
+            battleRevealMounted().value === true &&
+            hostState.value?.combat?.stage === 'defense' &&
+            !hostState.value?.targeting &&
+            !hostState.value?.movement &&
+            !hostState.value?.combat?.choice;
+          if (
+            battleDefense &&
+            (action.type === 'UI_OK' || (action.type === 'PICK' && action.kind === 'card'))
+          ) {
+            action.reveal = true;
+          }
+          await sendAction(action);
+          // Свойства эффекта применяются уже после анимации: дожидаемся её и отдаём циклу свежее состояние.
+          if (action.reveal === true) await waitForEffectReveal();
+          // выбор вариантов эффекта показан на паузе: ждём, пока страница его дочитает и применит
+          await waitForEffectChoice(hostState);
+          await waitForEffectResult(hostState);
           await nextTick();
           return hostState.value;
         },
         {
           timeMs: AI_TIME_MS,
           pauseMs: duration('aiPause'),
+          sync: () => hostState.value,
           onMove: move => {
             aiThinking.value = true;
             aiIterations.value = move.iterations ?? 0;
@@ -214,7 +282,9 @@ export const useGameAi = () => {
     }
   };
 
-  watch(hostState, () => void playAiCycle(), { immediate: true });
+  // Старт после монтирования: к этому моменту карта эффекта уже умеет показать анимацию.
+  const scheduleAiCycle = () => void nextTick().then(() => playAiCycle());
+  watch(hostState, scheduleAiCycle, { immediate: true });
 
   // окно итогов закрыли («Смотреть партию») — компьютер продолжает партию сам
   watch(

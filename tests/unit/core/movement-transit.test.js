@@ -46,6 +46,43 @@ const step = (state, fighterId, cellId) =>
   SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId, cellId });
 
 describe('проход сквозь врагов: пошаговое наступление', () => {
+  it('в команде бойцы напарника проходимы: клетка за союзником доступна', () => {
+    const state = createState({
+      map: lineMap(4),
+      settings: { format: 'teams_2v2', mode: 'teams' },
+      _enteredHooks: { gameStart: true, turn: true },
+    });
+    state.players = [
+      {
+        id: '0',
+        order: 1,
+        team: 'A',
+        fighters: [
+          fighter({ id: 'hero', type: 'hero', currentPosition: 1, currentHp: 16, startHp: 16 }),
+        ],
+      },
+      {
+        id: '1',
+        order: 2,
+        team: 'A',
+        fighters: [
+          fighter({ id: 'ally', type: 'assistant', currentPosition: 2, currentHp: 5, startHp: 5 }),
+        ],
+      },
+      {
+        id: '2',
+        order: 3,
+        team: 'B',
+        fighters: [
+          fighter({ id: 'rival', type: 'hero', currentPosition: 4, currentHp: 15, startHp: 15 }),
+        ],
+      },
+    ];
+    const opened = SET_MOVEMENT(state, { op: 'open', playerId: '0', budget: 4 });
+
+    expect(movementDestinations(opened, '0', 'hero')).toEqual(['3']);
+  });
+
   it('клетка врага — шаг, а не место: урон на проходе, дальше подсветка ведёт с неё', () => {
     const state = SET_MOVEMENT(duoState(), {
       op: 'open',

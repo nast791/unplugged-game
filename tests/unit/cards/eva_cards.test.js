@@ -278,21 +278,18 @@ describe('Ослепление на целый раунд', () => {
     expect(hand(player(state, '1'))).toHaveLength(handBefore);
   });
 
-  it('«Тыгыдык в три ночи» слепит всех, через кого прошла', () => {
+  it('«Тыгыдык в три ночи» проходит сквозь врага, но не слепит его', () => {
     const state = evaState({ evaCell: 8, betaCell: 9 });
     play(state, 'eva_11', 'effect');
 
-    expect(state.movement?.statusOnPass).toEqual({
-      status: 'blinded',
-      until: 'sourceTurnEnd',
-    });
+    expect(state.movement?.statusOnPass).toBeUndefined();
     // проход сквозь врагов — пошаговый: шаг на соседнюю клетку, а не перенос в радиус (m02680)
     expect(state.movement?.throughEnemies).toBe(true);
     expect(state.movement?.stepwise).toBe(true);
 
     SET_MOVEMENT(state, { op: 'step', playerId: '0', fighterId: 'eva', cellId: 9 });
 
-    expect(beta(state).statuses.blinded.until).toBe('sourceTurnEnd');
+    expect(beta(state).statuses?.blinded).toBeUndefined();
   });
 
   /**

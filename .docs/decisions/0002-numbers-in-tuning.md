@@ -19,7 +19,7 @@
 - Новое число — в `tuning.js`; тот же литерал в другом файле — дефект.
 - Значения `BOARD` не дублируются: `tests/unit/content/generator.test.js` берёт их оттуда же.
 - Потребители: `server/validations.js`, `server/party.js`, `shared/helpers/mapGenerator.js`,
-  `app/composables/ui/useClock.js`, `app/composables/game/useGameAi.js`.
+  `app/composables/game/useClock.js`, `app/composables/game/useGameAi.js`.
 - Смысловые данные (герои, карты, земли) здесь не живут: это контент, а не настройка.
 
 ## Альтернативы

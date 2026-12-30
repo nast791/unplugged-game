@@ -2,6 +2,13 @@ import { SET_ACTIONS, SET_RESIGNED } from '#shared/actions/base.js';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
+import {
+  advanceCombat,
+  resumeEffectChoice,
+  resumeEffectResult,
+  runEffectMoment,
+  stepBattle,
+} from '#shared/cards/run.js';
 import { isCombatParticipant, soleHumanPlayerIds } from '#shared/helpers/combat.js';
 import { finishAction } from '#shared/helpers/turn.js';
 import { endGameIfFinished } from '#shared/helpers/turn.js';
@@ -21,8 +28,67 @@ export const UI_BACK = (partyState, action, phase) => {
 };
 
 /**
+ * Выбор вариантов эффекта показан всем на паузе — можно применять правила `picked`. Клиент шлёт это
+ * после паузы на чтение; без ожидания действие ничего не делает, поэтому повторный клик безопасен.
+ */
+export const UI_EFFECT_CHOICE = (partyState, action = {}) => {
+  if (partyState?.effect?.awaitingChoice !== true) return partyState;
+  const seq = Number(action.seq);
+  if (Number.isFinite(seq) && Number(partyState.effect.choiceReveal?.seq) !== seq) {
+    return partyState;
+  }
+  return endGameIfFinished(resumeEffectChoice(partyState));
+};
+
+/**
+ * Карта эффекта показана — теперь применяем её свойства. Клиент шлёт это действие после анимации;
+ * без ожидания (`awaitingReveal`) оно ничего не делает, поэтому повторный клик безопасен.
+ */
+export const UI_EFFECT_REVEAL = (partyState, action = {}) => {
+  if (partyState?.effect?.awaitingReveal !== true) return partyState;
+  const seq = Number(action.seq);
+  if (Number.isFinite(seq) && Number(partyState.effectReveal?.seq) !== seq) return partyState;
+  delete partyState.effect.awaitingReveal;
+  if (partyState.effectReveal) {
+    partyState.effectReveal = { ...partyState.effectReveal, awaiting: false };
+  }
+  const state = runEffectMoment(partyState, 'effect');
+  if (!state.targeting && !state.movement && state.effect?.awaitingResult !== true) {
+    state.effect = null;
+  }
+  return endGameIfFinished(state);
+};
+
+/**
+ * Урон эффекта показан всем на паузе — можно продолжать очередь его шагов. Без ожидания
+ * (`awaitingResult`) действие ничего не делает, поэтому повторный клик безопасен.
+ */
+export const UI_EFFECT_RESULT = (partyState, action = {}) => {
+  if (partyState?.effect?.awaitingResult !== true) return partyState;
+  const seq = Number(action.seq);
+  if (Number.isFinite(seq) && Number(partyState.effect.resultReveal?.seq) !== seq) {
+    return partyState;
+  }
+  return endGameIfFinished(resumeEffectResult(partyState));
+};
+
+/** Карты битвы перевёрнуты клиентом: можно готовить первый шаг свойств. */
+export const UI_BATTLE_REVEAL = partyState => {
+  if (partyState?.combat?.awaitingReveal !== true) return partyState;
+  delete partyState.combat.awaitingReveal;
+  return endGameIfFinished(advanceCombat(partyState));
+};
+
+/** Строка свойства показана — применяем подготовленный шаг и готовим следующий. */
+export const UI_BATTLE_STEP = partyState => {
+  if (partyState?.combat?.awaitingStep == null) return partyState;
+  return endGameIfFinished(stepBattle(partyState));
+};
+
+/**
  * Итог битвы закрывает сам игрок кнопкой «Закрыть»: пока окно открыто, действие не закончено
- * (`state.awaitingBattleClose`), поэтому ход не передаётся. Закрыть может участник битвы.
+ * (`state.awaitingBattleClose`), поэтому ход не передаётся. Закрыть может участник битвы,
+ * а после конца партии — любой игрок: иначе финальный экран не открывался бы после победного боя.
  *
  * В партии «один человек против ботов» закрывает и единственный аккаунт-человек (все его места —
  * с одним именем): бой двух компьютеров иначе держал бы окно своим таймером, а человек ждал бы
@@ -32,13 +98,17 @@ export const UI_CLOSE_BATTLE = (partyState, action) => {
   const pending = partyState.awaitingBattleClose;
   if (!pending) throw new Error('UI_CLOSE_BATTLE: итог битвы уже закрыт');
 
-  const allowed = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(
-    String,
-  );
-  const mine = String(action.playerId);
-  const sole = soleHumanPlayerIds(partyState.players);
-  if (!allowed.includes(mine) && !sole.includes(mine)) {
-    throw new Error('UI_CLOSE_BATTLE: итог битвы закрывает её участник');
+  // Партия уже кончилась: окно результата можно закрыть с любого места, иначе финальный экран
+  // не дождётся исчезновения карт у смотрящего, который не был участником последнего боя.
+  if (partyState.hook !== 'gameEnd') {
+    const allowed = [pending.playerId, pending.attackerPlayerId, pending.defenderPlayerId].map(
+      String,
+    );
+    const mine = String(action.playerId);
+    const sole = soleHumanPlayerIds(partyState.players);
+    if (!allowed.includes(mine) && !sole.includes(mine)) {
+      throw new Error('UI_CLOSE_BATTLE: итог битвы закрывает её участник');
+    }
   }
 
   const state = { ...partyState };
@@ -80,6 +150,11 @@ export const RESIGN = (partyState, action) => {
 export const commonMoves = {
   UI_OK,
   UI_BACK,
+  UI_EFFECT_REVEAL,
+  UI_EFFECT_CHOICE,
+  UI_EFFECT_RESULT,
+  UI_BATTLE_REVEAL,
+  UI_BATTLE_STEP,
   UI_CLOSE_BATTLE,
   RESIGN,
 };

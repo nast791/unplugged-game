@@ -42,7 +42,7 @@ vi.mock('~/components/atoms/AClose.vue', () => ({
   }),
 }));
 
-const { default: CardsWindow } = await import('~/components/molecules/game/cards/CardsWindow.vue');
+const { default: CardsWindow } = await import('~/components/cards/CardsWindow.vue');
 
 const IconStub = defineComponent({
   name: 'Icon',

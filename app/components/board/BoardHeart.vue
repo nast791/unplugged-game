@@ -32,7 +32,7 @@
         piece.tokenRadius *
           BOARD.heart.size *
           (BOARD.heart.depth + BOARD.heart.bevel) +
-          0.005,
+          0.015,
         0,
       ]"
       :rotation="BOARD.flatRotation"
@@ -54,6 +54,7 @@
 </template>
 
 <script setup>
+// Сердце
 import { Shape } from 'three';
 import { BOARD } from '~/constants/board.js';
 

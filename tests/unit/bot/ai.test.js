@@ -67,7 +67,7 @@ describe('компьютерный игрок', () => {
     const vsAi = createDuel(5, 'ai_seats', { vsAi: true });
     expect(aiSeatIds(vsAi)).toEqual(['anubis']);
     expect(isAiSeat(vsAi, 'anubis')).toBe(true);
-    expect(isAiSeat(vsAi, 'medusa')).toBe(false);
+    expect(isAiSeat(vsAi, 'dorothy')).toBe(false);
 
     const hotseat = createDuel(5, 'ai_seats_hotseat');
     expect(aiSeatIds(hotseat)).toEqual([]);
@@ -97,7 +97,7 @@ describe('компьютерный игрок', () => {
       expect(state.hook, `сид ${seed}: партия не закончилась`).toBe('gameEnd');
       expect(moves.ai.length, `сид ${seed}`).toBeGreaterThan(0);
       expect(new Set(moves.ai)).toEqual(new Set(['anubis']));
-      expect(new Set(moves.human)).toEqual(new Set(['medusa']));
+      expect(new Set(moves.human)).toEqual(new Set(['dorothy']));
     }
   }, 60000);
 

@@ -44,7 +44,7 @@ vi.mock('~/components/atoms/ATooltip.vue', () => ({
   }),
 }));
 
-vi.mock('~/components/molecules/game/cards/CardOptions.vue', () => ({
+vi.mock('~/components/cards/CardOptions.vue', () => ({
   default: defineComponent({
     name: 'CardOptions',
     setup: () => () => h('i', { 'data-options': '' }),
@@ -67,7 +67,7 @@ vi.mock('~/composables/game/useGameSession.js', () => ({
   useGameSession: () => ({ cardFighterLabel: () => fighterLabel }),
 }));
 
-const { default: Card } = await import('../../../app/components/molecules/game/cards/Card.vue');
+const { default: Card } = await import('../../../app/components/cards/Card.vue');
 
 const IconStub = defineComponent({
   name: 'Icon',

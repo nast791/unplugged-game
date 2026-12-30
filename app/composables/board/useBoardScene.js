@@ -1,5 +1,6 @@
 import { computed, markRaw, onBeforeUnmount, ref } from 'vue';
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { BATTLE_ROLE_GRADIENTS } from '#shared/constants/tuning.js';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 import {
@@ -9,6 +10,31 @@ import {
   tokenRadius,
 } from '~/composables/board/useBoardGeometry.js';
 import { BOARD, BOARD_TONE, HIGHLIGHTS } from '~/constants/board.js';
+
+const angleKey = angle => {
+  const turn = Math.PI * 2;
+  const normalized = ((angle % turn) + turn) % turn;
+  return Math.round(normalized * 1e6);
+};
+
+const verticalGradientTexture = stops => {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
+  stops.forEach((color, index) => {
+    gradient.addColorStop(index / Math.max(1, stops.length - 1), color);
+  });
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return markRaw(texture);
+};
 
 export const useBoardScene = ({ board, phase }) => {
   const { colorOf, tileOf } = useTerrains();
@@ -46,6 +72,49 @@ export const useBoardScene = ({ board, phase }) => {
         temporary: sector.terrain != null && !permanent.has(sector.terrain),
       }));
       const world = toWorld(node.x, node.y);
+      const highlighted = board.isHighlightedCell(node);
+      const rim = highlighted ? Math.max(1, radius.value * HIGHLIGHTS.rim.width) : 0;
+
+      // Пунктир временной земли: только радиальные штрихи вместо сплошных разделителей.
+      // Жёлтой заливки и обводки нет.
+      const temporary = BOARD.cell.temporary;
+      const temporaryEdges = new Set(
+        sectorList
+          .filter(sector => sector.temporary)
+          .flatMap(sector => [angleKey(sector.start), angleKey(sector.end)]),
+      );
+      const dividers =
+        sectorList.length > 1
+          ? sectorList
+              .map(sector => sector.start)
+              .filter(angle => !temporaryEdges.has(angleKey(angle)))
+          : [];
+      const temporaryAngles =
+        sectorList.length > 1
+          ? sectorList
+              .filter(sector => temporaryEdges.has(angleKey(sector.start)))
+              .map(sector => sector.start)
+          : [];
+      const temporaryWidth = Math.max(1, radius.value * temporary.width);
+      const temporaryDashes = [];
+      for (const angle of temporaryAngles) {
+        const dash = radius.value * temporary.dash;
+        const gap = radius.value * temporary.gap;
+        for (let from = 0; from < radius.value - 1e-6; from += dash + gap) {
+          const length = Math.min(dash, radius.value - from);
+          if (length < dash * 0.35) break;
+          const center = from + length / 2;
+          temporaryDashes.push({
+            position: [
+              world[0] + Math.cos(angle) * center,
+              temporary.lift,
+              world[2] + Math.sin(angle) * center,
+            ],
+            rotation: [0, -angle, 0],
+            length,
+          });
+        }
+      }
       return {
         id: node.id,
         node,
@@ -53,11 +122,16 @@ export const useBoardScene = ({ board, phase }) => {
         topRadius: topRadius.value,
         thickness: thickness.value,
         position: [world[0], -thickness.value / 2, world[2]],
-        sideColor: board.isHighlightedCell(node) ? highlightTone.value : lineColor.value,
+        sideColor: highlighted ? highlightTone.value : lineColor.value,
+        rim: highlighted
+          ? { inner: radius.value - rim, outer: radius.value, color: highlightTone.value }
+          : null,
         hitRadius: radius.value * (1 + BOARD.cell.hitPad),
         data: { kind: 'cell', node },
         sectors: sectorList,
-        dividers: sectorList.length > 1 ? sectorList.map(sector => sector.start) : [],
+        dividers,
+        temporaryDashes,
+        temporaryWidth,
       };
     }),
   );
@@ -123,21 +197,50 @@ export const useBoardScene = ({ board, phase }) => {
       });
   });
 
-  const tokens = computed(() =>
-    board.placedFighters.value.map(token => {
-      const highlightColor = board.fighterHighlightColor(token);
+  const nodeById = computed(() => {
+    const map = new Map();
+    for (const node of board.nodes.value) map.set(String(node.id), node);
+    return map;
+  });
+
+  const tokens = computed(() => {
+    const replay = board.movementReplay?.value ?? null;
+    const otherViewer =
+      replay != null && String(replay.playerId ?? '') !== String(board.viewerId?.value ?? '');
+    return board.placedFighters.value.map(token => {
       const world = toWorld(token.x, token.y);
+      const fighterId = String(token.fighter.id);
+      const originId = otherViewer ? replay.origins?.[fighterId] : null;
+      const originNode = originId == null ? null : nodeById.value.get(String(originId));
+      const pathNodes =
+        otherViewer && Array.isArray(replay.paths?.[fighterId])
+          ? replay.paths[fighterId]
+              .map(id => nodeById.value.get(String(id)))
+              .filter(Boolean)
+          : [];
+      const path = pathNodes.length > 2 ? pathNodes.map(node => toWorld(node.x, node.y)) : null;
+      const from =
+        originNode &&
+        (String(originId) !== String(token.fighter.currentPosition ?? null) || path)
+          ? toWorld(originNode.x, originNode.y)
+          : null;
       return {
         key: `${token.playerId}-${token.fighter.id}`,
         token,
         hp: String(Number(token.fighter.currentHp ?? 0)),
-        color: highlightColor || token.heroColor || '#141414',
+        color: token.heroColor || '#141414',
         position: [world[0], 0, world[2]],
         tokenRadius: tokenRadius(radius.value),
+        selected: board.isSelectedFighter(token),
+        candidate: board.isCandidateFighter(token),
+        selectable: board.isSelectableFighter(token),
+        picked: board.isPickedFighter(token),
+        role: board.fighterRole(token),
+        replay: from && replay ? { id: replay.id, from, ...(path ? { path } : {}) } : null,
         data: { kind: 'fighter', token },
       };
-    }),
-  );
+    });
+  });
 
   const markers = computed(() =>
     (board.startMarkersOf?.value || []).map(marker => {
@@ -174,8 +277,20 @@ export const useBoardScene = ({ board, phase }) => {
     }
   }
 
+  // Галка выбранного: зелёно-золотой градиент.
+  const checkTexture = ref(verticalGradientTexture(HIGHLIGHTS.check.gradient));
+
+  // Шары ролей: вертикальный градиент в тонах роли (светлее сверху, темнее снизу).
+  const orbTextures = {
+    attacker: ref(verticalGradientTexture(BATTLE_ROLE_GRADIENTS.attacker)),
+    defender: ref(verticalGradientTexture(BATTLE_ROLE_GRADIENTS.defender)),
+  };
+  const orbTextureOf = role => orbTextures[role]?.value ?? null;
+
   onBeforeUnmount(() => {
     beamTexture.value?.dispose?.();
+    checkTexture.value?.dispose?.();
+    for (const texture of Object.values(orbTextures)) texture.value?.dispose?.();
   });
 
   return {
@@ -185,6 +300,8 @@ export const useBoardScene = ({ board, phase }) => {
     tokens,
     markers,
     beamTexture,
+    checkTexture,
+    orbTextureOf,
     terrainUrls,
     thickness,
     lineColor,

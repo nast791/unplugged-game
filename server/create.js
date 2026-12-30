@@ -158,6 +158,7 @@ export const createGame = (body, { testId, testSeed } = {}) => {
     },
     players,
     combat: null,
+    effectReveal: null,
     log: { battles: [], feed: [] },
   };
 

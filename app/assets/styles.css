@@ -283,26 +283,18 @@
     animation: placement-blink calc(1.3s * var(--anim-scale)) ease-in-out infinite;
   }
 
-  .battle-sword-left,
-  .battle-sword-right {
-    transform-origin: 50% 72%;
+  /* Точка команды на гексе героя: цвет команды в `--team-color`, мигает вместе с масштабом анимации. */
+  .team-dot {
+    background: var(--team-color);
+    box-shadow:
+      0 0 calc(var(--spacing) * 8) color-mix(in srgb, var(--team-color) 90%, transparent),
+      0 0 calc(var(--spacing) * 16) color-mix(in srgb, var(--team-color) 55%, transparent);
+    animation: team-dot calc(1.1s * var(--anim-scale)) ease-in-out infinite;
   }
 
-  .battle-sword-left {
-    animation: battle-sword-left-live calc(1.2s * var(--anim-scale)) ease-in-out infinite;
-  }
-
-  .battle-sword-right {
-    animation: battle-sword-right-live calc(1.2s * var(--anim-scale)) ease-in-out infinite;
-  }
-
-  .battle-damage {
-    animation: battle-damage calc(0.55s * var(--anim-scale)) ease-out both;
-  }
-
-  /* Рамка окна битвы и полосы свёрнутого окна: градиент кольцом под прозрачной рамкой (`border-box`),
-     внутри — «мыльный» полупрозрачный фон под `backdrop-blur`. Два слоя с разным clip утилитами не
-     выразить, поэтому класс, а не инлайн-стиль. */
+  /* Рамка окна вариантов: градиент кольцом под прозрачной рамкой (`border-box`), внутри — «мыльный»
+     полупрозрачный фон под `backdrop-blur`. Два слоя с разным clip утилитами не выразить, поэтому класс,
+     а не инлайн-стиль. */
   .battle-frame {
     background:
       linear-gradient(180deg, rgba(23, 32, 41, 0.86) 0%, rgba(13, 19, 25, 0.88) 100%) padding-box,
@@ -316,11 +308,7 @@
   }
 
   .party-menu-frame {
-    border: calc(var(--spacing) * 2) solid transparent;
-    background:
-      radial-gradient(72% 26% at 50% 0%, rgba(118, 134, 140, 0.28) 0%, transparent 100%)
-        padding-box,
-      linear-gradient(180deg, #2b3439 0%, #222b31 20%, #171e23 56%, #0f1418 100%) padding-box,
+    --party-frame-border:
       radial-gradient(
           58% 26% at 50% 0%,
           rgba(255, 250, 226, 0.8) 0%,
@@ -331,12 +319,32 @@
         border-box,
       linear-gradient(180deg, #c3af8c 0%, #b99c72 8%, #b5976a 30%, #967b53 62%, #4b3f2d 100%)
         border-box;
+    border: calc(var(--spacing) * 2) solid transparent;
+    background:
+      radial-gradient(72% 26% at 50% 0%, rgba(118, 134, 140, 0.28) 0%, transparent 100%)
+        padding-box,
+      linear-gradient(180deg, #2b3439 0%, #222b31 20%, #171e23 56%, #0f1418 100%) padding-box,
+      var(--party-frame-border);
     box-shadow:
       inset 0 calc(var(--spacing) * 3) 0 rgba(0, 0, 0, 0.32),
       inset 0 calc(var(--spacing) * 1) 0 rgba(255, 246, 226, 0.07),
       inset 0 calc(var(--spacing) * -1) 0 rgba(220, 210, 190, 0.07),
       0 calc(var(--spacing) * 16) calc(var(--spacing) * 48) rgba(0, 0, 0, 0.85),
       0 0 calc(var(--spacing) * 24) rgba(0, 0, 0, 0.5);
+  }
+
+  .party-menu-frame-hover:hover {
+    --party-frame-border: linear-gradient(180deg, #c7ced6 0%, #98a2ae 55%, #7f8a96 100%)
+      border-box;
+  }
+
+  .profile-avatar-backdrop {
+    background: radial-gradient(
+      ellipse 75% 65% at 50% 30%,
+      #5d6268 0%,
+      #383c41 50%,
+      #1a1c1e 100%
+    );
   }
 
   .party-menu-frame::before {
@@ -360,6 +368,25 @@
       transparent 100%
     );
     box-shadow: 0 calc(var(--spacing) * 1) calc(var(--spacing) * 2) rgba(0, 0, 0, 0.5);
+  }
+
+  .hint-divider {
+    width: 100%;
+    height: calc(var(--spacing) * 1);
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, var(--color-gold-light), transparent);
+  }
+
+  .hint-divider--silver {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #8d9195 20%,
+      #c8cacc 50%,
+      #8d9195 80%,
+      transparent
+    );
   }
 
   .finish-panel {
@@ -537,9 +564,9 @@
     color: #f3e6ca;
   }
 
-  .achievement-progress-fill {
+  .progress-fill {
     transform-origin: left center;
-    animation: achievement-progress-fill calc(0.9s * var(--anim-scale)) cubic-bezier(0.22, 1, 0.36, 1)
+    animation: progress-fill calc(0.9s * var(--anim-scale)) cubic-bezier(0.22, 1, 0.36, 1)
       both;
   }
 
@@ -916,7 +943,7 @@
     0 0 calc(var(--spacing) * 24) rgba(204, 160, 108, 0.26);
 }
 
-@keyframes achievement-progress-fill {
+@keyframes progress-fill {
   from {
     transform: scaleX(0);
   }
@@ -939,38 +966,15 @@
 
 /* Мечи битвы: всегда быстрое сшибание (около 6°) — одна анимация и во время боя, и на итоге.
    Опорная точка вращения — у гарды (72% высоты), поэтому клинки качаются, а не ездят целиком */
-@keyframes battle-sword-left-live {
+@keyframes team-dot {
   0%,
   100% {
-    transform: rotate(36deg);
+    opacity: 0.35;
+    transform: scale(0.82);
   }
-  45% {
-    transform: rotate(42deg) translateY(calc(var(--spacing) * -1));
-  }
-}
-
-@keyframes battle-sword-right-live {
-  0%,
-  100% {
-    transform: scaleX(-1) rotate(36deg);
-  }
-  45% {
-    transform: scaleX(-1) rotate(42deg) translateY(calc(var(--spacing) * -1));
-  }
-}
-
-@keyframes battle-damage {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, calc(var(--spacing) * 6)) scale(0.85);
-  }
-  25% {
+  50% {
     opacity: 1;
-    transform: translate(-50%, calc(var(--spacing) * -4)) scale(1.15);
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: scale(1);
   }
 }
 
@@ -993,14 +997,23 @@
   }
 }
 
+/* Разыгранная эффектная карта летит из руки в центр экрана (координаты задаёт EffectReveal). */
+@keyframes effect-card-flight {
+  from {
+    transform: translate(var(--effect-fly-x, 0px), var(--effect-fly-y, 0px))
+      scale(var(--effect-fly-scale, 1));
+  }
+  to {
+    transform: translate(0, 0) scale(var(--effect-card-scale, 1));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .achievement-progress-fill,
+  .progress-fill,
   .lobby-backdrop,
   .loader-dot,
   .placement-blink,
-  .battle-sword-left,
-  .battle-sword-right,
-  .battle-damage {
+  .team-dot {
     animation: none;
   }
 }

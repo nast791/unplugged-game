@@ -113,3 +113,74 @@ describe('окно перемещения «одного из двух»', () =>
     expect(options.some(option => option.action.type === 'UI_OK')).toBe(true);
   });
 });
+
+/**
+ * «Тыгыдык в три ночи» (Ева): пошаговое перемещение сквозь врагов. Занятая врагом клетка — транзит,
+ * и бот обязан её видеть: без этого Ева останавливалась перед строем и «Закончить эффект» не
+ * проходила через врагов.
+ */
+const tygykMap = {
+  id: 'tygyk-line',
+  nodes: [1, 2, 3, 4].map(id => ({
+    id,
+    neighbors: [id - 1, id + 1].filter(entry => entry >= 1 && entry <= 4),
+    terrain: 'desert',
+  })),
+};
+
+/** Ева на 1, чужой герой на 2, окно «Тыгыдыка» на 4 шага сквозь врагов. */
+const tygykState = () => {
+  const state = createState({
+    map: tygykMap,
+    turn: { playerId: '0', actionsLeft: 2 },
+    _enteredHooks: { turn: true },
+    players: [
+      {
+        id: '0',
+        order: 1,
+        heroId: 'eva',
+        placementReady: true,
+        deck: zone([]),
+        hand: zone([]),
+        discard: zone([]),
+        fighters: [unit('eva', 'hero', 1, 9)],
+      },
+      {
+        id: '1',
+        order: 2,
+        heroId: 'anubis',
+        placementReady: true,
+        deck: zone([]),
+        hand: zone([]),
+        discard: zone([]),
+        fighters: [unit('foe', 'hero', 2, 10, { attackRange: 3 })],
+      },
+    ],
+  });
+  state.movement = {
+    playerId: '0',
+    budget: 4,
+    throughEnemies: true,
+    stepwise: true,
+    fighters: ['eva'],
+    origins: { eva: 1 },
+    moves: [],
+    source: 'eva_11',
+  };
+  return state;
+};
+
+describe('«Тыгыдык»: бот идёт сквозь врагов', () => {
+  it('предлагает шаг на занятую врагом клетку', () => {
+    const options = actionsFor(tygykState(), '0', { policy: 'trade' });
+    const toFoe = options.find(
+      option =>
+        option.action.kind === 'cell' &&
+        String(option.action.fighterId) === 'eva' &&
+        String(option.action.id) === '2',
+    );
+
+    expect(toFoe).toBeTruthy();
+    expect(toFoe.weight).toBeGreaterThan(0);
+  });
+});

@@ -86,7 +86,7 @@ const createParty = async () => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       mapId: 'generated',
-      mode: 'table',
+      mode: 'battle',
       heroes: hotseatSlots(players, seed),
     }),
   });

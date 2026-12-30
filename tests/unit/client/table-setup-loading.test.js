@@ -12,7 +12,7 @@ import { computed, defineComponent, h, ref, watch } from 'vue';
  * с лоадером, поля выключены), отмена рвёт запрос и не оставляет партии, а ошибка сборки возвращает окно
  * в рабочее состояние.
  *
- * `TableSetupModal.vue` — SFC приложения: `computed`/`ref`/`watch` приходят автоимпортами Nuxt, в тесте
+ * `GameSetupModal.vue` — SFC приложения: `computed`/`ref`/`watch` приходят автоимпортами Nuxt, в тесте
  * кладём их в `globalThis` до импорта компонента (так же, как `hero-details-modal.test.js`). Запрос сборки — тоже
  * автоимпорт (`$fetch`), его подменяем в `globalThis`, а переход на экран партии — вход `navigate`.
  */
@@ -62,7 +62,7 @@ vi.mock('~/composables/ui/useSortable', () => ({
 
 // Профиль (`useProfile`) держит ник в `useState`, а состояния Nuxt в тесте нет: имя первого места
 // берётся из профиля, поэтому подставляем ник напрямую (так же, как `player-card.test.js`).
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const { computed } = await import('vue');
   return { useProfile: () => ({ nick: computed(() => 'Элизиф') }) };
 });
@@ -86,22 +86,22 @@ vi.mock('~/composables/ui/useUI', async importOriginal => {
   };
 });
 
-// Тот же путь импорта, что внутри `TableSetupModal.vue` (`useModal`, без расширения): иначе модулей
+// Тот же путь импорта, что внутри `GameSetupModal.vue` (`useModal`, без расширения): иначе модулей
 // реестра окажется два и `openModal` в тесте не откроет окно компонента.
 const { closeAllModals, isModalOpen, openModal } = await import('~/composables/ui/useModal');
 
-const { default: TableSetupModal } =
-  await import('../../../app/components/organisms/modals/TableSetupModal.vue');
+const { default: GameSetupModal } =
+  await import('../../../app/components/lobby/GameSetupModal.vue');
 
 const HEROES = [
-  { id: 'medusa', name: 'Медуза', health: 14 },
+  { id: 'dorothy', name: 'Дороти', health: 14 },
   { id: 'anubis', name: 'Анубис', health: 15 },
 ];
 
 const CREATED = {
   id: 'game_test_1',
   host: { id: 'game_test_1', hook: 'gameStart' },
-  you: 'medusa',
+  you: 'dorothy',
   players: [],
 };
 
@@ -145,7 +145,7 @@ const wrappers = [];
 let navigate;
 
 const mountTable = async () => {
-  const wrapper = mount(TableSetupModal, {
+  const wrapper = mount(GameSetupModal, {
     props: { content: { heroes: HEROES }, navigate },
     global: {
       stubs: {
@@ -187,7 +187,7 @@ beforeEach(() => {
   seedViewCalls.length = 0;
   discardCalls.length = 0;
   closeAllModals();
-  openModal('table');
+  openModal('gameSetup');
 });
 
 afterEach(() => {
@@ -219,7 +219,7 @@ describe('Загрузка партии в модалке стола', () => {
 
     expect(globalThis.$fetch).toHaveBeenCalledTimes(1);
     expect(dialogOpen()).toBe(true);
-    expect(isModalOpen('table')).toBe(true);
+    expect(isModalOpen('gameSetup')).toBe(true);
     expect(startButton().textContent).toContain('Создание…');
 
     resolveFetch(CREATED);
@@ -244,11 +244,11 @@ describe('Загрузка партии в модалке стола', () => {
     click(startButton());
     await flushPromises();
 
-    expect(seedCalls).toEqual([{ host: CREATED.host, playerId: 'medusa' }]);
+    expect(seedCalls).toEqual([{ host: CREATED.host, playerId: 'dorothy' }]);
     expect(seedViewCalls).toEqual([CREATED]);
     expect(navigate.mock.calls[0][0]).toEqual({
       path: '/game',
-      query: { gameId: 'game_test_1', playerId: 'medusa' },
+      query: { gameId: 'game_test_1', playerId: 'dorothy' },
     });
     // переход ещё идёт: окно не закрыто, кнопка ждёт, поля выключены
     expect(dialogOpen()).toBe(true);
@@ -309,7 +309,7 @@ describe('Загрузка партии в модалке стола', () => {
     expect(seedViewCalls).toEqual([]);
     // отмена уводит на главную лобби и заменяет адрес, чтобы в адресе не осталось партии
     expect(navigate.mock.calls.at(-1)).toEqual(['/', { replace: true }]);
-    expect(isModalOpen('table')).toBe(false);
+    expect(isModalOpen('gameSetup')).toBe(false);
   });
 
   it('отмена во время перехода возвращает в лобби и не оставляет адрес партии', async () => {
@@ -332,14 +332,14 @@ describe('Загрузка партии в модалке стола', () => {
 
     expect(navigate.mock.calls[0][0]).toEqual({
       path: '/game',
-      query: { gameId: 'game_test_1', playerId: 'medusa' },
+      query: { gameId: 'game_test_1', playerId: 'dorothy' },
     });
 
     click(buttonByText('Отмена'));
     await flushPromises();
 
     // окно закрылось, а адрес сразу заменён на лобби
-    expect(isModalOpen('table')).toBe(false);
+    expect(isModalOpen('gameSetup')).toBe(false);
     expect(navigate.mock.calls.at(-1)).toEqual(['/', { replace: true }]);
 
     // переход на экран партии всё-таки докатился: возвращаемся и чистим адрес ещё раз
@@ -363,7 +363,7 @@ describe('Загрузка партии в модалке стола', () => {
 
     expect(dialogText()).toContain('сервер не собрал стол');
     expect(dialogOpen()).toBe(true);
-    expect(isModalOpen('table')).toBe(true);
+    expect(isModalOpen('gameSetup')).toBe(true);
     expect(startButton().textContent).toContain('Начать');
     expect(seedCalls).toEqual([]);
   });

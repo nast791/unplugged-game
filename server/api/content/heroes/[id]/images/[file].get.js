@@ -17,13 +17,21 @@ const declaredFiles = pack => {
   for (const file of Object.values(pack.images ?? {})) if (file) files.add(String(file));
   for (const fighter of [...(pack.heroes ?? []), ...(pack.assistants ?? [])]) {
     if (fighter?.image) files.add(String(fighter.image));
+    if (fighter?.hex) files.add(String(fighter.hex));
+  }
+  for (const list of Object.values(pack.cosmetics ?? {})) {
+    if (!Array.isArray(list)) continue;
+    for (const option of list) {
+      const file = option?.file ?? option?.image;
+      if (file) files.add(String(file));
+    }
   }
   return files;
 };
 
 /**
  * Арт героя из его пака: `/api/content/heroes/dorothy/images/hero.webp`.
- * Файлы лежат в `server/content/heroes/{id}/images/`, объявлены в `index.js` (`images` и `image` бойцов).
+ * Файлы лежат в `server/content/heroes/{id}/images/`, объявлены в `index.js` (`images`, `image` бойцов и `cosmetics`).
  * Когда картинки начнёт отдавать бэкенд, этот маршрут станет не нужен — адреса собирает `heroImageUrl`.
  */
 export default defineEventHandler(async event => {

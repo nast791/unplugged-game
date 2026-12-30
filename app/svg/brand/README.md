@@ -74,5 +74,6 @@ node tests/support/bake-brand.mjs       # знак и все иконки → ap
 python tests/support/bake-logo.py       # прошлая версия в legacy/ (нужны fontTools, brotli, uharfbuzz)
 ```
 
-В приложении: `app/components/molecules/Logo.vue` показывает `logo.svg` компонентом (`vite-svg-loader`),
-поэтому правки в `app/svg/brand` видны в лобби сразу. Источник правды — бейкеры, а не файлы.
+В приложении `logo.svg` импортируют компонентом (`vite-svg-loader`), например в
+`app/components/layout/Header.vue`; поэтому правки в `app/svg/brand` видны в лобби сразу.
+Источник правды — бейкеры, а не файлы.

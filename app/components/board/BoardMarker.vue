@@ -26,6 +26,7 @@
 </template>
 
 <script setup>
+// Номер клетки
 import { DoubleSide } from 'three';
 import { BOARD } from '~/constants/board.js';
 

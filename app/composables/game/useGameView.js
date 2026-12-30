@@ -1,6 +1,7 @@
 import { useState } from 'nuxt/app';
+import { fighterStatuses } from '#shared/constants/statuses.js';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
-import { clearClock, markClock, restoreClock } from '~/composables/ui/useClock.js';
+import { clearClock, markClock, restoreClock } from '~/composables/game/useClock.js';
 
 const zoneCards = zone => (Array.isArray(zone?.cards) ? zone.cards.map(card => ({ ...card })) : []);
 
@@ -37,6 +38,100 @@ export const adaptPartyView = raw => {
       destroyedCount: zoneCount(destroyed),
     })),
   };
+};
+
+// Клетки пути одного шага: из маршрута, а без него — «откуда → куда».
+const stepCells = move => {
+  const from = String(move.from);
+  const to = move.to == null ? null : String(move.to);
+  if (Array.isArray(move.route) && move.route.length) {
+    const route = move.route.map(String);
+    const cells = route[0] === from ? route : [from, ...route];
+    if (to != null && cells[cells.length - 1] !== to) cells.push(to);
+    return cells;
+  }
+  return to == null ? [from] : [from, to];
+};
+
+/**
+ * Запись для прыжка чужих: перемещение закрылось этим действием — у каждого тронутого бойца
+ * запоминаем клетку старта (`origins`) и финальный путь. Обычное перемещение — один прыжок до
+ * итоговой клетки, шаговое (`stepwise`) — по шагам. Открытое и пустое — без анимации.
+ */
+export const movementReplayOf = (movement, after, id) => {
+  if (!movement || after) return null;
+  const origins = {};
+  const paths = {};
+  const stepwise = movement.stepwise === true;
+  for (const move of movement.moves ?? []) {
+    const fighterId = String(move.fighterId);
+    if (!(fighterId in origins)) {
+      const origin = movement.origins?.[fighterId] ?? move.from;
+      if (origin == null) continue;
+      origins[fighterId] = String(origin);
+      paths[fighterId] = [String(origin)];
+    }
+    if (stepwise) {
+      for (const cell of stepCells(move)) {
+        const path = paths[fighterId];
+        if (cell !== path[path.length - 1]) path.push(cell);
+      }
+      continue;
+    }
+    // обычное перемещение чужим показываем одним прыжком: промежуточные шаги — его выбор, не финал
+    const to = move.to == null ? null : String(move.to);
+    if (to != null) paths[fighterId] = [origins[fighterId], to];
+  }
+  if (!Object.keys(origins).length) return null;
+  return {
+    id: String(id),
+    playerId: movement.playerId == null ? null : String(movement.playerId),
+    origins,
+    paths,
+  };
+};
+
+const fighterKey = (playerId, fighterId) => `${String(playerId)}|${String(fighterId)}`;
+
+export const movementStatusSnapshotOf = state => {
+  const snapshot = {};
+  for (const player of state?.players ?? []) {
+    for (const fighter of player.fighters ?? []) {
+      const key = fighterKey(player.id, fighter.id);
+      const statuses = fighterStatuses(fighter).map(status => status.id);
+      if (statuses.length) snapshot[key] = statuses;
+    }
+  }
+  return snapshot;
+};
+
+export const movementStatusAddsOf = (snapshot, state, statusId) => {
+  if (!snapshot || !statusId) return [];
+  const adds = [];
+  for (const player of state?.players ?? []) {
+    for (const fighter of player.fighters ?? []) {
+      if (!fighterStatuses(fighter).some(status => status.id === statusId)) continue;
+      const key = fighterKey(player.id, fighter.id);
+      if ((snapshot[key] ?? []).includes(statusId)) continue;
+      adds.push({
+        playerId: String(player.id),
+        fighterId: String(fighter.id),
+        statuses: [statusId],
+      });
+    }
+  }
+  return adds;
+};
+
+/**
+ * Чужое перемещение не показываем по промежуточным шагам: доска получает финальный прыжок только
+ * после закрытия черновика. Само открытие (без шагов) не скрываем — путь ещё не менялся.
+ */
+export const hidesOpponentMovementDraft = ({ before, after, viewerId }) => {
+  if (!after || after.playerId == null) return false;
+  if (!viewerId) return false;
+  if (String(after.playerId) === String(viewerId)) return false;
+  return before != null || (after.moves?.length ?? 0) > 0;
 };
 
 const actionErrorMessage = err => {
@@ -92,12 +187,20 @@ export const useGameView = () => {
   const playerId = useState('party:playerId', () => null);
   const steps = useState('party:steps', () => 0);
   const selectedFighterId = useState('party:selectedFighter', () => null);
+  const movementReplay = useState('party:movementReplay', () => null);
+  const movementReplaySeq = useState('party:movementReplaySeq', () => 0);
+  const movementStatusBefore = useState('party:movementStatusBefore', () => null);
+  const stepStatusReveal = useState('party:stepStatusReveal', () => null);
+  const stepStatusRevealSeq = useState('party:stepStatusRevealSeq', () => 0);
 
   const seed = (state, asPlayerId) => {
     hostState.value = runLifecycle(structuredClone(state));
     gameId.value = String(state.id);
     playerId.value = String(asPlayerId);
     steps.value = 0;
+    movementReplay.value = null;
+    movementStatusBefore.value = null;
+    stepStatusReveal.value = null;
     markClock('party:placement');
     clearClock('party:play');
     persistHost(hostState.value);
@@ -124,6 +227,10 @@ export const useGameView = () => {
     }
 
     hostState.value = runLifecycle(hostState.value);
+    if (!hostState.value?.movement) movementStatusBefore.value = null;
+    else if (movementStatusBefore.value == null) {
+      movementStatusBefore.value = movementStatusSnapshotOf(hostState.value);
+    }
     persistHost(hostState.value);
 
     if (view.value?.id === gid) {
@@ -162,6 +269,16 @@ export const useGameView = () => {
     return request;
   };
 
+  const refreshMovementReplay = (movement, after, statusAdds = []) => {
+    const nextId = movementReplaySeq.value + 1;
+    const replay = movementReplayOf(movement, after, nextId);
+    if (replay) {
+      replay.statusAdds = statusAdds;
+      movementReplaySeq.value = nextId;
+    }
+    movementReplay.value = replay;
+  };
+
   const sendAction = async action => {
     if (!hostState.value?.id) {
       throw new Error('Нет state партии');
@@ -171,7 +288,18 @@ export const useGameView = () => {
       playerId: String(action.playerId ?? playerId.value),
     };
     try {
-      hostState.value = runAction(hostState.value, payload);
+      const beforeState = hostState.value;
+      const movement = beforeState?.movement ?? null;
+      hostState.value = runAction(beforeState, payload);
+      const afterMovement = hostState.value?.movement ?? null;
+      if (movement == null && afterMovement != null) {
+        movementStatusBefore.value = movementStatusSnapshotOf(beforeState);
+      }
+      const hideDraft = hidesOpponentMovementDraft({
+        before: movement,
+        after: afterMovement,
+        viewerId: playerId.value,
+      });
       steps.value += 1;
       persistHost(hostState.value);
       const raw = await postState({
@@ -180,8 +308,35 @@ export const useGameView = () => {
         playerId: playerId.value,
         action: payload,
       });
-      view.value = adaptPartyView(raw);
+      if (!hideDraft) view.value = adaptPartyView(raw);
       syncClocks(raw);
+      const closedMovement = movement != null && afterMovement == null;
+      const statusAdds = closedMovement
+        ? movementStatusAddsOf(
+            movementStatusBefore.value,
+            hostState.value,
+            movement.statusOnPass?.status,
+          )
+        : [];
+      // Свой шаг: токен идёт один отрезок, статус на прошедшем бойце всплывает к приземлению.
+      const passStatus = movement?.statusOnPass?.status ?? null;
+      if (
+        movement != null &&
+        passStatus &&
+        String(movement.playerId ?? '') === String(playerId.value ?? '')
+      ) {
+        const stepAdds = movementStatusAddsOf(
+          movementStatusSnapshotOf(beforeState),
+          hostState.value,
+          passStatus,
+        );
+        if (stepAdds.length) {
+          stepStatusRevealSeq.value += 1;
+          stepStatusReveal.value = { id: stepStatusRevealSeq.value, adds: stepAdds };
+        }
+      }
+      refreshMovementReplay(movement, afterMovement, statusAdds);
+      if (closedMovement) movementStatusBefore.value = null;
       return view.value;
     } catch (err) {
       throw new Error(actionErrorMessage(err));
@@ -206,6 +361,9 @@ export const useGameView = () => {
     gameId.value = null;
     playerId.value = null;
     selectedFighterId.value = null;
+    movementReplay.value = null;
+    movementStatusBefore.value = null;
+    stepStatusReveal.value = null;
   };
 
   return {
@@ -215,6 +373,8 @@ export const useGameView = () => {
     playerId,
     steps,
     selectedFighterId,
+    movementReplay,
+    stepStatusReveal,
     seed,
     seedView,
     bootstrap,

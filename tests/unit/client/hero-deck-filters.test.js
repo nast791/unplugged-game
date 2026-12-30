@@ -12,7 +12,7 @@ vi.mock('~/composables/ui/useUI', () => ({
 }));
 
 const { default: HeroDeckFilters } =
-  await import('../../../app/components/molecules/heroes/HeroDeckFilters.vue');
+  await import('../../../app/components/heroes/HeroDeckFilters.vue');
 
 const IconStub = defineComponent({
   name: 'Icon',

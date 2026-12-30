@@ -58,7 +58,7 @@ vi.mock('~/composables/game/useGameHelpers.js', async () => {
   };
 });
 
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const { computed: makeComputed } = await import('vue');
   return { useProfile: () => ({ nick: makeComputed(() => 'Игрок') }) };
 });

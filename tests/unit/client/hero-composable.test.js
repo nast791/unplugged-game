@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ref } from 'vue';
 import { initialsOf } from '../../../app/composables/ui/useInitials.js';
-import { useHero } from '../../../app/composables/ui/useHero.js';
+import { useHero } from '../../../app/composables/heroes/useHero.js';
 
 describe('initialsOf', () => {
   it('берёт первые буквы первых двух слов', () => {

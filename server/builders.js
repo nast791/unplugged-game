@@ -1,14 +1,19 @@
 import { rules } from '#shared/constants/rules.js';
 import { stacks } from '#shared/constants/deck.js';
+import { DEFAULT_CAMPAIGN_LABEL } from '#shared/constants/ui.js';
+import {
+  HERO_COSMETIC_DEFAULT,
+  normalizeHeroCosmetics,
+} from '#shared/constants/cosmetics.js';
 import {
   ACHIEVEMENT_FILTER_IDS,
   ACHIEVEMENT_STATUSES,
   DEFAULT_ACHIEVEMENT_FILTER,
 } from '#shared/constants/achievements.js';
-import { statuses, season, terrains, tips } from './content/index.js';
+import { heroes, statuses, season, terrains, tips } from './content/index.js';
 import { backgrounds, DEFAULT_BACKGROUND_ID } from './content/backgrounds/index.js';
 import { achievements } from './content/achievements/index.js';
-import { playerProfile } from './content/profile/index.js';
+import { playerProfile, profileTitles } from './content/profile/index.js';
 import {
   achievementProgress,
   isAchievementVisible,
@@ -48,6 +53,10 @@ export const buildDeck = (cards = []) =>
       instanceId: `${card.id}_${i + 1}`,
     })),
   );
+
+/** Hex-кадр бойца: у героя — `images.hex` пака (если сам боец не задал свой), у помощника — его `hex`. */
+const hexFileOf = (pack, fighter) =>
+  fighter.hex ?? (fighter.type === 'hero' ? pack.images?.hex ?? null : null);
 
 const buildFighter = (fighter, index = 0, heroId = null) => {
   const { count, hp, ...rest } = fighter;
@@ -141,7 +150,7 @@ export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
 
 /**
  * Порядок хода для командного режима: A, B, A, B — без двух игроков одной команды подряд.
- * players — слоты игроков (human/ai); heroId — выбранный герой контента (medusa, …).
+ * players — слоты игроков (human/ai); heroId — выбранный герой контента (anubis, …).
  */
 export const sortPlayersByTeam = players => {
   const sorted = [...players].sort((left, right) => left.order - right.order);
@@ -167,7 +176,7 @@ export const sortPlayersByTeam = players => {
 };
 
 /** Боец для карточки героя: числа, которые игрок видит на карточке, без служебных полей пака. */
-const summaryFighter = (fighter, type, heroId) => ({
+const summaryFighter = (fighter, type, heroId, hexFile = null) => ({
   id: fighter.id,
   name: fighter.name ?? fighter.id,
   type,
@@ -176,11 +185,79 @@ const summaryFighter = (fighter, type, heroId) => ({
   attackRange: Number(fighter.attackRange) || 1,
   count: type === 'assistant' ? Number(fighter.count) || 1 : 1,
   image: heroImageUrl(heroId, fighter.image),
+  hexPortrait: heroImageUrl(heroId, hexFile),
 });
 
 /** Портрет героя: групповой кадр `images.hero`, а пока его нет — аватар героя, чтобы лобби не пустело. */
 const portraitFile = pack =>
   pack.images?.hero ?? (pack.heroes ?? []).find(fighter => fighter.image)?.image ?? null;
+
+/**
+ * Варианты косметики героя: базовый вариант всегда первый, дополнительные объявляет пак в
+ * `cosmetics` (`{ id, file, label }`). Наружу уходят уже готовые адреса картинок.
+ */
+const cosmeticList = (pack, entries, defaults = []) => {
+  const list = [];
+  const add = (id, file, label) => {
+    const key = String(id ?? '').trim();
+    if (!key || !file || list.some(option => option.id === key)) return;
+    list.push({
+      id: key,
+      image: heroImageUrl(pack.id, file),
+      label: String(label ?? key),
+    });
+  };
+  for (const entry of defaults) add(entry?.id, entry?.file, entry?.label);
+  for (const entry of entries ?? []) {
+    add(entry?.id, entry?.file ?? entry?.image, entry?.label ?? entry?.name);
+  }
+  return list;
+};
+
+/** Косметика героя для вкладки «Настройки» и профиля: базовые аватар/рубашка + награды и магазин. */
+export const heroCosmeticOptions = pack => {
+  if (!pack) return { avatars: [], cardBacks: [], finishers: [] };
+  const heroAvatar =
+    pack.images?.hex ?? (pack.heroes ?? []).find(fighter => fighter.image)?.image ?? null;
+  return {
+    avatars: cosmeticList(pack, pack.cosmetics?.avatars, [
+      { id: HERO_COSMETIC_DEFAULT, file: heroAvatar, label: 'Основной' },
+    ]),
+    cardBacks: cosmeticList(pack, pack.cosmetics?.cardBacks, [
+      { id: HERO_COSMETIC_DEFAULT, file: pack.images?.back ?? null, label: 'Стандартная' },
+    ]),
+    finishers: cosmeticList(pack, pack.cosmetics?.finishers),
+  };
+};
+
+/** Открытые герои профиля: пока владение не подключено, открыт весь пул контента. */
+export const openedHeroIds = () => Object.keys(heroes);
+
+/** Аватары открытых героев для окна профиля: базовый и добавленные варианты каждого героя. */
+export const profileHeroAvatars = () =>
+  openedHeroIds().flatMap(heroId => {
+    const pack = heroes[heroId];
+    return heroCosmeticOptions(pack)
+      .avatars.map(option => ({
+        heroId,
+        id: `${heroId}:${option.id}`,
+        image: option.image,
+        label: pack.name ?? heroId,
+      }))
+      .filter(avatar => avatar.image);
+  });
+
+/** Выбранный в профиле аватар героя (косметика), с откатом на базовый. */
+const selectedHeroAvatarImage = (profile, hero) => {
+  const avatars = hero ? heroCosmeticOptions(hero).avatars : [];
+  const wanted = String(profile?.heroCosmetics?.avatars?.[hero?.id] ?? HERO_COSMETIC_DEFAULT);
+  return (
+    avatars.find(option => option.id === wanted)?.image ??
+    avatars.find(option => option.id === HERO_COSMETIC_DEFAULT)?.image ??
+    avatars[0]?.image ??
+    null
+  );
+};
 
 /**
  * Карточка героя из `/api/content/heroes/{id}` (окно в партии, карточка на `/heroes`): только то, что
@@ -223,7 +300,7 @@ export const buildHeroSummary = pack => {
     // Арт объявлен в паке (`images`), файлы лежат рядом с контентом; нет арта — страница и модалка
     // показывают аватар-заглушку в цвете героя.
     portrait: heroImageUrl(pack.id, portraitFile(pack)),
-    // отдельный кадр для гекса на странице героев (у Евы — кошачий аватар); в партии он не используется
+    // отдельный кадр для гекса: страница героев, ряд мест и фишка героя на доске (у Евы — кошачий аватар)
     hexPortrait: heroImageUrl(pack.id, pack.images?.hex ?? null),
     promo: heroImageUrl(pack.id, pack.images?.promo),
     cardBack: heroImageUrl(pack.id, pack.images?.back),
@@ -237,6 +314,8 @@ export const buildHeroSummary = pack => {
       victory: heroImageUrl(pack.id, pack.images?.victory),
       defeat: heroImageUrl(pack.id, pack.images?.defeat),
     },
+    // вкладка «Настройки»: доступные аватары/рубашки и пустой пока список финишеров
+    cosmetics: heroCosmeticOptions(pack),
     terrainAffinity: pack.terrainAffinity ?? [],
     // теги колоды с человеческими названиями: `[{ id, name }]`, карты ссылаются на `id`
     tags: pack.tags ?? [],
@@ -245,8 +324,12 @@ export const buildHeroSummary = pack => {
     difficulty: Number(pack.difficulty) || null,
     skill: pack.skill ? { title: pack.skill.title ?? 'Умение', text: pack.skill.text ?? '' } : null,
     fighters: [
-      ...(pack.heroes ?? []).map(fighter => summaryFighter(fighter, 'hero', pack.id)),
-      ...(pack.assistants ?? []).map(fighter => summaryFighter(fighter, 'assistant', pack.id)),
+      ...(pack.heroes ?? []).map(fighter =>
+        summaryFighter(fighter, 'hero', pack.id, hexFileOf(pack, fighter)),
+      ),
+      ...(pack.assistants ?? []).map(fighter =>
+        summaryFighter(fighter, 'assistant', pack.id, hexFileOf(pack, fighter)),
+      ),
     ],
     items: (pack.items ?? []).map(item => ({
       id: item.id,
@@ -420,17 +503,65 @@ export const buildProfile = (profile = playerProfile) => {
   const entries = visibleAchievements(profile).map(achievement =>
     profileAchievement(achievement, stats, profile),
   );
+  const heroIds = openedHeroIds();
+  const heroRows = Object.entries(profile.heroStats ?? {})
+    .map(([id, row]) => ({
+      id,
+      matches: Math.max(0, Number(row?.matches) || 0),
+      wins: Math.max(0, Number(row?.wins) || 0),
+    }))
+    .filter(row => row.matches > 0 && heroes[row.id])
+    .sort(
+      (left, right) =>
+        right.matches - left.matches ||
+        right.wins - left.wins ||
+        left.id.localeCompare(right.id),
+    );
+  const favoriteRow = heroRows[0] ?? null;
+  const favoriteId = favoriteRow?.id ?? 'dorothy';
+  const favoriteHero = heroes[favoriteId] ?? null;
+  const favoriteAvatarImage = selectedHeroAvatarImage(profile, favoriteHero);
+  const titles = profileTitles(profile);
+  const titleId = titles.some(title => title.id === profile.titleId)
+    ? profile.titleId
+    : String(titles[0]?.id ?? '');
+  const campaignLabel =
+    String(profile.campaign?.label ?? profile.campaign ?? '').trim() || DEFAULT_CAMPAIGN_LABEL;
   return {
     id: profile.id,
     name: profile.name,
     avatar: profile.avatar,
     email: profile.email,
     currency: Number(profile.currency) || 0,
+    heroCosmetics: normalizeHeroCosmetics(profile.heroCosmetics),
     createdAt: profile.createdAt ?? null,
-    titles: (profile.titles ?? []).map(title => ({
-      id: String(title.id ?? ''),
-      title: String(title.title ?? ''),
-    })),
+    titles,
+    titleId,
+    campaign: { label: campaignLabel },
+    favoriteHero: favoriteHero
+      ? {
+          id: favoriteHero.id,
+          name: favoriteHero.name,
+          image: favoriteAvatarImage,
+          matches: favoriteRow?.matches ?? 0,
+          wins: favoriteRow?.wins ?? 0,
+        }
+      : null,
+    heroStats: heroRows.map(row => {
+      const hero = heroes[row.id];
+      return {
+        id: row.id,
+        name: hero.name ?? row.id,
+        image: selectedHeroAvatarImage(profile, hero),
+        matches: row.matches,
+        wins: row.wins,
+      };
+    }),
+    heroes: {
+      opened: heroIds.length,
+      total: heroIds.length,
+      openedIds: heroIds,
+    },
     stats,
     achievements: achievementCounts(entries),
   };

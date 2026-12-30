@@ -54,7 +54,7 @@ vi.mock('~/components/atoms/ATooltip.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
+vi.mock('~/components/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -76,7 +76,7 @@ vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
   };
 });
 
-const HandFan = (await import('~/components/organisms/game/HandFan.vue')).default;
+const HandFan = (await import('~/components/game/HandFan.vue')).default;
 
 const click = element => element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 

@@ -54,9 +54,9 @@ vi.mock('~/components/atoms/APicture.vue', async () => {
 // окажется два и `openModal` в тесте не откроет окно компонента.
 const { closeAllModals, closeModal, isModalOpen, openModal } =
   await import('~/composables/ui/useModal');
-const { useSettings } = await import('~/composables/ui/useSettings.js');
+const { useSettings } = await import('~/composables/settings/useSettings.js');
 const { default: SettingsModal } =
-  await import('../../../app/components/organisms/modals/SettingsModal.vue');
+  await import('../../../app/components/settings/SettingsModal.vue');
 
 const STORAGE_KEY = 'unplugged.settings.v1';
 
@@ -106,7 +106,11 @@ describe('окно настроек: скорость анимации', () => {
 
     expect(dialogText()).toContain('Настройки');
     expect(dialogText()).toContain('Скорость анимации');
-    expect(radios().map(node => node.textContent.trim())).toEqual(['Медленно', 'Средне', 'Быстро']);
+    expect(radios().map(node => node.textContent.trim())).toEqual([
+      'Медленно',
+      'Средне',
+      'Быстро',
+    ]);
     expect(saveButton()?.textContent).toContain('Сохранить');
 
     wrapper.unmount();

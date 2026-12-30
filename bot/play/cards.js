@@ -8,6 +8,7 @@ import { blockedDistances, cellDistances, distanceBetween } from './actionFeatur
 import { heroAreaCells } from './features.js';
 import { cardById } from './pool.js';
 import { gene, genesOf } from './policy.js';
+import { enemyPlayersOf } from './teams.js';
 
 /**
  * Оценка **своих** карт и умений: что свойство даёт и чем платит. Единица — примерно одна карта или
@@ -87,7 +88,7 @@ export const handContext = (state, playerId) => {
   const players = state?.players ?? [];
   const key = String(playerId);
   const mine = players.find(player => String(player.id) === key) ?? null;
-  const others = players.filter(player => String(player.id) !== key);
+  const others = enemyPlayersOf(state, key);
   const limitOf = player => {
     const limit = Number(player?.handLimit);
     return Number.isFinite(limit) && limit > 0 ? limit : rules.maxHandSize;
@@ -302,8 +303,7 @@ const passWall = (state, playerId) => {
   );
   if (hero?.currentPosition == null) return 0;
 
-  const foes = players
-    .filter(player => String(player?.id) !== String(playerId))
+  const foes = enemyPlayersOf(state, playerId)
     .flatMap(player => player?.fighters ?? [])
     .filter(fighter => fighter?.currentPosition != null && Number(fighter?.currentHp) > 0);
   // цель — чужой герой; если героев не осталось (партия заканчивается), берём любое тело
@@ -805,7 +805,7 @@ const conditionsFor = (
   const ownCard = rule?.card ?? null;
   // в дуэли соперник один: его рука видна по размеру, поэтому `$enemy`, который связывал факт
   // `COMBAT { player: 'opponent' }`, разрешается и без объявленного боя
-  const rivals = (state?.players ?? []).filter(player => String(player.id) !== String(playerId));
+  const rivals = enemyPlayersOf(state, playerId);
   // уже связанные переменные подставляются в **параметры** следующих фактов: `HAND { of: '$enemy' }`
   // движок сам не разворачивает, поэтому без подстановки условие на чужую руку не срабатывало никогда
   const bindRefs = fact => {
@@ -1075,8 +1075,7 @@ const routeFoes = (action, state, playerId, card) => {
   for (const fighter of mine) {
     const distances = cellDistances(state, fighter.currentPosition);
     const found = [];
-    for (const player of state.players ?? []) {
-      if (String(player.id) === String(playerId)) continue;
+    for (const player of enemyPlayersOf(state, playerId)) {
       for (const foe of player.fighters ?? []) {
         if (foe.currentPosition == null || (Number(foe.currentHp) || 0) <= 0) continue;
         const distance = distances.get(String(foe.currentPosition));
@@ -1102,8 +1101,15 @@ const movementPassWorth = (action, state, playerId, card) => {
   return Math.max(0, Math.min(2, most) - 1) * damage;
 };
 
+/** Цена статуса на проходе для одного чужого бойца: ослепление режет дальность, заморозка — шаг. */
+export const passStatusWorth = (status, foe) => {
+  if (status === 'frozen') return 1.5;
+  const range = Number(foe?.attackRange) || 1;
+  return 0.3 + Math.min(2, Math.max(0, range - 1));
+};
+
 /**
- * **Статус на проходе** («Тыгыдык в три ночи» Евы — Ослепление всем, через кого прошла Ева): маршрута нет,
+ * **Статус на проходе** (карта со `statusOnPass` — статус всем, через кого прошёл боец): маршрута нет,
  * поэтому берутся враги в пределах бюджета, и каждый считается тем, что он теряет. Ослепление режет
  * дальность до 1, поэтому дальник стоит дорого, ближник — почти ничего.
  */
@@ -1115,11 +1121,10 @@ const movementStatusWorth = (action, state, playerId, card) => {
 
   let value = 0;
   for (const foe of foes) {
-    const range = Number(foe.attackRange) || 1;
-    value += status === 'frozen' ? 1.5 : 0.3 + Math.min(2, Math.max(0, range - 1));
+    value += passStatusWorth(status, foe);
   }
 
-  // «Тыгыдык» — тот же вход в связку, что и точечная слепота: продолжение лежит в руке
+  // статус на проходе — тот же вход в связку, что и точечная слепота: продолжение лежит в руке
   if (status === 'blinded') {
     value += Math.min(2, BLIND_SETUP * blindFollowUps(handIdsOf(state, playerId)));
   }

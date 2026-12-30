@@ -29,7 +29,7 @@ describe('досье пака', () => {
   });
 
   it('кэшируется на героя', () => {
-    expect(capabilitiesOf('medusa')).toBe(capabilitiesOf('medusa'));
+    expect(capabilitiesOf('anubis')).toBe(capabilitiesOf('anubis'));
   });
 
   it('Снежная: лимит руки из умения и рой из ворон', () => {
@@ -51,8 +51,8 @@ describe('досье пака', () => {
     expect(caps.threats.handPressure?.copies ?? 0).toBe(0);
   });
 
-  it('рой — по 1–2 hp помощников: Медуза, Ифрит, Снежная', () => {
-    for (const id of ['medusa', 'ifrit', 'snow-queen']) expect(capabilitiesOf(id).swarm).toBe(true);
+  it('рой — по 1–2 hp помощников: Ифрит и Снежная', () => {
+    for (const id of ['ifrit', 'snow-queen']) expect(capabilitiesOf(id).swarm).toBe(true);
     for (const id of ['dorothy', 'anubis', 'eva']) expect(capabilitiesOf(id).swarm).toBe(false);
   });
 
@@ -69,7 +69,7 @@ describe('досье пака', () => {
    */
   it('площадь считается по картам и только по-настоящему многоцелевым', () => {
     expect(capabilitiesOf('dorothy').demands.area).toBe(1);
-    for (const id of ['anubis', 'medusa']) expect(capabilitiesOf(id).demands.area).toBe(0);
+    expect(capabilitiesOf('anubis').demands.area).toBe(0);
   });
 
   /**
@@ -78,7 +78,7 @@ describe('досье пака', () => {
    */
   it('обмен без запретов виден досье: умение Дороти, у остальных нет', () => {
     expect(capabilitiesOf('dorothy').swapIgnoresForbids).toBe(true);
-    for (const id of ['eva', 'anubis', 'ifrit', 'medusa', 'snow-queen']) {
+    for (const id of ['eva', 'anubis', 'ifrit', 'snow-queen']) {
       expect(capabilitiesOf(id).swapIgnoresForbids).toBe(false);
     }
   });

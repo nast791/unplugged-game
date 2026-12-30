@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heroCardModel, heroViewFromPack } from '../../../app/composables/ui/useHeroCardModel.js';
+import { heroCardModel, heroViewFromPack } from '../../../app/composables/heroes/useHeroCardModel.js';
 
 /**
  * Модель карточки героя — общая для страницы героев и окна в партии (`buildHeroSummary` → модель,

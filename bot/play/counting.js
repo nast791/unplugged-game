@@ -2,6 +2,7 @@ import { rules } from '#shared/constants/rules.js';
 import { heroes } from '../../server/content/index.js';
 import { cancelCardIds, cardById, cardTypeById } from './pool.js';
 import { capabilitiesOf } from './capabilities.js';
+import { enemyPlayersOf } from './teams.js';
 
 /**
  * Подсчёт карт: что бот ещё **не видел** у соперника. Список колоды героя открыт, открыты и сброс
@@ -153,9 +154,10 @@ export const unseenOf = (state, heroId, viewerId) => {
 
 /** Сводка по соперникам: их остатки и размеры зон. */
 export const remainingOf = (state, playerId) => {
-  const opponents = (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
-    .map(player => ({ player, unseen: unseenOf(state, player.heroId, playerId) }));
+  const opponents = enemyPlayersOf(state, playerId).map(player => ({
+    player,
+    unseen: unseenOf(state, player.heroId, playerId),
+  }));
 
   return {
     opponents,

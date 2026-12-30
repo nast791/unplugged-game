@@ -156,8 +156,8 @@ export const BODY_KEYS = [
   'leash',
 ];
 
-/** Герои пула вместе с эталоном: у каждого в наборе все 120 ключей. */
-export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva', 'medusa'];
+/** Герои пула: у каждого в наборе все 120 ключей. */
+export const GENOME_HEROES = ['dorothy', 'ifrit', 'anubis', 'snow-queen', 'eva'];
 
 /**
  * Три ветки `greedy` зависят от ситуации (`canAttack`, `hand`), а в наборе — три разных числа:

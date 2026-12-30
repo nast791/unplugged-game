@@ -7,7 +7,7 @@ export default {
   select_icon_wrapper: 'shrink-0',
   select_icon: 'size-16 shrink-0 text-dim transition-transform data-[state=open]:rotate-180',
   select_content:
-    'z-50 max-h-320 min-w-[var(--reka-select-trigger-width)] overflow-hidden rounded-4 border-2 border-line bg-surface shadow-2xl',
+    'z-[90] max-h-320 min-w-[var(--reka-select-trigger-width)] overflow-hidden rounded-4 border-2 border-line bg-surface shadow-2xl',
   select_viewport: 'p-4',
   select_item:
     'flex cursor-pointer items-center justify-between gap-10 rounded-2 px-12 py-8 text-16 text-ink outline-none select-none data-[highlighted]:bg-surface-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40',

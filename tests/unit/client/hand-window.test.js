@@ -86,7 +86,7 @@ vi.mock('~/composables/ui/useUI', async importOriginal => {
 });
 
 // Окно-рамка: проверяем только карты, вид рамки рисует `CardsWindow`.
-vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
+vi.mock('~/components/cards/CardsWindow.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -104,7 +104,7 @@ vi.mock('~/components/molecules/game/cards/CardsWindow.vue', async () => {
   };
 });
 
-vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
+vi.mock('~/components/cards/Card.vue', async () => {
   const { defineComponent, h } = await import('vue');
   return {
     default: defineComponent({
@@ -127,7 +127,7 @@ vi.mock('~/components/molecules/game/cards/Card.vue', async () => {
 });
 
 const { sortHandCards } = await import('~/composables/game/useGameHelpers.js');
-const HandWindow = (await import('~/components/molecules/game/cards/HandWindow.vue')).default;
+const HandWindow = (await import('~/components/cards/HandWindow.vue')).default;
 
 const keysOf = wrapper => wrapper.findAll('[data-card]').map(node => node.attributes('data-card'));
 const titlesOf = wrapper =>
@@ -144,7 +144,7 @@ const enemyCards = () => [
     bonus: 2,
     text: 'ПОСЛЕ БИТВЫ: Если ворона победила, посмотрите руку игрока из этой битвы и выберите из неё 1 карту — оппонент сбрасывает её.',
     zone: 'hand',
-    ownerId: 'medusa',
+    ownerId: 'eva',
   },
   {
     optionId: 'barrier_1',
@@ -156,7 +156,7 @@ const enemyCards = () => [
     bonus: 1,
     text: 'ЗАЩИТА 4.',
     zone: 'hand',
-    ownerId: 'medusa',
+    ownerId: 'eva',
   },
 ];
 
@@ -227,21 +227,21 @@ describe('окно руки', () => {
 
 describe('окно руки выбирает карту из руки', () => {
   it('показывает карты чужой руки целиком: название, текст и само окно открывается само', () => {
-    choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
+    choiceHand.value = { playerId: 'eva', name: 'Ева', cards: enemyCards() };
     const wrapper = mount(HandWindow);
 
     expect(titlesOf(wrapper)).toEqual(['Клёв в темноте', 'Хрустальный барьер']);
-    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Медуза');
+    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Ева');
     // карта, которую выбирают, не выглядит закрытой: замок рисуют только недоступным
     expect(
       wrapper.findAll('[data-card]').map(node => node.attributes('data-card-disabled')),
     ).toEqual(['no', 'no']);
     // окно руки открывается само — игроку не нужно искать его в панели
-    expect(openModal).toHaveBeenCalledWith('hand', { playerId: 'medusa', picking: true });
+    expect(openModal).toHaveBeenCalledWith('hand', { playerId: 'eva', picking: true });
   });
 
   it('клик по карте отмечает вариант, кнопка окна подтверждает выбор', async () => {
-    choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
+    choiceHand.value = { playerId: 'eva', name: 'Ева', cards: enemyCards() };
     const wrapper = mount(HandWindow);
     const confirm = () => wrapper.find('[data-hand-choice-ok]');
 
@@ -258,7 +258,7 @@ describe('окно руки выбирает карту из руки', () => {
   });
 
   it('окно закрывается само, когда выбор из руки закончен', async () => {
-    choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
+    choiceHand.value = { playerId: 'eva', name: 'Ева', cards: enemyCards() };
     mount(HandWindow);
     expect(openModal).toHaveBeenCalled();
 
@@ -269,8 +269,8 @@ describe('окно руки выбирает карту из руки', () => {
   });
 
   it('в паузе боя клик только отмечает карту: сбрасывает её кнопка «Подтвердить»', async () => {
-    choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
-    combat.value = { choice: { playerId: 'medusa', source: 'mirror_1', effect: 'discard' } };
+    choiceHand.value = { playerId: 'eva', name: 'Ева', cards: enemyCards() };
+    combat.value = { choice: { playerId: 'eva', source: 'mirror_1', effect: 'discard' } };
     const wrapper = mount(HandWindow);
     const first = wrapper.findAll('[data-hand-choice]')[0];
     const confirm = () => wrapper.find('[data-hand-choice-ok]');
@@ -290,18 +290,18 @@ describe('окно руки выбирает карту из руки', () => {
     players.value = [
       ...players.value,
       {
-        id: 'medusa',
+        id: 'eva',
         order: 2,
         name: 'Игрок 2',
         hand: enemyCards(),
-        fighters: [{ id: 'medusa-hero', type: 'hero', name: 'Медуза' }],
+        fighters: [{ id: 'eva-hero', type: 'hero', name: 'Ева' }],
         lost: [],
       },
     ];
-    choiceHand.value = { playerId: 'medusa', name: 'Медуза', cards: enemyCards() };
-    combat.value = { choice: { playerId: 'medusa', source: 'mirror_1', effect: 'discard' } };
+    choiceHand.value = { playerId: 'eva', name: 'Ева', cards: enemyCards() };
+    combat.value = { choice: { playerId: 'eva', source: 'mirror_1', effect: 'discard' } };
     const wrapper = mount(HandWindow);
-    expect(wrapper.text()).toContain('Медуза выбирает карту из руки');
+    expect(wrapper.text()).toContain('Ева выбирает карту из руки');
     expect(wrapper.text()).toContain('она уйдёт в свой сброс');
   });
 
@@ -576,19 +576,19 @@ describe('окно руки при переполненной руке', () => {
     players.value = [
       ...players.value,
       {
-        id: 'medusa',
+        id: 'eva',
         order: 2,
         name: 'Игрок 2',
         hand: [],
-        fighters: [{ id: 'medusa-hero', type: 'hero', name: 'Медуза' }],
+        fighters: [{ id: 'eva-hero', type: 'hero', name: 'Ева' }],
         lost: [],
       },
     ];
     handLimitPick.value = true;
-    payload.value = { playerId: 'medusa' };
+    payload.value = { playerId: 'eva' };
     const wrapper = mount(HandWindow);
 
-    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Медуза');
+    expect(wrapper.find('[data-pile-window]').attributes('data-pile-window')).toBe('Рука: Ева');
     // это просмотр чужой руки, а не сброс: ни строки внизу, ни клика по картам
     expect(wrapper.find('[data-hand-choice]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain('она уйдёт в свой сброс');

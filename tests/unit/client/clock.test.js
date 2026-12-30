@@ -9,7 +9,7 @@ import {
   restoreClock,
   syncNow,
   useClock,
-} from '../../../app/composables/ui/useClock.js';
+} from '../../../app/composables/game/useClock.js';
 import { stageClockLabel } from '../../../app/composables/game/useGameHelpers.js';
 
 /**
@@ -165,7 +165,7 @@ describe('useClock', () => {
     vi.setSystemTime(T0 + 42_000);
 
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useClock.js');
+    const fresh = await import('../../../app/composables/game/useClock.js');
     const restored = fresh.useClock({ key: 'party:play', mode: 'up' });
     fresh.syncNow();
     await nextTick();

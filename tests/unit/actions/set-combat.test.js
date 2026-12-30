@@ -88,10 +88,12 @@ describe('SET_COMBAT', () => {
   it('несколько целей: выбор кликом, своего бойца взять нельзя', () => {
     const state = addSecondTarget(addSwing(attackState()));
     SET_COMBAT(state, { op: 'open', playerId: '0', cardId: 'swing_0' });
+    expect(hand(player(state, '0')).map(card => card.instanceId)).toContain('swing_0');
     SET_COMBAT(state, { op: 'attacker', fighterId: 'alpha' });
 
     expect(state.combat.stage).toBe('target');
     expect(state.combat.targetFighterId).toBeNull();
+    expect(hand(player(state, '0')).map(card => card.instanceId)).toContain('swing_0');
     expect(() => SET_COMBAT(state, { op: 'target', fighterId: 'pawn' })).toThrow(/недоступна/);
 
     SET_COMBAT(state, { op: 'target', fighterId: 'gamma' });
@@ -99,6 +101,7 @@ describe('SET_COMBAT', () => {
     expect(state.combat.targetFighterId).toBe('gamma');
     expect(state.combat.defenderPlayerId).toBe('1');
     expect(state.combat.stage).toBe('defense');
+    expect(hand(player(state, '0')).map(card => card.instanceId)).not.toContain('swing_0');
   });
 
   it('open отклоняет не-атакующую карту, отсутствие кандидатов и повторный бой', () => {

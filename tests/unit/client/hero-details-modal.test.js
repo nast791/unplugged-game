@@ -20,10 +20,10 @@ globalThis.ref = ref;
 vi.mock('~/composables/api/heroes.js', async () => {
   const { computed: makeComputed, ref: makeRef, toValue } = await import('vue');
   const HEROES = {
-    medusa: {
-      id: 'medusa',
-      name: 'Медуза',
-      fighters: [{ id: 'medusa', name: 'Медуза', type: 'hero', hp: 10, move: 2, attackRange: 1 }],
+    dorothy: {
+      id: 'dorothy',
+      name: 'Дороти',
+      fighters: [{ id: 'dorothy', name: 'Дороти', type: 'hero', hp: 10, move: 2, attackRange: 1 }],
       items: [],
       terrainAffinity: [],
       statuses: [],
@@ -42,6 +42,10 @@ vi.mock('~/composables/api/heroes.js', async () => {
       data: makeComputed(() => HEROES[String(toValue(id) ?? '')] ?? null),
       isPending: makeRef(false),
       isError: makeRef(false),
+    }),
+    useHeroPacks: () => ({
+      load: () => Promise.resolve({}),
+      heroPack: () => null,
     }),
   };
 });
@@ -84,7 +88,7 @@ const { closeAllModals, closeModal, getModalPayload, isModalOpen, openModal } =
   await import('~/composables/ui/useModal.js');
 
 const { default: HeroDetailsModal } =
-  await import('../../../app/components/organisms/modals/HeroDetailsModal.vue');
+  await import('../../../app/components/heroes/HeroDetailsModal.vue');
 
 /** Тело карточки в тесте не нужно — важны только кнопки в слоте действий. */
 const stub = name =>
@@ -131,11 +135,11 @@ describe('HeroDetailsModal: открытие и закрытие через ре
   it('запись в реестре открывает шторку героя из пейлоада', async () => {
     const wrapper = mountSheet();
 
-    openModal('heroDetails', 'medusa');
+    openModal('heroDetails', 'dorothy');
     await wrapper.vm.$nextTick();
 
     expect(dialog(wrapper).exists()).toBe(true);
-    expect(dialog(wrapper).attributes('aria-label')).toBe('Медуза');
+    expect(dialog(wrapper).attributes('aria-label')).toBe('Дороти');
     // шторка держится открытой, пока её не закрыли: полоса с рукой в это время скрыта
     expect(isModalOpen('heroDetails')).toBe(true);
   });
@@ -143,7 +147,7 @@ describe('HeroDetailsModal: открытие и закрытие через ре
   it('смена пейлоада меняет героя', async () => {
     const wrapper = mountSheet();
 
-    openModal('heroDetails', 'medusa');
+    openModal('heroDetails', 'dorothy');
     await wrapper.vm.$nextTick();
     openModal('heroDetails', 'anubis');
     await wrapper.vm.$nextTick();
@@ -154,7 +158,7 @@ describe('HeroDetailsModal: открытие и закрытие через ре
   it('крестик в карточке закрывает шторку и убирает запись', async () => {
     const wrapper = mountSheet();
 
-    openModal('heroDetails', 'medusa');
+    openModal('heroDetails', 'dorothy');
     await wrapper.vm.$nextTick();
     await wrapper.find('[data-stub="HeroCardContent"] button').trigger('click');
     await wrapper.vm.$nextTick();
@@ -166,7 +170,7 @@ describe('HeroDetailsModal: открытие и закрытие через ре
   it('закрытие через реестр снимает и шторку, и пейлоад — полоса возвращается', async () => {
     const wrapper = mountSheet();
 
-    openModal('heroDetails', 'medusa');
+    openModal('heroDetails', 'dorothy');
     await wrapper.vm.$nextTick();
     closeModal('heroDetails');
     await wrapper.vm.$nextTick();

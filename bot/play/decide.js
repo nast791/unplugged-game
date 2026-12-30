@@ -1,12 +1,13 @@
 import { runAction, runUi } from '#shared/publicApi.js';
 import { rules } from '#shared/constants/rules.js';
-import { effectiveAttackRange } from '#shared/constants/statuses.js';
+import { effectiveAttackRange, hasStatus } from '#shared/constants/statuses.js';
 import { fighterMatchesCard, hasFighterForCard } from '#shared/helpers/cards.js';
 import { roleOf } from './genome.js';
 import { threatOf, capabilitiesOf } from './capabilities.js';
 import { stateFeatures } from './features.js';
 import { enemiesInArea, heroAreaCells } from './features.js';
 import { genesOf } from './policy.js';
+import { enemyPlayersOf } from './teams.js';
 import { bodyValueOf, aliveSiblings, tiedCardsRemaining } from './body.js';
 import { nodeAllTerrains, playerFightersPlaced } from '#shared/helpers/placement.js';
 import { remainingActions } from '#shared/helpers/turn.js';
@@ -24,6 +25,7 @@ import {
   handContext,
   handTerrains,
   optionWorth,
+  passStatusWorth,
   pickedCandidateWorth,
 } from './cards.js';
 import { expectedAttack, cancelRiskOf } from './counting.js';
@@ -138,8 +140,7 @@ const fightersOf = (state, playerId) =>
   (state.players ?? []).find(player => String(player.id) === String(playerId))?.fighters ?? [];
 
 const enemiesOf = (state, playerId) =>
-  (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
+  enemyPlayersOf(state, playerId)
     .flatMap(player => player.fighters ?? [])
     .filter(fighter => fighter.currentPosition != null && fighter.currentHp > 0);
 
@@ -1183,6 +1184,12 @@ const movementActions = (
     movement?.oneOf === true && movement?.activeFighterId != null
       ? String(movement.activeFighterId)
       : null;
+  // Эффект на проходе: статус, урон и лечение на клетках маршрута. Без цены этих эффектов шаг
+  // на занятую врагом клетку выглядит как «шаг в никуда».
+  const passStatus = String(movement?.statusOnPass?.status ?? '');
+  const passDamage = Number(movement?.damageOnPass) || 0;
+  const passHeal = Number(movement?.healOnPass) || 0;
+  const passValueOn = gene('pass', 1) > 0;
 
   for (const fighterId of movementFighters(state, playerId, movement)) {
     // «одного из двух»: второй боец откатил бы первого — не предлагаем его вовсе (см. `oneOfActive`)
@@ -1226,10 +1233,8 @@ const movementActions = (
     const foeRouteHere = body ? routeBlockValue(state, playerId, fighter.currentPosition) : 0;
     wallGuard = Math.max(wallGuard, guardHere);
     wallRoute = Math.max(wallRoute, foeRouteHere);
-    // занятые клетки и признак транзита: на занятой клетке боец стоит только во время прохода,
-    // и с неё обязан уйти любым шагом
+    // занятые клетки: на занятой клетке боец стоит только во время прохода, и с неё обязан уйти шагом
     const takenCells = occupiedCellIds(state, fighter.id);
-    const standingOnTaken = takenCells.has(String(fighter.currentPosition));
     // тело встаёт в проход только когда герою что-то грозит и тратить бойцу нечего: иначе помощник
     // перекрывает путь вместо боя, бой не начинается и партия тянется (m02668). Порог 5 проверен и отменён
     // (m00354): партии становились длиннее на треть, победы не росли — турят все тела, а не только духи
@@ -1309,16 +1314,31 @@ const movementActions = (
       // «шаг в никуда» на клетку, где боец уже был в этом окне, — это те же качели: назад-вперёд
       // бюджет не тратит (радиус считается от истока), и партия зацикливалась на двух клетках.
       const revisits = kind === 'idle' && (seen.visited.includes(cell) || cell === seen.origin);
-      // Шаг на занятую клетку — это проход сквозь бойца. Он нужен боту только когда даёт удар
-      // (kind 'step') или когда боец уже стоит на чужой клетке и обязан с неё уйти: остальные заходы
-      // на чужую клетку — качели «встал-вернулся», из-за них поиск раздувался и партия не двигалась.
+      // Шаг на занятую клетку — это проход сквозь бойца. В обычном перемещении движок его не даёт,
+      // а в эффекте «сквозь врагов» (`throughEnemies`) он обязателен: без него карта не проходит через
+      // строй и не накладывает статус. Повторный заход в ту же занятую клетку запрещён (петля).
       const occupiedAhead = takenCells.has(String(cell));
       const transitBack = occupiedAhead && seen.visited.includes(cell);
-      // Бот по умолчанию сквозь занятые клетки не ходит: движок и человек это умеют, а поиск на таких
-      // вариантах раздувается (партия с Дороти 23 → 60 с, замер по героям — в разы дольше).
-      // Ген `transitpass` включает поведение обратно, чтобы сравнить замером.
-      const transitWanted = gene('transitpass', 0) > 0 && (standingOnTaken || kind === 'step');
+      const transitWanted = movement?.throughEnemies === true;
       const noProgress = revisits || transitBack || (occupiedAhead && !transitWanted);
+      // Проход сквозь врага ценен сам по себе, когда перемещение накладывает на пройденных статус,
+      // урон или лечит: без этого вес шага на занятую клетку нулевой (шаг «в никуда»). Уже висящий
+      // статус повторно не оплачиваем.
+      const passWorth =
+        passValueOn && occupiedAhead
+          ? enemiesOf(state, playerId)
+              .filter(foe => String(foe.currentPosition) === String(cell))
+              .reduce(
+                (sum, foe) =>
+                  sum +
+                  passDamage +
+                  passHeal +
+                  (passStatus !== '' && !hasStatus(foe, passStatus)
+                    ? passStatusWorth(passStatus, foe)
+                    : 0),
+                0,
+              )
+          : 0;
       // опасная дистанция (п. 7): шаг в контакт, из которого не бьём, — а враг оттуда достаёт
       const contactNoAttack =
         !body &&
@@ -1382,6 +1402,7 @@ const movementActions = (
 
       if (weight > 0 && !body) weight *= stillFactor;
       if (weight > 0) weight += anchor;
+      if (!noProgress) weight += passWorth;
       if (weight > 0) usefulStep = true;
       if (kind === 'away' && weight > 0) {
         // отход реально предложен — считаем его бойцу: следующий в этом же ходу будет стоить копейки
@@ -1392,6 +1413,7 @@ const movementActions = (
         kind,
         gain: guardGain,
         ground: ownGround,
+        pass: passWorth > 0,
         weight,
         action: {
           type: 'PICK',
@@ -1426,7 +1448,9 @@ const movementActions = (
             .sort((left, right) => right.weight - left.weight)
             .slice(0, IDLE_GROUND_CELLS);
     for (const entry of cells) {
-      if (entry.kind !== 'idle') options.push({ weight: entry.weight, action: entry.action });
+      if (entry.kind !== 'idle' || entry.pass) {
+        options.push({ weight: entry.weight, action: entry.action });
+      }
     }
     for (const entry of idle) options.push({ weight: entry.weight, action: entry.action });
     for (const entry of ground) options.push({ weight: entry.weight, action: entry.action });
@@ -2295,9 +2319,10 @@ const enumerateActions = (
   // Карты соперника в руке — открытая величина (рука на столе) и второй ресурс размена: пустая рука
   // значит «ударил — и он не ответит картой», полная — «удар встретят». По этому числу политика `trade`
   // решает, давить сейчас или подождать, пока рука опустеет (`tradeCards`, §38).
-  const rivalHand = (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
-    .reduce((sum, player) => sum + (player.hand?.cards?.length ?? 0), 0);
+  const rivalHand = enemyPlayersOf(state, playerId).reduce(
+    (sum, player) => sum + (player.hand?.cards?.length ?? 0),
+    0,
+  );
   /**
    * Вероятность, что у соперника в руке есть отмена (`.docs/bot-strategies.md` п. 5): обещанная картой
    * польза гасится на неё. Считается только политикой, которая за обещание платит (`cancel` > 0) —
@@ -2308,9 +2333,7 @@ const enumerateActions = (
   const foeHealPower =
     Math.max(
       0,
-      ...(state?.players ?? [])
-        .filter(player => String(player.id) !== String(playerId))
-        .map(player =>
+      ...enemyPlayersOf(state, playerId).map(player =>
           player?.heroId == null
             ? 0
             : Number(capabilitiesOf(String(player.heroId)).healPower) || 0,
@@ -2523,9 +2546,10 @@ const rivalHp = (state, playerId) =>
  * открытое — колода лежит на столе. Нужно политике, чтобы решать, тянуть размен или давить.
  */
 const rivalDeckSize = (state, playerId) =>
-  (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
-    .reduce((sum, player) => sum + (player.deck?.cards ?? []).length, 0);
+  enemyPlayersOf(state, playerId).reduce(
+    (sum, player) => sum + (player.deck?.cards ?? []).length,
+    0,
+  );
 
 /**
  * Есть ли из чего добирать: **только колода**. Сброс не перетасовывается (`shared/actions/cards.js`),

@@ -8,21 +8,22 @@
  */
 import { areaCellIds } from '#shared/helpers/mapGenerator.js';
 import { exposureValue, playerOf } from './actionFeatures.js';
+import { enemyPlayersOf } from './teams.js';
 
 const ownFighters = (state, playerId) =>
   (playerOf(state, playerId)?.fighters ?? []).filter(fighter => fighter.currentPosition != null);
 
 const enemyFighters = (state, playerId) =>
-  (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
+  enemyPlayersOf(state, playerId)
     .flatMap(player => player.fighters ?? [])
     .filter(fighter => fighter.currentPosition != null && (Number(fighter.currentHp) || 0) > 0);
 
 /** Размер чужой руки: он открыт (карты в руке видны сопернику числом), содержимое — нет. */
 export const rivalHandSize = (state, playerId) =>
-  (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
-    .reduce((sum, player) => sum + (player.hand?.cards ?? []).length, 0);
+  enemyPlayersOf(state, playerId).reduce(
+    (sum, player) => sum + (player.hand?.cards ?? []).length,
+    0,
+  );
 
 /** Клетки области моего героя: земля под ним (`.docs/terrain.md`). Пусто — героя на поле нет. */
 export const heroAreaCells = (state, playerId) => {

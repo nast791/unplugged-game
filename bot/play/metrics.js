@@ -386,6 +386,10 @@ export const noteTransition = (metrics, before, after, step) => {
   const previous = before.hp;
   const current = hpByPlayer(after);
   const heroes = Object.keys(current);
+  const teamOf = heroId =>
+    (after.players ?? []).find(player => String(player.id) === String(heroId))?.team ?? null;
+  const sameSide = (left, right) =>
+    teamOf(left) != null && teamOf(left) === teamOf(right);
 
   for (const heroId of heroes) {
     const lost = Math.max(0, (previous[heroId] ?? current[heroId]) - current[heroId]);
@@ -393,6 +397,8 @@ export const noteTransition = (metrics, before, after, step) => {
     (metrics.damage[heroId] ??= { dealt: 0, taken: 0 }).taken += lost;
     for (const other of heroes) {
       if (other === heroId) continue;
+      // в команде урон союзника не записывается в чужой счёт: побеждает сторона, а не каждый по себе
+      if (sameSide(other, heroId)) continue;
       (metrics.damage[other] ??= { dealt: 0, taken: 0 }).dealt += lost;
     }
   }
@@ -402,7 +408,8 @@ export const noteTransition = (metrics, before, after, step) => {
   const nowAlive = aliveByPlayer(after);
   for (const heroId of heroes) {
     if (nowAlive[heroId] >= (wasAlive[heroId] ?? nowAlive[heroId])) continue;
-    metrics.firstBlood = heroes.find(other => other !== heroId) ?? null;
+    metrics.firstBlood =
+      heroes.find(other => other !== heroId && !sameSide(other, heroId)) ?? null;
     metrics.firstBloodStep = step;
     return;
   }
@@ -449,12 +456,27 @@ export const summarizeMetrics = reports => {
     const metrics = report.metrics;
     const winner = String(report.state.winner);
     const heroIds = (report.state.players ?? []).map(player => String(player.id));
+    // в команде победа общая: её делят оба героя победившей стороны
+    const winnerTeam =
+      report.state.settings?.format === 'teams_2v2'
+        ? ((report.state.players ?? []).find(player => String(player.id) === winner)?.team ?? null)
+        : null;
 
     totals.games += 1;
     totals.steps += report.steps;
     if (metrics.firstBlood != null) {
       totals.deaths += 1;
-      if (metrics.firstBlood === winner) totals.decidedByFirstBlood += 1;
+      const firstBloodTeam =
+        winnerTeam == null
+          ? null
+          : ((report.state.players ?? []).find(
+              player => String(player.id) === String(metrics.firstBlood),
+            )?.team ?? null);
+      const decided =
+        winnerTeam == null
+          ? metrics.firstBlood === winner
+          : firstBloodTeam != null && String(firstBloodTeam) === String(winnerTeam);
+      if (decided) totals.decidedByFirstBlood += 1;
     }
 
     for (const heroId of heroIds) {
@@ -476,7 +498,14 @@ export const summarizeMetrics = reports => {
       });
 
       row.games += 1;
-      if (heroId === winner) row.wins += 1;
+      const won =
+        winnerTeam == null
+          ? heroId === winner
+          : String(
+              (report.state.players ?? []).find(player => String(player.id) === heroId)?.team ??
+                '',
+            ) === String(winnerTeam);
+      if (won) row.wins += 1;
       row.steps += report.steps;
       // возвраты после гибели: с ними сверяется цена опции (`value.js: lifeOptionOf`, §87)
       const revives = Number(metrics.revives?.[heroId]) || 0;

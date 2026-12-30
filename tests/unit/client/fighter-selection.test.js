@@ -15,7 +15,7 @@ vi.mock('~/composables/game/useGameView.js', async () => {
   const view = makeRef(null);
   const hostState = makeRef(null);
   const gameId = makeRef('fighter_selection');
-  const playerId = makeRef('medusa');
+  const playerId = makeRef('dorothy');
   const steps = makeRef(0);
   const selectedFighterId = makeRef(null);
   const sendAction = vi.fn(async () => view.value);
@@ -80,7 +80,7 @@ globalThis.computed = computed;
 globalThis.ref = ref;
 
 /** Профиль игрока: `useGameSession` берёт оттуда имя места для подписи владельца карты. */
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const { computed: makeComputed } = await import('vue');
   return { useProfile: () => ({ nick: makeComputed(() => 'Игрок') }) };
 });
@@ -96,27 +96,27 @@ const myTurnParty = phase => {
     mode: 'hotseat',
     seed: 11,
     heroes: [
-      { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+      { heroId: 'dorothy', team: 'A', order: 1, control: 'human' },
       { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
     ],
-    playerId: 'medusa',
+    playerId: 'dorothy',
   });
 
   host.hook = 'turn';
   host._enteredHooks = { ...(host._enteredHooks ?? {}), gameStart: true, turn: true };
   for (const player of host.players ?? []) {
     player.placementReady = true;
-    player._activePhase = player.id === 'medusa' ? phase : 'waiting';
+    player._activePhase = player.id === 'dorothy' ? phase : 'waiting';
     for (const fighter of player.fighters ?? []) {
       if (fighter.currentPosition == null) fighter.currentPosition = fighter.startPosition ?? 1;
     }
   }
 
-  const mine = host.players.find(player => player.id === 'medusa');
+  const mine = host.players.find(player => player.id === 'dorothy');
   host.movement =
     phase === 'movement'
       ? {
-          playerId: 'medusa',
+          playerId: 'dorothy',
           // список movable: без него движок не отдаёт окно перемещения и клеток не появляется
           fighters: mine.fighters.map(fighter => String(fighter.id)),
           origins: Object.fromEntries(
@@ -137,7 +137,7 @@ const myTurnParty = phase => {
 };
 
 const seed = phase => {
-  useGameView().__seed(myTurnParty(phase), 'medusa');
+  useGameView().__seed(myTurnParty(phase), 'dorothy');
   return useGameSession();
 };
 
@@ -175,7 +175,7 @@ describe('активный боец: выбор ставит клик, а не �
     // окно эффекта: своих бойцов движок не подсвечивает — выбирает их клик
     host.movement.source = 'card';
     host.movement.playedCard = 'card-1';
-    useGameView().__seed(host, 'medusa');
+    useGameView().__seed(host, 'dorothy');
     const session = useGameSession();
 
     expect(session.highlightedFighterIds.value).toEqual([]);
@@ -211,13 +211,13 @@ describe('расстановка: выставленного бойца можн
       mode: 'hotseat',
       seed: 11,
       heroes: [
-        { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+        { heroId: 'dorothy', team: 'A', order: 1, control: 'human' },
         { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
       ],
-      playerId: 'medusa',
+      playerId: 'dorothy',
     });
 
-    const mine = host.players.find(player => player.id === 'medusa');
+    const mine = host.players.find(player => player.id === 'dorothy');
     const pawn = mine.fighters.find(
       fighter => fighter.type !== 'hero' && fighter.currentPosition == null,
     );
@@ -228,7 +228,7 @@ describe('расстановка: выставленного бойца можн
           .map(fighter => String(fighter.currentPosition)),
       ),
     );
-    const cellId = startAreaCellIds(host, 'medusa').find(id => !busy.has(String(id)));
+    const cellId = startAreaCellIds(host, 'dorothy').find(id => !busy.has(String(id)));
     pawn.currentPosition = cellId;
     pawn.startPosition = cellId;
 
@@ -237,7 +237,7 @@ describe('расстановка: выставленного бойца можн
 
   it('клик по выставленному бойцу делает его активным и зажигает свободные клетки области', () => {
     const { host, pawnId } = placeParty();
-    useGameView().__seed(host, 'medusa');
+    useGameView().__seed(host, 'dorothy');
     const session = useGameSession();
 
     expect(session.isPlacement.value).toBe(true);
@@ -254,7 +254,7 @@ describe('расстановка: выставленного бойца можн
 
   it('клик по подсвеченной клетке уходит движку тем же PICK с выбранным бойцом', () => {
     const { host, pawnId } = placeParty();
-    useGameView().__seed(host, 'medusa');
+    useGameView().__seed(host, 'dorothy');
     const session = useGameSession();
     useGameView().sendAction.mockClear();
 
@@ -281,11 +281,11 @@ describe('окно клеток от карты: клик по подсвече�
   /** Партия в окне клеток: кандидаты объявлены картой, свой боец не выбран. */
   const cardWindow = () => {
     const host = myTurnParty('choose');
-    host.turn.playerId = 'medusa';
+    host.turn.playerId = 'dorothy';
     const cell = host.map.nodes.find(node => node.heroStart !== true);
     host.targeting = {
       kind: 'cells',
-      playerId: 'medusa',
+      playerId: 'dorothy',
       source: 'anubis_08',
       candidates: [{ cellId: String(cell.id) }],
       count: 1,
@@ -298,7 +298,7 @@ describe('окно клеток от карты: клик по подсвече�
 
   it('клик по подсвеченной клетке уходит без выбранного бойца', () => {
     const { host, cellId } = cardWindow();
-    useGameView().__seed(host, 'medusa');
+    useGameView().__seed(host, 'dorothy');
     const session = useGameSession();
     useGameView().sendAction.mockClear();
 
@@ -314,7 +314,7 @@ describe('окно клеток от карты: клик по подсвече�
 
   it('клетка вне окна по-прежнему просит выбрать бойца', () => {
     const { host } = cardWindow();
-    useGameView().__seed(host, 'medusa');
+    useGameView().__seed(host, 'dorothy');
     const session = useGameSession();
     useGameView().sendAction.mockClear();
 

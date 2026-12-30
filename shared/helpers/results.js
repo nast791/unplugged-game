@@ -38,21 +38,52 @@ export const lastOutPlayerId = partyState => {
 
 const seatOf = player => (Number.isInteger(Number(player?.order)) ? Number(player.order) : null);
 
+/** Внутри команды: живой выше выбывшего; равных разводит порядок хода (`seat`). */
+const teamPlaceOrder = (left, right) => {
+  if (left.alive !== right.alive) return left.alive ? -1 : 1;
+  return (Number(left.seat) || 0) - (Number(right.seat) || 0);
+};
+
 /**
  * Места партии: **1 — победитель, дальше по выбыванию** (кто выбыл позже, тот выше). Порядок хода
  * (`player.order`) — это очередь за столом, а не итог, поэтому по нему места не ставятся: у победителя
  * он мог быть третьим, и «Ева победила, но она третья» — ошибка (замечание владельца). Пока партия
  * идёт (живых больше одного), мест нет вовсе: там показывается порядок хода.
+ *
+ * В командной игре место — у команды: оба игрока победившей команды получают 1-е, оба проигравшей —
+ * 2-е. Внутри пары живой стоит выше выбывшего; если живы оба (или оба выбыли) — кто раньше ходил.
  */
-const placesOf = (players, { finished, winner }) => {
+const placesOf = (players, { finished, winner, teamFormat = false }) => {
   if (!finished) return new Map();
 
   const winnerId = winner == null ? players.find(entry => entry.alive)?.playerId : String(winner);
+  const places = new Map();
+
+  if (teamFormat) {
+    const winnerTeam = players.find(entry => String(entry.playerId) === String(winnerId))?.team;
+    if (winnerTeam != null) {
+      const teams = [...new Set(players.map(entry => entry.team).filter(team => team != null))];
+      const orderedTeams = [
+        winnerTeam,
+        ...teams.filter(team => String(team) !== String(winnerTeam)),
+      ];
+      orderedTeams.forEach((team, index) => {
+        players
+          .filter(entry => String(entry.team) === String(team))
+          .sort(teamPlaceOrder)
+          .forEach(entry => places.set(String(entry.playerId), index + 1));
+      });
+      for (const entry of players) {
+        if (entry.team == null) places.set(String(entry.playerId), orderedTeams.length + 1);
+      }
+      return places;
+    }
+  }
+
   const rest = players
     .filter(entry => String(entry.playerId) !== String(winnerId))
     .sort((left, right) => (Number(right.outSeq) || 0) - (Number(left.outSeq) || 0));
 
-  const places = new Map();
   if (winnerId != null) places.set(String(winnerId), 1);
   rest.forEach((entry, index) => places.set(String(entry.playerId), index + 2));
   return places;
@@ -116,6 +147,9 @@ const playerResults = (partyState, player) => {
     outSeq: fallen == null && !player.resigned ? 0 : Number(fallen?.outSeq ?? player.outSeq) || 0,
     diedRound: fallen?.diedRound == null ? null : Number(fallen.diedRound),
     diedBy: fallen?.diedBy == null ? null : String(fallen.diedBy),
+    // Снимок бойца, нанёсшего последний удар: имя, род и число для строки «добил/добила/добили».
+    diedByFighter:
+      fallen?.diedByFighter == null ? null : { ...fallen.diedByFighter },
     deckLeft,
     handLeft,
     discardCount,
@@ -137,6 +171,16 @@ export const resultMoodOf = (results, hero) => {
   if (!hero) return null;
   if (!results?.finished) return 'defeat';
   const winnerId = results.winner == null ? null : String(results.winner);
+  if (results.format === 'teams_2v2') {
+    const winnerTeam = (results.players ?? []).find(
+      entry => String(entry.playerId) === winnerId,
+    )?.team;
+    return winnerTeam != null &&
+      hero.team != null &&
+      String(hero.team) === String(winnerTeam)
+      ? 'victory'
+      : 'defeat';
+  }
   return winnerId != null && String(hero.playerId) === winnerId ? 'victory' : 'defeat';
 };
 
@@ -150,8 +194,21 @@ export const matchResults = partyState => {
   const finished = aliveSides <= 1;
   const winner = partyState?.winner == null ? null : String(partyState.winner);
   // место в партии считает сводка, а не игрок: оно зависит от всех выбывших
-  const places = placesOf(players, { finished, winner });
+  const places = placesOf(players, {
+    finished,
+    winner,
+    teamFormat: isTeamFormat(partyState),
+  });
   for (const entry of players) entry.place = places.get(String(entry.playerId)) ?? null;
+  if (finished) {
+    // в командной игре два игрока делят место: живой выше выбывшего, равных разводит порядок хода
+    players.sort((left, right) => {
+      const placeDiff = (left.place ?? left.seat ?? 99) - (right.place ?? right.seat ?? 99);
+      if (placeDiff !== 0) return placeDiff;
+      if (left.alive !== right.alive) return left.alive ? -1 : 1;
+      return (Number(left.seat) || 99) - (Number(right.seat) || 99);
+    });
+  }
 
   return {
     finished,

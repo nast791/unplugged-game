@@ -7,7 +7,7 @@ import { defineComponent, h } from 'vue';
  * Вкладка «Колода»: статистика, четыре столбца по типам, игровая молекула `Card` внутри и фильтры,
  * которые пересобирают выдачу. Сама панель фильтров проверяется отдельно (`hero-deck-filters.test.js`).
  */
-vi.mock('~/components/molecules/game/cards/Card.vue', () => ({
+vi.mock('~/components/cards/Card.vue', () => ({
   default: defineComponent({
     name: 'Card',
     props: {
@@ -64,7 +64,7 @@ vi.mock('~/composables/ui/useUI', () => ({
 }));
 
 const { default: HeroDeckTab } =
-  await import('../../../app/components/molecules/heroes/HeroDeckTab.vue');
+  await import('../../../app/components/heroes/HeroDeckTab.vue');
 
 const CARD = (id, type, extra = {}) => ({
   id,

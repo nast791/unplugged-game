@@ -16,6 +16,7 @@ import { cardById } from './pool.js';
 import { resourceOf, resourceProgress, resourceReady } from './resources.js';
 import { scoreOf, stillHero } from './value.js';
 import { pairScore } from './matchups.js';
+import { enemyPlayersOf, teamPlayersOf, teamWon } from './teams.js';
 import trainedWeights from './value-weights.js';
 /**
  * Поиск по дереву с детерминизацией (SO-ISMCTS): бот доигрывает партию в нескольких **возможных мирах**
@@ -146,7 +147,8 @@ const positionScore = (state, viewerId) => {
   const players = state.players ?? [];
   const key = String(viewerId);
   const mine = players.find(player => playerIdOf(player) === key) ?? null;
-  const others = players.filter(player => playerIdOf(player) !== key);
+  const allies = teamPlayersOf(state, key);
+  const others = enemyPlayersOf(state, key);
   const live = player =>
     (player?.fighters ?? []).filter(
       fighter => Number(fighter.currentHp) > 0 && fighter.currentPosition != null,
@@ -154,7 +156,7 @@ const positionScore = (state, viewerId) => {
   const myHero = heroOfPlayer(mine);
   const foeHeroes = others.map(heroOfPlayer).filter(Boolean);
   if (myHero == null && foeHeroes.length === 0) return 0;
-  const myFighters = live(mine);
+  const myFighters = allies.flatMap(player => live(player));
   const foeFighters = others.flatMap(player => live(player));
   const myThreat = attackersOf(state, myHero, foeFighters) / 3;
   const foeThreat =
@@ -170,8 +172,10 @@ const positionScore = (state, viewerId) => {
   return (foeThreat - myThreat) * 0.25 + (mySupport - foeSupport) * 0.1;
 };
 /** Сумма признаков позиции без обрезки — чтобы позиционная добавка не терялась в `clamp`. */
-const leafRaw = (mine, others) => {
-  const sum = pick => others.reduce((total, player) => total + pick(player), 0);
+const leafRaw = (allies, others, mine) => {
+  const sum = (players, pick) =>
+    players.reduce((total, player) => total + pick(player), 0);
+  const mineSum = pick => sum(allies, pick);
   const deck = player => zoneCards(player?.deck).length;
   const thin = player => Math.max(0, 5 - deck(player));
   /**
@@ -192,15 +196,15 @@ const leafRaw = (mine, others) => {
   const still = player => (stillHero(player) ? 1 : 0);
   const stillness = stillnessWeight(mine?.heroId);
   return (
-    (heroHp(mine) - sum(heroHp)) / 8 +
-    (hpSum(mine) - sum(hpSum)) / 24 +
-    (deck(mine) - sum(deck)) * 0.02 +
-    (sum(thin) - thin(mine)) * 0.05 +
-    (progress(mine) - sum(progress)) * 0.15 +
-    (ready(mine) - sum(ready)) * 0.2 +
-    (assistants(mine) - sum(assistants)) / 24 +
-    (handOver(mine) - sum(handOver)) * 0.15 +
-    (still(mine) - sum(still)) * stillness
+    (mineSum(heroHp) - sum(others, heroHp)) / 8 +
+    (mineSum(hpSum) - sum(others, hpSum)) / 24 +
+    (mineSum(deck) - sum(others, deck)) * 0.02 +
+    (sum(others, thin) - mineSum(thin)) * 0.05 +
+    (mineSum(progress) - sum(others, progress)) * 0.15 +
+    (mineSum(ready) - sum(others, ready)) * 0.2 +
+    (mineSum(assistants) - sum(others, assistants)) / 24 +
+    (mineSum(handOver) - sum(others, handOver)) * 0.15 +
+    (mineSum(still) - sum(others, still)) * stillness
   );
 };
 /**
@@ -213,43 +217,45 @@ const leafRaw = (mine, others) => {
  * (`bot/play/axes.js`): шаг ломает условие их карт, и для них он не нейтрален.
  */
 export const leafScore = (state, viewerId) => {
-  if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
-  const players = state.players ?? [];
+  if (state.hook === 'gameEnd') return teamWon(state, viewerId) ? 1 : -1;
   const key = String(viewerId);
+  const players = state.players ?? [];
   const mine = players.find(player => playerIdOf(player) === key) ?? null;
-  const others = players.filter(player => playerIdOf(player) !== key);
-  return clamp(leafRaw(mine, others));
+  return clamp(leafRaw(teamPlayersOf(state, key), enemyPlayersOf(state, key), mine));
 };
 /**
  * Та же оценка плюс **геометрия** (§29): `SEARCH_EVAL=position` включает её в поиске и в оракуле. Нужна
  * потому, что без неё лист не различает шаги, и цель обучения по клеткам оказывается шумом.
  */
 export const leafScorePosition = (state, viewerId) => {
-  if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
-  const players = state.players ?? [];
+  if (state.hook === 'gameEnd') return teamWon(state, viewerId) ? 1 : -1;
   const key = String(viewerId);
+  const players = state.players ?? [];
   const mine = players.find(player => playerIdOf(player) === key) ?? null;
-  const others = players.filter(player => playerIdOf(player) !== key);
-  return clamp(leafRaw(mine, others) + positionScore(state, viewerId));
+  return clamp(
+    leafRaw(teamPlayersOf(state, key), enemyPlayersOf(state, key), mine) +
+      positionScore(state, viewerId),
+  );
 };
 /**
  * Прежняя формула §16 — без ресурса, помощников и покоя. Осталась эталоном: замер §21 сравнивает
  * `search` (новая оценка) с `plain` (эта), чтобы видеть вклад именно этих трёх признаков.
  */
 export const leafScorePlain = (state, viewerId) => {
-  if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
-  const players = state.players ?? [];
+  if (state.hook === 'gameEnd') return teamWon(state, viewerId) ? 1 : -1;
   const key = String(viewerId);
+  const players = state.players ?? [];
   const mine = players.find(player => playerIdOf(player) === key) ?? null;
-  const others = players.filter(player => playerIdOf(player) !== key);
-  const sum = pick => others.reduce((total, player) => total + pick(player), 0);
+  const allies = teamPlayersOf(state, key);
+  const others = enemyPlayersOf(state, key);
+  const sum = (list, pick) => list.reduce((total, player) => total + pick(player), 0);
   const deck = player => zoneCards(player?.deck).length;
   const thin = player => Math.max(0, 5 - deck(player));
   const raw =
-    (heroHp(mine) - sum(heroHp)) / 8 +
-    (hpSum(mine) - sum(hpSum)) / 24 +
-    (deck(mine) - sum(deck)) * 0.02 +
-    (sum(thin) - thin(mine)) * 0.05;
+    (sum(allies, heroHp) - sum(others, heroHp)) / 8 +
+    (sum(allies, hpSum) - sum(others, hpSum)) / 24 +
+    (sum(allies, deck) - sum(others, deck)) * 0.02 +
+    (sum(others, thin) - sum(allies, thin)) * 0.05;
   return Math.max(-0.95, Math.min(0.95, raw));
 };
 /** Идёт мой ход: окна внутри него (защита соперника, мои цели) ход не заканчивают. */
@@ -348,7 +354,7 @@ const keyOf = action => JSON.stringify(action);
 /**
  * Отпечаток позиции: всё **открытое** — чей ход и сколько действий осталось, бойцы с позициями и
  * здоровьем, зоны (рука, колода, сброс), счётчик хода. Нужен, чтобы увидеть варианты корня, ведущие в
- * **одно и то же** состояние: у Медузы три гарпии в одной области дают одинаковый шаг, и такая пара
+ * **одно и то же** состояние: несколько одинаковых бойцов в одной области дают одинаковый шаг, и такая пара
  * вариантов только дробит статистику между двумя записями вместо одной (§53).
  */
 const stateFingerprint = state =>

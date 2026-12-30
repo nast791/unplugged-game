@@ -4,6 +4,7 @@ import { matchups } from '../play/pool.js';
 import { collectSamples } from './samples.js';
 import { playGenomeDuel } from './genome-game.js';
 import { runSweep } from '../tools/sweep.js';
+import { playTeam } from '../play/team.js';
 
 /**
  * Параллельные прогоны: партии независимы (у каждой свой сид), поэтому делятся между ядрами воркерами
@@ -90,6 +91,25 @@ const runPool = async (
  */
 export const runGamesParallel = (specs, { workers = 0 } = {}) =>
   runPool(specs, { workers, inline: playOne });
+
+/** Партии 2×2 через тот же пул: `spec` — `teamA`/`teamB` и сид, считает `bot/play/team.js`. */
+export const runTeamGamesParallel = (specs, { workers = 0 } = {}) =>
+  runPool(specs, {
+    workers,
+    inline: spec => {
+      try {
+        return playTeam(spec);
+      } catch (error) {
+        return {
+          status: 'invalid',
+          seed: spec.seed,
+          steps: 0,
+          log: [],
+          detail: `исключение вне партии: ${error instanceof Error ? error.message : String(error)}`,
+        };
+      }
+    },
+  });
 
 /**
  * Собрать выборку для обучения (`bot/learn/samples.js`): те же воркеры, но назад едет не отчёт партии,

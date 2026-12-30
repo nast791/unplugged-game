@@ -17,8 +17,11 @@ import { featuresOf, outsideWorth } from '../play/value.js';
  * в ней ходит, и самоигра учит её так же с обеих сторон.
  * `outcomes`: `all` — все строки, `won` — только строки победителя, `lost` — только проигравшего.
  * `--real-actors=human --real-outcomes=won` даёт решения человека только из выигранных им партий.
- * `since` — нижняя граница `savedAt` (ISO, UTC), `players` — число игроков в партии (2 — дуэль).
- * Отфильтрованные записи считаются в `filtered`, а не в `skipped`.
+ * `since` — нижняя граница `savedAt` (ISO, UTC, включительно), `after` — верхняя граница (строго
+ * новее, для дообучения только на новых партиях), `players` — число игроков в партии (2 — дуэль).
+ * Отфильтрованные записи считаются в `filtered`, а не в `skipped`. `lastSavedAt` — самый новый
+ * `savedAt` среди записей, прошедших границы: его сохраняют, чтобы следующий прогон взял только
+ * партии новее этого момента.
  */
 const ACTOR_MODES = new Set(['all', 'ai', 'human']);
 const OUTCOME_MODES = new Set(['all', 'won', 'lost']);
@@ -46,11 +49,19 @@ const linesOf = path => {
  */
 export const loadRealRows = (
   path,
-  { sampleEvery = 2, actors = 'all', outcomes = 'all', since = null, players = null } = {},
+  {
+    sampleEvery = 2,
+    actors = 'all',
+    outcomes = 'all',
+    since = null,
+    after = null,
+    players = null,
+  } = {},
 ) => {
   const actorsMode = ACTOR_MODES.has(String(actors)) ? String(actors) : 'all';
   const outcomesMode = OUTCOME_MODES.has(String(outcomes)) ? String(outcomes) : 'all';
   const sinceValue = since == null || String(since).trim() === '' ? null : String(since).trim();
+  const afterValue = after == null || String(after).trim() === '' ? null : String(after).trim();
   const playersValue =
     players == null || String(players).trim() === '' ? null : Number(players);
   const every = Math.max(1, Number(sampleEvery) || 1);
@@ -61,9 +72,20 @@ export const loadRealRows = (
   let used = 0;
   let skipped = 0;
   let filtered = 0;
+  let lastSavedAt = null;
 
   if (files.length === 0) {
-    return { rows, games, used, records, skipped, filtered, files: 0, exists: existsSync(path) };
+    return {
+      rows,
+      games,
+      used,
+      records,
+      skipped,
+      filtered,
+      files: 0,
+      exists: existsSync(path),
+      lastSavedAt,
+    };
   }
 
   for (const file of files) {
@@ -97,6 +119,10 @@ export const loadRealRows = (
         filtered += 1;
         continue;
       }
+      if (afterValue != null && String(record.savedAt ?? '') <= afterValue) {
+        filtered += 1;
+        continue;
+      }
       if (
         playersValue != null &&
         Number.isFinite(playersValue) &&
@@ -105,6 +131,8 @@ export const loadRealRows = (
         filtered += 1;
         continue;
       }
+      const savedAt = String(record.savedAt ?? '');
+      if (lastSavedAt == null || savedAt > lastSavedAt) lastSavedAt = savedAt;
 
       let state = structuredClone(record.initial);
       const samples = [];
@@ -164,7 +192,17 @@ export const loadRealRows = (
     }
   }
 
-  return { rows, games, used, records, skipped, filtered, files: files.length, exists: true };
+  return {
+    rows,
+    games,
+    used,
+    records,
+    skipped,
+    filtered,
+    files: files.length,
+    exists: true,
+    lastSavedAt,
+  };
 };
 
 export default loadRealRows;

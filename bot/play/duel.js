@@ -112,7 +112,7 @@ export const createDuel = (
   {
     heroBFirst = false,
     mapId = 'generated',
-    heroA = 'medusa',
+    heroA = 'dorothy',
     heroB = 'anubis',
     vsAi = false,
   } = {},
@@ -162,7 +162,7 @@ export const playDuel = ({
   maxSteps = DEFAULT_MAX_STEPS,
   testId = `fuzz_${seed}`,
   mapId = 'generated',
-  heroA = 'medusa',
+  heroA = 'dorothy',
   heroB = 'anubis',
   policy = 'random',
   policyB = null,

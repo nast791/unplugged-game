@@ -20,7 +20,7 @@ import { card as fixtureCard, createState, player } from '../../fixtures/state.j
  */
 const PAIRS = [
   { heroA: 'dorothy', heroB: 'anubis' },
-  { heroA: 'snow-queen', heroB: 'medusa' },
+  { heroA: 'snow-queen', heroB: 'eva' },
   { heroA: 'ifrit', heroB: 'dorothy' },
 ];
 

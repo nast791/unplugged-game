@@ -12,7 +12,7 @@
  *
  * Запуск:
  *   node bot/tools/trace.js --games=4 --workers=4
- *   node bot/tools/trace.js --games=6 --workers=8 --sample-every=6 --heroes=anubis,medusa,ifrit
+ *   node bot/tools/trace.js --games=6 --workers=8 --sample-every=6 --heroes=anubis,eva,ifrit
  *
  * `--games` — число сидов на пару героев; кто из пары ходит первым, решает чётность сида
  * (`bot/play/duel.js`), поэтому на наборе пар место сбалансировано само.

@@ -325,7 +325,7 @@ describe('цены угроз: рой и статусы', () => {
 
   it('применённый статус — цена, которой раньше не было вовсе', () => {
     const state = stateOf();
-    player(state, '1').heroId = 'medusa';
+    player(state, '1').heroId = 'ifrit';
     const before = appliedStatusOf(player(state, '0'));
     player(state, '0').fighters[0].statuses = { frozen: { until: 'turnEnd' } };
     const after = appliedStatusOf(player(state, '0'));
@@ -389,7 +389,7 @@ describe('хрупкая механика пака', () => {
   const alive = () => {
     const state = stateOf();
     player(state, '0').heroId = 'anubis';
-    player(state, '1').heroId = 'medusa';
+    player(state, '1').heroId = 'ifrit';
     return shroud(state);
   };
   const broken = () => {
@@ -410,9 +410,9 @@ describe('хрупкая механика пака', () => {
     expect(featuresOf(broken(), '0')[on]).toBeCloseTo(featuresOf(alive(), '0')[on]);
   });
 
-  it('цену задаёт пак: у Медузы терять нечего', () => {
+  it('цену задаёт пак: у Дороти хрупкой механики нет', () => {
     expect(mechanicLossWeight('anubis')).toBeGreaterThan(0);
-    expect(mechanicLossWeight('medusa')).toBe(0);
+    expect(mechanicLossWeight('dorothy')).toBe(0);
   });
 });
 

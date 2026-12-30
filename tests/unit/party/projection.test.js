@@ -68,11 +68,45 @@ describe('party.view: приватность хода', () => {
     ).toBe(8);
   });
 
+  it('перемещение: принудительно двинутый чужой боец у чужих тоже стоит на исходной клетке', () => {
+    const state = createState();
+    // «Ураган» и подобные эффекты двигают чужого бойца: носитель окна — владелец перемещения
+    fighterOf(state, '1', 'beta').currentPosition = 8;
+    state.movement = { playerId: '0', origins: { beta: 10 }, bonus: 0 };
+
+    const ownerView = view(state, '0');
+    expect(
+      ownerView.players.find(p => p.id === '1').fighters.find(f => f.id === 'beta')
+        .currentPosition,
+    ).toBe(8);
+
+    const otherView = view(state, '1');
+    expect(
+      otherView.players.find(p => p.id === '1').fighters.find(f => f.id === 'beta')
+        .currentPosition,
+    ).toBe(10);
+  });
+
+  it('перемещение: чужой не получает выбора бойца и его подсветки', () => {
+    const state = createState();
+    state.movement = { playerId: '0', origins: {}, bonus: 0, moves: [] };
+
+    const ownerView = view(state, '0');
+    expect(ownerView.ui.selectFighters).toBe(true);
+
+    const otherView = view(state, '1');
+    expect(otherView.movement).toBeNull();
+    expect(otherView.ui.selectFighters).toBeUndefined();
+    expect(otherView.ui.highlightedCellIds).toEqual([]);
+    expect(otherView.ui.highlightedFighterIds).toEqual([]);
+    expect(otherView.ui.moverFighterId).toBeUndefined();
+  });
+
   it('цель: кандидатов видит только владелец выбора', () => {
     const state = createState();
     state.targeting = {
       playerId: '0',
-      source: 'medusa_skill',
+      source: 'test_skill',
       required: false,
       candidates: [{ fighterId: 'beta', playerId: '1', position: 10 }],
     };
@@ -113,7 +147,7 @@ describe('party.view: приватность хода', () => {
     // у окна на одну цель поля `complete` в проекции нет — это признак только окон на несколько целей
     state.targeting = {
       playerId: '0',
-      source: 'medusa_skill',
+      source: 'test_skill',
       required: false,
       count: 1,
       candidates: [{ fighterId: 'beta' }],

@@ -230,19 +230,28 @@ export const occupiedCellIds = (partyState, exceptFighterId = null) => {
  * сквозь врагов — если rules.canPassThroughEnemies или сам эффект разрешил проход (movement.throughEnemies).
  * Конечная клетка всё равно должна быть свободной — это проверяет movementDestinations.
  *
- * «Свои» — бойцы **владельца двигаемого бойца**, а не активного игрока: принудительное
- * перемещение («Ураган» Дороти двигает врагов) не должно превращать чужих в проходимых,
- * а своих для того бойца — в непроходимых. Прежняя версия брала сторону активного игрока,
+ * «Свои» — бойцы **владельца двигаемого бойца** и его команды (в 2×2 напарник тоже свой), а не активного
+ * игрока: принудительное перемещение («Ураган» Дороти двигает врагов) не должно превращать чужих в
+ * проходимых, а своих для того бойца — в непроходимых. Прежняя версия брала сторону активного игрока,
  * и враг проходил сквозь фигуру Дороти.
  */
 export const blockedCellsForStep = (partyState, fighterId, movement = null) => {
   const owner = findFighter(partyState, fighterId)?.player ?? null;
   const blocked = occupiedCellIds(partyState, fighterId);
   if (rules.canPassThroughTeammates) {
-    for (const fighter of owner?.fighters ?? []) {
-      if (String(fighter.id) === String(fighterId)) continue;
-      if (fighter.currentPosition != null) {
-        blocked.delete(String(fighter.currentPosition));
+    // «свои» в командной игре — вся своя сторона: бойцы напарника тоже проходимы
+    for (const player of partyState.players ?? []) {
+      const teammate =
+        String(player.id) === String(owner?.id) ||
+        (owner?.team != null &&
+          player.team != null &&
+          String(player.team) === String(owner.team));
+      if (!teammate) continue;
+      for (const fighter of player.fighters ?? []) {
+        if (String(fighter.id) === String(fighterId)) continue;
+        if (fighter.currentPosition != null) {
+          blocked.delete(String(fighter.currentPosition));
+        }
       }
     }
   }
@@ -407,17 +416,14 @@ const stepDestinationCells = (partyState, playerId, fighter, occupied, remaining
   const here = String(fighter.currentPosition);
   const neighbours = (findNode(partyState, here)?.neighbors ?? []).map(String);
 
-  // выход после шага: любая свободная соседняя клетка или наша собственная — она освободится,
-  // когда боец с неё уйдёт
+  // выход после шага — только свободная соседняя клетка: исходная клетка бойца может быть
+  // занята союзником, и возврат на неё не спасёт от остановки на чужой клетке
   const hasExit = cellId => {
     if (remaining - 1 < 1) return false;
 
     return (findNode(partyState, cellId)?.neighbors ?? [])
       .map(String)
-      .some(
-        neighbour =>
-          neighbour !== String(cellId) && (!occupied.has(neighbour) || neighbour === here),
-      );
+      .some(neighbour => neighbour !== String(cellId) && !occupied.has(neighbour));
   };
 
   const cells = neighbours.filter(cellId => {

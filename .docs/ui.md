@@ -1,6 +1,6 @@
 # Правила компонентов и вёрстки
 
-Как собирается интерфейс: атомы, молекулы, организмы, пресеты, тексты в разметке.
+Как собирается интерфейс: атомы, доменные компоненты, пресеты, тексты в разметке.
 Стиль кода и Tailwind — `.docs/rules/code-style.mdc`, экраны — `.docs/game-screen.md`.
 
 ## 12. Клиент: правила компонентов и вёрстки
@@ -8,22 +8,29 @@
 Конвенция владельца, соблюдаем без исключений (полностью — `.docs/rules/code-style.mdc`):
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
-  `board/` — компоненты игровой доски (`Board.vue`, `BoardCell.vue`, `BoardToken.vue`, `BoardHeart.vue`, `BoardMarker.vue`, `BoardBeam.vue`, `BoardStatuses.vue`, `BoardTooltip.vue`);
-  `molecules/` — небольшие сборки из атомов (карточка героя, карточка режима); карточные молекулы — в `molecules/game/cards/` (`Card`, `CardArt`, `CardData`, `CardOptions`, `CardText`, `CardZoom`, `ChoicePanel`, `CardsWindow`, `CardTabs`, `CardStacks`, окна стопок); гексы героев и расстановка — в `molecules/game/heroes/` (`HeroHex`, `PilesPanel`, `PlacementTray`), управление партией — в `molecules/game/controls/` (`ActionButton`, `FinishButton`, `StatusPlaque`, `LimitPlaque`), **молекулы окна битвы — в `molecules/game/battle/`** (`BattleSide` — сторона боя: гекс-аватар, карта, слот; `BattleHexAvatar` — гекс бойца с рамкой роли; `BattleSwords` — перекрещенные мечи между картами; `BattleHeader` — шапка и её же сжатая полоса для свёрнутого окна; `BattleSteps` — лента свойств; `BattleFooter` — подвал с единственной кнопкой действия и свёрнутым видом окна), **молекулы окон победы и поражения — в `molecules/game/finish/`** (`HeroFrame` — квадратный кадр героя с инициалами без портрета, `HeroResultRow` — плашка героя со счётом, `HeroMatchTab` — вкладка героя с разбором матча, `MatchStats` — вкладки со счётом партии); `organisms/` — секции страницы, внутри
-  `organisms/lobby/` (`Menu`, `ExitScreen`), `organisms/layout/` (`Header`, `Footer`, `ProfileBar`),
-  `organisms/game/` (`HeroRail`, `HandFan`,
-  `TopActions`, `HintsWindow`, `BattleWindow`),
-  `organisms/modals/` (`GameMenu`, `ProfileModal`, `TableSetupModal` — модалка настройки **одиночного режима**; у каждого
-  режима своя, поэтому и имя по режиму, а не общее `Setup`; режим назывался «Общий стол» —
-  `shared/constants/modes.js`). **Имя компонента = имя файла** (задано `components`
-  в `nuxt.config.ts`; локальное имя в экране может отличаться — доска импортируется как `<GameBoard>`, чтобы
-  тег читался).
+  `board/` — компоненты доски; `cards/` — карта и окна стопок (`Card`, `CardArt`, `CardData`,
+  `CardOptions`, `CardText`, `CardZoom`, `CardsWindow`, `CardTabs`, `CardStacks`, `HandWindow`,
+  `DeckWindow`, `DiscardWindow`); `heroes/` — герой: сетка, карточка, вкладки и окно
+  героя в партии (`HeroGrid`, `HeroHex`, `HeroCard`, `HeroCardContent`, `HeroDetailsModal`); `game/` —
+  экран партии: панель мест (`GameHeroList`, `GameHeroHex`), `PilesPanel`, `PlacementTray`, `EffectReveal`, `BattleReveal`, `HandFan`,
+  `TopActions`, `HintsWindow`, `ChoicePanel`, `ActionButton`, `FinishButton`, `LimitPlaque`, `StatusPlaque`,
+  `GameMenu`; `results/` — итоги (`ResultsModal`, `ResultsTabs` — табы со счётом, `ResultsHeroTab` —
+  вкладка героя, `ResultsHeroFrame` — кадр героя, `ResultsHeroPlaceRow` — плашка героя со счётом);
+  `lobby/` — `Menu`, `ExitScreen`, `Toast`, `GameSetupModal`, `GameSetupParticipants`,
+  `GameSetupParticipantRow`, `GameSetupHero`; `settings/` —
+  `SettingsModal`, `SettingsForm`; `profile/` — `ProfileBar`, `ProfileModal`, `ProfileIdentity`,
+  `NicknameModal`, `ProfileOverviewTab`, `ProfileAvatarTab`, `ProfileStatisticsTab`; `achievements/` —
+  `AchievementCard`; `layout/` — `Header`, `Footer`; `modals/` — общая оболочка окон и `ConfirmModal`.
+  Внутри папки — плоско, без `molecules/` и `organisms/`. **Имя компонента = имя файла** (задано
+  `components` в `nuxt.config.ts`; локальное имя в экране может отличаться — доска импортируется как
+  `<GameBoard>`, чтобы тег читался).
 - **Каркас страниц — `layouts/default.vue`:** шапка, футер и фон лобби включаются одним словарём `CHROME` по имени роута (`lobby` — шапка и футер, `heroes` — шапка, `game` — без каркаса, экран рисует свои слои), а страницы отдают только содержимое, `Header`/`Footer` не импортируют и свой `<main>` не пишут — он один, в каркасе (`main` в `main` не вкладываем); `layouts/routerWrapper.vue` — тонкая обёртка `NuxtPage` на высоту каркаса.
 - **Лоадер — тоже каркаса:** `layouts/default.vue` рисует `ALoader`, пока не готов boot лобби (`useLobbyBoot`) или страница объявила через `usePagePending('имя', флаг)`, что ей ещё грузиться (герои — свои паки и земли). Страницы `ALoader` не импортируют, но держат `v-if` на содержимом; у партии лоадера нет.
-- **Организм в корне всегда `<section>`**, не `<div>`; смысловые теги внутри остаются (`<nav>` в меню).
-- **Карточка героя одна на два места.** Содержимое — `molecules/heroes/HeroCardContent` (шапка с вкладками
-  и вкладка обзора): её берут страница героев (`organisms/heroes/HeroCard`) и окно героя в партии
-  (`organisms/modals/HeroDetailsModal`, каркас — атом `AModal`). Данные — модель `useHeroCardModel`:
+- **Крупная секция страницы — `<section>` в корне**, не `<div>`; смысловые теги внутри остаются (`<nav>` в меню).
+- **Карточка героя одна на два места.** Содержимое — `heroes/HeroCardContent` (шапка с вкладками
+  `HERO_CARD_TABS`: «Обзор», «Тактика», «Колода», «Настройки») и вкладка
+  обзора: её берут страница героев (`heroes/HeroCard`) и окно героя в партии
+  (`heroes/HeroDetailsModal`, каркас — атом `AModal`). Данные — модель `useHeroCardModel`:
   `heroViewFromPack` берёт сводку пака, `heroCardModel` при `live` подмешивает живое место (текущее
   здоровье, удар с поправкой на статусы, павших бойцов, реальные состояния и число предметов). Окно
   повторяет карточку и по размеру: **одна на двоих** утилита ширины `hero-card-w` (`app/assets/styles.css`:
@@ -49,15 +56,15 @@
   `HeroOverviewTab` держит `min-h-full` (влезает — заполняет высоту, не влезает — растёт и скроллится;
   собственный скролл правой колонки выключен, чтобы не было двух полос).
   Таблица, плашки предметов и обзор правятся в одном месте — второй копии окна героя в проекте нет.
-- **Вкладка «Колода» — карточка героя показывает колоду** (`molecules/heroes/HeroDeckTab.vue`,
+- **Вкладка «Колода» — карточка героя показывает колоду** (`heroes/HeroDeckTab.vue`,
   `HeroDeckFilters.vue`): слева липкая панель (`sticky top-24` — отступ сверху сохраняется) с рамкой и телом
   `heroPanel`, как у таблицы характеристик; внутри статистика, горизонтальный разделитель и фильтры. Панель
   скроллится сама (`AScroll`), если не влезает по высоте. Справа —
-  **игровые карты молекулой `Card`** (`molecules/game/cards/Card.vue`, `mode="window"` — поэтому у карты есть
+  **игровые карты компонентом `Card`** (`cards/Card.vue`, `mode="window"` — поэтому у карты есть
   глазик, скрывающий арт) в четыре столбца по типам. Обводка карты — своя у каждого типа: градиент из
   `CARD_TYPE_COLORS` (`app/constants/cards.js`, те же цвета, что у лейблов) через `FRAME_TONES['card-*']`, и
   лишь совсем лёгкое свечение (альфы 18/10/5) вместо прежнего золотого ореола; внутренняя линия, разделитель
-  и скролл берут тот же тон. Карты размером 200×295, поэтому правую область на узкой карточке можно
+  и скролл берут тот же тон. Карты размером 200×300 (2:3), поэтому правую область на узкой карточке можно
   прокрутить по горизонтали.
   Владелец карты подписан именем из пака: `Card`/`CardBody` принимают `ownerLabel` (`Любой` для
   `fighter: 'any'`), потому что игровой сессии на странице героя нет. Статистику и фильтры считает
@@ -72,7 +79,7 @@
   названия берутся из палитр. При активных фильтрах карты больше не стоят жёстко по столбцам, а идут одной сеткой
   в порядке типов. Внизу — затухание `data-deck-fade`: только когда тело реально скроллится и не доскроллено
   до конца (`AScroll` отдаёт `scrollable`), поэтому у одной карты затухания нет.
-- **Вкладка «Тактика» — роль и ключевые стратегии героя** (`molecules/heroes/HeroTacticsTab.vue`): сверху
+- **Вкладка «Тактика» — роль и ключевые стратегии героя** (`heroes/HeroTacticsTab.vue`): сверху
   слева «Сложность:» и только заполненные звёзды (`hero.difficulty`, без пустых), справа чипы статусов
   (`hero.statuses`) и земель (`hero.terrainAffinity`) с названиями и цветом из палитр. Ниже панель
   `heroPanel` «Роль и стиль игры» (`tactics.role`). Заголовок «Ключевые
@@ -81,7 +88,17 @@
   в середине → светлее снизу). Тактика — контент пака
   (`server/content/heroes/<id>/index.js`, поле `tactics`), сервер отдаёт её в сводке вместе с `difficulty`;
   у героя без тактики вкладка показывает «Стратегия героя ещё не описана».
-- **Флажок карточки героя — молекула `HeroFlag`** (`app/components/molecules/heroes/HeroFlag.vue`, пресет
+- **Вкладка «Настройки» — косметика героя** (`heroes/HeroSettingsTab.vue`): панели `heroPanel` —
+  «Аватары» (рядом `AHelp`, подсказка `TOOLTIPS.heroSettings.avatars`) и «Рубашки карт»; секция
+  «Финишеры» не выводится, пока финишеров нет. Варианты приходят из сводки пака `cosmetics.avatars` / `cardBacks`: базовые
+  `default` на текущих `images.hex` / `images.back`, дополнительные (награды, магазин) объявляет сам пак
+  (`{ id, file, label }`); `finishers` пока пуст. Аватар показан `GameHeroHex` в размере, фоне и рамке
+  игрового гекса: выбранный — цветом героя и галкой, остальные — серой рамкой. Рубашка — превью 200×300,
+  выбранная отмечается только галкой, без обводки. Выбор лежит в профиле (`heroCosmetics`: `avatars`/`cardBacks`
+  по id героя) и меняется как этой вкладкой, так и карточкой героя в партии; `useHeroPacks` подставляет
+  выбранные `hexPortrait`/`cardBack` в сетку героев, настройки начала битвы, гекс героя и рубашки партии.
+  **Бойцы-токены внутри пака (`fighters[].hexPortrait`/`image`) не меняются.**
+- **Флажок карточки героя — компонент `HeroFlag`** (`app/components/heroes/HeroFlag.vue`, пресет
   `app/ui/hero-flag.js`, форма — утилита `flag-clip`): один флажок — иконка и число под ней. В карточке
   флажков два, их собирает `HeroCardContent` по полям `hero.flags`: молния — лимит действий (лимит пака
   `limitActions`, запасной — правило `actionsPerTurn`; в партии выданное в этом ходу `view.actionsTotal`),
@@ -91,22 +108,26 @@
   `text-brick`, больше `text-success`. При наведении — подсказка из `TOOLTIPS.heroFlag` (у лимита руки —
   что после превышения в конце хода срабатывает обязательный сброс лишних карт). Данные считает
   `heroCardModel` в поле `flags`.
+- **Слои окон:** модалки (`app/ui/modal.js`, `modal-party.js`), меню партии и зум карты — `z-[80]`;
+  подсказки, выпадающие списки и селекты — `z-[90]`; окно показа битвы — `65`, эффектная карта — `70`,
+  подсказки экрана — `66`. Модалки выше карт и подсказок и блокируют нижние экраны. Рука с подтверждением
+  сброса ради усиления — осознанное исключение `z-[85]`: карта остаётся видна над затемнением.
 - **Крестик модалки — атом `AClose`** (`app/components/atoms/AClose.vue`, пресет `app/ui/close.js`): один
   вид на все окна — `AModal` рисует его сам, `GameMenu`, `CardsWindow` и окно героя берут тот же атом.
   Квадрат `size-40` с иконкой `size-24`; при наведении появляется светло-серая подложка (`hover:bg-surface-3`),
   свой крестик в окне не пишем.
-- **Модалка «Одиночного режима»** (`organisms/modals/TableSetupModal.vue`, пресет `ui/modal-party.js`):
+- **Модалка настройки стола** (`lobby/GameSetupModal.vue`, пресет `ui/modal-party.js`):
   рамка и фон — `.party-menu-frame` как у «Меню партии», заголовок — как в шапке карточки героя
   (`text-26`, `font-normal`), крестик — `AClose`, разделитель шапки — `.party-menu-divider`. Шапка и
-  подвал вынесены в молекулы `molecules/modals/ModalHeader` (заголовок, `AHelp`, крестик) и
-  `molecules/modals/ModalFooter` (разделитель, ошибка/статус, слот кнопок). Тело — две колонки
-  (`md:grid-cols-2`): слева молекула `molecules/forms/TableSetupParticipants` (участники и порядок хода:
-  гекс героя, имя, HP, управление, ручка и стрелки), справа — `molecules/forms/SettingsForm` (`fields`),
-  которую вставляет сам организм.
+  подвал вынесены в общие компоненты `modals/ModalHeader` (заголовок, `AHelp`, крестик) и
+  `modals/ModalFooter` (разделитель, ошибка/статус, слот кнопок). Тело — две колонки
+  (`md:grid-cols-2`): слева `lobby/GameSetupParticipants` (участники и порядок хода:
+  гекс героя, имя, HP, управление, ручка и стрелки), справа — `settings/SettingsForm` (`fields`),
+  которую вставляет сам компонент.
   Поля задаются данными `{ key, kind, label, value, help?, helpLabel?, stack?, wrap?, props?, action? }`, где `kind` —
   компонент поля через `markRaw` (`markRaw(ASwitch)`, `markRaw(ASelect)`, `markRaw(AInput)`), а `props` —
   его пропсы (`options`, `placeholder`, числовые флаги, `aria-label`); значение живёт в поле (`value`),
-  изменение отдаётся событием `update:field` (`key`, `value`). Поэтому та же молекула подходит другим
+  изменение отдаётся событием `update:field` (`key`, `value`). Поэтому тот же компонент подходит другим
   окнам с другим набором полей; кнопка-действие у поля (случайный сид) отдаёт событие `action` с `key`.
   Знак вопроса с текстовой подсказкой — атом `AHelp`
   (`lucide:circle-help` + `ATooltip`), тексты — `TOOLTIPS.tableSetup`; наведение и клик/фокус открывают
@@ -172,20 +193,24 @@
   карта, которым нужна прокрутка, оборачиваются в `AScroll` с классом высоты (`:class="CONTENT_SCROLL"`,
   `max-h-*`), а не в `<ul class="overflow-y-auto">`. Свою полосу прокрутки компонент рисует сам
   (`reka-ui` + пресет `app/ui/scroll.js`), поэтому рамка, отступы и поведение колеса одинаковы везде:
-  так собраны окно итогов (`MatchStats`), текст и варианты карты (`Card`), списки выбора и модалки.
+  так собраны окно итогов (`ResultsTabs`), текст и варианты карты (`Card`), списки выбора и модалки.
   Дорожка узкая (`w-1`, как у карт в подробном виде — `CardBody`) и без внешнего отступа — прижата к краю
   скролла; если у блока есть паддинг, его держит содержимое, а не `AScroll`, иначе полоса уезжает внутрь
   блока (лор героя, `HeroOverviewTab`).
-- **Композаблы разложены по папкам: `board/` — доска, `ui/` — интерфейс, `game/` — игровая логика**
+- **Композаблы разложены по доменным папкам, как компоненты; общие интерфейсные — в `ui/`, запросы — в `api/`**
   (`board/`: `useBoardSession`, `useBoardMap`, `useBoardHighlights`, `useBoardHints`, `useBoardGeometry`,
-  `useBoardScene`, `useBoardCamera`, `useBoardTextures`; `ui/`: `useUI`, `useModal`, `useToast`, `useConfirm`, `useExitScreen`, `useGameMenu`, `useProfile`,
-  `useLobbyBoot`, `usePagePending`, `useSeoTitle`, `useSettings`, `useDraggable`, `useSortable`,
-  `useDragScroll`, `useClock`, `useReactiveOptions`,
-  `useInitials`/`useHero`; `game/`: `useGameView`,
-  `useGameSession`, `useGameHelpers`, `useGameAi`, `useGameHint`, `useBattleView`; `api/` — запросы контента:
-  паки героев `useHeroPacks`, палитра земель `useTerrains`). **Правило: доска — в `board/`, рисует и
-  слушает — в `ui/`, состояние партии и правила — в `game/`, запросы — в `api/`**; композабла вне этих
-  папок нет.
+  `useBoardScene`, `useBoardCamera`, `useBoardTextures`; `battle/`: `useBattleReveal`, `useBattleRevealGate`,
+  `useBattleView`, `useBattleGate`; `results/`: `useGameOver`, `useGameOverState`;
+  `heroes/`: `useHero`, `useHeroCardModel`; `game/`: `useGameView`, `useGameSession`, `useGameHelpers`,
+  `useGameAi`, `useGameHint`, `useGameMenu`, `useEffectReveal`, `useClock`; `lobby/`: `useLobbyBoot`, `useExitScreen`,
+  `useGameSetup`, `useGameSetupCreate`, `useGameSetupHeroes`; `profile/`: `useProfile`; `settings/`: `useSettings`,
+  `useScreenBackground`; `achievements/`: `useAchievements`; `ui/`: `useUI`, `useModal`, `useToast`,
+  `useConfirm`, `usePagePending`, `useSeoTitle`, `useDraggable`, `useSortable`, `useDragScroll`,
+  `useReactiveOptions`, `useInitials`; `api/` — запросы контента: паки героев `useHeroPacks`, палитра
+  земель `useTerrains`). **Правило: доска — в `board/`, бой — в `battle/`, итоги — в `results/`,
+  герой — в `heroes/`, экран партии — в `game/`, лобби — в `lobby/`, профиль — в `profile/`, настройки —
+  в `settings/`, достижения — в `achievements/`, общие интерфейсные — в `ui/`, запросы — в `api/`**;
+  композабла вне этих папок нет.
   **Состояние у них модульное
   (`ref` в модуле), а не `useState`**: модалку, тост, экран выхода и меню партии открывает клиент, в
   SSR-рендере они пусты, а `useState` раздал бы одно состояние сразу всем запросам (первая версия
@@ -193,7 +218,7 @@
   `Cannot read properties of undefined (reading 'includes')`). **Тост** (`ui/useToast.js`) общий по той же
   причине: пишет его тот, кто обработал клик, а рисует лобби; новое сообщение заменяет прошлое и
   перезапускает отсчёт, а `clearToast` на уходе экрана гасит его, иначе висящий тост встретил бы
-  возвращение. **Экран выхода** (`ui/useExitScreen.js`) — прощание с кнопкой возврата, а не закрытие
+  возвращение. **Экран выхода** (`lobby/useExitScreen.js`) — прощание с кнопкой возврата, а не закрытие
   вкладки: `window.close` работает только для окон, открытых скриптом; видимость общая, потому что
   показать её может любой пункт «Выход».
 - **Перетаскивание — одно на всю игру** (`useDraggable` + `useSortable`, `app/composables/ui/`): указатель
@@ -238,7 +263,7 @@
   по-русски (`// Доска партии в 3D`).
 - **Очевидное не комментируем** (правило владельца): комментарий — только неочевидное (готча библиотеки,
   решение владельца, ссылка на § документа). Пересказ кода — «собираем массив», «передаём проп»,
-  «организм — секция» — шум, его не пишем.
+  «секция страницы» — шум, его не пишем.
 - **Статика не ездит пропами** (правило владельца): список пунктов меню, списки иконок — константы
   интерфейса — `shared/constants/ui.js` (пункты меню). Пропом идёт только динамика (сезон из контента,
   ник игрока, валюта); советы — тоже контент, их компонент берёт запросом (`useTips`).

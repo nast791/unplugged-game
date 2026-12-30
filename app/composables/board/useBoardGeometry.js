@@ -1,4 +1,5 @@
 import { computed, reactive, ref, watchEffect } from 'vue';
+import { Vector2 } from 'three';
 import { seatSide } from '#shared/constants/seats.js';
 import { BOARD, BOARD_TONE } from '~/constants/board.js';
 
@@ -38,6 +39,29 @@ const sectorAngles = terrains => {
     rotation: -90 + angle * index,
     angle,
   }));
+};
+
+/** UV по вертикали плоской выдавленной фигуры: градиент идёт сверху вниз, а не по мировым координатам. */
+export const flatShapeUv = (minY, maxY) => {
+  const range = Math.max(1e-6, maxY - minY);
+  const uvAt = (vertices, index) => {
+    const y = vertices[index * 3 + 1];
+    return new Vector2(0, Math.min(1, Math.max(0, (y - minY) / range)));
+  };
+
+  return {
+    generateTopUV: (_geometry, vertices, a, b, c) => [
+      uvAt(vertices, a),
+      uvAt(vertices, b),
+      uvAt(vertices, c),
+    ],
+    generateSideWallUV: (_geometry, vertices, a, b, c, d) => [
+      uvAt(vertices, a),
+      uvAt(vertices, b),
+      uvAt(vertices, c),
+      uvAt(vertices, d),
+    ],
+  };
 };
 
 export const patternSectors = terrains => {

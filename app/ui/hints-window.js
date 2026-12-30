@@ -10,11 +10,13 @@ export default {
   hints_icon_hint: 'text-info',
   hints_icon_wait: 'text-dim',
   hints_icon_danger: 'text-brick',
+  hints_icon_damage: 'text-info',
 
   hints_text: 'min-w-0',
   hints_text_hint: 'text-ink',
   hints_text_wait: 'text-dim',
   hints_text_danger: 'text-brick',
+  hints_text_damage: 'text-gold-light',
 
   hints_scroll: 'max-h-65',
 };

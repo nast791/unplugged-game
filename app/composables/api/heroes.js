@@ -1,4 +1,6 @@
 import { API } from './_map.js';
+import { applyHeroCosmetics } from '~/composables/heroes/useHeroCosmetics.js';
+import { useProfile } from '~/composables/profile/useProfile.js';
 
 const PACKS = API.heroPacks;
 
@@ -14,8 +16,12 @@ export const useHeroPacksQuery = () => useQuery(packsOptions());
 export const useHeroPacks = () => {
   const queryClient = useQueryClient();
   const packs = useHeroPacksQuery();
+  const { profile } = useProfile();
   const load = () => queryClient.ensureQueryData(packsOptions());
-  const heroPack = id => packs.data.value?.[String(id ?? '')] ?? null;
+  const heroPack = id => {
+    const pack = packs.data.value?.[String(id ?? '')] ?? null;
+    return pack ? applyHeroCosmetics(pack, profile.value) : null;
+  };
 
   return { packs, load, heroPack };
 };

@@ -62,7 +62,7 @@ const attackCard = (rules = []) => ({
   type: 'attack',
   value: 2,
   bonus: 1,
-  fighter: 'medusa',
+  fighter: 'anubis',
   rules,
 });
 
@@ -89,9 +89,9 @@ const buildState = ({
     players: [
       slot(
         '0',
-        'Медуза',
+        'Анубис',
         1,
-        [hero('medusa', 1, 16)],
+        [hero('anubis', 1, 16)],
         [attack, ...attackerHand],
         Array.from({ length: attackerDeck }, (_, index) => deckCard(index)),
       ),
@@ -170,7 +170,7 @@ describe('окна эффектов боя', () => {
       defense: defenseCard([
         {
           moment: 'immediately',
-          then: [{ action: 'SET_HEALTH', fighterIds: ['medusa'], delta: -99 }],
+          then: [{ action: 'SET_HEALTH', fighterIds: ['anubis'], delta: -99 }],
         },
       ]),
       attackerDeck: 2,
@@ -270,10 +270,10 @@ describe('окна эффектов боя', () => {
       { moment: 'afterCombat', then: [{ action: 'SET_HEALTH', fighterIds: ['beta'], delta: -1 }] },
     ]);
     const defense = defenseCard([
-      { moment: 'immediately', then: [{ action: 'SET_HEALTH', fighterIds: ['medusa'], delta: 0 }] },
+      { moment: 'immediately', then: [{ action: 'SET_HEALTH', fighterIds: ['anubis'], delta: 0 }] },
       {
         moment: 'afterCombat',
-        then: [{ action: 'SET_HEALTH', fighterIds: ['medusa'], delta: -1 }],
+        then: [{ action: 'SET_HEALTH', fighterIds: ['anubis'], delta: -1 }],
       },
     ]);
     const state = buildState({ attack, defense });
@@ -406,7 +406,7 @@ describe('окна эффектов боя', () => {
         },
         {
           moment: 'afterCombat',
-          then: [{ action: 'SET_HEALTH', fighterIds: ['medusa'], delta: -99 }],
+          then: [{ action: 'SET_HEALTH', fighterIds: ['anubis'], delta: -99 }],
         },
       ]),
     });

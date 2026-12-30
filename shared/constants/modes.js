@@ -9,7 +9,7 @@ export const modes = [
      * человек. `hotseat` и `vs_ai` остались как крайние случаи того же стола (все люди / ровно один
      * человек) — ими пользуются прогоны и старые закладки.
      */
-    name: 'table',
+    name: 'battle',
     title: 'Битва',
     format: 'ffa',
     formatTitle: 'Каждый сам за себя',
@@ -48,7 +48,7 @@ export const modes = [
     format: 'teams_2v2',
     formatTitle: 'Командная игра',
     seating: 'local',
-    minHumans: rules.minPlayers,
+    minHumans: 1,
     maxHumans: rules.maxPlayers,
     minPlayers: 4,
     maxPlayers: rules.maxPlayers,

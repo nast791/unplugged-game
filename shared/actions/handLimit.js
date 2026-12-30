@@ -1,22 +1,10 @@
-import { findPlayer } from '#shared/helpers/base.js';
-
-/**
- * Враг ли этот игрок владельцу правила. Роль считаем так же, как проекция (`server/party.js`):
- * союзник — тот, у кого та же команда; в дуэли команд нет, поэтому любой другой — враг.
- */
-const isEnemy = (owner, other) => {
-  if (String(other.id) === String(owner.id)) return false;
-  if (owner.team != null && other.team != null && String(owner.team) === String(other.team)) {
-    return false;
-  }
-  return true;
-};
+import { findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
 
 const targetsFor = (partyState, owner, scope) =>
   (partyState.players ?? []).filter(player => {
     if (scope === 'all') return true;
     if (scope === 'self') return String(player.id) === String(owner.id);
-    if (scope === 'enemies') return isEnemy(owner, player);
+    if (scope === 'enemies') return isEnemyPlayer(partyState, owner.id, player);
     return String(player.id) === scope;
   });
 

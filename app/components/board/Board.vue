@@ -20,6 +20,7 @@
         :alpha="true"
         :clear-alpha="0"
         :antialias="true"
+        :tone-mapping="NoToneMapping"
         @pointermissed="onMissed"
         @error="onContextLost"
       >
@@ -79,10 +80,13 @@
 
         <TresGroup>
           <BoardToken
-            v-for="piece in tokens"
+            v-for="(piece, index) in tokens"
             :key="piece.key"
             :piece="piece"
+            :index="index"
             :hp-badges="hpBadges"
+            :check-texture="checkTexture"
+            :orb-texture-of="orbTextureOf"
             :portrait-texture-of="portraitTextureOf"
             :hp-texture-of="hpTextureOf"
             @object-click="onObjectClick"
@@ -111,12 +115,14 @@
 <script setup>
 // Доска партии в 3D
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { NoToneMapping } from 'three';
 import BoardBeam from '~/components/board/BoardBeam.vue';
 import BoardCell from '~/components/board/BoardCell.vue';
 import BoardMarker from '~/components/board/BoardMarker.vue';
 import BoardStatuses from '~/components/board/BoardStatuses.vue';
 import BoardToken from '~/components/board/BoardToken.vue';
 import BoardTooltip from '~/components/board/BoardTooltip.vue';
+import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useBoardCamera } from '~/composables/board/useBoardCamera.js';
 import { useBoardDrop } from '~/composables/board/useBoardDrop.js';
 import { useBoardHover } from '~/composables/board/useBoardHover.js';
@@ -125,7 +131,7 @@ import { useBoardScene } from '~/composables/board/useBoardScene.js';
 import { useBoardSession } from '~/composables/board/useBoardSession.js';
 import { useBoardStatuses } from '~/composables/board/useBoardStatuses.js';
 import { useBoardTextures } from '~/composables/board/useBoardTextures.js';
-import { useSettings } from '~/composables/ui/useSettings.js';
+import { useSettings } from '~/composables/settings/useSettings.js';
 import { BOARD } from '~/constants/board.js';
 
 const props = defineProps({
@@ -140,19 +146,44 @@ const size = ref({ width: 1280, height: 800 });
 
 const { board, phase, highlightedCellIds, placementCells } = useBoardSession();
 const scene = useBoardScene({ board, phase });
-const { cells, edges, beams, tokens, markers, beamTexture, terrainUrls, thickness, lineColor, colors } =
-  scene;
-const { statusItems } = useBoardStatuses({ board, tokens, thickness });
+const {
+  cells,
+  edges,
+  beams,
+  tokens,
+  markers,
+  beamTexture,
+  checkTexture,
+  orbTextureOf,
+  terrainUrls,
+  lineColor,
+  colors,
+} = scene;
+const { statusItems, visibleStatusItems: revealedStatusItems } = useBoardStatuses({
+  board,
+  tokens,
+});
 const statusUrls = computed(() => [
   ...new Set(statusItems.value.map(item => item.art).filter(Boolean)),
 ]);
+const { load: loadHeroPacks, heroPack } = useHeroPacks();
+loadHeroPacks();
+
+const portraitUrlOf = token => {
+  const fighter = token?.fighter;
+  const pack = heroPack(token?.playerId);
+  const entry = pack?.fighters?.find(item => item.id === (fighter?.group || fighter?.id));
+  return String(entry?.hexPortrait || fighter?.image || '');
+};
+
 const { imageTextureOf, portraitTextureOf, markerTextureOf, hpTextureOf } = useBoardTextures({
   terrainUrls,
   statusUrls,
   tokens,
+  portraitUrlOf,
 });
 const visibleStatusItems = computed(() =>
-  statusItems.value.filter(item => imageTextureOf(item.art)),
+  revealedStatusItems.value.filter(item => imageTextureOf(item.art)),
 );
 const {
   position: cameraPosition,

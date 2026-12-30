@@ -2,7 +2,7 @@ import { SET_COMBAT } from '#shared/actions/combat.js';
 import { actions } from '#shared/actions/index.js';
 import { combatMomentsAt } from '#shared/constants/moments.js';
 import { runConditions } from '#shared/facts/run.js';
-import { zoneCards } from '#shared/helpers/base.js';
+import { findPlayer, playerLabel, zoneCards } from '#shared/helpers/base.js';
 import { cardKey, cardOptionText } from '#shared/helpers/cards.js';
 import { damagedSince, healedSince, healthSnapshot, hurtSince } from '#shared/helpers/damage.js';
 import { forkState } from '#shared/helpers/fork.js';
@@ -297,6 +297,11 @@ const runEffectStep = (partyState, step) => {
   if (damage > 0) actual.damage = damage;
   noteStepChanges(actual, state, health, discarded);
   noteReveals(actual, state, revealBefore);
+  // значения карт после шага: показ битвы меняет их в реальном времени, а не пишет сразу итог
+  if (state.combat) {
+    actual.attackValue = Number(state.combat.attackValue) || 0;
+    actual.defenseValue = Number(state.combat.defenseValue) || 0;
+  }
   return state;
 };
 
@@ -333,7 +338,7 @@ const autoPickFor =
   };
 
 /** Подписи отмеченного в окне выбора: «Результат» показывает то, что игрок выбрал, а не номер правила. */
-const pickedLabelsOf = (window, card = null) => {
+export const pickedLabelsOf = (window, card = null) => {
   const ids = windowPicked(window).map(String);
   if (ids.length === 0) return [];
 
@@ -444,6 +449,10 @@ const runChoicePicked = partyState => {
     const damage = damagedSince(state, health);
     if (damage > 0) step.damage = (Number(step.damage) || 0) + damage;
     noteStepChanges(step, state, health, discarded);
+    if (state.combat) {
+      step.attackValue = Number(state.combat.attackValue) || 0;
+      step.defenseValue = Number(state.combat.defenseValue) || 0;
+    }
     return state;
   } finally {
     delete partyState._picked;
@@ -523,6 +532,10 @@ export const runCombatPicked = partyState => {
   if (damage > 0) step.damage = (Number(step.damage) || 0) + damage;
   noteStepChanges(step, settled, health, discarded);
   noteReveals(step, settled, revealBefore);
+  if (settled.combat) {
+    step.attackValue = Number(settled.combat.attackValue) || 0;
+    step.defenseValue = Number(settled.combat.defenseValue) || 0;
+  }
   return settled;
 };
 
@@ -550,10 +563,30 @@ export const openEffect = (partyState, { playerId, card } = {}) => {
   return partyState;
 };
 
+const fighterNameOf = (partyState, fighterId) => {
+  for (const player of partyState.players ?? []) {
+    const found = [...(player.fighters ?? []), ...(player.lost ?? [])].find(
+      fighter => String(fighter.id) === String(fighterId),
+    );
+    if (found) return String(found.name ?? found.id);
+  }
+  return String(fighterId);
+};
+
+const effectOwnerNameOf = (partyState, playerId) => {
+  const player = findPlayer(partyState, playerId);
+  const hero = [...(player?.fighters ?? []), ...(player?.lost ?? [])].find(
+    fighter => fighter.type === 'hero',
+  );
+  return String(hero?.name ?? playerLabel(partyState, playerId));
+};
+
 /**
  * Прогон правил разыгранной эффектной карты в моменте — шаг за шагом, как очередь эффектов боя.
  * Правило, чьи условия не сошлись, помечается `skipped`; правило, открывшее выбор игрока, — `waiting`,
- * и дальше очередь не идёт, пока игрок не ответит. Слот живёт до конца эффекта.
+ * и дальше очередь не идёт, пока игрок не ответит. Слот живёт до конца эффекта. Если правило нанесло
+ * урон в показанном всем эффекте, шаг останавливается на паузе: клиент показывает урон и присылает
+ * `UI_EFFECT_RESULT`, после чего очередь продолжается.
  */
 export const runEffectMoment = (partyState, moment) => {
   const effect = partyState.effect;
@@ -577,6 +610,8 @@ export const runEffectMoment = (partyState, moment) => {
       continue;
     }
 
+    const health = healthSnapshot(state);
+    const windowBefore = state.targeting ?? null;
     const before = fingerprint(state);
 
     state = runRules(state, [rule], moment, {
@@ -586,10 +621,93 @@ export const runEffectMoment = (partyState, moment) => {
       autoPick: autoPickFor(state.effect.card, pickedRulesOf(state.effect.card, [index])),
     });
 
-    step.status = stepStatus(state, before);
-    if (step.status === 'waiting') break;
+    const current = state.effect?.steps?.[index] ?? step;
+    current.status = stepStatus(state, before);
+
+    const hurt = hurtSince(state, health);
+    if (hurt.length > 0) {
+      current.hurt = [...(current.hurt ?? []), ...hurt];
+      const damage = hurt.reduce((total, entry) => total + (Number(entry.amount) || 0), 0);
+      if (damage > 0) current.damage = (Number(current.damage) || 0) + damage;
+
+      if (state.effect?.presented === true) {
+        const effectState = state.effect;
+        const seq = (Number(effectState.resultSeq) || 0) + 1;
+        state.effect = {
+          ...effectState,
+          resultSeq: seq,
+          awaitingResult: true,
+          resultReveal: {
+            seq,
+            playerId: String(effectState.playerId),
+            cardTitle: String(effectState.card?.title ?? ''),
+            moment,
+            step: current.order,
+            attacker: effectOwnerNameOf(state, effectState.playerId),
+            targets: hurt.map(entry => ({
+              name: fighterNameOf(state, entry.fighterId),
+              amount: Number(entry.amount) || 0,
+            })),
+            closeWindow: Boolean(windowBefore) && state.targeting === windowBefore,
+          },
+        };
+        break;
+      }
+    }
+
+    if (current.status === 'waiting') break;
   }
 
+  return state;
+};
+
+/**
+ * Показанный всем урон эффекта прочитан: очередь шагов продолжается. Окно, которое ждало выбора,
+ * закрываем только если правило его не заменило следующим.
+ */
+export const resumeEffectResult = partyState => {
+  const effect = partyState?.effect;
+  if (!effect || effect.awaitingResult !== true) return partyState;
+
+  const reveal = effect.resultReveal ?? {};
+  const moment = String(reveal.moment || 'effect');
+  const closeWindow = reveal.closeWindow === true;
+  const window = partyState.targeting ?? null;
+  let state = { ...partyState, effect: { ...effect } };
+  delete state.effect.awaitingResult;
+  delete state.effect.resultReveal;
+
+  state = runEffectMoment(state, moment);
+  if (state.effect?.awaitingResult === true) return state;
+  if (closeWindow && window && state.targeting === window) {
+    state = closeTargetingWindow(state, window.playerId ?? state.effect?.playerId);
+  }
+  if (!state.targeting && !state.movement) state.effect = null;
+  return state;
+};
+
+/**
+ * Показанный всем выбор вариантов эффекта дочитан: применяем правила `picked` и закрываем окно.
+ * Пауза держится на `effect.awaitingChoice`; её снимает `UI_EFFECT_CHOICE` после чтения. Правила
+ * `picked` ещё видят отмеченное окно, поэтому окно закрываем после их прогона и только если оно
+ * не заменено следующим выбором того же свойства.
+ */
+export const resumeEffectChoice = partyState => {
+  const effect = partyState?.effect;
+  if (!effect || effect.awaitingChoice !== true) return partyState;
+
+  const window = partyState.targeting ?? null;
+  const chooser = window?.playerId ?? effect.playerId ?? partyState.turn?.playerId;
+  let state = { ...partyState, effect: { ...effect } };
+  delete state.effect.awaitingChoice;
+  delete state.effect.choiceReveal;
+
+  state = runEffectMoment(state, 'picked');
+  if (state.effect?.awaitingResult === true) return state;
+  if (window && state.targeting === window && chooser != null) {
+    state = closeTargetingWindow(state, chooser);
+  }
+  if (!state.targeting && !state.movement) state.effect = null;
   return state;
 };
 
@@ -602,6 +720,80 @@ export const runEffectMoment = (partyState, moment) => {
  * Эффекты, которые ждут решения игрока, остаются со статусом waiting — их доигрывает тот, кто ответил
  * (`SET_COMBAT boost` или `skip`), а этот проход снова вызывается после ответа.
  */
+/**
+ * Готовит следующий шаг боя для клиентского показа (режим `revealMode`): оценивает условия,
+ * молча помечает несработавшие шаги и останавливается на первом сработавшем, не применяя его.
+ * Так эффект не запускается раньше строки в окне подсказок; применяет шаг отдельное действие
+ * `UI_BATTLE_STEP` после того, как строка показана.
+ */
+const prepareCombatStep = partyState => {
+  let state = partyState;
+
+  for (let guard = 0; guard < MAX_COMBAT_STEPS; guard += 1) {
+    const combat = state.combat;
+    if (!combat || combat.awaitingReveal === true) return state;
+    if (waitingForPlayer(state)) return state;
+    if (combat.stage === 'defense') return state;
+
+    const stageMoments = combatMomentsAt(combat.stage);
+    const pending = (combat.effects ?? []).find(
+      entry => entry.status === 'pending' && stageMoments.includes(entry.moment),
+    );
+    if (pending) {
+      if (combat.cancelled?.[pending.side] === true) {
+        pending.status = 'cancelled';
+        continue;
+      }
+      const stepRules = rulesOfStep(combat, pending);
+      const matched = stepRules.filter(rule =>
+        ruleMatches(state, rule, { playerId: pending.playerId }),
+      );
+      if (matched.length === 0) {
+        pending.status = 'skipped';
+        pending.text = stepRules[0]?.text ?? pending.text ?? null;
+        continue;
+      }
+      pending.text = matched[0]?.text ?? pending.text ?? null;
+      combat.awaitingStep = {
+        key: effectKeyOf(combat.effects, pending),
+        order: pending.order,
+        side: pending.side,
+        moment: pending.moment,
+        cardId: pending.cardId,
+        text: pending.text,
+      };
+      return state;
+    }
+
+    if (combat.stage === 'reveal') {
+      state = SET_COMBAT(state, { op: 'reveal' });
+      continue;
+    }
+    if (combat.stage === 'resolve') {
+      state = SET_COMBAT(state, { op: 'resolve' });
+      continue;
+    }
+    return SET_COMBAT(state, { op: 'close' });
+  }
+
+  throw new Error(`cards: бой не завершился за ${MAX_COMBAT_STEPS} шагов`);
+};
+
+/** Применить подготовленный клиентом шаг и подготовить следующий (или открыть его окно). */
+export const stepBattle = partyState => {
+  let state = partyState;
+  const combat = state.combat;
+  if (!combat?.awaitingStep) return state;
+
+  const step = effectByKey(combat.effects, combat.awaitingStep.key);
+  combat.awaitingStep = null;
+  if (!step || step.status !== 'pending') return prepareCombatStep(state);
+
+  state = runEffectStep(state, step);
+  if (waitingForPlayer(state)) return state;
+  return prepareCombatStep(state);
+};
+
 export const advanceCombat = partyState => {
   let state = partyState;
 
@@ -615,9 +807,13 @@ export const advanceCombat = partyState => {
     }
     // пауза: выбор эффекта, окно выбора (вариант, цель, клетка) или черновик перемещения
     if (!combat || waitingForPlayer(state)) return state;
+    // карты ещё не открыты клиентом (показ битвы ждёт переворота)
+    if (combat.awaitingReveal === true) return state;
     // замена защиты («Амат разрывает»): бой вернулся на шаг выбора защиты — ждём клика защитника,
     // очередь продолжится после него
     if (combat.stage === 'defense') return state;
+    // показ битвы по строкам: готовим следующий шаг, а применяет его клиент после строки
+    if (combat.revealMode === true) return prepareCombatStep(state);
 
     const stageMoments = combatMomentsAt(combat.stage);
     const pending = (combat.effects ?? []).find(
@@ -656,6 +852,8 @@ export const advanceCombat = partyState => {
 export const flushEffect = partyState => {
   let state = partyState;
   if (!state?.effect) return state;
+  if (state.effect.awaitingReveal === true) return state;
+  if (state.effect.awaitingResult === true) return state;
   if (state.combat || state.movement || state.targeting) return state;
 
   const openSteps = () =>

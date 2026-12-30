@@ -28,6 +28,10 @@ const now = () => new Date().toISOString();
 const BADGE_IDS = new Set(BADGES.map(badge => badge.id));
 const badgeIdsOf = ids =>
   [...new Set((ids ?? []).map(String).filter(id => BADGE_IDS.has(id)))];
+const winnerEntryOf = results =>
+  (results?.players ?? []).find(
+    entry => String(entry?.playerId) === String(results?.winner),
+  ) ?? null;
 
 export const profileStatsOf = profile => ({
   ...Object.fromEntries(STORED_STAT_KEYS.map(key => [key, count(profile?.stats?.[key])])),
@@ -47,11 +51,21 @@ export const matchStatDeltas = results => {
   const humans = (results.players ?? []).filter(isHuman);
   if (!humans.length) return empty;
 
-  const winner = (results.players ?? []).find(
-    entry => String(entry?.playerId) === String(results.winner),
-  );
-  const winnerHuman = Boolean(winner) && isHuman(winner);
-  const winnerStats = winner?.stats ?? {};
+  const winner = winnerEntryOf(results);
+  const teamGame = results.format === 'teams_2v2';
+  const winningTeam = teamGame ? winner?.team : null;
+  const winningHuman = teamGame
+    ? (results.players ?? []).find(
+        entry =>
+          isHuman(entry) &&
+          winningTeam != null &&
+          String(entry.team ?? '') === String(winningTeam),
+      ) ?? null
+    : isHuman(winner)
+      ? winner
+      : null;
+  const winnerHuman = Boolean(winningHuman);
+  const winnerStats = winningHuman?.stats ?? {};
   const cardTypes = [
     'cardsPlayedAttack',
     'cardsPlayedDefense',
@@ -72,6 +86,31 @@ export const matchStatDeltas = results => {
     campaignChaptersCompleted: 0,
     heroesBought: 0,
   };
+};
+
+// Партии и победы по героям: человеческие места одной партии складываются в счётчик каждого героя.
+export const matchHeroStats = results => {
+  if (results?.finished !== true) return {};
+  const winner = winnerEntryOf(results);
+  const teamGame = results.format === 'teams_2v2';
+  const winningTeam = teamGame ? String(winner?.team ?? '') : '';
+  const out = {};
+
+  for (const entry of results.players ?? []) {
+    if (!isHuman(entry)) continue;
+    const heroId = String(entry.heroId ?? '').trim();
+    if (!heroId) continue;
+    const won = teamGame
+      ? Boolean(winningTeam) && String(entry.team ?? '') === winningTeam
+      : String(entry.playerId) === String(results.winner);
+    const row = out[heroId] ?? { matches: 0, wins: 0 };
+    out[heroId] = {
+      matches: row.matches + 1,
+      wins: row.wins + (won ? 1 : 0),
+    };
+  }
+
+  return out;
 };
 
 // Уникальные боевые бейджи человеческих мест за партию: все, а не только показанные в итогах.
@@ -111,6 +150,14 @@ export const applyMatchResults = (
     ...(profile?.battleBadges ?? []),
     ...matchBattleBadges(results),
   ]);
+  const heroStats = { ...(profile?.heroStats ?? {}) };
+  for (const [heroId, delta] of Object.entries(matchHeroStats(results))) {
+    const current = heroStats[heroId] ?? { matches: 0, wins: 0 };
+    heroStats[heroId] = {
+      matches: count(current.matches) + count(delta.matches),
+      wins: count(current.wins) + count(delta.wins),
+    };
+  }
   const evaluationStats = { ...stats, battleHeroAchievements: battleBadges.length };
 
   const progress = { ...(profile?.achievements ?? {}) };
@@ -130,7 +177,7 @@ export const applyMatchResults = (
     }
   }
 
-  return { ...profile, stats, battleBadges, achievements: progress };
+  return { ...profile, stats, battleBadges, heroStats, achievements: progress };
 };
 
 const looksFinished = state => state?.hook === 'gameEnd' || state?.winner != null;
@@ -149,6 +196,7 @@ export const recordCompletedMatch = (
     const updated = applyMatchResults(profile, results);
     profile.stats = updated.stats;
     profile.battleBadges = updated.battleBadges;
+    profile.heroStats = updated.heroStats;
     profile.achievements = updated.achievements;
     return profile;
   } catch (error) {

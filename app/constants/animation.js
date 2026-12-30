@@ -24,4 +24,3 @@ export const animationScale = id => animationSpeed(id).scale;
 export const scaledDuration = (name, speed = DEFAULT_ANIMATION_SPEED) =>
   Math.round((Number(ANIMATION_DURATIONS[name]) || 0) * animationScale(speed));
 
-export default ANIMATION_DURATIONS;

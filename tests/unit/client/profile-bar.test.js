@@ -13,12 +13,13 @@ import { computed, defineComponent, h } from 'vue';
  */
 globalThis.computed = computed;
 
-vi.mock('~/composables/ui/useProfile', async () => {
+vi.mock('~/composables/profile/useProfile', async () => {
   const { ref } = await import('vue');
   return {
     useProfile: () => ({
       nick: ref('Элизиф'),
-      avatar: ref('lucide:cat'),
+      avatarImage: ref('/images/ui/avatar-default.webp'),
+      avatarIcon: ref('lucide:user-round'),
       currency: ref(12500),
     }),
   };
@@ -26,7 +27,7 @@ vi.mock('~/composables/ui/useProfile', async () => {
 
 const { closeAllModals, isModalOpen } = await import('~/composables/ui/useModal.js');
 const { default: ProfileBar } =
-  await import('../../../app/components/organisms/layout/ProfileBar.vue');
+  await import('../../../app/components/profile/ProfileBar.vue');
 
 const IconStub = defineComponent({
   name: 'Icon',

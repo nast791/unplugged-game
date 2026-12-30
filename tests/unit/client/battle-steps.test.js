@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { battleSteps } from '../../../app/composables/game/useBattleView.js';
+import { UI_BATTLE_REVEAL } from '#shared/actions/moves.js';
+import { buildCombatEffects } from '#shared/helpers/combat.js';
+import { battleSteps } from '../../../app/composables/battle/useBattleView.js';
+import ifritCards from '../../../server/content/heroes/ifrit/cards.js';
 import { statusInfo } from '../../../server/content/statuses/index.js';
+import { createState } from '../../fixtures/state.js';
 
 /**
  * Окно битвы показывает **статус, который изменил число карты**, отдельной строкой до свойств:
@@ -137,6 +141,80 @@ describe('окно битвы: бонус следующей атаки из х�
   });
 });
 
+describe('показ битвы по шагам: ключ шага для результатов', () => {
+  it('строка подсказки находит свой шаг по тому же ключу, что готовит движок', () => {
+    const state = createState();
+    state.combat = {
+      stage: 'reveal',
+      attackerPlayerId: '0',
+      defenderPlayerId: '1',
+      attackerFighterId: 'alpha',
+      targetFighterId: 'beta',
+      attackCard: {
+        id: 'c',
+        instanceId: 'c_1',
+        title: 'C',
+        type: 'attack',
+        value: 1,
+        bonus: 0,
+        rules: [
+          {
+            moment: 'duringCombat',
+            text: 'Свойство',
+            then: [{ action: 'SET_HEALTH', fighterIds: ['beta'], delta: -1 }],
+          },
+        ],
+      },
+      defenseCard: null,
+      attackValue: 1,
+      defenseValue: 0,
+      revealMode: true,
+      awaitingReveal: true,
+      effects: [
+        {
+          order: 1,
+          cardId: 'c_1',
+          side: 'attacker',
+          moment: 'duringCombat',
+          status: 'pending',
+          playerId: '0',
+        },
+      ],
+    };
+
+    UI_BATTLE_REVEAL(state);
+    const readyKey = state.combat.awaitingStep?.key;
+    const step = battleSteps(state.combat, state.players, statusInfo).find(entry => entry.rawKey);
+
+    expect(readyKey).toBeTruthy();
+    expect(step?.rawKey).toBe(readyKey);
+  });
+});
+
+describe('окно битвы: порядок свойств карты', () => {
+  it('«Счёт ударов»: защита, 2-е и 3-е действие, шаг «после битвы» — в конце', () => {
+    const card = ifritCards.find(entry => entry.id === 'ifrit_12');
+    const effects = buildCombatEffects({
+      attackerPlayerId: '0',
+      defenderPlayerId: '1',
+      attackCard: card,
+      defenseCard: null,
+    });
+    const steps = battleSteps(
+      { attackCard: card, defenseCard: null, effects, attackerPlayerId: '0', defenderPlayerId: '1' },
+      [],
+      statusInfo,
+    );
+
+    expect(steps.map(step => step.property)).toEqual([
+      card.rules[0].text,
+      card.rules[3].text,
+      card.rules[4].text,
+      card.rules[1].text,
+    ]);
+  });
+});
+
 describe('окно битвы: результат шага', () => {
   it('скрытый выбор из колоды: только количество, без названий', () => {
     const withHidden = {
@@ -193,5 +271,38 @@ describe('окно битвы: результат шага', () => {
 
     expect(step.result).toContain('выбрана карта «Я вижу дно!»');
     expect(step.result).not.toContain('в сброс ушла карта');
+  });
+});
+
+describe('показ битвы: значения карт по шагам', () => {
+  it('шаг несёт снимок значений после себя, статус — свою поправку', () => {
+    const steps = battleSteps(
+      {
+        ...combat,
+        effects: [
+          {
+            order: 1,
+            side: 'attacker',
+            moment: 'duringCombat',
+            cardId: 'anubis_06_1',
+            status: 'applied',
+            text: 'Значение карты становится 5.',
+            attackValue: 5,
+            defenseValue: 1,
+          },
+        ],
+      },
+      players,
+      statusInfo,
+    );
+
+    expect(steps.find(step => step.moment === 'duringCombat')).toMatchObject({
+      attackValue: 5,
+      defenseValue: 1,
+    });
+    expect(steps.find(step => step.valueKind === 'status')).toMatchObject({
+      valueSide: 'attacker',
+      valueDelta: -1,
+    });
   });
 });

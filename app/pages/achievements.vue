@@ -68,11 +68,11 @@ import {
 import AButton from '~/components/atoms/AButton.vue';
 import AHelp from '~/components/atoms/AHelp.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
-import AchievementCard from '~/components/molecules/achievements/AchievementCard.vue';
+import AchievementCard from '~/components/achievements/AchievementCard.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
 import { useProfileAchievements } from '~/composables/api/achievements.js';
-import { latestCompletedAchievementId } from '~/composables/ui/useAchievements.js';
-import { useProfile } from '~/composables/ui/useProfile';
+import { latestCompletedAchievementId } from '~/composables/achievements/useAchievements.js';
+import { useProfile } from '~/composables/profile/useProfile';
 
 const { load: loadProfile } = useProfile();
 const filter = ref(DEFAULT_ACHIEVEMENT_FILTER);

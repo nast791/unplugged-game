@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { nodeAllTerrains, nodeTerrains } from '#shared/helpers/placement.js';
 import { useTerrains } from '~/composables/api/terrains.js';
 
-export const useBoardHints = () => {
+export const useBoardHints = ({ statusBadgesOf = null, fighterOf = null } = {}) => {
   const { nameOf } = useTerrains();
   const hoveredFighter = ref(null);
   const hoveredStatus = ref(null);
@@ -19,7 +19,9 @@ export const useBoardHints = () => {
     const hp = Math.max(0, Number(token.fighter.currentHp ?? 0));
     const maxHp = Math.max(hp, Number(token.fighter.startHp ?? hp));
     const stats = `Здоровье ${hp}/${maxHp} · Удар ${Number(token.fighter.attackRange ?? 1)}`;
-    return `${token.fighter.name || token.fighter.id}\n${stats} · Шаг ${Number(token.fighter.move ?? 0)}`;
+    const head = `${token.fighter.name || token.fighter.id}\n${stats} · Шаг ${Number(token.fighter.move ?? 0)}`;
+    const statuses = (statusBadgesOf?.(token) ?? []).map(status => status.title);
+    return statuses.length ? `${head}\n${statuses.join(', ')}` : head;
   };
 
   const hoverFighter = token => {
@@ -45,7 +47,9 @@ export const useBoardHints = () => {
     if (hoveredStatus.value) {
       return `${hoveredStatus.value.title}\n${hoveredStatus.value.text}`;
     }
-    if (hoveredFighter.value) return fighterTipText(hoveredFighter.value);
+    if (hoveredFighter.value) {
+      return fighterTipText(fighterOf?.(hoveredFighter.value) ?? hoveredFighter.value);
+    }
     if (hoveredCell.value) return cellTipPartsOf(hoveredCell.value).join(' · ');
     return '';
   });

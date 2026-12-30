@@ -1,5 +1,8 @@
 <template>
-  <section class="bg-table text-ink relative h-full min-h-0 overflow-hidden">
+  <section
+    class="bg-table text-ink relative h-full min-h-0 overflow-hidden"
+    :inert="revealOpen ? true : null"
+  >
     <APicture
       v-if="background?.url"
       :src="background.url"
@@ -19,7 +22,12 @@
       @select-fighter="onFighterClick"
     />
 
-    <HintsWindow :text="hintText" :tone="gameHint?.tone ?? ''" />
+    <HintsWindow
+      v-if="!revealOpen && !battleHintsOpen"
+      :text="hintText"
+      :tone="hintTone"
+      class="z-[66]"
+    />
 
     <div class="pointer-events-none absolute top-12 left-14 z-30 flex items-center gap-8">
       <NuxtLink to="/" class="pointer-events-auto inline-flex" aria-label="UnPlugged — на главную">
@@ -30,12 +38,19 @@
     <div
       class="pointer-events-none absolute inset-x-0 top-88 z-20 flex flex-col items-center gap-8 px-24"
     >
-      <ChoicePanel class="pointer-events-auto" />
+      <ChoicePanel
+        v-if="!revealOpen"
+        :hide-options="hintOptionsOpen"
+        class="pointer-events-auto"
+      />
     </div>
 
-    <TopActions :compact="compact" @toggle-view="toggleCompact" />
+    <TopActions v-if="!revealOpen" :compact="compact" @toggle-view="toggleCompact" />
 
-    <div class="pointer-events-none absolute top-70 right-14 z-20 flex flex-col items-end gap-6">
+    <div
+      v-if="!revealOpen"
+      class="pointer-events-none absolute top-70 right-14 z-20 flex flex-col items-end gap-6"
+    >
       <StatusPlaque :stage="stageLabel" :counter="stageTime" />
 
       <LimitPlaque
@@ -45,13 +60,13 @@
       />
     </div>
 
-    <div class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-24">
-      <BattleWindow />
-    </div>
+    <BattleReveal :hint="gameHint" :compact="compact" />
 
-    <HeroRail v-if="railsShown" />
+    <EffectReveal />
 
-    <HandFan v-if="!compact && !anyModalOpen" />
+    <GameHeroList v-if="railsShown" />
+
+    <HandFan v-if="handShown" />
 
     <div
       v-if="isPlacement && !anyModalOpen"
@@ -60,33 +75,35 @@
       <PlacementTray class="pointer-events-auto" />
     </div>
 
-    <HandWindow />
-    <DeckWindow />
-    <DiscardWindow />
+    <template v-if="!revealOpen">
+      <HandWindow />
+      <DeckWindow />
+      <DiscardWindow />
 
-    <HeroDetailsModal />
+      <HeroDetailsModal />
 
-    <ProfileModal />
+      <ProfileModal />
 
-    <SettingsModal />
+      <SettingsModal />
 
-    <ConfirmModal />
+      <ConfirmModal />
 
-    <ResultsModal
-      :open="kind != null"
-      :mode="kind"
-      :results="results"
-      :ids="resultIds"
-      :hero="defeatHero"
-      :winner="winner"
-      :timeout="defeatReason === 'timeout'"
-      :can-watch="canWatch"
-      :duration-ms="resultsDurationMs"
-      @watch="watchGame"
-      @leave="onLeaveGame"
-    />
+      <ResultsModal
+        :open="kind != null"
+        :mode="kind"
+        :results="results"
+        :ids="resultIds"
+        :hero="defeatHero"
+        :winner="winner"
+        :timeout="defeatReason === 'timeout'"
+        :can-watch="canWatch"
+        :duration-ms="resultsDurationMs"
+        @watch="watchGame"
+        @leave="onLeaveGame"
+      />
 
-    <GameMenu />
+      <GameMenu />
+    </template>
   </section>
 </template>
 
@@ -94,39 +111,47 @@
 import { HINTS } from '#shared/constants/hints.js';
 import { LIMITS } from '#shared/constants/tuning.js';
 import APicture from '~/components/atoms/APicture.vue';
-import ChoicePanel from '~/components/molecules/game/cards/ChoicePanel.vue';
-import DeckWindow from '~/components/molecules/game/cards/DeckWindow.vue';
-import DiscardWindow from '~/components/molecules/game/cards/DiscardWindow.vue';
-import HandWindow from '~/components/molecules/game/cards/HandWindow.vue';
-import LimitPlaque from '~/components/molecules/game/controls/LimitPlaque.vue';
-import StatusPlaque from '~/components/molecules/game/controls/StatusPlaque.vue';
-import PlacementTray from '~/components/molecules/game/heroes/PlacementTray.vue';
-import BattleWindow from '~/components/organisms/game/BattleWindow.vue';
+import ChoicePanel from '~/components/game/ChoicePanel.vue';
+import DeckWindow from '~/components/cards/DeckWindow.vue';
+import DiscardWindow from '~/components/cards/DiscardWindow.vue';
+import HandWindow from '~/components/cards/HandWindow.vue';
+import LimitPlaque from '~/components/game/LimitPlaque.vue';
+import StatusPlaque from '~/components/game/StatusPlaque.vue';
+import PlacementTray from '~/components/game/PlacementTray.vue';
+import BattleReveal from '~/components/game/BattleReveal.vue';
 import GameBoard from '~/components/board/Board.vue';
-import HandFan from '~/components/organisms/game/HandFan.vue';
-import HeroRail from '~/components/organisms/game/HeroRail.vue';
-import HintsWindow from '~/components/organisms/game/HintsWindow.vue';
-import TopActions from '~/components/organisms/game/TopActions.vue';
-import ConfirmModal from '~/components/organisms/modals/ConfirmModal.vue';
-import GameMenu from '~/components/organisms/modals/GameMenu.vue';
-import HeroDetailsModal from '~/components/organisms/modals/HeroDetailsModal.vue';
-import ProfileModal from '~/components/organisms/modals/ProfileModal.vue';
-import ResultsModal from '~/components/organisms/modals/ResultsModal.vue';
-import SettingsModal from '~/components/organisms/modals/SettingsModal.vue';
+import EffectReveal from '~/components/game/EffectReveal.vue';
+import HandFan from '~/components/game/HandFan.vue';
+import GameHeroList from '~/components/game/GameHeroList.vue';
+import HintsWindow from '~/components/game/HintsWindow.vue';
+import TopActions from '~/components/game/TopActions.vue';
+import ConfirmModal from '~/components/modals/ConfirmModal.vue';
+import GameMenu from '~/components/game/GameMenu.vue';
+import HeroDetailsModal from '~/components/heroes/HeroDetailsModal.vue';
+import ProfileModal from '~/components/profile/ProfileModal.vue';
+import ResultsModal from '~/components/results/ResultsModal.vue';
+import SettingsModal from '~/components/settings/SettingsModal.vue';
 import { useGameAi } from '~/composables/game/useGameAi.js';
 import { railShown, stageClockLabel } from '~/composables/game/useGameHelpers.js';
 import { useGameHint } from '~/composables/game/useGameHint.js';
-import { WINDOWS, useGameOver } from '~/composables/game/useGameOver.js';
+import { effectRevealShown } from '~/composables/game/useEffectReveal.js';
+import { useEffectChoicePause } from '~/composables/game/useEffectChoicePause.js';
+import { useEffectResultPause } from '~/composables/game/useEffectResultPause.js';
+import { battleRevealHints } from '~/composables/battle/useBattleRevealGate.js';
+import { WINDOWS, useGameOver } from '~/composables/results/useGameOver.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { useGameView } from '~/composables/game/useGameView.js';
-import { ensureClock, useClock } from '~/composables/ui/useClock.js';
+import { useProfile } from '~/composables/profile/useProfile.js';
+import { ensureClock, useClock } from '~/composables/game/useClock.js';
+import { useConfirm } from '~/composables/ui/useConfirm.js';
 import { isAnyModalOpen } from '~/composables/ui/useModal.js';
-import { useScreenBackground } from '~/composables/ui/useScreenBackground.js';
+import { useScreenBackground } from '~/composables/settings/useScreenBackground.js';
 import { useSeoTitle } from '~/composables/ui/useSeoTitle';
 import BrandLogo from '~/svg/brand/logo.svg';
 
 const route = useRoute();
 const { bootstrap, clear, gameId } = useGameView();
+const { load: loadProfile } = useProfile();
 
 const compact = ref(false);
 
@@ -144,6 +169,7 @@ const keepPartyAlive = () => {
 };
 
 onMounted(() => {
+  void loadProfile();
   keepPartyAlive();
   partyTouch = setInterval(keepPartyAlive, LIMITS.partyTouch);
 });
@@ -202,16 +228,39 @@ const {
   hint,
   isPlacement,
   boardInteractive,
+  choiceEntries,
+  choiceCards,
+  effectChoiceAwaiting,
+  effectResultAwaiting,
+  finishEffectChoice,
+  finishEffectResult,
   clearFighterSelection,
   onFighterClick,
   onCellClick,
 } = useGameSession();
+
+useEffectChoicePause({ view, finish: finishEffectChoice });
+useEffectResultPause({ view, finish: finishEffectResult });
 
 // Фон экрана — выбор игрока (настройки): кадр с сервера слоем под доской, пока списка нет — подложка
 // `bg-table`. Тон фона уходит в общий `screenTone`, по нему доска красит обводки поля.
 const { background } = useScreenBackground();
 
 const anyModalOpen = isAnyModalOpen();
+const revealOpen = effectRevealShown();
+const battleHintsOpen = battleRevealHints();
+// варианты свойства печатаются в окне подсказок битвы — отдельная панель их не дублирует
+const hintOptionsOpen = computed(
+  () =>
+    battleHintsOpen.value &&
+    (choiceEntries.value?.length ?? 0) > (choiceCards.value?.length ?? 0),
+);
+const { request: confirmRequest } = useConfirm();
+// Подтверждение сброса карты ради бонуса оставляет руку на виду: карта остаётся выдвинутой.
+const keepHandForConfirm = computed(() => confirmRequest.value?.keepHand === true);
+const handShown = computed(
+  () => !compact.value && (!anyModalOpen.value || keepHandForConfirm.value),
+);
 
 const railsShown = computed(() =>
   railShown({ compact: compact.value, modalOpen: anyModalOpen.value }),
@@ -252,9 +301,9 @@ watch(
 );
 
 watch(
-  () => [steps.value, actingPlayerId.value, isGameOver.value],
+  () => [steps.value, actingPlayerId.value, isGameOver.value, revealOpen.value],
   () => {
-    if (isGameOver.value || !isHumanSeat(actingPlayerId.value)) {
+    if (isGameOver.value || !isHumanSeat(actingPlayerId.value) || revealOpen.value) {
       actionClock.stop();
       return;
     }
@@ -309,14 +358,21 @@ useSeoTitle(() => (isPlacement.value ? 'Расстановка' : 'Партия'
 const { aiThinking } = useGameAi();
 
 const boardWaitingForAi = computed(() => aiThinking.value && !isPlacement.value);
+// выбор вариантов эффекта важнее «Компьютер думает…»: его читают все, пока идёт пауза
+const hintWaitingForAi = computed(
+  () => boardWaitingForAi.value && !effectChoiceAwaiting.value && !effectResultAwaiting.value,
+);
 const { hint: gameHint } = useGameHint({
   error,
-  aiThinking: boardWaitingForAi,
+  aiThinking: hintWaitingForAi,
   hint,
   pending,
 });
 
 const hintText = computed(() => (compact.value ? '' : (gameHint.value?.text ?? '')));
+const hintTone = computed(() =>
+  effectResultAwaiting.value ? 'damage' : (gameHint.value?.tone ?? ''),
+);
 
 const boardReady = computed(
   () => !aiThinking.value && (boardInteractive.value || isPlacement.value),
@@ -349,7 +405,7 @@ const onLeaveGame = async () => {
 };
 
 const onScreenClick = event => {
-  if (event?.target?.closest?.('[data-board]')) return;
+  if (event?.target?.closest?.('[data-board], [data-keep-selection]')) return;
   clearFighterSelection();
 };
 

@@ -5,9 +5,10 @@
       :key="`status-${status.key}`"
       :position="status.position"
     >
+      <!-- Как у клетки: боковая грань открыта, картинка приподнята над ней; закрытая крышка давала артефакты. -->
       <TresMesh>
         <TresCylinderGeometry
-          :args="[status.radius, status.radius, status.height, 24]"
+          :args="[status.radius, status.radius, status.height, 24, 1, true]"
         />
         <TresMeshStandardMaterial
           color="#000000"
@@ -17,7 +18,7 @@
         />
       </TresMesh>
       <TresMesh
-        :position="[0, status.height / 2 + 0.002, 0]"
+        :position="[0, status.height / 2 + 0.015, 0]"
         :rotation="BOARD.flatRotation"
         @pointerenter="onEnter(status.badge, $event)"
         @pointerleave="onLeave"
@@ -26,6 +27,7 @@
         <TresMeshBasicMaterial
           :map="textureOf(status.art)"
           :transparent="true"
+          :depth-write="false"
           :side="DoubleSide"
           :tone-mapped="false"
         />
@@ -35,6 +37,7 @@
 </template>
 
 <script setup>
+// Статусы
 import { DoubleSide } from 'three';
 import { BOARD } from '~/constants/board.js';
 

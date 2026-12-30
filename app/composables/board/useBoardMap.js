@@ -69,6 +69,7 @@ export const useBoardMap = source => {
 
     const moving = new Set((read(source.movingFighterIds) || []).map(id => String(id)));
     const hover = Math.max(6, radius.value * 0.45);
+    const selectedId = String(read(source.selectedFighterId) ?? '');
 
     const placed = [];
     for (const group of groups.values()) {
@@ -88,8 +89,11 @@ export const useBoardMap = source => {
 
       const resting = group.filter((_, index) => index !== moverIndex);
       const mover = group[moverIndex];
+      const activeMover = selectedId !== '' && selectedId === String(mover.fighter.id);
       for (const token of resting) placed.push(token);
-      placed.push({ ...mover, x: mover.x + hover * 0.25, y: mover.y - hover });
+      placed.push(
+        activeMover ? mover : { ...mover, x: mover.x + hover * 0.25, y: mover.y - hover },
+      );
     }
     return placed;
   });

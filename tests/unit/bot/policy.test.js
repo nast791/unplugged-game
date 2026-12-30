@@ -291,7 +291,7 @@ describe('политики: выбор действия', () => {
     expect(forcedDraw(noActions, '0', options)).toBeNull();
 
     const effectOpen = emptyHand(attackReady());
-    effectOpen.effect = { source: 'medusa_11_1', steps: [{ status: 'pending' }] };
+    effectOpen.effect = { source: 'test_effect_1', steps: [{ status: 'pending' }] };
     expect(forcedDraw(effectOpen, '0', options)).toBeNull();
 
     const actionOpen = emptyHand(attackReady());
@@ -447,7 +447,7 @@ describe('политики: выбор действия', () => {
   });
 
   it('зона контроля: клетка в области, где бьют по нескольким врагам, дороже (M7c)', () => {
-    const base = weightsFor('greedy', { heroId: 'medusa', hand: 3, canDraw: true });
+    const base = weightsFor('greedy', { heroId: 'snow-queen', hand: 3, canDraw: true });
     const plain = movementWeight({ ...base, areaControl: 1 }, { kind: 'step' });
     const crowded = movementWeight({ ...base, areaControl: 1 }, { kind: 'step', area: 2 });
     const off = movementWeight({ ...base, areaControl: 0 }, { kind: 'step', area: 2 });

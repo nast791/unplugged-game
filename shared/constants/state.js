@@ -10,6 +10,8 @@ export const stateFields = {
   settings: ['self', 'team', 'enemy'],
   combat: ['self', 'team', 'enemy'],
   effect: ['self', 'team', 'enemy'],
+  // последняя разыгранная эффектная карта для общей анимации: { seq, playerId, card }
+  effectReveal: ['self', 'team', 'enemy'],
   // раскрытые карты — публичная информация: «Раскройте» значит «покажите всем»
   reveal: ['self', 'team', 'enemy'],
   movement: ['self', 'team', 'enemy'],
@@ -50,7 +52,8 @@ export const playerFields = {
   items: ['self', 'team', 'enemy'],
   fighters: ['self', 'team', 'enemy'],
   // павшие бойцы — публичный факт: карточка игрока и окно битвы показывают их убитыми
-  // (запись несёт `outSeq`, `diedRound` и `diedBy` — по ним окно итогов ставит порядок смертей)
+  // (запись несёт `outSeq`, `diedRound`, `diedBy` и `diedByFighter` — по ним окно итогов ставит
+  // порядок смертей и называет бойца, нанёсшего последний удар)
   lost: ['self', 'team', 'enemy'],
   // счётчики партии: урон, бои, карты, убийства — их показывает окно поражения и окно победы
   stats: ['self', 'team', 'enemy'],
@@ -60,7 +63,8 @@ export const playerFields = {
   resignReason: ['self', 'team', 'enemy'],
   outSeq: ['self', 'team', 'enemy'],
   deck: [],
-  hand: ['self', 'team'],
+  // рука — только своя: союзник её не видит, как и противник
+  hand: ['self'],
   discard: ['self', 'team', 'enemy'],
   // уничтоженные карты: публичная стопка вне игры, в сброс и руку не возвращаются
   destroyed: ['self', 'team', 'enemy'],

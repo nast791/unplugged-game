@@ -231,7 +231,7 @@ const projectPlayer = (player, state, you) => {
    * Позиции на расстановке прячем у всех, кроме смотрящего (правило игры): стороны расставляются
    * одновременно, и до конца расстановки никто не видит чужую. Флаг готовности (`placementReady`) при
    * этом открыт — по нему карточка снимает плашку «Расстановка», а «не на поле» решает не позиция,
-   * а намерение места (`HeroRail`: вне расстановки признак не работает вовсе).
+   * а намерение места (`GameHeroList`: вне расстановки признак не работает вовсе).
    */
   const hidePos = state.hook === 'gameStart' && rel !== 'self';
   const movementOwnerId = state.movement?.playerId == null ? null : String(state.movement.playerId);
@@ -256,12 +256,9 @@ const projectPlayer = (player, state, you) => {
         if (hidePos) {
           return { ...fighter, currentPosition: null, startPosition: null };
         }
-        if (hideMoved && String(player.id) === movementOwnerId) {
+        if (hideMoved) {
           const origin = state.movement.origins?.[String(fighter.id)];
-          return {
-            ...fighter,
-            currentPosition: origin ?? fighter.currentPosition,
-          };
+          if (origin != null) return { ...fighter, currentPosition: origin };
         }
         return { ...fighter };
       });

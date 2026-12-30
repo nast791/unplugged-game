@@ -376,7 +376,7 @@ weight(карта) = max(0.01, cardCostWeight(карта) − barrierTrade × sh
 
 | Что | Почему |
 |---|---|
-| `position`, `profile`, `rolloutpos`, `handterrain`, `passwall`, `transitpass` | выключатели поведения и замеров (0/1), а не числа стиля |
+| `position`, `profile`, `rolloutpos`, `handterrain`, `passwall` | выключатели поведения и замеров (0/1), а не числа стиля |
 | `pick`, `stepIdle` | единицы: база выбора и защита от топтания |
 | `tradeCost`, `tradeRisk`, `tradeWound`, `tradeCards`, `tradeRivalFuel`, `tradeFuel`, `tradeFuelSlope` | механика размена, одинаковая для всех |
 | `tempo`, `tempoRound`, `initiative`, `lastAction`, `actionSecond`, `deal`, `dealRound`, `focus`, `focusLow` | замерены как ноль (§43), механизм оставлен для замеров |

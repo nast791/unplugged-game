@@ -5,7 +5,7 @@
  */
 export const MENU_ITEMS = [
   { id: 'campaign', title: 'Кампания' },
-  { id: 'table', title: 'Битва' },
+  { id: 'battle', title: 'Битва' },
   { id: 'heroes', title: 'Герои' },
   { id: 'shop', title: 'Магазин' },
   { id: 'achievements', title: 'Достижения' },
@@ -19,9 +19,10 @@ export const HERO_CARD_TABS = [
   { id: 'overview', label: 'Обзор' },
   { id: 'tactics', label: 'Тактика' },
   { id: 'deck', label: 'Колода' },
+  { id: 'settings', label: 'Настройки' },
 ];
 
-/** Доступные аватары профиля: список общий для окна профиля и проверки на сервере. */
+/** Доступные иконки аватара профиля: список общий для окна профиля и проверки на сервере. */
 export const PROFILE_AVATAR_ICONS = [
   'lucide:user-round',
   'lucide:cat',
@@ -31,4 +32,28 @@ export const PROFILE_AVATAR_ICONS = [
   'lucide:bird',
 ];
 
-export default { HERO_CARD_TABS, MENU_ITEMS, PROFILE_AVATAR_ICONS };
+/** Аватар, который получает каждый новый игрок. */
+export const DEFAULT_PROFILE_AVATAR = '/images/ui/avatar-default.webp';
+
+/** Титул по умолчанию, пока игрок не получил другой. */
+export const DEFAULT_PROFILE_TITLE = 'Новичок';
+
+/** Подпись кампании, пока бэкенд не прислал состояние. */
+export const DEFAULT_CAMPAIGN_LABEL = 'Не начата';
+
+/** Вкладки окна профиля: порядок и подписи — статика интерфейса. */
+export const PROFILE_TABS = [
+  { id: 'overview', label: 'Обзор' },
+  { id: 'avatar', label: 'Аватар и титул' },
+  { id: 'statistics', label: 'Статистика' },
+];
+
+export default {
+  DEFAULT_CAMPAIGN_LABEL,
+  DEFAULT_PROFILE_AVATAR,
+  DEFAULT_PROFILE_TITLE,
+  HERO_CARD_TABS,
+  MENU_ITEMS,
+  PROFILE_AVATAR_ICONS,
+  PROFILE_TABS,
+};

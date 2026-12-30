@@ -10,7 +10,7 @@ import { HINTS } from '#shared/constants/hints.js';
 import { resolveOkBackControls } from '#shared/helpers/base.js';
 import { cardChoices } from '#shared/helpers/cards.js';
 import { defenseCardIds } from '#shared/helpers/combat.js';
-import { windowCount, windowPicked, windowReady } from '#shared/helpers/targeting.js';
+import { windowComplete, windowCount, windowPicked, windowReady } from '#shared/helpers/targeting.js';
 import {
   combatChoiceOf,
   endGameIfFinished,
@@ -125,6 +125,16 @@ const answerDefense = (partyState, action) => {
     playerId: action.playerId,
     cardId: action.cardId ?? null,
   });
+  // Клиент с показом битвы сначала переворачивает карты: эффекты ждут его действия.
+  // Без флага (боты, симуляции) бой, как прежде, доигрывается сразу.
+  if (action.reveal === true && state.combat?.revealMode !== true) {
+    if (state.combat) {
+      state.combat.revealMode = true;
+      state.combat.awaitingReveal = true;
+    }
+    return endGameIfFinished(state);
+  }
+  // замена защиты уже в развёрнутом бою: переворот не нужен, готовим следующий шаг
   state = advanceCombat(state);
 
   return endGameIfFinished(state);
@@ -240,7 +250,12 @@ export default {
           : combat?.attackerFighterId == null
             ? []
             : [String(combat.attackerFighterId)],
+      pickedFighterIds:
+        target && target.kind !== 'cells' && target.kind !== 'options'
+          ? windowPicked(target)
+          : [],
       pickFighters: windowFighters.length > 0,
+      pickComplete: target ? windowComplete(target) : false,
       framedFighterIds: combat?.targetFighterId == null ? [] : [String(combat.targetFighterId)],
       // варианты свойства: тексты берём с самой карты (card.options); у выбора карты из руки
       // кандидаты — настоящие карты с зоной и владельцем, поэтому клиент открывает окно руки
@@ -316,7 +331,11 @@ export default {
 
       return choiceOf(partyState, action.playerId)
         ? answerChoice(partyState, action, 'skip')
-        : answerDefense(partyState, { playerId: action.playerId, cardId: null });
+        : answerDefense(partyState, {
+            playerId: action.playerId,
+            cardId: null,
+            reveal: action.reveal === true,
+          });
     },
   },
 
@@ -352,6 +371,7 @@ export default {
       return answerDefense(partyState, {
         playerId: action.playerId,
         cardId: action.id,
+        reveal: action.reveal === true,
       });
     },
   },

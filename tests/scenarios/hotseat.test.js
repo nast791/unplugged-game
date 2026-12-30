@@ -14,7 +14,7 @@ import { view } from '../../server/party.js';
  */
 const FAILING = ['crash', 'deadlock', 'invalid', 'view', 'reject', 'foreign'];
 
-/** Сид 18 — та самая находка: помощники соседа занимали область Медузы, и расстановка вставала. */
+/** Сид 18 — та самая находка: помощники соседа занимали чужую стартовую область, и расстановка вставала. */
 const REGRESSION_SEED = 18;
 
 const clientProblems =
@@ -85,4 +85,14 @@ describe('стол на четверых людей', () => {
 
     expect(report.status, report.detail ?? '').not.toBe('view');
   });
+
+  it('командный стол 2×2 играет по правилам команд и не ловит находок фаззинга', () => {
+    for (const seed of [1, 4]) {
+      const report = playHotseat({ seed, players: 4, mode: 'teams', maxSteps: 1200 });
+      expect(FAILING).not.toContain(report.status);
+      expect(report.state?.settings?.format).toBe('teams_2v2');
+      const teams = new Set((report.state?.players ?? []).map(player => player.team));
+      expect([...teams].sort()).toEqual(['A', 'B']);
+    }
+  }, 30000);
 });

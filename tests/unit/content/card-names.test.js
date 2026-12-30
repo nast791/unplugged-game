@@ -38,7 +38,7 @@ describe('названия карт героев', () => {
   it('id своих карт — всегда id героя и две цифры: у помощников своих префиксов нет', () => {
     for (const hero of Object.values(heroes)) {
       for (const card of hero.cards ?? []) {
-        // `.docs/hero-algorithm.md` §7: `medusa_07`, `anubis_13`; `toto_01`, `amat_01`, `ash_03` — ошибка
+        // `.docs/hero-algorithm.md` §7: `anubis_13`; `toto_01`, `amat_01`, `ash_03` — ошибка
         expect(card.id, `карта «${card.title}» героя ${hero.id}`).toMatch(
           new RegExp(`^${hero.id}_\\d{2}$`),
         );

@@ -30,12 +30,12 @@ const stateOf = ({ theirRange = 1, frozen = false } = {}) =>
       {
         id: '0',
         order: 1,
-        heroId: 'medusa',
+        heroId: 'anubis',
         placementReady: true,
         deck: zone([]),
         hand: zone([]),
         discard: zone([]),
-        fighters: [fighter('medusa', 'hero', 1, 15, { statuses: frozen ? { frozen: { until: 'ownerTurnEnd' } } : {} })],
+        fighters: [fighter('anubis', 'hero', 1, 15, { statuses: frozen ? { frozen: { until: 'ownerTurnEnd' } } : {} })],
       },
       {
         id: '1',
@@ -67,7 +67,7 @@ describe('матчап-множители (M9)', () => {
   });
 
   it('против дальника сближение пешком дешевеет, перенос и обмен дорожают', () => {
-    const base = { heroId: 'medusa', hand: 3, canDraw: true };
+    const base = { heroId: 'snow-queen', hand: 3, canDraw: true };
     const calm = weightsFor('trade', base);
     const kite = weightsFor('trade', { ...base, matchup: { ranged: true } });
 

@@ -9,7 +9,7 @@ import { hotseatSlots } from '../../bot/play/hotseat.js';
 import {
   battleResultShown,
   dismissBattleResult,
-} from '../../app/composables/game/useBattleGate.js';
+} from '../../app/composables/battle/useBattleGate.js';
 
 /**
  * Клиентский прогон стола: партию ведёт **настоящий клиент** — `useGameSession` со своей проекцией
@@ -28,13 +28,13 @@ import {
  * подменённые модули, как и в остальных клиентских тестах.
  */
 const PANELS = [
-  ['HintsWindow', '../../app/components/organisms/game/HintsWindow.vue'],
-  ['ChoicePanel', '../../app/components/molecules/game/cards/ChoicePanel.vue'],
-  ['BattleWindow', '../../app/components/organisms/game/BattleWindow.vue'],
-  ['PlacementTray', '../../app/components/molecules/game/heroes/PlacementTray.vue'],
-  ['HeroRail', '../../app/components/organisms/game/HeroRail.vue'],
-  ['HandFan', '../../app/components/organisms/game/HandFan.vue'],
-  ['TopActions', '../../app/components/organisms/game/TopActions.vue'],
+  ['HintsWindow', '../../app/components/game/HintsWindow.vue'],
+  ['ChoicePanel', '../../app/components/game/ChoicePanel.vue'],
+  ['BattleReveal', '../../app/components/game/BattleReveal.vue'],
+  ['PlacementTray', '../../app/components/game/PlacementTray.vue'],
+  ['GameHeroList', '../../app/components/game/GameHeroList.vue'],
+  ['HandFan', '../../app/components/game/HandFan.vue'],
+  ['TopActions', '../../app/components/game/TopActions.vue'],
 ];
 
 const messageOf = error => (error instanceof Error ? error.message : String(error));
@@ -98,7 +98,7 @@ const mountPanels = async problems => {
 const visibleClick = (session, skip) => {
   const candidates = [];
 
-  // итог битвы: «Закрыть» на окне — то же самое, что dismissBattleResult (окно смонтировано в панелях)
+  // итог битвы: «Закрыть» на панели — то же самое, что dismissBattleResult
   if (session.awaitingBattleClose.value || battleResultShown().value) {
     return {
       kind: 'close-battle',
@@ -248,7 +248,7 @@ export const runUiGame = async ({
   seed = 1,
   players = 4,
   maxSteps = 400,
-  mode = 'table',
+  mode = 'battle',
   testId = null,
 } = {}) => {
   const { useGameView } = await import('~/composables/game/useGameView.js');

@@ -1,3 +1,5 @@
+import { plural } from '../helpers/plural.js';
+
 /**
  * Словарь подсказок партии — **все тексты, которые игрок читает сверху экрана, в одном файле**.
  *
@@ -25,17 +27,31 @@
 const optionalTail = ' — или закончите эффект без выбора';
 const optional = pick => `${pick}${optionalTail}`;
 
+/** Что выбрал игрок в окне вариантов эффекта: одна строка для него и для остальных. */
+const chosenLine = context => {
+  const { name, choices } = context ?? {};
+  const list = Array.isArray(choices) ? choices.map(String).filter(Boolean) : [];
+  const who = String(name ?? '').trim() || 'Игрок';
+  return list.length
+    ? `${who} выбрал: ${list.map(choice => `«${choice}»`).join(', ')}`
+    : `${who} сделал выбор`;
+};
+
+/** Урон эффекта: одна строка для выбравшего и для остальных. */
+const effectDamageLine = context => {
+  const { name, targets } = context ?? {};
+  const list = (Array.isArray(targets) ? targets : [])
+    .map(target => {
+      const label = String(target?.name ?? '').trim() || '—';
+      return `${label} — ${Number(target?.amount) || 0}`;
+    })
+    .filter(Boolean);
+  const who = String(name ?? '').trim() || 'Игрок';
+  return list.length ? `${who} нанёс урон: ${list.join(', ')}` : `${who} нанёс урон`;
+};
+
 /** Строка о победителе: одна формулировка на оба окна итогов, разница только в «!». */
 const winnerLine = ({ hero, owner }) => `Победил ${hero}${owner == null ? '' : ` (${owner})`}`;
-
-const plural = (count, one, few, many) => {
-  const abs = Math.abs(Number(count) || 0) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return many;
-  if (last === 1) return one;
-  if (last >= 2 && last <= 4) return few;
-  return many;
-};
 
 export const HINTS = {
   /** `pickNumHero` — выбор героя на номерную клетку (у кого героев больше одного). */
@@ -74,6 +90,10 @@ export const HINTS = {
 
   /** `choose` — фаза объявления действия в свой ход. */
   choose: {
+    /** Показан выбор игрока в окне вариантов эффекта: пауза на чтение для всех. */
+    effectChoice: chosenLine,
+    /** Показан урон разыгранного эффекта: пауза на чтение для всех. */
+    effectDamage: effectDamageLine,
     /** Открыто окно умения героя: текст приходит из пака. */
     skillWindow: ({ text, toggle, picked, required }) => {
       const base = text ?? '';
@@ -197,6 +217,10 @@ export const HINTS = {
         ? `Идёт битва: ${attacker} против ${defender}`
         : `Идёт битва: ${attacker} против ${defender} — ${numbers}`;
     },
+    /** Показан выбор игрока в окне вариантов эффекта: пауза на чтение для всех. */
+    effectChoice: chosenLine,
+    /** Показан урон разыгранного эффекта: пауза на чтение для всех. */
+    effectDamage: effectDamageLine,
     /** `name` — чьи бойцы сейчас двигаются. */
     waitingMovement: ({ name }) => `Ждём перемещения бойцов: ${name}`,
     /** `name` — кто выбирает карту для эффекта. */
@@ -257,8 +281,16 @@ export const HINTS = {
     round: ({ round }) => `Раунд ${round}`,
     stateAlive: () => 'Жив',
     stateFallen: ({ round }) => `Погиб в ${round}-м раунде`,
-    // Имя в именительном падеже: склонение не угадать («Амат», «Бета», «Тото»), поэтому впереди глагол
-    stateFallenBy: ({ round, hero }) => `Погиб в ${round}-м раунде · добил ${hero}`,
+    // Имя в именительном падеже: склонение не угадать («Амат», «Бета», «Тото»), поэтому впереди глагол.
+    // Род и число — у бойца, нанёсшего последний удар: помощник-самка добивает «добила», группа — «добили».
+    stateFallenBy: ({ round, hero, gender = 'male', plural = false }) => {
+      const verb = plural
+        ? 'добили'
+        : ['female', 'f'].includes(String(gender))
+          ? 'добила'
+          : 'добил';
+      return `Погиб в ${round}-м раунде · ${verb} ${hero}`;
+    },
     stateResigned: () => 'Выбыл: сдался',
     stateTimeout: () => 'Выбыл: время вышло',
     health: ({ hp, maxHp }) => (maxHp == null ? `Здоровье: ${hp}` : `Здоровье: ${hp} из ${maxHp}`),

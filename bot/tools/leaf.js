@@ -13,8 +13,8 @@
  * Рядом печатаются признаки, которые сдвинулись: по ним видно, **чем** оценка заплатила за потерю.
  *
  * Запуск:
- *   node bot/tools/leaf.js --heroes=anubis,medusa
- *   node bot/tools/leaf.js --heroes=anubis,medusa --seed=12 --policy=search
+ *   node bot/tools/leaf.js --heroes=anubis,ifrit
+ *   node bot/tools/leaf.js --heroes=anubis,ifrit --seed=12 --policy=search
  */
 import { playDuel } from '../play/duel.js';
 import { assistantImportance } from '../play/pool.js';
@@ -35,7 +35,7 @@ const stringArg = (name, fallback = null) => {
 
 const seed = numberArg('seed', 7);
 const policy = stringArg('policy', 'greedy');
-const [heroA, heroB] = stringArg('heroes', 'anubis,medusa')
+const [heroA, heroB] = stringArg('heroes', 'anubis,ifrit')
   .split(',')
   .map(value => value.trim());
 const minStep = numberArg('min-step', 6);

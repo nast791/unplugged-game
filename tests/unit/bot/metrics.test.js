@@ -24,7 +24,6 @@ import {
   deckSize,
   heroIds,
   matchups,
-  referenceHeroIds,
 } from '../../../bot/play/pool.js';
 
 /**
@@ -74,7 +73,7 @@ describe('метрики: вид действия', () => {
     expect(actionKindOf(turn, { kind: 'card', id: 'anubis_02_1' }, types)).toBe('attack');
     expect(actionKindOf(turn, { kind: 'card', id: 'anubis_03_1' }, types)).toBe('defense');
     expect(actionKindOf(turn, { kind: 'card', id: 'anubis_04_3' }, types)).toBe('effect');
-    expect(actionKindOf(turn, { kind: 'card', id: 'medusa_01_1' }, types)).toBe('unknown');
+    expect(actionKindOf(turn, { kind: 'card', id: 'unknown_01_1' }, types)).toBe('unknown');
     expect(actionKindOf(turn, { kind: 'deck' }, types)).toBe('draw');
     expect(actionKindOf(turn, { kind: 'option', id: 'o1' }, types)).toBe('option');
     expect(actionKindOf(turn, { kind: 'fighter', id: 'amat' }, types)).toBe('target');
@@ -239,9 +238,7 @@ describe('пул героев', () => {
     }
   });
 
-  it('эталон оригинала — часть пула, пары упорядоченные и без зеркал', () => {
-    for (const heroId of referenceHeroIds) expect(heroIds).toContain(heroId);
-
+  it('пары упорядоченные и без зеркал', () => {
     const pairs = matchups(['anubis', 'dorothy', 'ifrit']);
     expect(pairs).toHaveLength(6);
     expect(pairs).toContainEqual({ heroA: 'anubis', heroB: 'dorothy' });

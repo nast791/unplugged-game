@@ -1,4 +1,15 @@
-export { commonMoves, UI_OK, UI_BACK, UI_CLOSE_BATTLE, RESIGN } from './moves.js';
+export {
+  commonMoves,
+  UI_OK,
+  UI_BACK,
+  UI_EFFECT_REVEAL,
+  UI_EFFECT_CHOICE,
+  UI_EFFECT_RESULT,
+  UI_BATTLE_REVEAL,
+  UI_BATTLE_STEP,
+  UI_CLOSE_BATTLE,
+  RESIGN,
+} from './moves.js';
 export { SET_ACTIONS, SET_TURN_BONUS, SET_RESIGNED } from './base.js';
 export { SET_CARDS } from './cards.js';
 export { SET_HEALTH } from './health.js';

@@ -1,8 +1,7 @@
 /**
  * Карта eva_11 «Тыгыдык в три ночи» — эффект (bonus 1).
- * Переместите Еву на расстояние до 4 клеток сквозь бойцов противника и наложите Ослепление на всех, через
- * кого она прошла, до конца следующего хода Евы.
- * Проверяем: бюджет 4, пошаговый шаг, Ослепление только пройденным и закрытие эффекта на исходе шагов.
+ * Переместите Еву на расстояние до 4 клеток сквозь бойцов противника.
+ * Проверяем: бюджет 4, пошаговый шаг, проход сквозь врагов без статусов и закрытие эффекта на исходе шагов.
  */
 import { describe, expect, it } from 'vitest';
 import { isMoment } from '#shared/constants/moments.js';
@@ -92,7 +91,7 @@ const fighterOf = (state, playerId, fighterId) =>
   player(state, playerId).fighters.find(entry => entry.id === fighterId);
 
 describe('карта eva_11 «Тыгыдык в три ночи»', () => {
-  it('описана перемещением сквозь врагов с Ослеплением на проходе', () => {
+  it('описана перемещением сквозь врагов, без статуса на проходе', () => {
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect']);
     expect(isMoment(card.rules[0].moment)).toBe(true);
     expect(card).toMatchObject({
@@ -108,8 +107,9 @@ describe('карта eva_11 «Тыгыдык в три ночи»', () => {
       fighters: ['eva'],
       budget: 4,
       throughEnemies: true,
-      statusOnPass: { status: 'blinded', until: 'sourceTurnEnd' },
     });
+    expect(card.rules[0].then[0].statusOnPass).toBeUndefined();
+    expect(card.statuses).toBeUndefined();
   });
 
   it('открывает пошаговое перемещение на 4 шага и ждёт клика по клетке', () => {
@@ -121,8 +121,8 @@ describe('карта eva_11 «Тыгыдык в три ночи»', () => {
       fighters: ['eva'],
       throughEnemies: true,
       stepwise: true,
-      statusOnPass: { status: 'blinded', until: 'sourceTurnEnd' },
     });
+    expect(played.movement.statusOnPass).toBeUndefined();
     // действие уже объявлено, но единица ещё не списана: перемещение идёт
     expect(played.turn.actionsLeft).toBe(2);
 
@@ -132,21 +132,15 @@ describe('карта eva_11 «Тыгыдык в три ночи»', () => {
     expect(ui.highlightedCellIds).toEqual(['9']);
   });
 
-  it('шаг сквозь бойца противника слепит его до конца следующего хода Евы', () => {
+  it('шаг сквозь бойца противника не накладывает Ослепление', () => {
     const stepped = step(play(buildState()), 9);
 
     expect(fighterOf(stepped, '0', 'eva').currentPosition).toBe(9);
-    expect(fighterOf(stepped, '1', 'beta').statuses.blinded).toMatchObject({
-      until: 'sourceTurnEnd',
-      by: '0',
-      atTurn: 1,
-    });
-    // маршрут шага записан: по нему и видно, кого прошли
+    expect(fighterOf(stepped, '1', 'beta').statuses).toBeUndefined();
     expect(stepped.movement.moves[0]).toMatchObject({
       fighterId: 'eva',
       from: 8,
       to: 9,
-      route: ['8', '9'],
     });
     // Гамма стоит дальше по линии — её ещё не проходили
     expect(fighterOf(stepped, '1', 'gamma').statuses).toBeUndefined();
@@ -156,17 +150,13 @@ describe('карта eva_11 «Тыгыдык в три ночи»', () => {
     );
   });
 
-  it('слепит только тех, через кого прошла; четвёртый шаг закрывает эффект', () => {
+  it('четвёртый шаг закрывает эффект; статусов ни у кого нет', () => {
     let run = play(buildState());
     run = step(run, 9); // сквозь Бету
     run = step(run, 10);
     run = step(run, 11); // сквозь Гамму
 
-    expect(fighterOf(run, '1', 'gamma').statuses.blinded).toMatchObject({
-      until: 'sourceTurnEnd',
-      by: '0',
-      atTurn: 1,
-    });
+    expect(fighterOf(run, '1', 'gamma').statuses).toBeUndefined();
     // Дельту на 13 не проходили
     expect(fighterOf(run, '1', 'delta').statuses).toBeUndefined();
     expect(fighterOf(run, '0', 'eva').currentPosition).toBe(11);

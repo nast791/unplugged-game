@@ -59,7 +59,7 @@ const handCardOf = (state, id) => handCards(state).find(entry => entry.id === id
 const handCards = state => player(state, '0').hand.cards;
 
 /**
- * Медуза (игрок 0) — дальний боец, рядом Гарпия (помощник с группой 'harpies').
+ * Ифрит (игрок 0) — дальний боец, рядом Гарпия (помощник с группой 'harpies').
  * В руке: атака Гарпий, атака «любым бойцом», защита Гарпий. У Беты — своя атака.
  * `harpiesAlive: false` — Гарпия снята с поля (нет живых Гарпий).
  */
@@ -70,10 +70,10 @@ const state = (harpiesAlive = true, turnPlayerId = '0') =>
     players: [
       slot(
         '0',
-        'Медуза',
+        'Ифрит',
         1,
         [
-          unit('medusa', 1, 16, { attackRange: 3 }),
+          unit('ifrit', 1, 16, { attackRange: 3 }),
           unit('harpies_1', 2, harpiesAlive ? 4 : 0, {
             type: 'assistant',
             group: 'harpies',
@@ -186,7 +186,7 @@ describe('привязка карты к бойцу', () => {
     const dead = state(false);
     expect(
       attackCandidates(dead, '0', handCardOf(dead, 'any_atk')).map(entry => entry.fighterId),
-    ).toEqual(['medusa']);
+    ).toEqual(['ifrit']);
     expect(attackRejection(dead, '0', 'any_atk_1')).toBeNull();
   });
 
@@ -201,13 +201,13 @@ describe('привязка карты к бойцу', () => {
     battle = runAction(battle, {
       type: 'PICK',
       kind: 'fighter',
-      id: 'medusa',
+      id: 'ifrit',
       playerId: '1',
     });
     expect(battle.combat.stage).toBe('defense');
     expect(battle.combat.defenderPlayerId).toBe('0');
 
-    // единственная карта защиты Медузы привязана к Гарпиям, которых нет
+    // единственная карта защиты Ифрита привязана к Гарпиям, которых нет
     expect(runUi(battle, '0').playableCardIds).toEqual([]);
     expect(() =>
       runAction(battle, {

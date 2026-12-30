@@ -37,7 +37,7 @@ describe('партия с Ифритом', () => {
 
   it('createGame собирает партию: 30 карт в колоде, четыре бойца, умение на месте', () => {
     const state = createGame(body, { testId: 'ifrit_game', testSeed: 7 });
-    // id игрока в партии — id героя (так же устроены партии Медузы и Анубиса)
+    // id игрока в партии — id героя (так же устроены партии других героев)
     const me = state.players.find(player => String(player.id) === 'ifrit');
 
     expect(zoneCards(me.deck).length + zoneCards(me.hand).length).toBe(30);

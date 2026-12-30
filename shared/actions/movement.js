@@ -106,6 +106,7 @@ const damagePassedFighters = (
       source: movement.source ?? null,
       playedCard: movement.playedCard ?? null,
       playerId,
+      sourceFighterId: moverId ?? null,
     });
   }
 
@@ -190,9 +191,9 @@ const canExtendMovement = (partyState, playerId) => bonusCardIds(partyState, pla
  * `damageOnPass` / `healOnPass` считают каждый проход: вернуться и пройти сквозь того же бойца ещё раз —
  * ещё урон и ещё лечение.
  * `statusOnPass` — статус всем бойцам противника, чьи клетки боец прошёл за это перемещение:
- * `{ status: 'blinded', until: 'sourceTurnEnd' }` (Ева, «Тыгыдык в три ночи»: Ослепление висит целый
- * раунд — до конца следующего хода того, кто его наложил). Телепорт — не шаг,
- * статусов не ставит; каждый проход через бойца накладывает статус заново (тот же статус не усиливается).
+ * `{ status: 'blinded', until: 'sourceTurnEnd' }` (статус висит до конца следующего хода того, кто его
+ * наложил). Телепорт — не шаг, статусов не ставит; каждый проход через бойца накладывает статус заново
+ * (тот же статус не усиливается).
  */
 const openMovement = (partyState, action) => {
   if (partyState.movement) {
@@ -348,7 +349,7 @@ const stepMovement = (partyState, action) => {
   const damage = Number(movement.damageOnPass) || 0;
   const heal = Number(movement.healOnPass) || 0;
   const placesTerrain = movement.terrainOnStep != null && movement.teleport !== true;
-  // статус на проходе (Ева, «Тыгыдык в три ночи»): маршрут нужен и ему, телепорт — не шаг
+  // статус на проходе: маршрут нужен и ему, телепорт — не шаг
   const passesStatus = movement.statusOnPass != null;
 
   // пошаговое наступление (проход сквозь врагов): шаг ровно на соседнюю клетку, боец остаётся на ней.

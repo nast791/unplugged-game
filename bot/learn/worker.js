@@ -1,5 +1,6 @@
 import { parentPort } from 'node:worker_threads';
 import { playDuel } from '../play/duel.js';
+import { playTeam } from '../play/team.js';
 import { collectSamples } from './samples.js';
 
 /**
@@ -27,7 +28,7 @@ parentPort.on('message', spec => {
   let report;
 
   try {
-    report = playDuel(spec);
+    report = spec?.teamA != null ? playTeam(spec) : playDuel(spec);
   } catch (error) {
     report = {
       status: 'invalid',

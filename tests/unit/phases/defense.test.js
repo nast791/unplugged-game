@@ -120,6 +120,32 @@ describe('phase defense', () => {
     );
   });
 
+  it('reveal: ответ с картой ждёт переворота карт, свойства ещё не сработали', () => {
+    const state = battleState();
+
+    defense.moves.PICK(state, {
+      kind: 'card',
+      id: 'bdef_0',
+      playerId: '1',
+      reveal: true,
+    });
+
+    expect(state.combat).not.toBeNull();
+    expect(state.combat.stage).toBe('reveal');
+    expect(state.combat.revealMode).toBe(true);
+    expect(state.combat.awaitingReveal).toBe(true);
+    expect(state.lastCombat).toBeNull();
+  });
+
+  it('reveal: пас тоже ждёт переворота', () => {
+    const state = battleState();
+
+    defense.ok.onPress(state, { type: 'UI_OK', playerId: '1', reveal: true });
+
+    expect(state.combat?.awaitingReveal).toBe(true);
+    expect(state.lastCombat).toBeNull();
+  });
+
   it('после смертельного урона партия завершается', () => {
     const state = battleState({ defenderHp: 1 });
 

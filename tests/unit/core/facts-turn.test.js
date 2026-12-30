@@ -63,7 +63,7 @@ describe('facts хода', () => {
 
     state.targeting = {
       playerId: '0',
-      source: 'medusa_skill',
+      source: 'test_skill',
       required: false,
       count: 1,
       candidates: [{ fighterId: 'beta', playerId: '1', position: 10 }],

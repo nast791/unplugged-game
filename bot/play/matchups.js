@@ -9,13 +9,14 @@
  * Проекция **точная** по построению, а не приблизительная: `pairScore` даёт то же число, что `scoreOf`
  * на полных весах (в артефакте числа округлены до трёх знаков, поэтому расхождение до ~0,01). Это
  * стережёт тест `tests/unit/bot/matchups.test.js`. Поэтому артефакт можно читать глазами («как Анубис
- * играет против Медузы») и использовать там, где полный вектор не нужен.
+ * играет против Евы») и использовать там, где полный вектор не нужен.
  *
  * Только 2 стороны: в партии на 3–4 игроков берётся первый соперник по порядку мест, а для остальных
  * веса остаются общими — парная матрица честно говорит, что знает только пару.
  */
 import generated from './matchup-weights.js';
 import { baseFeatureNames, featuresOf, outsideWorth, scaleOf } from './value.js';
+import { enemyPlayersOf, teamPlayersOf } from './teams.js';
 
 /** Полный список пар, для которых есть посчитанные веса (пусто — обучение ещё не писáло артефакт). */
 export const matchupPairs = (table = generated) =>
@@ -23,14 +24,15 @@ export const matchupPairs = (table = generated) =>
     Object.keys(entry?.vs ?? {}).map(rival => ({ mine, rival })),
   );
 
-/** Герои пары глазами `viewerId`: свой и первый соперник по порядку мест. */
+/** Герои пары глазами `viewerId`: свой и первый враг по порядку мест (союзник — не враг). */
 const heroesOf = (state, viewerId) => {
-  const players = [...(state?.players ?? [])].sort(
-    (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0),
-  );
   const key = String(viewerId);
-  const mine = players.find(player => String(player.id) === key) ?? null;
-  const rival = players.find(player => String(player.id) !== key) ?? null;
+  const mine =
+    (state?.players ?? []).find(player => String(player.id) === key) ?? null;
+  const rival =
+    [...enemyPlayersOf(state, key)].sort(
+      (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0),
+    )[0] ?? null;
   const heroOf = player => String(player?.heroId ?? player?.id ?? '');
 
   return { mine: heroOf(mine), rival: heroOf(rival) };
@@ -68,7 +70,11 @@ export const projectPair = (weights, myHeroId, rivalHeroId) => {
  */
 export const pairScore = (state, viewerId, table = generated) => {
   // терминал важнее признаков — как в самой модели (`scoreOf`) и ручной формуле (`leafScore`)
-  if (state?.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
+  if (state?.hook === 'gameEnd') {
+    return teamPlayersOf(state, viewerId).some(player => String(player.id) === String(state.winner))
+      ? 1
+      : -1;
+  }
 
   const { mine, rival } = heroesOf(state, viewerId);
   if (mine === '' || rival === '') return null;

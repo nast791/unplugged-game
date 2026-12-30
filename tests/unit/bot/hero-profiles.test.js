@@ -21,7 +21,7 @@ describe('профиль героя', () => {
     expect(profileOf('dorothy')).toBe(HERO_PROFILES.dorothy);
     expect(profileOf('eva')).toBe(HERO_PROFILES.eva);
     expect(profileOf('anubis')).toBe(HERO_PROFILES.anubis);
-    expect(profileOf('medusa')).toBeNull();
+    expect(profileOf('unknown-hero')).toBeNull();
     expect(profileOf('')).toBeNull();
     expect(profileOf(undefined)).toBeNull();
   });
@@ -54,7 +54,7 @@ describe('профиль героя', () => {
 
   it('профиль Евы доезжает до весов: сближение, стойка, риск и `handstill`', () => {
     const eva = weightsFor('trade', { heroId: 'eva' });
-    const base = weightsFor('trade', { heroId: 'medusa' });
+    const base = weightsFor('trade', { heroId: 'unknown-hero' });
 
     expect(eva.stepCloser).toBe(8);
     expect(eva.hold).toBe(5);
@@ -69,7 +69,7 @@ describe('профиль героя', () => {
 
   it('профиль Анубиса: покой дороже, шаг против карты «не двигался» дешевле', () => {
     const anubis = weightsFor('trade', { heroId: 'anubis' });
-    const base = weightsFor('trade', { heroId: 'medusa' });
+    const base = weightsFor('trade', { heroId: 'unknown-hero' });
 
     expect(anubis.hold).toBe(5);
     expect(anubis.handstill).toBe(0.5);
@@ -79,13 +79,13 @@ describe('профиль героя', () => {
   });
 
   it('чужому герою чужой профиль не достается, и объект политики не портится', () => {
-    const medusa = weightsFor('greedy', { heroId: 'medusa' });
+    const plain = weightsFor('greedy', { heroId: 'unknown-hero' });
     const ifrit = weightsFor('greedy', { heroId: 'ifrit' });
 
-    expect(medusa.terrain).toBe(5);
-    expect(medusa.spread).toBeUndefined();
-    expect(medusa.anchor).toBeUndefined();
-    expect(medusa.handstill).toBeUndefined();
+    expect(plain.terrain).toBe(5);
+    expect(plain.spread).toBeUndefined();
+    expect(plain.anchor).toBeUndefined();
+    expect(plain.handstill).toBeUndefined();
     expect(ifrit).not.toBe(policies.greedy({}));
     // повторный вызов на чистой базе даёт те же числа: профиль не мутирует исходные веса
     expect(weightsFor('greedy', {}).terrain).toBe(5);
@@ -101,8 +101,8 @@ describe('профиль героя', () => {
   });
 
   it('без профиля добор от лишнего действия не меняется', () => {
-    const short = weightsFor('trade', { heroId: 'medusa', hand: 2, actionsLeft: 3 });
-    const quiet = weightsFor('trade', { heroId: 'medusa', hand: 2, actionsLeft: 1 });
+    const short = weightsFor('trade', { heroId: 'unknown-hero', hand: 2, actionsLeft: 3 });
+    const quiet = weightsFor('trade', { heroId: 'unknown-hero', hand: 2, actionsLeft: 1 });
 
     expect(short.draw).toBe(quiet.draw);
   });

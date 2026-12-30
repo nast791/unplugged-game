@@ -4,9 +4,9 @@
  * Запуск: `node bot/tools/hotseat.js`, длинная серия — `node bot/tools/hotseat.js --games=500`.
  *
  * Флаги: `--games=200` сколько партий, `--from=100` с какого сида, `--seed=50` разобрать одну партию,
- * `--players=4` сколько мест (2–4), `--steps=1500` лимит шагов, `--mode=table` режим стола
- * (`table` — «Одиночный режим» лобби, `hotseat` — все люди). Сид воспроизводим: партия повторяется
- * один в один, в отчёте — лог последних действий.
+ * `--players=4` сколько мест (2–4), `--steps=1500` лимит шагов, `--mode=battle` режим стола
+ * (`battle` — «Битва» лобби, `hotseat` — все люди, `teams` — команды 2×2, ровно 4 места).
+ * Сид воспроизводим: партия повторяется один в один, в отчёте — лог последних действий.
  *
  * Что считается находкой: падение (`crash`), тупик (`deadlock`), нарушенный инвариант (`invalid`)
  * и утечка проекции (`view` — смотрящий увидел чужую руку, колоду или чужую расстановку).
@@ -36,7 +36,11 @@ const count = Math.max(1, numberArg('games', 60));
 const from = numberArg('from', 1);
 const players = Math.min(4, Math.max(2, numberArg('players', 4)));
 const maxSteps = numberArg('steps', 1500);
-const mode = stringArg('mode', 'table');
+const mode = stringArg('mode', 'battle');
+if (mode === 'teams' && players !== 4) {
+  console.error(`--mode=teams: нужен стол на четверых (сейчас --players=${players})`);
+  process.exit(1);
+}
 const seeds = single == null ? Array.from({ length: count }, (_, index) => from + index) : [single];
 
 console.log(

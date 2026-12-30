@@ -8,7 +8,7 @@ import { computed, nextTick, ref } from 'vue';
  *
  * Замечание владельца: «нет подсветки клеток с врагами, не могу пройти через них, и пропало поклеточное
  * перемещение». Здесь проверяется вся цепочка: карта открывает пошаговое перемещение сквозь врагов,
- * после клика по Еве клетка противника подсвечена, шаг на неё накладывает Ослепление, а уйти с занятой
+ * после клика по Еве клетка противника подсвечена, шаг на неё не накладывает статусов, а уйти с занятой
  * клетки можно только следующим шагом — иначе эффект не закрыть.
  */
 vi.mock('~/composables/game/useGameView.js', async importOriginal => {
@@ -62,7 +62,7 @@ vi.mock('~/composables/game/useGameView.js', async importOriginal => {
   return { ...original, useGameView: () => api };
 });
 
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const vue = await import('vue');
   return { useProfile: () => ({ nick: vue.computed(() => 'Игрок') }) };
 });
@@ -87,7 +87,7 @@ const setup = () => {
   createGame(
     {
       mapId: 'generated',
-      mode: 'table',
+      mode: 'battle',
       heroes: [
         { heroId: 'eva', team: 'A', order: 1, control: 'human', name: 'Игрок' },
         { heroId: 'anubis', team: 'B', order: 2, control: 'human', name: 'Игрок' },
@@ -138,7 +138,7 @@ const fighterOf = (session, id) =>
     .find(fighter => String(fighter.id) === String(id));
 
 describe('«Тыгыдык в три ночи» в клиенте', () => {
-  it('проходит сквозь врага по клеткам: подсветка, шаг, Ослепление, выход с занятой клетки', async () => {
+  it('проходит сквозь врага по клеткам: подсветка, шаг без статуса, выход с занятой клетки', async () => {
     const { evaId, mid, far, foeId } = setup();
     useGameView().__start(load(PARTY), evaId);
     const session = useGameSession();
@@ -162,7 +162,7 @@ describe('«Тыгыдык в три ночи» в клиенте', () => {
     await nextTick();
 
     expect(String(fighterOf(session, 'eva')?.currentPosition)).toBe(mid);
-    expect(fighterOf(session, foeId)?.statuses?.blinded?.until).toBe('sourceTurnEnd');
+    expect(fighterOf(session, foeId)?.statuses?.blinded).toBeUndefined();
 
     // с клетки врага обязательно уйти: иначе «Закончить эффект» закрыто
     expect(session.okControl.value?.enabled).toBe(false);

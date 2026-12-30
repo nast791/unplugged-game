@@ -83,10 +83,8 @@ const IconStub = defineComponent({
   },
 });
 
-const { default: ChoicePanel } =
-  await import('../../../app/components/molecules/game/cards/ChoicePanel.vue');
-const { default: FinishButton } =
-  await import('../../../app/components/molecules/game/controls/FinishButton.vue');
+const { default: ChoicePanel } = await import('../../../app/components/game/ChoicePanel.vue');
+const { default: FinishButton } = await import('../../../app/components/game/FinishButton.vue');
 
 /** Три варианта свойства, как у карты «выберите 2 из 3». */
 const threeOptions = () => [
@@ -178,8 +176,8 @@ describe('подписи вариантов: текст свойства, а н�
 describe('выбор карты из руки: окно руки, а не список вариантов', () => {
   it('карты руки не идут в список вариантов — их открывают в окне руки', async () => {
     session.hand = {
-      playerId: 'medusa',
-      name: 'Медуза',
+      playerId: 'dorothy',
+      name: 'Дороти',
       cards: [
         { optionId: 'mirror_1', title: 'Клёв в темноте', type: 'attack', value: 3, zone: 'hand' },
       ],
@@ -202,8 +200,8 @@ describe('выбор карты из руки: окно руки, а не спи
 
   it('отмеченная карта просит подтверждения', () => {
     session.hand = {
-      playerId: 'medusa',
-      name: 'Медуза',
+      playerId: 'dorothy',
+      name: 'Дороти',
       cards: [{ optionId: 'mirror_1', zone: 'hand' }],
     };
     session.picked = ['mirror_1'];

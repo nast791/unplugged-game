@@ -10,7 +10,7 @@ const duel = () =>
       mapId: 'generated',
       mode: 'hotseat',
       heroes: [
-        { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+        { heroId: 'anubis', team: 'A', order: 1, control: 'human' },
         { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
       ],
     },

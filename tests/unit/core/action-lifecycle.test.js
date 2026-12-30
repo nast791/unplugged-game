@@ -32,9 +32,9 @@ describe('действие хода: объявление, ход, конец', 
   it('хвост без моментов и окна снимается сам: иначе «действие ещё идёт» навсегда', () => {
     const state = turnState({ actionsLeft: 2 });
     state.action = { playerId: '0', kind: 'effect', number: 1 };
-    state.effect = { source: 'medusa_11_1', steps: [{ status: 'waiting' }] };
+    state.effect = { source: 'test_effect_1', steps: [{ status: 'waiting' }] };
 
-    // эффект «Возрождение стаи»: движение закрылось, слот остался висеть без окна
+    // эффект: движение закрылось, слот остался висеть без окна
     expect(() => openAction(state, { playerId: '0', kind: 'movement' })).not.toThrow();
     expect(state.effect).toBeNull();
     expect(state.action).toEqual({ playerId: '0', kind: 'movement', number: 2 });

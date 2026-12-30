@@ -17,6 +17,7 @@
 </template>
 
 <script setup>
+// Светящийся столб
 defineProps({
   beam: { type: Object, required: true },
   texture: { type: Object, default: null },

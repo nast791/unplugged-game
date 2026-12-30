@@ -21,7 +21,7 @@ vi.mock('~/components/atoms/ATooltip.vue', () => ({
   }),
 }));
 
-const { default: PilesPanel } = await import('~/components/molecules/game/heroes/PilesPanel.vue');
+const { default: PilesPanel } = await import('~/components/game/PilesPanel.vue');
 
 const IconStub = defineComponent({
   name: 'Icon',

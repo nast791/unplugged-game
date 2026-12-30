@@ -143,9 +143,9 @@ const createTwoHumans = () => {
   createGame(
     {
       mapId: 'generated',
-      mode: 'table',
+      mode: 'battle',
       heroes: [
-        { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+        { heroId: 'eva', team: 'A', order: 1, control: 'human' },
         { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
       ],
     },
@@ -273,11 +273,11 @@ describe('окно способности конца хода не запира�
 
 describe('расстановка двух людей за одним экраном', () => {
   it('после «ОК» первого экран уходит второму, а его «ОК» закрывает расстановку', () => {
-    let state = placeAll(createTwoHumans(), 'medusa');
-    state = runAction(state, { type: 'UI_OK', playerId: 'medusa' });
+    let state = placeAll(createTwoHumans(), 'eva');
+    state = runAction(state, { type: 'UI_OK', playerId: 'eva' });
 
-    const waiting = partyView(state, 'medusa');
-    expect(player(state, 'medusa').placementReady).toBe(true);
+    const waiting = partyView(state, 'eva');
+    expect(player(state, 'eva').placementReady).toBe(true);
     expect(player(state, 'anubis').placementReady).toBe(false);
     expect(state.hook).toBe('gameStart');
     expect(
@@ -300,7 +300,7 @@ describe('расстановка двух людей за одним экран�
     // партия пошла: экран ведёт тот, чей ход (`adaptPartyView` на клиенте берёт его из `turn.playerId`)
     const started = partyView(state, 'anubis');
     const actor = String(started.turn.playerId);
-    const other = actor === 'medusa' ? 'anubis' : 'medusa';
+    const other = actor === 'eva' ? 'anubis' : 'eva';
     expect(
       handoverTarget({
         seating: started.settings.seating,

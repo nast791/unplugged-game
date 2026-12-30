@@ -27,16 +27,20 @@ const NOT_PHASE_GROUPS = ['client', 'results'];
 
 /** Контекст-образец: каждой подсказке — правдоподобные поля, чтобы она отдала свой текст. */
 const SAMPLE = {
+  'choose.effectChoice': { name: 'Ифрит', choices: ['Возьмите 2 карты.'] },
+  'waiting.effectChoice': { name: 'Ифрит', choices: ['Возьмите 2 карты.'] },
+  'choose.effectDamage': { name: 'Анубис', targets: [{ name: 'Ифрит', amount: 3 }] },
+  'waiting.effectDamage': { name: 'Анубис', targets: [{ name: 'Ифрит', amount: 3 }] },
   'choose.skillWindow': { text: 'Обменяйте Дороти и Тото' },
   'handLimit.discardCards': { limit: 5, count: 2 },
-  'attack.waitingDefense': { name: 'Медуза' },
+  'attack.waitingDefense': { name: 'Анубис' },
   'waiting.battle': {
     attacker: 'Амат (Элизиф)',
     defender: 'Тото (Гость)',
     numbers: '4 против 2, урон 2',
   },
-  'waiting.waitingMovement': { name: 'Медуза' },
-  'waiting.waitingChoice': { name: 'Медуза' },
+  'waiting.waitingMovement': { name: 'Анубис' },
+  'waiting.waitingChoice': { name: 'Анубис' },
   'waiting.waitingTurn': { name: 'Анубис' },
   'place.cellTaken': { name: 'Амат' },
   'finished.finished': { name: 'Дороти' },

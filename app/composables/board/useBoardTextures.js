@@ -26,16 +26,21 @@ const cached = (cache, key, create) => {
   return value;
 };
 
-export const useBoardTextures = ({ terrainUrls, statusUrls, tokens }) => {
+export const useBoardTextures = ({ terrainUrls, statusUrls, tokens, portraitUrlOf }) => {
   const loader = new TextureLoader();
   const images = new Map();
   const revision = ref(0);
+
+  const portraitUrl = token => {
+    const url = portraitUrlOf?.(token) || token?.fighter?.image;
+    return url ? String(url) : '';
+  };
 
   const urls = computed(() => [
     ...new Set([
       ...(terrainUrls?.value ?? []),
       ...(statusUrls?.value ?? []),
-      ...(tokens?.value ?? []).map(item => item.token.fighter.image).filter(Boolean),
+      ...(tokens?.value ?? []).map(item => portraitUrl(item.token)).filter(Boolean),
     ]),
   ]);
 
@@ -73,7 +78,7 @@ export const useBoardTextures = ({ terrainUrls, statusUrls, tokens }) => {
 
   const portraits = new Map();
   const portraitTextureOf = token => {
-    const image = imageOf(token?.fighter?.image);
+    const image = imageOf(portraitUrl(token));
     if (image) return image;
     const color = token?.heroColor || token?.color || '#1f2937';
     const letter = initialOf(nameOf(token));

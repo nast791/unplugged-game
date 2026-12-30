@@ -14,6 +14,7 @@ import {
   achievementProgress,
   applyMatchResults,
   matchBattleBadges,
+  matchHeroStats,
   matchStatDeltas,
   profileStatsOf,
   recordCompletedMatch,
@@ -22,9 +23,15 @@ import {
   buildAchievementCatalog,
   buildProfile,
   buildProfileAchievements,
+  profileHeroAvatars,
 } from '../../../server/builders.js';
+import { heroes } from '../../../server/content/index.js';
 import { BADGES } from '#shared/helpers/badges.js';
-import { PROFILE_AVATAR_ICONS } from '#shared/constants/ui.js';
+import {
+  DEFAULT_CAMPAIGN_LABEL,
+  DEFAULT_PROFILE_AVATAR,
+  DEFAULT_PROFILE_TITLE,
+} from '#shared/constants/ui.js';
 import { createState } from '../../fixtures/state.js';
 
 const profileStates = playerProfile.achievements;
@@ -32,6 +39,7 @@ const profileStates = playerProfile.achievements;
 const zeroProfile = () => ({
   ...structuredClone(playerProfile),
   stats: Object.fromEntries(PROFILE_STAT_KEYS.map(key => [key, 0])),
+  heroStats: {},
   achievements: {},
 });
 
@@ -130,7 +138,10 @@ describe('каталог достижений', () => {
 describe('профиль игрока: контент', () => {
   it('у игрока есть поля профиля, сырая статистика и только отметки выполнения', () => {
     expect(playerProfile.name.trim()).not.toBe('');
-    expect(PROFILE_AVATAR_ICONS).toContain(playerProfile.avatar);
+    expect(playerProfile.avatar).toBe(DEFAULT_PROFILE_AVATAR);
+    expect(existsSync(`public${DEFAULT_PROFILE_AVATAR}`)).toBe(true);
+    expect(playerProfile.heroStats).toEqual({});
+    expect(playerProfile.achievements).toEqual({});
     expect(playerProfile.email).toContain('@');
     expect(Array.isArray(playerProfile.titles)).toBe(true);
     expect(profileStatsOf(playerProfile)).toEqual(
@@ -160,9 +171,27 @@ describe('профиль игрока: контент', () => {
       email: playerProfile.email,
       stats: profileStatsOf(playerProfile),
     });
-    expect(payload.titles).toEqual(
-      playerProfile.titles.map(title => ({ id: title.id, title: title.title })),
-    );
+    expect(payload.titles).toEqual([{ id: 'novice', title: DEFAULT_PROFILE_TITLE }]);
+    expect(payload.titleId).toBe('novice');
+    expect(payload.campaign).toEqual({ label: DEFAULT_CAMPAIGN_LABEL });
+    expect(payload.favoriteHero).toEqual({
+      id: 'dorothy',
+      name: expect.any(String),
+      image: expect.stringContaining('/api/content/heroes/'),
+      matches: 0,
+      wins: 0,
+    });
+    expect(payload.favoriteHero.image).toContain('avatar-dorothy-hex.webp');
+    expect(payload.heroStats).toEqual([]);
+    expect(payload.heroes).toEqual({
+      opened: expect.any(Number),
+      total: expect.any(Number),
+      openedIds: expect.any(Array),
+    });
+    expect(payload.heroes.opened).toBe(payload.heroes.total);
+    expect(payload.heroes.total).toBeGreaterThan(0);
+    expect(payload.heroes.openedIds).toHaveLength(payload.heroes.opened);
+    expect(payload.heroes.openedIds.every(id => Object.hasOwn(heroes, id))).toBe(true);
     expect(payload.achievements).toEqual({
       total: achievements.length,
       completed,
@@ -170,7 +199,98 @@ describe('профиль игрока: контент', () => {
     });
   });
 
-  it('правка принимает только имя и аватар из списка', () => {
+  it('подпись кампании приходит из профиля как есть', () => {
+    const payload = buildProfile({ ...playerProfile, campaign: { label: 'Акт III завершён' } });
+    expect(payload.campaign).toEqual({ label: 'Акт III завершён' });
+  });
+
+  it('любимый герой — самый игранный, без партий — Дороти', () => {
+    const empty = buildProfile({ ...playerProfile, heroStats: {} });
+    expect(empty.favoriteHero).toMatchObject({ id: 'dorothy', matches: 0, wins: 0 });
+
+    const played = buildProfile({
+      ...playerProfile,
+      heroStats: {
+        dorothy: { matches: 1, wins: 1 },
+        anubis: { matches: 3, wins: 1 },
+      },
+    });
+    expect(played.favoriteHero).toMatchObject({
+      id: 'anubis',
+      matches: 3,
+      wins: 1,
+    });
+  });
+
+  it('список героев профиля идёт от любимого к остальным и берёт выбранный аватар', () => {
+    const payload = buildProfile({
+      ...playerProfile,
+      heroCosmetics: { avatars: { anubis: 'scarab' }, cardBacks: {} },
+      heroStats: {
+        dorothy: { matches: 2, wins: 2 },
+        anubis: { matches: 3, wins: 1 },
+        eva: { matches: 0, wins: 0 },
+      },
+    });
+
+    expect(payload.heroStats).toEqual([
+      {
+        id: 'anubis',
+        name: 'Анубис',
+        image: expect.stringContaining('avatar-anubis-scarab.webp'),
+        matches: 3,
+        wins: 1,
+      },
+      {
+        id: 'dorothy',
+        name: 'Дороти',
+        image: expect.stringContaining('avatar-dorothy-hex.webp'),
+        matches: 2,
+        wins: 2,
+      },
+    ]);
+  });
+
+  it('выбор косметики героев копится в профиле', () => {
+    const base = {
+      ...playerProfile,
+      heroCosmetics: { avatars: {}, cardBacks: {} },
+    };
+    const next = applyPlayerPatch(base, {
+      heroCosmetics: {
+        avatars: { anubis: 'default' },
+        cardBacks: { dorothy: 'shop' },
+      },
+    });
+
+    expect(next.heroCosmetics).toEqual({
+      avatars: { anubis: 'default' },
+      cardBacks: { dorothy: 'shop' },
+    });
+
+    const merged = applyPlayerPatch(next, {
+      heroCosmetics: { avatars: { anubis: 'reward' } },
+    });
+    expect(merged.heroCosmetics).toEqual({
+      avatars: { anubis: 'reward' },
+      cardBacks: { dorothy: 'shop' },
+    });
+    expect(base.heroCosmetics).toEqual({ avatars: {}, cardBacks: {} });
+  });
+
+  it('неизвестный раздел косметики и пустой вариант отклоняются', () => {
+    const base = { ...playerProfile, heroCosmetics: { avatars: {}, cardBacks: {} } };
+
+    expect(() =>
+      applyPlayerPatch(base, { heroCosmetics: { finishers: { anubis: 'default' } } }),
+    ).toThrow();
+    expect(() =>
+      applyPlayerPatch(base, { heroCosmetics: { avatars: { anubis: '' } } }),
+    ).toThrow();
+    expect(buildProfile(base).heroCosmetics).toEqual({ avatars: {}, cardBacks: {} });
+  });
+
+  it('правка принимает имя и допустимый аватар', () => {
     const base = { ...playerProfile, achievements: { ...profileStates } };
     const next = applyPlayerPatch(base, { name: '  Длинное имя игрока  ', avatar: 'lucide:flame' });
 
@@ -178,6 +298,9 @@ describe('профиль игрока: контент', () => {
     expect(next.avatar).toBe('lucide:flame');
     expect(next.email).toBe(base.email);
     expect(base.name).toBe(playerProfile.name);
+    expect(applyPlayerPatch(base, { avatar: DEFAULT_PROFILE_AVATAR }).avatar).toBe(
+      DEFAULT_PROFILE_AVATAR,
+    );
   });
 
   it('пустое имя, нестроковое имя и чужой аватар отклоняются', () => {
@@ -188,6 +311,23 @@ describe('профиль игрока: контент', () => {
     expect(() => applyPlayerPatch(base, { avatar: 'lucide:not-from-list' })).toThrow();
     expect(() => applyPlayerPatch(base, { avatar: '' })).toThrow();
     expect(applyPlayerPatch(base, { email: 'other@example.com' })).toEqual(base);
+  });
+
+  it('титул проверяется по доступным, аватар героя — по переданному списку', () => {
+    const base = { ...playerProfile, achievements: { ...profileStates } };
+    const heroAvatar = profileHeroAvatars()[0];
+
+    expect(heroAvatar).toBeTruthy();
+    expect(
+      profileHeroAvatars().filter(avatar => avatar.heroId === 'anubis'),
+    ).toHaveLength((heroes.anubis.cosmetics?.avatars ?? []).length + 1);
+    expect(applyPlayerPatch(base, { titleId: 'novice' }).titleId).toBe('novice');
+    expect(() => applyPlayerPatch(base, { titleId: 'unknown' })).toThrow();
+    expect(
+      applyPlayerPatch(base, { avatar: heroAvatar.image }, { allowedAvatars: [heroAvatar.image] })
+        .avatar,
+    ).toBe(heroAvatar.image);
+    expect(() => applyPlayerPatch(base, { avatar: heroAvatar.image })).toThrow();
   });
 });
 
@@ -401,6 +541,41 @@ describe('статистика игрока по партиям', () => {
       terrainCellsCreated: 1,
       perfectWins: 0,
       winsWithAllCardTypes: 0,
+    });
+  });
+
+  it('статистика героев считает человеческие места и победы стороны', () => {
+    const ffa = match({
+      winner: '1',
+      players: [
+        { playerId: '0', control: 'human', heroId: 'dorothy', stats: {} },
+        { playerId: '1', control: 'human', heroId: 'anubis', stats: {} },
+      ],
+    });
+    expect(matchHeroStats(ffa)).toEqual({
+      dorothy: { matches: 1, wins: 0 },
+      anubis: { matches: 1, wins: 1 },
+    });
+    expect(matchStatDeltas(ffa).wins).toBe(1);
+
+    const team = match({
+      format: 'teams_2v2',
+      winner: '1',
+      players: [
+        { playerId: '0', control: 'human', heroId: 'dorothy', team: 'A', stats: {} },
+        { playerId: '1', control: 'ai', heroId: 'anubis', team: 'B', stats: {} },
+        { playerId: '2', control: 'human', heroId: 'snow-queen', team: 'B', stats: {} },
+        { playerId: '3', control: 'ai', heroId: 'ifrit', team: 'A', stats: {} },
+      ],
+    });
+    expect(matchHeroStats(team)).toEqual({
+      dorothy: { matches: 1, wins: 0 },
+      'snow-queen': { matches: 1, wins: 1 },
+    });
+    expect(matchStatDeltas(team).wins).toBe(1);
+    expect(applyMatchResults(zeroProfile(), team).heroStats).toEqual({
+      dorothy: { matches: 1, wins: 0 },
+      'snow-queen': { matches: 1, wins: 1 },
     });
   });
 
@@ -625,6 +800,7 @@ describe('статистика игрока по партиям', () => {
     expect(recorded).toBe(profile);
     expect(profile.stats.damageDealt).toBe(25);
     expect(profile.stats.matchesPlayed).toBe(1);
+    expect(profile.heroStats.alpha).toEqual({ matches: 1, wins: 1 });
     expect(recordCompletedMatch(finished, finished, profile)).toBeNull();
     expect(profile.stats.matchesPlayed).toBe(1);
   });

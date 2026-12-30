@@ -72,7 +72,7 @@ describe('проход сквозь врагов: по одной клетке, 
     expect(movementDestinations(onto, '0', 'hero')).toEqual(['2', '4']);
   });
 
-  it('сценарий владельца: туда-обратно по клеткам, урон и кража — один раз на врага', () => {
+  it('сценарий владельца: туда-обратно по клеткам, урон и кража — на каждый проход', () => {
     let current = state();
 
     current = step(current, 2);
@@ -86,9 +86,9 @@ describe('проход сквозь врагов: по одной клетке, 
     current = step(current, 4); // за врага
     expect(hero(current).currentPosition).toBe(4);
 
-    current = step(current, 3); // обратно на клетку врага: урона снова нет
+    current = step(current, 3); // обратно на клетку врага: урон снова есть — каждый проход считается
     expect(hero(current).currentPosition).toBe(3);
-    expect(rival(current).currentHp).toBe(14);
+    expect(rival(current).currentHp).toBe(13);
 
     current = step(current, 2);
     current = step(current, 1); // вернулись на исходную
@@ -144,6 +144,31 @@ describe('проход сквозь врагов: по одной клетке, 
     // и остановиться на его клетке нельзя
     expect(movementPhase.ok.enabled(onto, '0')).toBe(false);
     expect(movementDestinations(onto, '0', 'hero')).toEqual(['2', '4']);
+  });
+
+  it('занятая клетка не предлагается, если выход с неё — только исходная клетка, занятая союзником', () => {
+    // 1–2–3–4: герой на 1, союзник на 2, враги на 3 и 4; шаг на 2 — общая клетка с союзником
+    const current = createState({
+      map: lineMap(4),
+      _enteredHooks: { gameStart: true, turn: true },
+    });
+    current.players[0].fighters = [
+      fighter({ id: 'hero', type: 'hero', currentPosition: 1, currentHp: 16, startHp: 16 }),
+      fighter({ id: 'mate', type: 'assistant', currentPosition: 2, currentHp: 5, startHp: 5 }),
+    ];
+    current.players[1].fighters = [
+      fighter({ id: 'rival', type: 'hero', currentPosition: 3, currentHp: 15, startHp: 15 }),
+      fighter({ id: 'rival2', type: 'assistant', currentPosition: 4, currentHp: 4, startHp: 4 }),
+    ];
+    const opened = SET_MOVEMENT(current, {
+      op: 'open',
+      playerId: '0',
+      budget: 4,
+      throughEnemies: true,
+      fighters: ['hero'],
+    });
+    const shared = step(opened, 2);
+    expect(movementDestinations(shared, '0', 'hero')).toEqual(['1']);
   });
 
   it('клиент получает ровно то, что подсвечено: соседей, а не весь радиус', () => {

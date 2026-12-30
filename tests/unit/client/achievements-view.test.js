@@ -3,7 +3,7 @@ import {
   achievementPercent,
   formatAchievementDate,
   latestCompletedAchievementId,
-} from '../../../app/composables/ui/useAchievements.js';
+} from '../../../app/composables/achievements/useAchievements.js';
 
 describe('вид достижений', () => {
   it('дата выполнения показывается днём, месяцем и годом', () => {

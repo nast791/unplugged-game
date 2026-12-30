@@ -76,7 +76,7 @@ const candidateIds = state =>
 
 describe('дальность боя по attackRange', () => {
   it('область — это земля: общая область только у клеток одной земли', () => {
-    const state = boardState(shooter('medusa', 5, 3), shooter('beta', 4, 1));
+    const state = boardState(shooter('archer', 5, 3), shooter('beta', 4, 1));
 
     expect(cellTerrain(state, 5)).toBe('water');
     expect(sharesArea(state, 2, 1)).toBe(true);
@@ -90,25 +90,25 @@ describe('дальность боя по attackRange', () => {
 
   it('дальность 3: цель в трёх клетках достаёт, хотя между ними земли', () => {
     // 1 — лёд, 4 — лёд: три шага и общая область
-    const state = boardState(shooter('medusa', 1, 3), shooter('beta', 4, 1));
+    const state = boardState(shooter('archer', 1, 3), shooter('beta', 4, 1));
 
-    expect(targetIds(state, 'medusa')).toEqual(['beta']);
-    expect(candidateIds(state)).toEqual(['medusa']);
+    expect(targetIds(state, 'archer')).toEqual(['beta']);
+    expect(candidateIds(state)).toEqual(['archer']);
   });
 
   it('дальность 3: цель в четырёх клетках не достаёт, хотя это та же земля', () => {
     // 1 и 6 — обе клетки льда, но четыре шага: общая область дальности больше не даёт
-    const state = boardState(shooter('medusa', 1, 3), shooter('beta', 6, 1));
+    const state = boardState(shooter('archer', 1, 3), shooter('beta', 6, 1));
 
     expect(sharesArea(state, 1, 6)).toBe(true);
-    expect(targetIds(state, 'medusa')).toEqual([]);
+    expect(targetIds(state, 'archer')).toEqual([]);
     expect(candidateIds(state)).toEqual([]);
   });
 
   it('дальность 2: цель в трёх клетках уже не достаёт', () => {
-    const state = boardState(shooter('medusa', 1, 2), shooter('beta', 4, 1));
+    const state = boardState(shooter('archer', 1, 2), shooter('beta', 4, 1));
 
-    expect(targetIds(state, 'medusa')).toEqual([]);
+    expect(targetIds(state, 'archer')).toEqual([]);
   });
 
   it('дальность 1 — ближний бой: цель в трёх клетках не достаёт', () => {
@@ -120,14 +120,14 @@ describe('дальность боя по attackRange', () => {
 
   it('дальник бьёт соседнюю цель из чужой земли: дальность считает клетки, а не область', () => {
     // 2 — лёд, 3 — лава: соседи, дальность 3 проходит
-    const state = boardState(shooter('medusa', 2, 3), shooter('beta', 3, 1));
+    const state = boardState(shooter('archer', 2, 3), shooter('beta', 3, 1));
 
     expect(sharesArea(state, 2, 3)).toBe(false);
-    expect(targetIds(state, 'medusa')).toEqual(['beta']);
+    expect(targetIds(state, 'archer')).toEqual(['beta']);
   });
 
   it('цель в пределах дальности доступна объявлением боя', () => {
-    const state = boardState(shooter('medusa', 1, 3), shooter('beta', 4, 1));
+    const state = boardState(shooter('archer', 1, 3), shooter('beta', 4, 1));
 
     const opened = runAction(state, {
       type: 'PICK',
@@ -143,7 +143,7 @@ describe('дальность боя по attackRange', () => {
     });
 
     expect(aimed.combat.stage).toBe('defense');
-    expect(aimed.combat.attackerFighterId).toBe('medusa');
+    expect(aimed.combat.attackerFighterId).toBe('archer');
     expect(aimed.combat.targetFighterId).toBe('beta');
   });
 });

@@ -3,7 +3,7 @@ import { SET_HEALTH } from '#shared/actions/health.js';
 import { runUi } from '#shared/core.js';
 import { promotePendingTargeting } from '#shared/helpers/targeting.js';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
-import { outOfGameOf, windowModeOf } from '../../app/composables/game/useGameOverState.js';
+import { outOfGameOf, windowModeOf } from '../../app/composables/results/useGameOverState.js';
 import eva from '../../server/content/heroes/eva/index.js';
 import { view } from '../../server/party.js';
 import { createState, PHASES, player } from '../fixtures/state.js';
@@ -70,6 +70,31 @@ describe('scenario: конец партии', () => {
     expect(() => runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' })).toThrow(
       /партия завершена/,
     );
+  });
+
+  it('окно последнего боя закрывается и после конца партии', () => {
+    let state = battleState();
+    state = runAction(state, {
+      type: 'PICK',
+      kind: 'card',
+      id: 'atk_0',
+      playerId: '0',
+    });
+    state = runAction(state, {
+      type: 'PICK',
+      kind: 'fighter',
+      id: 'beta',
+      playerId: '0',
+    });
+    state = runAction(state, { type: 'UI_OK', playerId: '1' });
+
+    expect(state.hook).toBe(PHASES.gameEnd);
+    expect(state.awaitingBattleClose).toBeTruthy();
+
+    const closed = runAction(state, { type: 'UI_CLOSE_BATTLE', playerId: '0' });
+    expect(closed.awaitingBattleClose ?? null).toBeNull();
+    expect(closed.hook).toBe(PHASES.gameEnd);
+    expect(closed.winner).toBe('0');
   });
 
   it('turnStart уводит в gameEnd, когда ходить некому', () => {

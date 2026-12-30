@@ -10,11 +10,11 @@ import {
 } from '../../../app/constants/animation.js';
 
 const { applyAnimationScale, useSettings } =
-  await import('../../../app/composables/ui/useSettings.js');
+  await import('../../../app/composables/settings/useSettings.js');
 
 /**
  * Скорость анимации: словарь длительностей (`app/constants/animation.js`) и настройка поверх него
- * (`app/composables/ui/useSettings.js`). Числа живут в одном словаре, потому что их не сравнить между
+ * (`app/composables/settings/useSettings.js`). Числа живут в одном словаре, потому что их не сравнить между
  * собой, пока они разбросаны по компонентам, а игрок просит ровно одно — «быстро / средне / медленно».
  *
  * Проверяем три вещи: множители пресетов, что длительность считается от базы с этим множителем, и что
@@ -56,10 +56,20 @@ describe('словарь длительностей и пресеты скоро
   it('в словаре только паузы показа — время счёта компьютера и тик часов сюда не входят', () => {
     expect(Object.keys(ANIMATION_DURATIONS).sort()).toEqual([
       'aiPause',
-      'battleDamage',
-      'battleReveal',
       'battleStep',
-      'damageFloat',
+      'effectChoicePause',
+      'effectResultPause',
+      'effectRevealDissolve',
+      'effectRevealFlight',
+      'effectRevealFlip',
+      'effectRevealHold',
+      'effectRevealPause',
+      'orbBob',
+      'tokenBob',
+      'tokenFall',
+      'tokenMove',
+      'tokenRise',
+      'tokenSpin',
     ]);
   });
 });
@@ -81,14 +91,14 @@ describe('настройка скорости', () => {
     expect(duration('battleStep')).toBeGreaterThan(ANIMATION_DURATIONS.battleStep);
 
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
     expect(fresh.useSettings().animation.value).toBe('slow');
   });
 
   it('в хранилище мог остаться пресет, которого больше нет — берём средний', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ animation: 'ultra' }));
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
 
     expect(fresh.useSettings().animation.value).toBe('medium');
   });
@@ -117,14 +127,14 @@ describe('подсказка о землях клетки', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).landHints).toBe(true);
 
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
     expect(fresh.useSettings().landHints.value).toBe(true);
   });
 
   it('в старых настройках ключа нет — читается как «выключено»', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ animation: 'fast' }));
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
 
     expect(fresh.useSettings().landHints.value).toBe(false);
     expect(fresh.useSettings().animation.value).toBe('fast');
@@ -133,9 +143,37 @@ describe('подсказка о землях клетки', () => {
   it('«включено» — строго булево: строка из хранилища не включает подсказку', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ landHints: 'yes' }));
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
 
     expect(fresh.useSettings().landHints.value).toBe(false);
+  });
+});
+
+describe('ручное завершение битвы', () => {
+  it('по умолчанию включено', () => {
+    const { battleManualFinish } = useSettings();
+
+    expect(battleManualFinish.value).toBe(true);
+  });
+
+  it('выключается и переживает перезагрузку', async () => {
+    const { setBattleManualFinish, battleManualFinish } = useSettings();
+    setBattleManualFinish(false);
+
+    expect(battleManualFinish.value).toBe(false);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).battleManualFinish).toBe(false);
+
+    vi.resetModules();
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
+    expect(fresh.useSettings().battleManualFinish.value).toBe(false);
+  });
+
+  it('в старых настройках ключа нет — читается как «включено»', async () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ animation: 'fast' }));
+    vi.resetModules();
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
+
+    expect(fresh.useSettings().battleManualFinish.value).toBe(true);
   });
 });
 
@@ -154,14 +192,14 @@ describe('фон стола', () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).background).toBe('light');
 
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
     expect(fresh.useSettings().settings.value.background).toBe('light');
   });
 
   it('в хранилище не строка — читается как «не выбран», а не как чужой фон', async () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ background: { id: 'light' } }));
     vi.resetModules();
-    const fresh = await import('../../../app/composables/ui/useSettings.js');
+    const fresh = await import('../../../app/composables/settings/useSettings.js');
 
     expect(fresh.useSettings().settings.value.background).toBeNull();
   });

@@ -56,19 +56,19 @@ const specs = Array.from({ length: games }, (_, index) => {
 const started = Date.now();
 /** Кэш строк (`--rows=<файл>`): свип коэффициента на одних позициях без повторной игры. */
 const rowsPath = stringArg('rows', null);
-const cached = rowsPath == null ? null : loadRows(rowsPath);
+const cache = rowsPath == null ? null : loadRows(rowsPath);
 const rows =
-  cached ??
+  cache?.rows ??
   (await collectRows(specs, {
     workers,
     sampleEvery,
     chunkSize,
     log: message => console.log(message),
   }));
-if (cached == null && rowsPath != null && rows.length > 0) saveRows(rowsPath, rows);
+if (cache == null && rowsPath != null && rows.length > 0) saveRows(rowsPath, rows);
 
 console.log(
-  cached == null
+  cache == null
     ? `позиций ${rows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
       `(политика ${policy}, воркеров ${workers > 0 ? workers : 'по умолчанию'})`
     : `позиций ${rows.length} из кэша ${rowsPath} (партии не игрались)`,

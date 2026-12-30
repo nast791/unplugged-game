@@ -40,6 +40,20 @@ export const accuracyOf = (rows, names, weights, offsetScale = 1) => {
 /** Веса «ничего не выучено»: у всех признаков ноль. */
 export const emptyWeights = names => Object.fromEntries(names.map(name => [name, 0]));
 
+/**
+ * Стартовые веса из артефакта листа (`bot/play/value-weights.js`): артефакт хранит веса удвоенными,
+ * а тренер работает в своих единицах, поэтому делим на 2. Признаки, которых в артефакте нет, — ноль.
+ */
+export const weightsFromArtifact = (names, artifact) => {
+  const weights = emptyWeights(names);
+  const source = artifact != null && typeof artifact === 'object' ? artifact : {};
+  for (const name of names) {
+    const value = Number(source[name]);
+    if (Number.isFinite(value)) weights[name] = value / 2;
+  }
+  return weights;
+};
+
 const sigmoid = value => 1 / (1 + Math.exp(-value));
 
 /**

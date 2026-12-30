@@ -19,12 +19,13 @@ import { invariantViolation, signature } from './duel.js';
 
 const HERO_IDS = Object.keys(HEROES);
 
-/** Четыре места: свой герой, своя команда, порядок 1–4, одно имя на все человеческие места (`TableSetupModal` собирает так же). */
-export const hotseatSlots = (players, seed) => {
+/** Четыре места: свой герой, своя команда, порядок 1–4, одно имя на все человеческие места (`GameSetupModal` собирает так же). */
+export const hotseatSlots = (players, seed, teams = false) => {
   const start = Math.abs(Number(seed) || 1) % HERO_IDS.length;
   return Array.from({ length: players }, (_, index) => ({
     heroId: HERO_IDS[(start + index) % HERO_IDS.length],
-    team: String.fromCharCode(65 + index),
+    // в командах места 1–2 — A, 3–4 — B; в FFA команда у каждого своя
+    team: teams ? (index < 2 ? 'A' : 'B') : String.fromCharCode(65 + index),
     order: index + 1,
     control: 'human',
     name: 'Игрок',
@@ -96,7 +97,7 @@ export const playHotseat = ({
   seed = 1,
   players = 4,
   maxSteps = 1500,
-  mode = 'table',
+  mode = 'battle',
   testId = null,
   viewEvery = 5,
   probeEvery = 25,
@@ -119,7 +120,7 @@ export const playHotseat = ({
 
   try {
     createGame(
-      { mapId: 'generated', mode, heroes: hotseatSlots(players, seed) },
+      { mapId: 'generated', mode, heroes: hotseatSlots(players, seed, mode === 'teams') },
       {
         testId: id,
         testSeed: seed,

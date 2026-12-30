@@ -14,7 +14,7 @@ const create = () => {
       mapId: 'generated',
       mode: 'hotseat',
       heroes: [
-        { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+        { heroId: 'ifrit', team: 'A', order: 1, control: 'human' },
         { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
       ],
     },
@@ -23,7 +23,7 @@ const create = () => {
   return load('place_auto');
 };
 
-const placeAll = (state, playerId = 'medusa') => {
+const placeAll = (state, playerId = 'ifrit') => {
   let run = state;
   const p = player(run, playerId);
   const free = new Set(startAreaCellIds(run, playerId).map(String));
@@ -48,9 +48,8 @@ const placeAll = (state, playerId = 'medusa') => {
 
 describe('расстановка: подтверждение без нажатия «ОК»', () => {
   /**
-   * Героя без помощников в пуле пока нет — такой пак появится в сезоне. Сама ветка «нечего
-   * расставлять» от контента не зависит, поэтому её состояние собираем руками: один герой, и он уже
-   * стоит на своей номерной клетке.
+   * Ветка «нечего расставлять» от контента не зависит, поэтому её состояние собираем руками:
+   * один герой, и он уже стоит на своей номерной клетке.
    */
   const soloHeroState = () => {
     const state = createState({
@@ -83,28 +82,28 @@ describe('расстановка: подтверждение без нажати
 
   it('у кого есть кого расставлять — «ОК» остаётся за игроком', () => {
     const created = create();
-    expect(player(created, 'medusa').placementReady).toBe(false);
+    expect(player(created, 'ifrit').placementReady).toBe(false);
 
-    const placed = placeAll(placeAll(created, 'medusa'), 'dorothy');
-    expect(player(placed, 'medusa').placementReady).toBe(false);
+    const placed = placeAll(placeAll(created, 'ifrit'), 'dorothy');
+    expect(player(placed, 'ifrit').placementReady).toBe(false);
     expect(player(placed, 'dorothy').placementReady).toBe(false);
     expect(placed.hook).toBe('gameStart');
 
-    const medusaReady = runAction(placed, { type: 'UI_OK', playerId: 'medusa' });
-    expect(player(medusaReady, 'medusa').placementReady).toBe(true);
+    const ifritReady = runAction(placed, { type: 'UI_OK', playerId: 'ifrit' });
+    expect(player(ifritReady, 'ifrit').placementReady).toBe(true);
     // второй игрок ещё не подтвердил — партия ждёт его «ОК»
-    expect(medusaReady.hook).toBe('gameStart');
+    expect(ifritReady.hook).toBe('gameStart');
 
-    const ready = runAction(medusaReady, { type: 'UI_OK', playerId: 'dorothy' });
+    const ready = runAction(ifritReady, { type: 'UI_OK', playerId: 'dorothy' });
 
     expect(ready.hook).toBe('turn');
-    expect(ready.turn.playerId).toBe('medusa');
+    expect(ready.turn.playerId).toBe('ifrit');
   });
 
   it('все бойцы стоят — подсказка просит подтвердить, а не расставлять', () => {
     const placed = placeAll(create());
 
-    expect(runUi(placed, 'medusa').hint).toBe(
+    expect(runUi(placed, 'ifrit').hint).toBe(
       'Все бойцы расставлены — подтвердите расстановку кнопкой «ОК»',
     );
   });
@@ -118,7 +117,7 @@ describe('расстановка: компьютер подтверждаетс�
         mapId: 'generated',
         mode: 'vs_ai',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'ifrit', team: 'A', order: 1, control: 'human' },
           { heroId: aiHeroId, team: 'B', order: 2, control: 'ai' },
         ],
       },
@@ -129,8 +128,8 @@ describe('расстановка: компьютер подтверждаетс�
 
   /** Человек расставил бойцов и подтвердил кнопкой — ход за компьютером. */
   const humanReady = () => {
-    const placed = placeAll(createVsAi(), 'medusa');
-    return runAction(placed, { type: 'UI_OK', playerId: 'medusa' });
+    const placed = placeAll(createVsAi(), 'ifrit');
+    return runAction(placed, { type: 'UI_OK', playerId: 'ifrit' });
   };
 
   /**
@@ -156,7 +155,7 @@ describe('расстановка: компьютер подтверждаетс�
     expect(moves.length).toBeGreaterThan(0);
     expect(player(state, 'anubis').fighters.every(f => f.currentPosition != null)).toBe(true);
     expect(player(state, 'anubis').placementReady).toBe(true);
-    expect(player(state, 'medusa').placementReady).toBe(true);
+    expect(player(state, 'ifrit').placementReady).toBe(true);
     expect(state.hook).toBe('turn');
   });
 
@@ -179,10 +178,10 @@ describe('расстановка: компьютер подтверждаетс�
   });
 
   it('компьютер подтверждается до того, как человек нажал «ОК»: подсказка расстановки у него гаснет', () => {
-    const humanPlaced = placeAll(createVsAi(), 'medusa');
+    const humanPlaced = placeAll(createVsAi(), 'ifrit');
 
-    expect(player(humanPlaced, 'medusa').placementReady).toBe(false);
-    expect(runUi(humanPlaced, 'medusa').hint).toBe(
+    expect(player(humanPlaced, 'ifrit').placementReady).toBe(false);
+    expect(runUi(humanPlaced, 'ifrit').hint).toBe(
       'Все бойцы расставлены — подтвердите расстановку кнопкой «ОК»',
     );
     // партия ждёт человека: компьютер подтвердится сам, когда до него дойдёт очередь

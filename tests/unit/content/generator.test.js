@@ -677,7 +677,7 @@ describe('генератор: партия на сгенерированном �
         mapId: 'generated',
         mode: 'hotseat',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'anubis', team: 'A', order: 1, control: 'human' },
           { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
         ],
       },
@@ -694,10 +694,10 @@ describe('генератор: партия на сгенерированном �
     expect(state.map.nodes.length).toBeGreaterThanOrEqual(minCells);
     expect(state.map.nodes.length).toBeLessThanOrEqual(maxCells);
 
-    // Медуза с тремя Гарпиями: в области героя хватает клеток на всех четверых
-    expect(startAreaCellIds(state, 'medusa').length).toBeGreaterThanOrEqual(5);
-    expect(numberedCellId(state, 'medusa')).not.toBeNull();
-    expect(player(state, 'medusa').placementReady).toBe(false);
+    // Анубис с Амат: в области героя хватает клеток на обоих
+    expect(startAreaCellIds(state, 'anubis').length).toBeGreaterThanOrEqual(2);
+    expect(numberedCellId(state, 'anubis')).not.toBeNull();
+    expect(player(state, 'anubis').placementReady).toBe(false);
 
     // второй игрок со своими бойцами: ждёт расстановки, как и первый
     expect(startAreaCellIds(state, 'dorothy').length).toBeGreaterThanOrEqual(3);

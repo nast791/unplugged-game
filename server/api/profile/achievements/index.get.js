@@ -4,6 +4,7 @@ import {
   DEFAULT_ACHIEVEMENT_FILTER,
 } from '#shared/constants/achievements.js';
 import { buildProfileAchievements } from '../../../builders.js';
+import { loadProfileStore } from '../../../profile-store.js';
 
 // Достижения игрока с серверной фильтрацией: all, completed или incomplete.
 export default defineEventHandler(event => {
@@ -12,5 +13,6 @@ export default defineEventHandler(event => {
   if (!ACHIEVEMENT_FILTER_IDS.includes(filter)) {
     throw createError({ statusCode: 400, message: `неизвестный фильтр достижений: "${filter}"` });
   }
+  loadProfileStore();
   return buildProfileAchievements(filter);
 });

@@ -29,6 +29,7 @@ import {
   pressureRiskOf,
   statusRiskOfKind,
 } from './counting.js';
+import { enemyPlayersOf } from './teams.js';
 
 const fightersOf = player => (player?.fighters ?? []).filter(fighter => (Number(fighter.currentHp) || 0) > 0);
 
@@ -95,7 +96,7 @@ export const threatenedStatusOf = (state, player) => {
   const mine = heroOf(player);
   if (mine == null) return 0;
   let total = 0;
-  for (const rival of (state?.players ?? []).filter(entry => String(entry.id) !== String(player?.id))) {
+  for (const rival of enemyPlayersOf(state, player?.id)) {
     const sources = capabilitiesOf(String(rival?.heroId ?? ''))?.threats?.status?.sources ?? [];
     const kinds = new Set(
       sources.map(source => String(source.status ?? '')).filter(id => statusOf(id) != null),
@@ -120,7 +121,7 @@ export const threatenedStatusOf = (state, player) => {
 export const healOf = (state, player) => {
   const strike = strikeOf(player);
   let total = 0;
-  for (const rival of (state?.players ?? []).filter(entry => String(entry.id) !== String(player?.id))) {
+  for (const rival of enemyPlayersOf(state, player?.id)) {
     const caps = capabilitiesOf(String(rival?.heroId ?? ''));
     const power = Number(caps?.healPower) || 0;
     if (power <= 0) continue;
@@ -141,7 +142,7 @@ export const handPressureOf = (state, player) => {
   const hand = (player?.hand?.cards ?? []).length;
   if (hand <= 0) return 0;
   let total = 0;
-  for (const rival of (state?.players ?? []).filter(entry => String(entry.id) !== String(player?.id))) {
+  for (const rival of enemyPlayersOf(state, player?.id)) {
     const mechanisms = capabilitiesOf(String(rival?.heroId ?? ''))?.pressure ?? [];
     if (mechanisms.length === 0) continue;
     const risk = pressureRiskOf(state, String(player?.id ?? ''), { heroId: rival?.heroId });

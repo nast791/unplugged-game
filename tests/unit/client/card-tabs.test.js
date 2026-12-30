@@ -26,7 +26,7 @@ vi.mock('~/components/atoms/ATabs.vue', () => ({
   }),
 }));
 
-const { default: CardTabs } = await import('~/components/molecules/game/cards/CardTabs.vue');
+const { default: CardTabs } = await import('~/components/cards/CardTabs.vue');
 
 const items = [
   { id: 'attack', label: 'Атака · 2' },

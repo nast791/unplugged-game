@@ -10,6 +10,7 @@
  */
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { numberedCellId } from '#shared/helpers/placement.js';
+import { enemyPlayersOf } from './teams.js';
 
 export const playerOf = (state, playerId) =>
   (state.players ?? []).find(player => String(player.id) === String(playerId)) ?? null;
@@ -162,11 +163,15 @@ export const blockedDistances = (
   }
   // цель перекрытия меряем до самой цели: свой герой на своей клетке не «стена» для замера, иначе
   // расстояние до него всегда неизвестно и ценность перекрытия выходила бы нулевой
+  const enemyIds =
+    viewerId == null
+      ? null
+      : new Set(enemyPlayersOf(state, viewerId).map(player => String(player.id)));
   const blocked = cell => {
     const key = String(cell);
     if (goalCell != null && key === goalCell) return false;
     const owner = occupied.get(key);
-    return owner != null && viewerId != null && String(owner.playerId) !== String(viewerId);
+    return owner != null && enemyIds != null && enemyIds.has(String(owner.playerId));
   };
 
   const seen = new Map([[start, 0]]);
@@ -220,7 +225,7 @@ export const guardValue = (state, playerId, cellId, { skip = null } = {}) => {
 
 const guardValueOf = (state, playerId, cellId, skip) => {
   const mine = playerOf(state, playerId);
-  const others = (state.players ?? []).filter(player => String(player.id) !== String(playerId));
+  const others = enemyPlayersOf(state, playerId);
   const myHero = (mine?.fighters ?? []).find(fighter => fighter.type === 'hero');
   if (myHero?.currentPosition == null) return 0;
   const heroCell = String(myHero.currentPosition);
@@ -256,7 +261,7 @@ const guardValueOf = (state, playerId, cellId, skip) => {
     return list[0] ?? null;
   };
 
-  // путь перекрывают и чужим помощникам (гарпии Медузы, ворона, Тото), а не только герою: раньше стена
+  // путь перекрывают и чужим помощникам (ворона, Тото), а не только герою: раньше стена
   // считалась исключительно от героя, и против роя тело в коридоре не стоило ничего. Помощник весит
   // половину — он дешевле героя и не несёт механику пака
   const hero = nearest(true);
@@ -305,11 +310,7 @@ const placementGuardOf = (state, playerId, cellId) => {
 
   let gain = 0;
   let foes = 0;
-  for (const player of state.players ?? []) {
-    if (String(player.id) === String(playerId)) continue;
-    if (mine?.team != null && player.team != null && String(player.team) === String(mine.team)) {
-      continue;
-    }
+  for (const player of enemyPlayersOf(state, playerId)) {
     const start = numberedCellId(state, player.id);
     if (start == null) continue;
     foes += 1;
@@ -335,8 +336,7 @@ export const exposureValue = (state, playerId, cellId) => {
   if (cellId == null) return 0;
   const distances = cellDistances(state, cellId);
   let threats = 0;
-  for (const player of state.players ?? []) {
-    if (String(player.id) === String(playerId)) continue;
+  for (const player of enemyPlayersOf(state, playerId)) {
     for (const fighter of player.fighters ?? []) {
       if (fighter.currentPosition == null) continue;
       const range = effectiveAttackRange(fighter);
@@ -358,8 +358,7 @@ export const nearestFoeHero = (state, playerId) => {
   const myHero = (mine?.fighters ?? []).find(
     fighter => fighter.type === 'hero' && fighter.currentPosition != null,
   );
-  const heroes = (state.players ?? [])
-    .filter(player => String(player.id) !== String(playerId))
+  const heroes = enemyPlayersOf(state, playerId)
     .flatMap(player =>
       (player.fighters ?? [])
         .filter(fighter => fighter.type === 'hero' && (Number(fighter.currentHp) || 0) > 0)
@@ -444,8 +443,7 @@ export const rearValue = (state, playerId, from, cellId) => {
   const danger = cell => {
     const distances = cellDistances(state, cell);
     let best = 6;
-    for (const player of state.players ?? []) {
-      if (String(player.id) === String(playerId)) continue;
+    for (const player of enemyPlayersOf(state, playerId)) {
       for (const fighter of player.fighters ?? []) {
         if (fighter.currentPosition == null || (Number(fighter.currentHp) || 0) <= 0) continue;
         best = Math.min(best, distances.get(String(fighter.currentPosition)) ?? 6);

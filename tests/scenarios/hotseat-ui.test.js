@@ -5,8 +5,8 @@ import { computed, ref } from 'vue';
 /**
  * Клиентский фаззинг стола на четверых: партию ведёт настоящий `useGameSession` (со своей проекцией
  * `party.view` → `adaptPartyView`), а ходы делает кликами по тому, что игрок видит, — и рядом живут
- * настоящие панели (`HeroRail`, `HandFan`, `TopActions`, `HintsWindow`, `ChoicePanel`, `BattleWindow`,
- * `PlacementTray`), чтобы падение вида на живых данных тоже стало находкой.
+ * настоящие панели (`GameHeroList`, `HandFan`, `TopActions`, `HintsWindow`, `ChoicePanel`,
+ * `BattleReveal`, `PlacementTray`), чтобы падение вида на живых данных тоже стало находкой.
  *
  * Короткая серия — в `pnpm test`; длинная — `$env:UI_SEEDS='40'; npx vitest run tests/scenarios/hotseat-ui.test.js`.
  * Находки печатаются с сидом и логом кликов: партия повторяется один в один.
@@ -65,7 +65,7 @@ vi.mock('~/composables/game/useGameView.js', async importOriginal => {
   return { ...original, useGameView: () => api };
 });
 
-vi.mock('~/composables/ui/useProfile.js', async () => {
+vi.mock('~/composables/profile/useProfile.js', async () => {
   const vue = await import('vue');
   return { useProfile: () => ({ nick: vue.computed(() => 'Игрок') }) };
 });

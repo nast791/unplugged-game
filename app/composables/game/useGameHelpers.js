@@ -6,8 +6,8 @@ import {
 } from '~/constants/cards.js';
 import { HEALTH_THRESHOLDS, HEALTH_TONES } from '~/constants/health.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { formatElapsed } from '~/composables/ui/useClock.js';
-import { battleResultShown } from './useBattleGate.js';
+import { formatElapsed } from '~/composables/game/useClock.js';
+import { battleResultShown } from '../battle/useBattleGate.js';
 import { useGameView } from './useGameView.js';
 
 const seatOf = player => Number(player?.order) || String(player?.id ?? '');
@@ -95,6 +95,37 @@ export const itemStateView = item =>
 export const itemStateLabel = (item, state) => {
   if (state == null) return '—';
   return itemStateOf(item, state)?.label ?? String(state);
+};
+
+/**
+ * Строка предмета для подсказки гекса: имя и либо счётчик видимых копий, либо текущее состояние.
+ * Копии одного предмета приходят отдельными объектами с общим `group`; скрытые проекцией копии
+ * в счётчик не входят, даже если пришли из другого источника.
+ */
+export const itemSummaryText = (items = []) => {
+  const groups = new Map();
+  for (const item of items ?? []) {
+    const key = String(item?.group ?? item?.id ?? '');
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+
+  return [...groups.values()]
+    .map(copies => {
+      const visible = copies.filter(copy => itemStateOf(copy)?.visibility !== 'hidden');
+      if (!visible.length) return '';
+      const first = visible[0];
+      const name = String(first?.name ?? first?.group ?? first?.id ?? '').trim();
+      if (first?.display === 'counter') {
+        return name ? `${name} × ${visible.length}` : `× ${visible.length}`;
+      }
+      const state =
+        first?.state == null ? '' : String(itemStateLabel(first, first.state) ?? '').trim();
+      return [name, state].filter(Boolean).join(' — ');
+    })
+    .filter(Boolean)
+    .join(' · ');
 };
 
 export const hpPercent = fighter =>
@@ -288,30 +319,6 @@ export const stageClockLabel = ({ placement = false, placementMs = 0, playMs = 0
 export const railShown = ({ compact = false, modalOpen = false } = {}) => !modalOpen && !compact;
 
 /**
- * Цвет рамки гекса по месту: в командной игре (значения `team` повторяются) рамка общая на команду —
- * берётся у первого героя группы, в игре «каждый сам за себя» у каждого своя, цветом героя.
- */
-export const frameColorsOf = (players = []) => {
-  const byOrder = [...(players ?? [])].sort(
-    (left, right) => Number(left?.order ?? 0) - Number(right?.order ?? 0),
-  );
-  const teams = new Map();
-  for (const player of byOrder) {
-    const team = player?.team == null ? null : String(player.team);
-    if (team != null && !teams.has(team)) teams.set(team, player.color ?? null);
-  }
-  const withTeam = byOrder.filter(player => player?.team != null).length;
-  const teamPlay = withTeam === byOrder.length && teams.size < byOrder.length;
-
-  return new Map(
-    byOrder.map(player => [
-      String(player.id),
-      teamPlay ? (teams.get(String(player.team)) ?? player.color) : player.color,
-    ]),
-  );
-};
-
-/**
  * Остаток действий в окне итога битвы. Счётчик держим снимком боя только когда ход уже перешёл;
  * пока ход тот же, свойство «получите 1 действие» прибавляется сразу, не дожидаясь закрытия окна.
  */
@@ -322,6 +329,8 @@ export const frozenActionsOf = ({ frozen = null, livePlayerId = null } = {}) => 
 };
 
 export const resultFinalPlaceOf = (results, entry) => {
+  // в командной игре место — у команды: в идущей партии выбывший ещё может стать первым вместе с ней
+  if (results?.format === 'teams_2v2') return null;
   const outSeq = Number(entry?.outSeq) || 0;
   const total = (results?.players ?? []).length;
   if (outSeq <= 0 || total <= 0) return null;
@@ -353,10 +362,16 @@ export const resultStateOf = (
     entry.diedBy == null
       ? null
       : (results?.players ?? []).find(other => other.playerId === entry.diedBy);
-  const killer = killerEntry ? resolveHeroName(killerEntry) : null;
+  const killerFighter = entry.diedByFighter ?? null;
+  const killer = killerFighter?.name ?? (killerEntry ? resolveHeroName(killerEntry) : null);
   return killer == null
     ? HINTS.results.stateFallen({ round })
-    : HINTS.results.stateFallenBy({ round, hero: killer });
+    : HINTS.results.stateFallenBy({
+        round,
+        hero: killer,
+        gender: killerFighter?.gender ?? null,
+        plural: killerFighter?.plural === true,
+      });
 };
 
 export const useGameHelpers = () => {

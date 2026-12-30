@@ -23,6 +23,7 @@ import {
 import { threatOf, capabilitiesOf } from './capabilities.js';
 import { heroes } from '../../server/content/index.js';
 import { cellDistances } from './actionFeatures.js';
+import { enemyPlayersOf, teamPlayersOf, teamWon } from './teams.js';
 
 /**
  * Оценка позиции для поиска: маленькая линейная модель на признаках состояния.
@@ -572,17 +573,15 @@ const resourcesOf = player => {
  * переворачивался от прогона к прогону (§72). Отрицательный — моя механика потеряна, положительный — чужая.
  */
 export const mechanicLoss = (state, viewerId) => {
-  const players = state?.players ?? [];
-  const key = String(viewerId);
   const lostOf = player => {
     const weight = mechanicLossWeight(player?.heroId);
     if (weight <= 0 || resourceSpec(player?.heroId)?.kind !== 'item') return 0;
     return resourceReady(resourceOf(player)) ? 0 : weight;
   };
-  const mine = players.find(player => String(player.id) === key) ?? null;
-  const others = players.filter(player => String(player.id) !== key);
+  const mine = teamPlayersOf(state, viewerId);
+  const others = enemyPlayersOf(state, viewerId);
 
-  return -lostOf(mine) + sum(others, lostOf);
+  return -sum(mine, lostOf) + sum(others, lostOf);
 };
 
 /** Сколько стоит карта сверх лимита: она уйдёт в сброс в конце хода, то есть потеряется. */
@@ -595,16 +594,14 @@ const HAND_OVER_PENALTY = 0.15;
  * «сыграть карту» и «сбросить её».
  */
 export const handOverflowLoss = (state, viewerId) => {
-  const players = state?.players ?? [];
-  const key = String(viewerId);
   const overOf = player =>
     Math.max(
       0,
       (player?.hand?.cards ?? []).length - (Number(player?.handLimit) || rules.maxHandSize),
     );
-  const mine = players.find(player => String(player.id) === key) ?? null;
-  const others = players.filter(player => String(player.id) !== key);
-  return (sum(others, overOf) - overOf(mine)) * HAND_OVER_PENALTY;
+  const mine = teamPlayersOf(state, viewerId);
+  const others = enemyPlayersOf(state, viewerId);
+  return (sum(others, overOf) - sum(mine, overOf)) * HAND_OVER_PENALTY;
 };
 
 /**
@@ -747,12 +744,13 @@ export const featuresOf = (state, viewerId) => {
   const key = String(viewerId);
   const players = state.players ?? [];
   const mine = players.find(player => String(player.id) === key) ?? null;
-  const others = players.filter(player => String(player.id) !== key);
-  const diff = pick => (mine == null ? 0 : pick(mine)) - sum(others, pick);
+  const allies = teamPlayersOf(state, key);
+  const others = enemyPlayersOf(state, key);
+  const diff = pick => sum(allies, pick) - sum(others, pick);
   // ресурс считается один раз на игрока: за лист оценка зовётся тысячи раз, а сброс приходится обходить
-  const mineResource = resourcesOf(mine);
+  const allyResources = allies.map(resourcesOf);
   const otherResources = others.map(resourcesOf);
-  const diffResource = pick => pick(mineResource) - sum(otherResources, pick);
+  const diffResource = pick => sum(allyResources, pick) - sum(otherResources, pick);
   const limit = 7;
   const combat = combatFeatures(state, key);
 
@@ -765,7 +763,7 @@ export const featuresOf = (state, viewerId) => {
     diff(player => cards(player, 'deck')) / 25,
     // тонкая колода наказывается нелинейно: сперва «просто меньше», потом резко
     (sum(others, player => Math.max(0, 5 - cards(player, 'deck'))) -
-      (mine == null ? 0 : Math.max(0, 5 - cards(mine, 'deck')))) /
+      sum(allies, player => Math.max(0, 5 - cards(player, 'deck')))) /
       5,
     diffResource(entry => entry.progress),
     diffResource(entry => entry.on),
@@ -901,7 +899,7 @@ const SWARM_HP = 2;
  */
 export const swarmPriceOf = (state, player) => {
   const playerId = String(player?.id ?? '');
-  const others = (state?.players ?? []).filter(entry => String(entry.id) !== playerId);
+  const others = enemyPlayersOf(state, playerId);
   const bodies = others.flatMap(owner =>
     (owner?.fighters ?? []).filter(
       fighter =>
@@ -1023,8 +1021,10 @@ export const outsideWorth = (state, viewerId, { prices = null, placebo = 0, skip
   const key = String(viewerId);
   const players = state?.players ?? [];
   const mine = players.find(player => String(player.id) === key) ?? null;
-  const others = players.filter(player => String(player.id) !== key);
-  const diff = pick => (mine == null ? 0 : pick(state, mine)) - sum(others, player => pick(state, player));
+  const allies = teamPlayersOf(state, key);
+  const others = enemyPlayersOf(state, key);
+  const diff = pick =>
+    sum(allies, player => pick(state, player)) - sum(others, player => pick(state, player));
   if (on('swarmprice')) total += diff(swarmPriceOf);
   if (on('statusprice')) total += diff(statusPriceOf);
   if (on('statusnow')) total += diff(appliedStatusPriceOf);
@@ -1042,7 +1042,7 @@ export const outsideWorth = (state, viewerId, { prices = null, placebo = 0, skip
 
 /** Оценка позиции моделью: скалярное произведение признаков на веса, сжатое в те же `[-1, 1]`. */
 export const scoreOf = (state, viewerId, weights = defaultWeights, options = {}) => {
-  if (state.hook === 'gameEnd') return String(state.winner) === String(viewerId) ? 1 : -1;
+  if (state.hook === 'gameEnd') return teamWon(state, viewerId) ? 1 : -1;
 
   const features = featuresOf(state, viewerId);
   let total = 0;

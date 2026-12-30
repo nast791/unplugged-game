@@ -44,7 +44,10 @@ const fighterCardValue = (partyState, fighterId, card) => {
   return Math.max(0, cardValue(card) + delta);
 };
 
-/** Объявление атаки: карта из руки уходит в закрытую (в сброс попадёт при закрытии боя). */
+/**
+ * Объявление атаки: карта остаётся в руке, пока выбирают атакующего/цель, и уходит в закрытую
+ * только на защите (в сброс попадёт при закрытии боя).
+ */
 const openCombat = (partyState, action) => {
   if (partyState.combat) throw new Error('SET_COMBAT: бой уже идёт');
 
@@ -73,8 +76,8 @@ const openCombat = (partyState, action) => {
   // по ней, поэтому атакующего берём сами только когда он один, иначе его выбирает игрок
   const attackerFighterId = candidates.length === 1 ? candidates[0].fighterId : null;
 
-  takeCardFromZone(player.hand, action.cardId);
-
+  // Пока игрок выбирает атакующего/цель, карта остаётся в руке: в центр она летит только после
+  // выбора, иначе закрывает поле. В сброс/закрытие уйдёт при переходе к защите и в discardCombatCards.
   partyState.combat = {
     stage: 'attacker',
     attackerPlayerId: String(playerId),
@@ -96,6 +99,12 @@ const openCombat = (partyState, action) => {
  * Дальше либо выбор цели, либо сразу защита: цель выбирают кликом только когда их несколько,
  * единственную берём сами (иначе игрок упирается в «выберите цель», где выбора нет).
  */
+const takeAttackCardFromHand = (partyState, combat) => {
+  const owner = findPlayer(partyState, combat?.attackerPlayerId);
+  if (!owner || !combat?.attackCard) return;
+  takeCardFromZone(owner.hand, cardKey(combat.attackCard));
+};
+
 const chooseTargetOrDefense = (partyState, combat) => {
   const targets = attackTargets(partyState, combat.attackerPlayerId, combat.attackerFighterId);
 
@@ -103,6 +112,7 @@ const chooseTargetOrDefense = (partyState, combat) => {
     combat.targetFighterId = targets[0].fighterId;
     combat.defenderPlayerId = targets[0].playerId;
     combat.stage = 'defense';
+    takeAttackCardFromHand(partyState, combat);
     return partyState;
   }
 
@@ -147,6 +157,7 @@ const pickCombatTarget = (partyState, action) => {
   combat.targetFighterId = chosen.fighterId;
   combat.defenderPlayerId = chosen.playerId;
   combat.stage = 'defense';
+  takeAttackCardFromHand(partyState, combat);
   return partyState;
 };
 
@@ -188,7 +199,7 @@ const setDefense = (partyState, action) => {
     if (!isDefenseCard(card)) {
       throw new Error(`SET_COMBAT: карта "${action.cardId}" не защищает`);
     }
-    // карта бойца играется только за этого бойца: атакуют Медузу — карта Гарпии не подходит
+    // карта бойца играется только за этого бойца: атакуют героя — карта помощника не подходит
     const target = findFighter(partyState, combat.targetFighterId).fighter;
     if (!fighterMatchesCard(target, card)) {
       throw new Error(`SET_COMBAT: карта "${action.cardId}" не для бойца, которого атакуют`);
@@ -787,6 +798,9 @@ const resolveCombat = partyState => {
       // его бойца флагом «наносил урон в этом ходу» (`shared/helpers/damage.js`): удар в чужом ходу
       // не должен записываться защитнику-герою (так срабатывает «Взвешивание сердца» Анубиса)
       playerId: combat.attackerPlayerId,
+      // Бойца-убийцу записываем отдельно: последний удар мог нанести и помощник, а имя для окна
+      // итогов должно быть его, а не героя-владельца.
+      sourceFighterId: combat.attackerFighterId,
     });
   }
 
@@ -838,21 +852,21 @@ const resolveCombat = partyState => {
  * закрытие боя не сбрасывает — она уже ушла в руку владельца, и в бою помечена как `recalled`.
  */
 const discardCombatCards = (partyState, combat) => {
-  if (combat.attackCard && combat.recalled?.attackCard !== true) {
+  const putToDiscard = (playerId, card) => {
+    const owner = findPlayer(partyState, playerId);
+    if (owner) takeCardFromZone(owner.hand, cardKey(card));
     SET_CARDS(partyState, {
-      playerId: combat.attackerPlayerId,
+      playerId,
       op: 'put',
       to: 'discard',
-      cards: [combat.attackCard],
+      cards: [card],
     });
+  };
+  if (combat.attackCard && combat.recalled?.attackCard !== true) {
+    putToDiscard(combat.attackerPlayerId, combat.attackCard);
   }
   if (combat.defenseCard && combat.recalled?.defenseCard !== true) {
-    SET_CARDS(partyState, {
-      playerId: combat.defenderPlayerId,
-      op: 'put',
-      to: 'discard',
-      cards: [combat.defenseCard],
-    });
+    putToDiscard(combat.defenderPlayerId, combat.defenseCard);
   }
 };
 

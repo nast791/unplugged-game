@@ -8,7 +8,7 @@ import {
   outOfGameOf,
   waitingMyPickOf,
   windowModeOf,
-} from '../../../app/composables/game/useGameOverState.js';
+} from '../../../app/composables/results/useGameOverState.js';
 
 /**
  * Окна итогов — правила, по которым они открываются: чьи места считаются моими (аккаунт играет за все

@@ -25,7 +25,7 @@ const lastPosition = (heroA, heroB) => {
 
 describe('проекция модели на пару', () => {
   it('веса пары дают то же число, что полный вектор признаков', () => {
-    const position = lastPosition('anubis', 'medusa');
+    const position = lastPosition('anubis', 'eva');
     expect(position).not.toBeNull();
 
     const table = {
@@ -33,8 +33,8 @@ describe('проекция модели на пару', () => {
       // и расходится с моделью не на округлении, а на сжатии
       meta: { scale: trainedWeights.scale },
       pairs: {
-        anubis: { vs: { medusa: projectPair(trainedWeights, 'anubis', 'medusa') } },
-        medusa: { vs: { anubis: projectPair(trainedWeights, 'medusa', 'anubis') } },
+        anubis: { vs: { eva: projectPair(trainedWeights, 'anubis', 'eva') } },
+        eva: { vs: { anubis: projectPair(trainedWeights, 'eva', 'anubis') } },
       },
     };
     const projected = pairScore(position.state, position.playerId, table);
@@ -45,23 +45,23 @@ describe('проекция модели на пару', () => {
   });
 
   it('неизвестная пара не выдумывает веса: оценка остаётся ручной формуле', () => {
-    const position = lastPosition('anubis', 'medusa');
+    const position = lastPosition('anubis', 'eva');
     expect(pairWeights('anubis', 'нет-такого', { pairs: {} })).toBe(null);
     expect(pairScore(position.state, position.playerId, { pairs: {} })).toBe(null);
   });
 
   it('терминал важнее признаков: победа — это +1, поражение — −1', () => {
-    const position = lastPosition('anubis', 'medusa');
+    const position = lastPosition('anubis', 'eva');
     const win = { ...position.state, hook: 'gameEnd', winner: position.playerId };
     expect(pairScore(win, position.playerId)).toBe(1);
-    expect(pairScore(win, position.playerId === 'anubis' ? 'medusa' : 'anubis')).toBe(-1);
+    expect(pairScore(win, position.playerId === 'anubis' ? 'eva' : 'anubis')).toBe(-1);
   });
 });
 
 describe('записанный артефакт матчапов', () => {
   it('описывает все упорядоченные пары и те базовые признаки, на которых обучен лист', () => {
     const pairs = matchupPairs();
-    expect(pairs.length).toBeGreaterThanOrEqual(30);
+    expect(pairs.length).toBe(20);
 
     // Артефакт — проекция **обученных** весов, поэтому в нём ровно те признаки, что есть в
     // `value-weights.js`. Признак, добавленный после обучения, весит ноль
@@ -78,7 +78,7 @@ describe('записанный артефакт матчапов', () => {
   });
 
   it('оценка по артефакту совпадает с моделью на настоящей позиции', () => {
-    const position = lastPosition('anubis', 'medusa');
+    const position = lastPosition('anubis', 'eva');
     // артефакт хранит три знака: точность проекции проверяется выше, здесь — сам записанный файл
     expect(pairScore(position.state, position.playerId)).toBeCloseTo(
       scoreOf(position.state, position.playerId, trainedWeights),
@@ -91,7 +91,7 @@ describe('записанный артефакт матчапов', () => {
     playDuel({
       seed: 11,
       heroA: 'anubis',
-      heroB: 'medusa',
+      heroB: 'eva',
       policy: 'greedy',
       onStep: ({ state, playerId }) => {
         const projected = pairScore(state, playerId);
@@ -111,7 +111,7 @@ describe('записанный артефакт матчапов', () => {
    * моделью на позициях перебора руки. Здесь проверяется именно такая позиция: 9 карт при лимите 7.
    */
   it('перебор руки считается одинаково моделью и матрицей', () => {
-    const position = lastPosition('anubis', 'medusa');
+    const position = lastPosition('anubis', 'eva');
     const state = structuredClone(position.state);
     const me = state.players.find(player => String(player.id) === position.playerId);
     me.handLimit = 7;

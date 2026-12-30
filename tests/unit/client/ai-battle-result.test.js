@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  *
  * Мокаем только то, что нужно циклу снаружи: смотрящий сторона партии и скорость анимации.
  */
-vi.mock('~/composables/ui/useSettings.js', () => ({
+vi.mock('~/composables/settings/useSettings.js', () => ({
   useSettings: () => ({ duration: () => 0 }),
 }));
 
@@ -26,7 +26,7 @@ vi.mock('~/composables/game/useGameView.js', async () => {
 });
 
 import { runAction } from '#shared/publicApi.js';
-import { battleResultShown } from '~/composables/game/useBattleView.js';
+import { battleResultShown } from '~/composables/battle/useBattleGate.js';
 import {
   battleClosesByHuman,
   useGameAi,

@@ -14,6 +14,7 @@
 import { effectiveAttackRange, blockingStatus } from '#shared/constants/statuses.js';
 import { heroes } from '../../server/content/index.js';
 import { resourceOf, resourceReady } from './resources.js';
+import { enemyPlayersOf } from './teams.js';
 
 const CACHE = new Map();
 
@@ -325,7 +326,7 @@ export const threatOf = (state, playerId) => {
     (state?.players ?? []).find(player => String(player.id) === String(playerId))?.heroId ?? '',
   );
   const swapFree = myHeroId === '' ? false : capabilitiesOf(myHeroId).swapIgnoresForbids === true;
-  const rivals = (state?.players ?? []).filter(player => String(player.id) !== String(playerId));
+  const rivals = enemyPlayersOf(state, playerId);
   const ranged = rivals.some(player =>
     (player?.fighters ?? []).some(
       fighter =>

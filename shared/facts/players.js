@@ -1,4 +1,4 @@
-import { isPlayerAlive, isTeamFormat } from '#shared/helpers/base.js';
+import { isEnemyPlayer, isPlayerAlive, isTeamFormat } from '#shared/helpers/base.js';
 import { lastOutPlayerId } from '#shared/helpers/results.js';
 
 const sortedPlayers = state =>
@@ -14,7 +14,7 @@ export const queryPlayers = (state, params = {}, { ownerPlayerId } = {}) => {
   const out = [];
   for (const player of sortedPlayers(state)) {
     const isOwner = ownerPlayerId != null && String(player.id) === String(ownerPlayerId);
-    if (side === 'opponent' && isOwner) continue;
+    if (side === 'opponent' && !isEnemyPlayer(state, ownerPlayerId, player)) continue;
     if (side === 'self' && !isOwner) continue;
     if (aliveOnly && !isPlayerAlive(state, player)) continue;
     out.push({

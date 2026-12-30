@@ -86,6 +86,37 @@ describe('счётчики партии (SET_HEALTH)', () => {
     expect(statsOf(state, '1').heroKills).toBe(1);
   });
 
+  it('свой добитый дух не идёт в счёт вражеских убийств', () => {
+    const state = createState({ phase: PHASES.turn });
+    const pawn = player(state, '0').fighters.find(fighter => fighter.id === 'pawn');
+    pawn.currentHp = 1;
+
+    SET_HEALTH(state, { fighterId: 'pawn', delta: -5, playerId: '0' });
+
+    expect(statsOf(state, '0')?.kills ?? 0).toBe(0);
+    expect(statsOf(state, '0')?.heroKills ?? 0).toBe(0);
+    expect(player(state, '0').killedFighterKeys ?? []).toEqual([]);
+
+    // тот же боец после возврата, добитый врагом, — вот это убийство
+    REVIVE_FIGHTER(state, { playerId: '0', group: 'pawn', cellId: 9 });
+    player(state, '0').fighters.find(fighter => fighter.id === 'pawn').currentHp = 1;
+    SET_HEALTH(state, { fighterId: 'pawn', delta: -5, playerId: '1' });
+
+    expect(statsOf(state, '1').kills).toBe(1);
+  });
+
+  it('в командной игре добитый союзник не считается врагом', () => {
+    const state = createState({ phase: PHASES.turn });
+    state.settings = { format: 'teams_2v2', mode: 'teams' };
+    player(state, '0').team = 'A';
+    player(state, '1').team = 'A';
+    player(state, '1').fighters[0].currentHp = 1;
+    SET_HEALTH(state, { fighterId: 'beta', delta: -5, playerId: '0' });
+
+    expect(statsOf(state, '0')?.kills ?? 0).toBe(0);
+    expect(statsOf(state, '0')?.heroKills ?? 0).toBe(0);
+  });
+
   it('возврат героя после гибели не делает из него две убитые головы', () => {
     const state = createState({ phase: PHASES.turn, settings: { format: 'ffa' } });
     SET_HEALTH(state, { fighterId: 'beta', delta: -20, playerId: '0' });
@@ -160,7 +191,7 @@ describe('сводка партии (matchResults)', () => {
     const state = createState({ phase: PHASES.gameEnd });
     state.round = 6;
     state.winner = '0';
-    state.settings = { mode: 'table' };
+    state.settings = { mode: 'battle' };
     player(state, '1').fighters[0].currentHp = 1;
     SET_HEALTH(state, { fighterId: 'beta', delta: -5, playerId: '0' });
 
@@ -171,7 +202,7 @@ describe('сводка партии (matchResults)', () => {
     expect(results.winner).toBe('0');
     expect(results.finished).toBe(true);
     expect(results.round).toBe(6);
-    expect(results.mode).toBe('table');
+    expect(results.mode).toBe('battle');
     expect(results.cells).toBe(3);
     expect(results.lastOut).toBe('1');
 
@@ -363,6 +394,70 @@ describe('бейджи партии (matchBadges)', () => {
     });
 
     expect(badges.a).not.toContain('headhunter');
+  });
+});
+
+describe('места в командной игре (2×2)', () => {
+  /**
+   * Четверо мест: 0 и 2 — команда A (порядок хода 1 и 3), 1 и 3 — команда B (2 и 4).
+   * `alive` — у кого жив герой; у остальных герой с нулём здоровья.
+   */
+  const teamState = ({ alive = ['0', '2'], winner = '0' } = {}) => {
+    const state = createState({
+      phase: PHASES.turn,
+      settings: { format: 'teams_2v2', mode: 'teams' },
+    });
+    const template = state.players[0];
+    const seats = [
+      ['0', 1, 'A'],
+      ['1', 2, 'B'],
+      ['2', 3, 'A'],
+      ['3', 4, 'B'],
+    ];
+    state.players = seats.map(([id, order, team]) => {
+      const next = structuredClone(template);
+      next.id = id;
+      next.order = order;
+      next.team = team;
+      next.fighters = next.fighters
+        .filter(fighter => fighter.type === 'hero')
+        .map(fighter => ({
+          ...fighter,
+          id: `${id}-hero`,
+          name: `Hero ${id}`,
+          currentHp: alive.includes(id) ? 10 : 0,
+        }));
+      return next;
+    });
+    state.winner = winner;
+    return state;
+  };
+
+  it('оба игрока победившей команды получают 1-е место, оба проигравшей — 2-е', () => {
+    const results = matchResults(teamState());
+    const places = Object.fromEntries(
+      results.players.map(entry => [entry.playerId, entry.place]),
+    );
+
+    expect(places).toEqual({ '0': 1, '1': 2, '2': 1, '3': 2 });
+  });
+
+  it('внутри команды живой выше выбывшего, и победа засчитывается обоим', () => {
+    const results = matchResults(teamState({ alive: ['2'], winner: '2' }));
+
+    expect(results.players.map(entry => entry.playerId)).toEqual(['2', '0', '1', '3']);
+    expect(resultMoodOf(results, results.players.find(entry => entry.playerId === '0'))).toBe(
+      'victory',
+    );
+    expect(resultMoodOf(results, results.players.find(entry => entry.playerId === '1'))).toBe(
+      'defeat',
+    );
+  });
+
+  it('если живы оба, порядок внутри команды — по тому, кто первый ходил', () => {
+    const results = matchResults(teamState());
+
+    expect(results.players.map(entry => entry.playerId)).toEqual(['0', '2', '1', '3']);
   });
 });
 

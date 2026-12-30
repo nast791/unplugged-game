@@ -169,7 +169,7 @@ describe('план на ход', { timeout: 30000 }, () => {
     // план хода дороже одного действия, поэтому проверяем одну партию и с запасом по времени
     const report = playDuel({
       seed: 5,
-      heroA: 'medusa',
+      heroA: 'dorothy',
       heroB: 'anubis',
       policy: 'chain',
       policyB: 'greedy',

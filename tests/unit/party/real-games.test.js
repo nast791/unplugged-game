@@ -17,7 +17,7 @@ const body = {
   mapId: 'generated',
   mode: 'vs_ai',
   heroes: [
-    { heroId: 'medusa', team: 'A', order: 1, control: 'human', name: 'Игрок' },
+    { heroId: 'dorothy', team: 'A', order: 1, control: 'human', name: 'Игрок' },
     { heroId: 'anubis', team: 'B', order: 2, control: 'ai' },
   ],
 };
@@ -76,7 +76,7 @@ describe('запись реальных партий vs_ai', () => {
         ...body,
         mode: 'hotseat',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'dorothy', team: 'A', order: 1, control: 'human' },
           { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
         ],
       },
@@ -110,6 +110,13 @@ describe('запись реальных партий vs_ai', () => {
     expect(future.games).toBe(0);
     expect(future.filtered).toBe(1);
     expect(future.skipped).toBe(0);
+
+    expect(all.lastSavedAt).toBeTruthy();
+    const newer = loadRealRows(dir, { sampleEvery: 1, actors: 'all', after: '9999-01-01' });
+    expect(newer.rows).toHaveLength(0);
+    expect(newer.filtered).toBe(1);
+    const older = loadRealRows(dir, { sampleEvery: 1, actors: 'all', after: '0000-01-01' });
+    expect(older.rows.length).toBe(all.rows.length);
 
     const threePlayers = loadRealRows(dir, { sampleEvery: 1, actors: 'all', players: 3 });
     expect(threePlayers.rows).toHaveLength(0);

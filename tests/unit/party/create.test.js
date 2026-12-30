@@ -9,7 +9,7 @@ const validBody = {
   mapId: 'generated',
   mode: 'vs_ai',
   heroes: [
-    { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+    { heroId: 'eva', team: 'A', order: 1, control: 'human' },
     { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
   ],
 };
@@ -21,7 +21,7 @@ describe('POST /api/game/create', () => {
         ...validBody,
         mode: 'hotseat',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
           { heroId: 'anubis', team: 'B', order: 2, control: 'human' },
         ],
       },
@@ -31,7 +31,7 @@ describe('POST /api/game/create', () => {
     expect(state.settings.seed).toBe(42);
     expect(state.players[0].hand.cards).toHaveLength(5);
 
-    const v = view(state, 'medusa');
+    const v = view(state, 'eva');
     expect(v.id).toBe('test_game');
     expect(v.settings.seed).toBeUndefined();
     // сосед ещё расставляется — его позиций не видно; свои видны всегда
@@ -39,7 +39,7 @@ describe('POST /api/game/create', () => {
       v.players.find(p => p.id === 'anubis').fighters.find(f => f.type === 'hero').currentPosition,
     ).toBeNull();
     expect(
-      v.players.find(p => p.id === 'medusa').fighters.find(f => f.type === 'hero').currentPosition,
+      v.players.find(p => p.id === 'eva').fighters.find(f => f.type === 'hero').currentPosition,
     ).not.toBeNull();
     expect(state._enteredHooks?.gameStart).toBe(true);
     expect(v.ui?.phase).toBe('place');
@@ -48,15 +48,39 @@ describe('POST /api/game/create', () => {
   /**
    * Правило игры: до конца расстановки чужую расстановку не видит никто — ни свои бойцы, ни готовность
    * соперника её не открывают. Флаг готовности (`placementReady`) открыт: по нему плашка лимита
-   * снимается, а «не на поле» решает панель места (`HeroRail`).
+   * снимается, а «не на поле» решает панель места (`GameHeroList`).
    */
+  it('командная игра: союзник не видит руку союзника, свою видит', () => {
+    createGame(
+      {
+        mapId: 'generated',
+        mode: 'teams',
+        heroes: [
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
+          { heroId: 'anubis', team: 'A', order: 2, control: 'ai' },
+          { heroId: 'dorothy', team: 'B', order: 3, control: 'ai' },
+          { heroId: 'ifrit', team: 'B', order: 4, control: 'ai' },
+        ],
+      },
+      { testId: 'test_team_hand', testSeed: 11 },
+    );
+    const state = load('test_team_hand');
+    const allyView = view(state, 'anubis');
+    const ally = allyView.players.find(entry => entry.id === 'eva');
+    const own = allyView.players.find(entry => entry.id === 'anubis');
+
+    expect(ally.hand.cards).toBeUndefined();
+    expect(own.hand.cards).toHaveLength(5);
+    expect(view(state, 'eva').players.find(entry => entry.id === 'eva').hand.cards).toHaveLength(5);
+  });
+
   it('пока идёт расстановка, чужие позиции не отдаются — даже у подтвердившегося слота', () => {
     createGame(
       {
         mapId: 'generated',
         mode: 'vs_ai',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
           { heroId: 'anubis', team: 'B', order: 2, control: 'ai' },
         ],
       },
@@ -76,7 +100,7 @@ describe('POST /api/game/create', () => {
     });
 
     for (const ready of [false, true]) {
-      const shown = view(patched(ready), 'medusa').players.find(p => p.id === 'anubis');
+      const shown = view(patched(ready), 'eva').players.find(p => p.id === 'anubis');
       expect(shown.placementReady).toBe(ready);
       expect(shown.fighters.every(f => f.currentPosition === null)).toBe(true);
     }
@@ -87,7 +111,7 @@ describe('POST /api/game/create', () => {
       {
         mapId: 'generated',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
           { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
         ],
       },
@@ -102,7 +126,7 @@ describe('POST /api/game/create', () => {
         mapId: 'generated',
         mode: 'vs_ai',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
           { heroId: 'dorothy', team: 'B', order: 2, control: 'human' },
         ],
       }),
@@ -125,7 +149,7 @@ describe('POST /api/game/create', () => {
         mapId: 'generated',
         mode: 'hotseat',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human' },
           { heroId: 'dorothy', team: 'A', order: 2, control: 'human' },
         ],
       }),
@@ -182,7 +206,7 @@ describe('POST /api/game/create', () => {
         cells: 36,
         actionLimit: 60,
         placementLimit: 120,
-        mode: 'table',
+        mode: 'battle',
       },
       { testId: 'lobby_settings' },
     );
@@ -191,16 +215,16 @@ describe('POST /api/game/create', () => {
     expect(state.settings.actionLimit).toBe(60);
     expect(state.settings.placementLimit).toBe(120);
     // «Авто» — размер выбирает генератор по сиду, а лимитов нет: в настройках это null и два нуля.
-    const auto = createGame({ ...validBody, mode: 'table' }, { testId: 'lobby_auto', testSeed: 5 });
+    const auto = createGame({ ...validBody, mode: 'battle' }, { testId: 'lobby_auto', testSeed: 5 });
     expect(auto.settings.cells).toBeNull();
     expect(auto.settings.actionLimit).toBe(0);
     expect(auto.settings.placementLimit).toBe(0);
-    expect(view(auto, 'medusa').settings.actionLimit).toBe(0);
-    expect(view(auto, 'medusa').settings.placementLimit).toBe(0);
+    expect(view(auto, 'eva').settings.actionLimit).toBe(0);
+    expect(view(auto, 'eva').settings.placementLimit).toBe(0);
   });
 
   it('тот же сид из лобби даёт то же поле и тот же порядок карт', () => {
-    const body = { ...validBody, seed: 4242, mode: 'table' };
+    const body = { ...validBody, seed: 4242, mode: 'battle' };
     const first = createGame(body, { testId: 'same_seed_a' });
     const second = createGame(body, { testId: 'same_seed_b' });
     expect(second.map.nodes.map(node => node.id)).toEqual(first.map.nodes.map(node => node.id));
@@ -228,21 +252,21 @@ describe('POST /api/game/create', () => {
         mapId: 'generated',
         mode: 'vs_ai',
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human', name: '  Элизиф  ' },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human', name: '  Элизиф  ' },
           { heroId: 'anubis', team: 'B', order: 2, control: 'ai', name: 'Компьютер' },
         ],
       },
       { testId: 'seat_names', testSeed: 11 },
     );
-    const medusa = state.players.find(player => player.id === 'medusa');
+    const eva = state.players.find(player => player.id === 'eva');
     const anubis = state.players.find(player => player.id === 'anubis');
 
-    expect(medusa.name).toBe('Элизиф');
+    expect(eva.name).toBe('Элизиф');
     expect(anubis.name).toBe('');
-    expect(view(state, 'medusa').players.map(player => player.name)).toEqual(['Элизиф', '']);
+    expect(view(state, 'eva').players.map(player => player.name)).toEqual(['Элизиф', '']);
     // Текстам для игрока место без имени называет себя героем
     expect(playerLabel(state, 'anubis')).toBe('Анубис');
-    expect(playerLabel(state, 'medusa')).toBe('Элизиф');
+    expect(playerLabel(state, 'eva')).toBe('Элизиф');
   });
 
   it('слишком длинное имя места → ошибка', () => {
@@ -250,7 +274,7 @@ describe('POST /api/game/create', () => {
       createGame({
         ...validBody,
         heroes: [
-          { heroId: 'medusa', team: 'A', order: 1, control: 'human', name: 'я'.repeat(25) },
+          { heroId: 'eva', team: 'A', order: 1, control: 'human', name: 'я'.repeat(25) },
           { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
         ],
       }),
@@ -259,23 +283,23 @@ describe('POST /api/game/create', () => {
 
   it('sortPlayersByTeam: A,A,B,B → A,B,A,B', () => {
     const playerSlots = sortPlayersByTeam([
-      { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+      { heroId: 'eva', team: 'A', order: 1, control: 'human' },
       { heroId: 'alice', team: 'A', order: 2, control: 'human' },
       { heroId: 'dorothy', team: 'B', order: 3, control: 'ai' },
       { heroId: 'gamma', team: 'B', order: 4, control: 'ai' },
     ]);
     expect(playerSlots.map(slot => slot.team)).toEqual(['A', 'B', 'A', 'B']);
-    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'dorothy', 'alice', 'gamma']);
+    expect(playerSlots.map(slot => slot.heroId)).toEqual(['eva', 'dorothy', 'alice', 'gamma']);
     expect(playerSlots.map(slot => slot.order)).toEqual([1, 2, 3, 4]);
   });
 
   it('sortPlayersByTeam: уже чередуются — порядок внутри команд сохраняется', () => {
     const playerSlots = sortPlayersByTeam([
-      { heroId: 'medusa', team: 'A', order: 1, control: 'human' },
+      { heroId: 'eva', team: 'A', order: 1, control: 'human' },
       { heroId: 'dorothy', team: 'B', order: 2, control: 'ai' },
       { heroId: 'alice', team: 'A', order: 3, control: 'human' },
       { heroId: 'gamma', team: 'B', order: 4, control: 'ai' },
     ]);
-    expect(playerSlots.map(slot => slot.heroId)).toEqual(['medusa', 'dorothy', 'alice', 'gamma']);
+    expect(playerSlots.map(slot => slot.heroId)).toEqual(['eva', 'dorothy', 'alice', 'gamma']);
   });
 });

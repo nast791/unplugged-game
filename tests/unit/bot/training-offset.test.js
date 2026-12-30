@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectSamples } from '../../../bot/learn/samples.js';
 import { outsideWorth } from '../../../bot/play/value.js';
-import { accuracyOf, emptyWeights, fit, rawOf } from '../../../bot/learn/model.js';
+import { accuracyOf, emptyWeights, fit, rawOf, weightsFromArtifact } from '../../../bot/learn/model.js';
 
 /**
  * Выборка обучения несёт **смещение** — члены листа, которые не учатся (`outsideWorth`: `mechanicLoss`,
@@ -15,7 +15,7 @@ describe('выборка обучения: смещение вне весов', 
   const spec = {
     seed: 3,
     heroA: 'anubis',
-    heroB: 'medusa',
+    heroB: 'ifrit',
     policy: 'greedy',
   };
 
@@ -30,7 +30,7 @@ describe('выборка обучения: смещение вне весов', 
   });
 
   it('смещение не пустое там, где у пары есть цена роя', () => {
-    // Анубис против Медузы: у Медузы две гарпии по 1 hp — цена роя не ноль уже на старте
+    // Анубис против Ифрита: у Ифрита три духа по 1 hp — цена роя не ноль уже на старте
     const samples = collectSamples(spec, { sampleEvery: 10 });
     expect(samples.some(sample => Math.abs(sample.offset) > 0)).toBe(true);
   });
@@ -84,5 +84,13 @@ describe('тренер: смещение входит суммой, а не ве
     expect(withZero).toEqual(once);
     const heavy = fit([{ ...row, weight: 2 }], names, options);
     expect(heavy.hp).toBeGreaterThan(once.hp);
+  });
+});
+
+describe('тренер: старт с готового артефакта', () => {
+  it('артефакт хранит веса удвоенными; чужие и отсутствующие признаки — ноль', () => {
+    const names = ['hp', 'hand'];
+    expect(weightsFromArtifact(names, { hp: 4, scale: 7, other: 9 })).toEqual({ hp: 2, hand: 0 });
+    expect(weightsFromArtifact(names, null)).toEqual({ hp: 0, hand: 0 });
   });
 });

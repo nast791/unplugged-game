@@ -12,10 +12,12 @@
  * **Реальные партии** (`server/real-games.js` → `.data/real-games/games.jsonl`) подмешиваются к самоигре
  * по умолчанию: `bot/learn/real-games.js` проигрывает запись и делает те же позиции. `--real=none`
  * выключает, `--real=<путь>` задаёт другой файл/каталог, `--real-actors=ai|human|all`,
- * `--real-outcomes=all|won|lost`, `--real-since=<ISO>` (граница `savedAt`) и `--real-players=<N>`
- * (2 — только дуэли) управляют составом, `--real-weight=<число>` — весом (по умолчанию все решения, все
- * исходы и вес 1). `--dry-run` считает модель и печатает метрики, но не трогает
- * `value-weights.js`/`matchups.json`.
+ * `--real-outcomes=all|won|lost`, `--real-since=<ISO>` (нижняя граница `savedAt`), `--real-after=<ISO>`
+ * (строго новее — для дообучения только на новых партиях) и `--real-players=<N>` (2 — только дуэли)
+ * управляют составом, `--real-weight=<число>` — весом (по умолчанию все решения, все исходы и вес 1).
+ * `--init=<файл>` стартует фит с весов существующего артефакта (`value-weights.js`) вместо нулей, а
+ * `--rows=<файл>` сохраняет позиции самоигры по ходу сбора и продолжает прерванный сбор с той же порции.
+ * `--dry-run` считает модель и печатает метрики, но не трогает `value-weights.js`/`matchups.json`.
  *
  * Партии считаются в воркерах (`--workers=N`), потому что партия с поиском стоит секунды: 300 партий
  * в одном процессе — это 21 минута, на восьми ядрах — около двух. Быстрый набор даёт `--policy=trade`:
@@ -32,10 +34,20 @@
  * Запуск: `node bot/learn/train.js --games=300 --epochs=400 --workers=8`
  */
 import { writeFileSync } from 'node:fs';
-import { matchups, heroIds as pool, referenceHeroIds } from '../play/pool.js';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { matchups, heroIds as pool } from '../play/pool.js';
 import { collectRows, loadRows, saveRows } from './collect.js';
 import { loadRealRows } from './real-games.js';
-import { accuracyOf, emptyWeights, fit, dotOf, percentileOf, scaleOfRows } from './model.js';
+import {
+  accuracyOf,
+  emptyWeights,
+  fit,
+  dotOf,
+  percentileOf,
+  scaleOfRows,
+  weightsFromArtifact,
+} from './model.js';
 import { numberArg, stringArg } from './args.js';
 import { baseFeatureNames, featureNames } from '../play/value.js';
 import { projectPair } from '../play/matchups.js';
@@ -57,6 +69,7 @@ const realOn = realPath !== '' && !['none', 'off', '0', 'false'].includes(realPa
 const realActors = stringArg('real-actors', 'all');
 const realOutcomes = stringArg('real-outcomes', 'all');
 const realSince = stringArg('real-since', null);
+const realAfter = stringArg('real-after', null);
 const realPlayers = stringArg('real-players', null);
 const realWeight = Number.isFinite(numberArg('real-weight', 1)) ? Math.max(0, numberArg('real-weight', 1)) : 1;
 const realSampleEvery = Math.max(1, numberArg('real-sample-every', sampleEvery));
@@ -67,6 +80,23 @@ const requested = stringArg('heroes', '')
 
 const heroes = requested.length > 0 ? requested : pool;
 const pairs = matchups(heroes);
+
+/** Дообучение: `--init=<файл>` берёт веса из артефакта листа вместо старта с нулей. */
+const initArg = stringArg('init', null);
+const initPath = initArg == null || initArg.trim() === '' ? null : initArg.trim();
+let initialWeights = emptyWeights(featureNames);
+if (initPath != null) {
+  try {
+    const loaded = await import(pathToFileURL(resolve(initPath)).href);
+    initialWeights = weightsFromArtifact(featureNames, loaded.default ?? loaded);
+    console.log(`начальные веса: ${initPath}`);
+  } catch (error) {
+    console.error(
+      `не прочитать начальные веса ${initPath}: ${error instanceof Error ? error.message : error}`,
+    );
+    process.exit(1);
+  }
+}
 
 /** Задания на партии: пара героев по кругу, сид сдвигается на каждом обходе. */
 const specs = Array.from({ length: games }, (_, index) => {
@@ -85,22 +115,30 @@ const started = Date.now();
 const chunkSize = Math.max(1, numberArg('chunk', 25));
 /** Кэш строк (`--rows=<файл>`): позиции играются один раз, а фитов на них бывает несколько. */
 const rowsPath = stringArg('rows', null);
-const cached = rowsPath == null ? null : loadRows(rowsPath);
-const selfRows =
-  cached ??
-  (await collectRows(specs, {
+const cache = rowsPath == null ? null : loadRows(rowsPath);
+const selfRows = cache?.rows ?? [];
+const cachedDone = cache?.done ?? (cache == null ? 0 : specs.length);
+const pending = specs.slice(Math.min(cachedDone, specs.length));
+if (pending.length > 0) {
+  const collected = await collectRows(pending, {
     workers,
     sampleEvery,
     chunkSize,
     log: message => console.log(message),
-  }));
-if (cached == null && rowsPath != null && selfRows.length > 0) saveRows(rowsPath, selfRows);
+    onChunk: ({ rows: part, done }) => {
+      if (rowsPath != null) saveRows(rowsPath, [...selfRows, ...part], cachedDone + done);
+    },
+  });
+  selfRows.push(...collected);
+}
 
 console.log(
-  cached == null
+  cache == null
     ? `позиций самоигры ${selfRows.length} из ${games} партий за ${((Date.now() - started) / 1000).toFixed(0)} с ` +
-      `(воркеров ${workers > 0 ? workers : 'по умолчанию'}, эталоны ${referenceHeroIds.join(', ')} в выборке)`
-    : `позиций самоигры ${selfRows.length} из кэша ${rowsPath} (партии не игрались)`,
+      `(воркеров ${workers > 0 ? workers : 'по умолчанию'}, героев ${pool.length} в выборке)`
+    : pending.length > 0
+      ? `позиций самоигры ${selfRows.length} из кэша ${rowsPath} (доиграно ${pending.length} партий)`
+      : `позиций самоигры ${selfRows.length} из кэша ${rowsPath} (партии не игрались)`,
 );
 
 let real = {
@@ -112,6 +150,7 @@ let real = {
   filtered: 0,
   files: 0,
   exists: false,
+  lastSavedAt: null,
 };
 if (realOn) {
   real = loadRealRows(realPath, {
@@ -119,6 +158,7 @@ if (realOn) {
     actors: realActors,
     outcomes: realOutcomes,
     since: realSince,
+    after: realAfter,
     players: realPlayers,
   });
   if (real.files === 0) {
@@ -132,7 +172,8 @@ if (realOn) {
       `реальные партии: использовано ${real.used} из ${real.records} записей ` +
         `(воспроизведено ${real.games}, отфильтровано ${real.filtered}, файлов ${real.files}, ` +
         `пропущено ${real.skipped}), позиций ${real.rows.length}, актёры ${realActors}, ` +
-        `исход ${realOutcomes}, вес ${realWeight}`,
+        `исход ${realOutcomes}, вес ${realWeight}` +
+        (real.lastSavedAt == null ? '' : `, граница ${real.lastSavedAt}`),
     );
   }
   if (realWeight !== 1) for (const row of real.rows) row.weight = realWeight;
@@ -155,7 +196,7 @@ const weights = fit(train, featureNames, {
   epochs,
   rate,
   l2,
-  weights: emptyWeights(featureNames),
+  weights: initialWeights,
   onEpoch: (epoch, trained) => {
     if (epoch % 100 !== 0) return;
     console.log(
@@ -181,7 +222,7 @@ const paired = [0, 0.5].map(offsetScale => {
     rate,
     l2,
     offsetScale,
-    weights: emptyWeights(featureNames),
+    weights: initialWeights,
   });
   return {
     offsetScale,
@@ -238,12 +279,18 @@ if (!dryRun) {
       ' * Веса оценки (`bot/play/value.js`), обученные `bot/learn/train.js` на трассах поиска.',
       ` * Выборка: ${train.length} позиций обучения и ${holdout.length} проверки, точность на удержанных`,
       ` * позициях ${(accuracyOf(holdout, featureNames, weights) * 100).toFixed(1)}%. Файл перезаписывается обучением.`,
+      ...(initPath != null
+        ? [` * Дообучение: старт с весов \`${initPath}\`, а не с нулей.`]
+        : []),
       ...(real.rows.length > 0
         ? [
             ` * Реальные партии: ${real.used} игр (${real.rows.length} позиций, вес ${realWeight}, ` +
               `актёры ${realActors}, исход ${realOutcomes}).`,
           ]
         : []),
+      ...(real.lastSavedAt == null
+        ? []
+        : [` * Последняя использованная реальная запись: ${real.lastSavedAt}.`]),
       ' * Члены вне весов (`bot/play/value.js: outsideWorth`) входят в обучение смещением, а не весом:',
       ' * их считает лист, а тренер прибавляет к сумме перед сигмоидой (§88).',
       ' * `scale` — температура сжатия листа (`bot/play/value.js: scaleOf`): сырая сумма делится на неё.',
@@ -296,6 +343,7 @@ const meta = {
   features: featureNames.length,
   policy,
   heroes: pool,
+  init: initPath,
   real: {
     path: realOn ? realPath : null,
     games: real.games,
@@ -305,6 +353,8 @@ const meta = {
     actors: realActors,
     outcomes: realOutcomes,
     since: realSince,
+    after: realAfter,
+    lastSavedAt: real.lastSavedAt,
     players: realPlayers,
     filtered: real.filtered,
     weight: realWeight,

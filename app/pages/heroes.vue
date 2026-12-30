@@ -19,28 +19,27 @@
 </template>
 
 <script setup>
-import HeroFog from '~/components/molecules/heroes/HeroFog.vue';
-import HeroCard from '~/components/organisms/heroes/HeroCard.vue';
-import HeroGrid from '~/components/organisms/heroes/HeroGrid.vue';
+import HeroFog from '~/components/heroes/HeroFog.vue';
+import HeroCard from '~/components/heroes/HeroCard.vue';
+import HeroGrid from '~/components/heroes/HeroGrid.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useTerrains } from '~/composables/api/terrains.js';
-import { heroCardModel } from '~/composables/ui/useHeroCardModel.js';
-import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
+import { heroCardModel } from '~/composables/heroes/useHeroCardModel.js';
+import { useLobbyBoot } from '~/composables/lobby/useLobbyBoot';
 import { usePagePending } from '~/composables/ui/usePagePending.js';
 
 const route = useRoute();
 const { ready, content, boot } = useLobbyBoot();
-const { packs, load } = useHeroPacks();
+const { packs, load, heroPack } = useHeroPacks();
 const { palette: terrains } = useTerrains();
 
-// демо-повторов нет: в сетке ровно те герои, что пришли из контента (эталоны в API не попадают)
+// демо-повторов нет: в сетке ровно те герои, что пришли из контента
 
 const selectedKey = ref('');
 // выбор игрока (клик по гексу) не перебиваем пересортировкой списка, когда догрузились паки
 const userSelected = ref(false);
 const showTopFog = ref(false);
 const showBottomFog = ref(false);
-const packsData = computed(() => packs.data.value ?? {});
 // земли и их цвета — тоже контент: без палитры плашки героя подписаны «Неизвестная земля»;
 // своим запросам страница сама говорит каркасу, что он ещё грузится (`usePagePending` → `ALoader`)
 const ownPending = computed(() => packs.isPending.value || terrains.isPending.value);
@@ -64,7 +63,7 @@ const orderByNum = (left, right) => {
 const baseHeroes = computed(() =>
   (content.value?.heroes ?? [])
     .map(hero => {
-      const pack = packsData.value[hero.id];
+      const pack = heroPack(hero.id);
       const face = (pack?.fighters ?? []).find(fighter => fighter.type === 'hero');
       return {
         id: hero.id,
@@ -78,6 +77,7 @@ const baseHeroes = computed(() =>
         portrait: face?.image ?? pack?.portrait ?? '',
         heroPortrait: pack?.portrait ?? '',
         hexPortrait: pack?.hexPortrait ?? '',
+        cosmetics: pack?.cosmetics ?? {},
         fighters: pack?.fighters ?? [],
         skill: pack?.skill ?? null,
         items: pack?.items ?? [],

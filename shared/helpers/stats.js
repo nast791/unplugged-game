@@ -1,3 +1,5 @@
+import { findPlayer, isEnemyPlayer } from '#shared/helpers/base.js';
+
 /**
  * Счётчики партии: урон, бои, карты, счёт выбывания.
  *
@@ -9,7 +11,7 @@
  *
  * Что где лежит:
  * - `player.stats` — суммы и максимумы (`import { statsOf }`): их пишут `SET_HEALTH` (урон, лечение,
- *   истощение, убийства, `maxHit`, `firstDamageRound`), `SET_COMBAT` (карты, бои, блок, отмены,
+ *   истощение, убийства вражеских бойцов, `maxHit`, `firstDamageRound`), `SET_COMBAT` (карты, бои, блок, отмены,
  *   `combatsAsAttacker`, `rangedDamageDealt`), `SET_CARDS` (сброс, дополнительный добор и максимум руки), перемещение
  *   (клетки, манёвры, телепорты) и `turnEnd` (`emptyHandTurns`);
  * - `player.cardStats` — вклад карт: суммарный урон и спасение от летального удара; из неё сводка
@@ -92,11 +94,18 @@ export const maxStat = (player, key, value) => {
 };
 
 /**
- * Убийство бойца без повторов: возврат после гибели не превращает одного героя в двух.
+ * Убийство вражеского бойца без повторов: возврат после гибели не превращает одного героя в двух.
  * Ключ несёт владельца и id бойца — у разных игроков герой с тем же id не один и тот же.
+ * Свои духи и союзники не считаются: «Жнец» и итоговая строка «Убито» — только про врагов.
  */
-export const noteKill = (player, victimPlayerId, fighter) => {
+export const noteKill = (player, victimPlayerId, fighter, partyState = null) => {
   if (!player || !fighter) return;
+  if (partyState) {
+    const victim = findPlayer(partyState, victimPlayerId);
+    if (!victim || !isEnemyPlayer(partyState, player.id, victim)) return;
+  } else if (String(player.id) === String(victimPlayerId)) {
+    return;
+  }
   const id = fighter.id == null ? '' : String(fighter.id);
   if (!id) return;
   const key = `${String(victimPlayerId)}:${id}`;

@@ -96,6 +96,7 @@ describe('phase attack', () => {
   it('этапы объявления: кандидаты, выбор атакующего, единственная цель', () => {
     const state = openSwing();
     expect(state.combat.stage).toBe('attacker');
+    expect(hand(player(state, '0')).map(card => card.instanceId)).toContain('swing_0');
 
     let ui = uiOf(attack, state, '0');
     expect(ui.highlightedFighterIds).toEqual(['alpha', 'pawn']);
@@ -109,6 +110,7 @@ describe('phase attack', () => {
     // единственного врага движок берёт в цель сам, поэтому сразу ждём защиту
     expect(state.combat.stage).toBe('defense');
     expect(state.combat.targetFighterId).toBe('beta');
+    expect(hand(player(state, '0')).map(card => card.instanceId)).not.toContain('swing_0');
 
     ui = uiOf(attack, state, '0');
     // на защите кликать уже нечего: подсветки нет, бойца под удар показываем рамкой

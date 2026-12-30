@@ -31,11 +31,11 @@ vi.mock('~/composables/game/useGameView.js', async () => {
 
 const { useGameView } = await import('~/composables/game/useGameView.js');
 const { useGameHelpers } = await import('~/composables/game/useGameHelpers.js');
-const { setBattleResultShown } = await import('~/composables/game/useBattleGate.js');
+const { setBattleResultShown } = await import('~/composables/battle/useBattleGate.js');
 
 const players = () => [
   { id: 'anubis', name: 'Анубис', color: '#EDC9AF', fighters: [], items: [], lost: [] },
-  { id: 'medusa', name: 'Медуза', color: '#059669', fighters: [], items: [], lost: [] },
+  { id: 'dorothy', name: 'Дороти', color: '#059669', fighters: [], items: [], lost: [] },
 ];
 
 const viewOf = extra => ({
@@ -68,16 +68,16 @@ describe('итог битвы на экране: ход и действия де
 
     // битва идёт: движок уже списал действие, ход всё ещё Анубиса
     await seed({
-      combat: { stage: 'defense', attackerPlayerId: 'anubis', defenderPlayerId: 'medusa' },
+      combat: { stage: 'defense', attackerPlayerId: 'anubis', defenderPlayerId: 'dorothy' },
       currentPlayer: 'anubis',
       actionsLeft: 1,
     });
     expect(game.currentPlayerId.value).toBe('anubis');
     expect(game.actionsLeft.value).toBe(1);
 
-    // бой закрыт и ход передан Медузе, но игрок ещё читает итог
+    // бой закрыт и ход передан Дороти, но игрок ещё читает итог
     setBattleResultShown(true);
-    await seed({ currentPlayer: 'medusa', actionsLeft: 2, phase: 'choose' });
+    await seed({ currentPlayer: 'dorothy', actionsLeft: 2, phase: 'choose' });
 
     expect(game.currentPlayerId.value).toBe('anubis');
     expect(game.actionsLeft.value).toBe(1);
@@ -87,7 +87,7 @@ describe('итог битвы на экране: ход и действия де
     setBattleResultShown(false);
     await nextTick();
 
-    expect(game.currentPlayerId.value).toBe('medusa');
+    expect(game.currentPlayerId.value).toBe('dorothy');
     expect(game.actionsLeft.value).toBe(2);
     expect(game.isMyTurn.value).toBe(false);
   });
@@ -98,9 +98,9 @@ describe('итог битвы на экране: ход и действия де
     await nextTick();
     const game = helpers();
 
-    await seed({ currentPlayer: 'medusa', actionsLeft: 1 });
+    await seed({ currentPlayer: 'dorothy', actionsLeft: 1 });
 
-    expect(game.currentPlayerId.value).toBe('medusa');
+    expect(game.currentPlayerId.value).toBe('dorothy');
     expect(game.actionsLeft.value).toBe(1);
   });
 
@@ -111,7 +111,7 @@ describe('итог битвы на экране: ход и действия де
     const game = helpers();
 
     await seed({
-      combat: { stage: 'defense', attackerPlayerId: 'anubis', defenderPlayerId: 'medusa' },
+      combat: { stage: 'defense', attackerPlayerId: 'anubis', defenderPlayerId: 'dorothy' },
       currentPlayer: 'anubis',
       actionsLeft: 1,
     });

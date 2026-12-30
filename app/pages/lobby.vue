@@ -5,23 +5,20 @@
     </div>
 
     <SettingsModal />
-    <TableSetupModal :content="content" />
-
-    <ExitScreen />
+    <GameSetupModal :content="content" />
 
     <Toast />
   </div>
 </template>
 
 <script setup>
-import Toast from '~/components/molecules/lobby/Toast.vue';
-import ExitScreen from '~/components/organisms/lobby/ExitScreen.vue';
-import Menu from '~/components/organisms/lobby/Menu.vue';
-import SettingsModal from '~/components/organisms/modals/SettingsModal.vue';
-import TableSetupModal from '~/components/organisms/modals/TableSetupModal.vue';
+import Toast from '~/components/lobby/Toast.vue';
+import Menu from '~/components/lobby/Menu.vue';
+import SettingsModal from '~/components/settings/SettingsModal.vue';
+import GameSetupModal from '~/components/lobby/GameSetupModal.vue';
 import { useSeason } from '~/composables/api/season.js';
-import { useLobbyBoot } from '~/composables/ui/useLobbyBoot';
-import { exitGame } from '~/composables/ui/useExitScreen';
+import { useLobbyBoot } from '~/composables/lobby/useLobbyBoot';
+import { exitGame } from '~/composables/lobby/useExitScreen';
 import { openModal } from '~/composables/ui/useModal';
 import { clearToast, notify } from '~/composables/ui/useToast';
 
@@ -33,8 +30,8 @@ onMounted(boot);
 onBeforeUnmount(clearToast);
 
 const onSelect = item => {
-  if (item.id === 'table') {
-    openModal('table');
+  if (item.id === 'battle') {
+    openModal('gameSetup');
     return;
   }
   if (item.id === 'heroes') {

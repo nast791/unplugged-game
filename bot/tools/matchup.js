@@ -1,11 +1,5 @@
 import { actionLine, percent, summarizeMetrics } from '../play/metrics.js';
-import {
-  deckSize,
-  heroIds as poolHeroIds,
-  heroName,
-  matchups,
-  referenceHeroIds,
-} from '../play/pool.js';
+import { deckSize, heroIds as poolHeroIds, heroName, matchups } from '../play/pool.js';
 import { runSweep } from './sweep.js';
 /**
  * Матрица матчапов как данные: пары, винрейты и таблицы. Печатает её `bot/tools/matrix.js`
@@ -113,10 +107,6 @@ export const ladderAggregateLine = (first, mirror, policy, policyB) => {
 /** Пометка выхода за коридор: матчап 30–70%, средний винрейт героя 40–60%. */
 export const corridorMark = (rate, low, high) => (rate < low || rate > high ? ' !' : '');
 
-/** Строка «Герой (эталон)»: наши герои равняются на Медузу. */
-export const displayName = heroId =>
-  referenceHeroIds.includes(heroId) ? `${heroName(heroId)} (эталон)` : heroName(heroId);
-
 /** Поправка на шум: доля измерена по `games` партиям, поэтому у края коридора нужен запас. */
 export const noiseMargin = games => 1.96 * Math.sqrt(0.25 / Math.max(1, games)) * 100;
 
@@ -139,7 +129,7 @@ export const matrixTable = (pairResults, heroes) => {
   return table(
     ['герой \\ против', ...heroes.map(heroId => heroName(heroId))],
     heroes.map(rowHero => [
-      displayName(rowHero),
+      heroName(rowHero),
       ...heroes.map(colHero => {
         if (rowHero === colHero) return '—';
         const rate = rates.get(`${rowHero}:${colHero}`) ?? 0;
@@ -171,7 +161,7 @@ export const heroesTable = (reports, heroes) => {
         const row = metrics.heroes[heroId];
         const rate = percent(row.wins, row.games);
         return [
-          displayName(heroId),
+          heroName(heroId),
           `${deckSize(heroId)} / ${row.deck.length}`,
           row.games,
           `${rate}%${corridorMark(rate, 40, 60)}`,

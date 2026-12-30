@@ -6,7 +6,7 @@ import { computed, defineComponent, h, ref } from 'vue';
 globalThis.computed = computed;
 globalThis.ref = ref;
 
-vi.mock('~/components/molecules/game/cards/CardsWindow.vue', () => ({
+vi.mock('~/components/cards/CardsWindow.vue', () => ({
   default: defineComponent({
     name: 'CardsWindow',
     props: { name: String, title: String },
@@ -17,7 +17,7 @@ vi.mock('~/components/molecules/game/cards/CardsWindow.vue', () => ({
   }),
 }));
 
-vi.mock('~/components/molecules/game/cards/CardTabs.vue', () => ({
+vi.mock('~/components/cards/CardTabs.vue', () => ({
   default: defineComponent({
     name: 'CardTabs',
     props: { items: { type: Array, default: () => [] } },
@@ -34,7 +34,7 @@ vi.mock('~/components/molecules/game/cards/CardTabs.vue', () => ({
   }),
 }));
 
-vi.mock('~/components/molecules/game/cards/CardStacks.vue', () => ({
+vi.mock('~/components/cards/CardStacks.vue', () => ({
   default: defineComponent({
     name: 'CardStacks',
     props: { stacks: { type: Array, default: () => [] } },
@@ -64,7 +64,7 @@ vi.mock('~/composables/ui/useModal.js', async () => {
   return { useModalPayload: () => vueRef({ playerId: '0' }) };
 });
 
-const { default: DiscardWindow } = await import('~/components/molecules/game/cards/DiscardWindow.vue');
+const { default: DiscardWindow } = await import('~/components/cards/DiscardWindow.vue');
 
 describe('молекула DiscardWindow', () => {
   it('добавляет отдельный таб «Уничтожены» и показывает в нём уничтоженные карты', () => {

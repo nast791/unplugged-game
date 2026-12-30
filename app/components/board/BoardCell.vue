@@ -52,31 +52,6 @@
     </TresMesh>
 
     <TresMesh
-      v-for="(sector, index) in cell.sectors.filter(entry => entry.temporary)"
-      :key="`temporary-${cell.id}-${index}`"
-      :position="[cell.position[0], 0.3, cell.position[2]]"
-      :rotation="BOARD.flatRotation"
-    >
-      <TresRingGeometry
-        :args="[
-          cell.topRadius * 0.72,
-          cell.topRadius,
-          32,
-          1,
-          -sector.end,
-          sector.end - sector.start,
-        ]"
-      />
-      <TresMeshBasicMaterial
-        color="#F7C846"
-        :transparent="true"
-        :opacity="0.5"
-        :side="DoubleSide"
-        :depth-write="false"
-      />
-    </TresMesh>
-
-    <TresMesh
       v-for="(angle, index) in cell.dividers"
       :key="`divider-${cell.id}-${index}`"
       :position="[
@@ -88,6 +63,33 @@
     >
       <TresBoxGeometry :args="[cell.radius, 1, Math.max(1, cell.radius * 0.018)]" />
       <TresMeshBasicMaterial :color="colors.edgeLineColor" />
+    </TresMesh>
+
+    <TresMesh
+      v-for="(dash, index) in cell.temporaryDashes"
+      :key="`temporary-dash-${cell.id}-${index}`"
+      :position="dash.position"
+      :rotation="dash.rotation"
+    >
+      <TresBoxGeometry :args="[dash.length, 1, cell.temporaryWidth]" />
+      <TresMeshBasicMaterial :color="colors.edgeLineColor" />
+    </TresMesh>
+
+    <TresMesh
+      v-if="cell.rim"
+      :position="[cell.position[0], 0.04, cell.position[2]]"
+      :rotation="BOARD.flatRotation"
+      :user-data="cell.data"
+      @click="onClick"
+      @pointerenter="onHover"
+      @pointerleave="onLeave"
+    >
+      <TresRingGeometry :args="[cell.rim.inner, cell.rim.outer, 64]" />
+      <TresMeshBasicMaterial
+        :color="cell.rim.color"
+        :side="DoubleSide"
+        :tone-mapped="false"
+      />
     </TresMesh>
 
     <TresMesh
@@ -105,6 +107,7 @@
 </template>
 
 <script setup>
+// Клетка
 import { DoubleSide } from 'three';
 import { BOARD } from '~/constants/board.js';
 

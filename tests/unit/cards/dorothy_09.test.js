@@ -121,7 +121,7 @@ const fighterOf = (state, playerId, fighterId) =>
 describe('карта dorothy_09 «Зелёные очки»', () => {
   it('описана правилами, моменты — из списка', () => {
     expect(card.text).toBe(
-      'Возьмите 2 карты. Если на соседней клетке с вашим героем стоит другой дружественный боец, можете нанести 1 урона любому бойцу в области своего героя.',
+      'Возьмите 2 карты. Если на соседней клетке с вашим героем стоит другой дружественный боец, можете нанести 1 урона бойцу противника в области своего героя.',
     );
     // добор, окно урона при соседнем дружественном бойце и одна ветка урона
     expect(card.rules.map(rule => rule.moment)).toEqual(['effect', 'effect', 'picked']);
@@ -152,9 +152,8 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
     const after = play(friendlyState({ toto: true }));
 
     expect(after.targeting).toMatchObject({ kind: 'fighters', count: 1, required: false });
-    expect(after.targeting.candidates.map(entry => String(entry.fighterId))).toEqual(
-      expect.arrayContaining(['beta', 'dorothy', 'toto']),
-    );
+    // свои бойцы и союзники в команде целью не становятся
+    expect(after.targeting.candidates.map(entry => String(entry.fighterId))).toEqual(['beta']);
 
     const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
     expect(fighterOf(hit, '1', 'beta').currentHp).toBe(12);
@@ -166,6 +165,7 @@ describe('карта dorothy_09 «Зелёные очки»', () => {
     const after = play(friendlyState({ teammate: true }));
 
     expect(after.targeting ?? null).not.toBeNull();
+    expect(after.targeting.candidates.map(entry => String(entry.fighterId))).toEqual(['beta']);
     const hit = runAction(after, { type: 'PICK', kind: 'fighter', id: 'beta', playerId: '0' });
 
     expect(fighterOf(hit, '1', 'beta').currentHp).toBe(12);

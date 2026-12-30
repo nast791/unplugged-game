@@ -125,7 +125,7 @@ const buildSpec = heroId => {
 
 const cache = new Map();
 
-/** Описание ресурса героя (`null` — механики-запаса у него нет: Дороти, Ифрит, Медуза). */
+/** Описание ресурса героя (`null` — механики-запаса у него нет: Дороти, Ифрит). */
 export const resourceSpec = heroId => {
   const key = String(heroId ?? '');
   if (!cache.has(key)) cache.set(key, buildSpec(key));
