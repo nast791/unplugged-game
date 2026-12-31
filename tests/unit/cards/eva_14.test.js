@@ -153,7 +153,7 @@ describe('карта eva_14 «Бригадир песчаного карьера
       type: 'hybrid',
       value: 3,
       bonus: 2,
-      quantity: 2,
+      quantity: 1,
       fighter: 'eva',
     });
     // «своего бойца» — только Ева, и статусы снимаются без условий

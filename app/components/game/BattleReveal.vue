@@ -56,10 +56,16 @@
         </div>
       </div>
 
+      <GrainDissolveFilter
+        id="battle-card-dissolve"
+        :slope="DISSOLVE_SLOPE"
+        :intercept="dissolveIntercept"
+      />
+
       <HintsWindow
         v-if="hintsActive"
         :lines="hintLines"
-        :text="cardsHidden && !hintOptions.length ? (props.hint?.text ?? '') : ''"
+        :text="choiceOpen && !hintOptions.length ? (props.hint?.text ?? '') : ''"
         :tone="props.hint?.tone ?? 'hint'"
         class="z-30"
       >
@@ -130,6 +136,7 @@ import APicture from '~/components/atoms/APicture.vue';
 import AButton from '~/components/atoms/AButton.vue';
 import Card from '~/components/cards/Card.vue';
 import CardZoom from '~/components/cards/CardZoom.vue';
+import GrainDissolveFilter from '~/components/cards/GrainDissolveFilter.vue';
 import HintsWindow from '~/components/game/HintsWindow.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useBattleReveal } from '~/composables/battle/useBattleReveal.js';
@@ -152,6 +159,7 @@ const SCALE = 1.3;
 const GAP = 24;
 const HERO_CARD_SCALE = 0.9;
 const HERO_CARD_LIFT = 60;
+const DISSOLVE_SLOPE = 12;
 
 const { duration } = useSettings();
 const { load, heroPack } = useHeroPacks();
@@ -164,12 +172,14 @@ const {
   facesShown,
   hintLines,
   cardsParked,
+  cardsDissolving,
+  dissolveProgress,
   sides,
   attackCard,
   defenseCard,
   values,
   valueChanged,
-  cardsHidden,
+  choiceOpen,
   hintOptions,
   hintChoiceCount,
   hintChoicePicked,
@@ -178,9 +188,7 @@ const {
   confirmHintOption,
 } = useBattleReveal();
 
-const cardsVisible = computed(
-  () => !props.compact && (!cardsHidden.value || cardsParked.value),
-);
+const cardsVisible = computed(() => !props.compact);
 
 const hintOptionMark = option => {
   if ((hintChoicePicked?.value ?? []).includes(option.id)) return 'lucide:check';
@@ -376,11 +384,16 @@ watch(facesShown, shown => {
   if (!shown) zoomed.value = null;
 });
 
+const dissolveIntercept = computed(
+  () => 1 - dissolveProgress.value * (DISSOLVE_SLOPE + 1),
+);
+
 const slotStyle = side => ({
   left: `${pos[side].x}px`,
   top: `${pos[side].y}px`,
   transform: `translate(-50%, -50%) scale(${pos[side].scale})`,
   transition: `left ${duration('effectRevealFlight')}ms cubic-bezier(0.2, 0.8, 0.2, 1), top ${duration('effectRevealFlight')}ms cubic-bezier(0.2, 0.8, 0.2, 1), transform ${duration('effectRevealFlight')}ms cubic-bezier(0.2, 0.8, 0.2, 1)`,
+  ...(cardsDissolving.value ? { filter: 'url(#battle-card-dissolve)' } : {}),
   zIndex: side === 'attacker' ? 1 : 2,
 });
 

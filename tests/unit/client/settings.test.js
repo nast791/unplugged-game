@@ -56,6 +56,7 @@ describe('словарь длительностей и пресеты скоро
   it('в словаре только паузы показа — время счёта компьютера и тик часов сюда не входят', () => {
     expect(Object.keys(ANIMATION_DURATIONS).sort()).toEqual([
       'aiPause',
+      'battleCardDissolve',
       'battleStep',
       'effectChoicePause',
       'effectResultPause',

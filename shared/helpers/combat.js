@@ -247,6 +247,31 @@ export const soleHumanPlayerIds = (players = []) => {
   return owners.size === 1 ? [...owners.values()][0] : [];
 };
 
+/** Стороны боя по записи ожидания закрытия. */
+const battleSidesOf = pending => {
+  if (pending == null) return [];
+  return [pending.attackerPlayerId, pending.defenderPlayerId]
+    .filter(id => id != null)
+    .map(String);
+};
+
+/**
+ * Кто может закрыть итог битвы: человек в бою или единственный аккаунт-человек за столом (он закрывает
+ * любой итог, в том числе бой двух компьютеров). Место компьютера подписано `control: 'ai'`.
+ */
+export const battleClosesByHuman = (pending, players = []) => {
+  if (pending == null) return false;
+  if (soleHumanPlayerIds(players).length > 0) return true;
+
+  const seats = battleSidesOf(pending);
+  if (seats.length === 0) return false;
+
+  return seats.some(id => {
+    const seat = (players ?? []).find(player => String(player?.id) === String(id));
+    return String(seat?.control ?? 'human') !== 'ai';
+  });
+};
+
 /** Итог боя по числам карт: урон = атака − защита, победитель по урону. */
 export const combatOutcome = ({ attackValue = 0, defenseValue = 0 } = {}) => {
   const attack = Math.max(0, Number(attackValue) || 0);

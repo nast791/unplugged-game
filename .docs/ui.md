@@ -8,11 +8,11 @@
 Конвенция владельца, соблюдаем без исключений (полностью — `.docs/rules/code-style.mdc`):
 
 - **Каталоги:** `app/components/atoms/` — универсальные кирпичики, имя всегда с `A` (`ALoader.vue`);
-  `board/` — компоненты доски; `cards/` — карта и окна стопок (`Card`, `CardArt`, `CardData`,
-  `CardOptions`, `CardText`, `CardZoom`, `CardsWindow`, `CardTabs`, `CardStacks`, `HandWindow`,
+  `board/` — компоненты доски; `cards/` — карта, её эффекты и окна стопок (`Card`, `CardArt`, `CardData`,
+  `CardOptions`, `CardText`, `CardZoom`, `EffectReveal`, `GrainDissolveFilter`, `CardsWindow`, `CardTabs`, `CardStacks`, `HandWindow`,
   `DeckWindow`, `DiscardWindow`); `heroes/` — герой: сетка, карточка, вкладки и окно
   героя в партии (`HeroGrid`, `HeroHex`, `HeroCard`, `HeroCardContent`, `HeroDetailsModal`); `game/` —
-  экран партии: панель мест (`GameHeroList`, `GameHeroHex`), `PilesPanel`, `PlacementTray`, `EffectReveal`, `BattleReveal`, `HandFan`,
+  экран партии: панель мест (`GameHeroList`, `GameHeroHex`), `PilesPanel`, `PlacementTray`, `BattleReveal`, `HandFan`,
   `TopActions`, `HintsWindow`, `ChoicePanel`, `ActionButton`, `FinishButton`, `LimitPlaque`, `StatusPlaque`,
   `GameMenu`; `results/` — итоги (`ResultsModal`, `ResultsTabs` — табы со счётом, `ResultsHeroTab` —
   вкладка героя, `ResultsHeroFrame` — кадр героя, `ResultsHeroPlaceRow` — плашка героя со счётом);

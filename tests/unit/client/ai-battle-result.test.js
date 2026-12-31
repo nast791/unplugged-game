@@ -26,9 +26,9 @@ vi.mock('~/composables/game/useGameView.js', async () => {
 });
 
 import { runAction } from '#shared/publicApi.js';
+import { battleClosesByHuman } from '#shared/helpers/combat.js';
 import { battleResultShown } from '~/composables/battle/useBattleGate.js';
 import {
-  battleClosesByHuman,
   useGameAi,
   waitForBattleClose,
   waitForBattleResult,
@@ -90,11 +90,8 @@ describe('компьютер ждёт итог битвы', () => {
 });
 
 /**
- * Бой, в котором играет живой человек, компьютер не закрывает (просьба владельца): раньше он жал
- * `UI_CLOSE_BATTLE` за ним, окно с итогом пропадало само, и прочитать карты было нельзя.
- *
- * В партии «один человек против ботов» человек закрывает и бой двух компьютеров — иначе такое окно
- * снимал бы таймер бота, и игрок ждал бы чужого клика (замечание владельца, m00010 п.2).
+ * Кто может закрыть итог: человек в бою или единственный человек-владелец (он закрывает и бой двух
+ * ботов). Этот признак решает, давать ли ручное завершение; иначе показ закрывается автозакрытием.
  */
 describe('бой с человеком закрывает человек', () => {
   const pending = { playerId: 'a', attackerPlayerId: 'a', defenderPlayerId: 'b' };
@@ -123,7 +120,7 @@ describe('бой с человеком закрывает человек', () =>
       { id: 'me', control: 'human' },
     ];
     expect(battleClosesByHuman(pending, bots)).toBe(true);
-    // в hotseat двух людей чужой бой закрывает компьютер своим таймером
+    // в hotseat двух людей чужой бой закрывать человеку нечем — его закроет автозакрытие показа
     expect(
       battleClosesByHuman(pending, [
         { id: 'a', control: 'ai' },

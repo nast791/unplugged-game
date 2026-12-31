@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { runAction } from '#shared/publicApi.js';
 import { featuresOf, outsideWorth } from '../play/value.js';
+import { teamWon } from '../play/teams.js';
 
 /**
  * Чтение записанных реальных партий (`server/real-games.js`) в строки обучения.
@@ -9,8 +10,9 @@ import { featuresOf, outsideWorth } from '../play/value.js';
  * Запись — стартовое состояние, действия и победитель. Партия проигрывается заново тем же движком
  * (`runAction`), поэтому позиции получаются ровно теми, что видел игрок/бот в момент решения. Для каждой
  * позиции — те же признаки и смещение `outsideWorth`, что у самоигры (`bot/learn/samples.js`), а подпись
- * ставится по победителю партии. Формат `ffa` и совпадение победителя при воспроизведении — проверка:
- * запись старого контента или битый след в выборку не попадает, а считается в `skipped`.
+ * ставится по победителю партии. Форматы `ffa` (2–4 места) и `teams_2v2` (победа союзника — общая) и
+ * совпадение победителя при воспроизведении — проверка: запись старого контента или битый след в выборку
+ * не попадает, а считается в `skipped`.
  *
  * `actors`: `all` — все решения партии (как в самоигре), `ai` — только решения компьютерных мест,
  * `human` — только человеческие. По умолчанию `all`: модель оценивает позицию с точки зрения того, кто
@@ -25,6 +27,7 @@ import { featuresOf, outsideWorth } from '../play/value.js';
  */
 const ACTOR_MODES = new Set(['all', 'ai', 'human']);
 const OUTCOME_MODES = new Set(['all', 'won', 'lost']);
+const RECORDED_FORMATS = new Set(['ffa', 'teams_2v2']);
 
 const filesOf = path => {
   if (!existsSync(path)) return [];
@@ -107,7 +110,7 @@ export const loadRealRows = (
       }
       if (
         record?.version !== 1 ||
-        record?.format !== 'ffa' ||
+        !RECORDED_FORMATS.has(record?.format) ||
         record?.winner == null ||
         record?.initial == null ||
         !Array.isArray(record.actions)
@@ -178,7 +181,14 @@ export const loadRealRows = (
       const winner = String(state.winner);
       const before = rows.length;
       for (const sample of samples) {
-        const label = sample.playerId === winner ? 1 : 0;
+        const label =
+          record.format === 'teams_2v2'
+            ? teamWon(state, sample.playerId)
+              ? 1
+              : 0
+            : sample.playerId === winner
+              ? 1
+              : 0;
         if (outcomesMode === 'won' && label !== 1) continue;
         if (outcomesMode === 'lost' && label !== 0) continue;
         rows.push({

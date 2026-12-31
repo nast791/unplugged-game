@@ -119,7 +119,7 @@ describe('карта eva_02 «Смертельный кусь»', () => {
       type: 'attack',
       value: 3,
       bonus: 2,
-      quantity: 2,
+      quantity: 3,
       fighter: 'eva',
     });
     // цель берётся из этой битвы, а статус спрашивается у неё же

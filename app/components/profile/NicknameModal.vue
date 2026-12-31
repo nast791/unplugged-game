@@ -1,15 +1,15 @@
 <template>
   <AModal
     name="nickname"
-    title="Придумай никнейм"
+    title="Придумайте никнейм"
     preset="modalParty"
     :close-btn="false"
     :close-on-overlay="false"
     :close-on-escape="false"
-    :ui="{ modal_content: 'w-720' }"
+    :ui="{ modal_content: 'w-500' }"
   >
     <template #header>
-      <ModalHeader title="Придумай никнейм" :closable="false" />
+      <ModalHeader title="Придумайте никнейм" :closable="false" />
     </template>
 
     <AInput

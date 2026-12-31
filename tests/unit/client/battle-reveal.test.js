@@ -166,6 +166,27 @@ const finishedCombat = () => ({
   ],
 });
 
+const botsTable = (humans = 1) => {
+  const [human, ai] = players();
+  return [
+    ...Array.from({ length: humans }, (_, index) => ({
+      ...human,
+      id: `human_${index + 1}`,
+      name: `Человек ${index + 1}`,
+    })),
+    { ...ai, id: 'ai', name: 'Бот 1', fighters: [{ id: 'other', name: 'Запасной' }] },
+    { ...ai, id: 'ai_2', name: 'Бот 2', fighters: [{ id: 'other_2', name: 'Второй' }] },
+  ];
+};
+
+const botCombat = () => ({
+  ...finishedCombat(),
+  attackerPlayerId: 'ai',
+  defenderPlayerId: 'ai_2',
+  attackerFighterId: 'other',
+  targetFighterId: 'other_2',
+});
+
 const settle = async () => {
   for (let step = 0; step < 30; step += 1) {
     await nextTick();
@@ -183,7 +204,11 @@ const startBattle = async (finish = finishedCombat(), seats = players()) => {
   await nextTick();
   shared.session.combat.value = null;
   shared.session.lastCombat.value = finish;
-  shared.session.awaitingBattleClose.value = { playerId: 'human' };
+  shared.session.awaitingBattleClose.value = {
+    playerId: finish.attackerPlayerId ?? 'human',
+    attackerPlayerId: finish.attackerPlayerId,
+    defenderPlayerId: finish.defenderPlayerId,
+  };
   await nextTick();
   await settle();
   return { reveal };
@@ -341,6 +366,23 @@ describe('показ битвы', () => {
 
     expect(reveal.finishReady.value).toBe(true);
     expect(shared.session.onCloseBattle).not.toHaveBeenCalled();
+  });
+
+  it('один человек и бой двух ботов: ручное завершение всё равно ждёт человека', async () => {
+    const { reveal } = await startBattle(botCombat(), botsTable(1));
+
+    expect(reveal.finishReady.value).toBe(true);
+    expect(shared.session.onCloseBattle).not.toHaveBeenCalled();
+  });
+
+  it('несколько людей и бой двух ботов: без закрывающего — автозакрытие', async () => {
+    const { reveal } = await startBattle(botCombat(), botsTable(2));
+
+    expect(reveal.finishReady.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS.battleResultAutoClose);
+    expect(shared.session.onCloseBattle).toHaveBeenCalledTimes(1);
+    expect(shared.session.onCloseBattle).toHaveBeenCalledWith('ai');
+    expect(reveal.visible.value).toBe(false);
   });
 
   it('режим по шагам: строка свойства показывается раньше его срабатывания', async () => {

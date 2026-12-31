@@ -1,5 +1,6 @@
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
 import { TIMEOUTS } from '#shared/constants/tuning.js';
+import { battleClosesByHuman } from '#shared/helpers/combat.js';
 import { cardKey } from '#shared/helpers/cards.js';
 import { useHeroArt } from '~/composables/api/heroes.js';
 import { useStatuses } from '~/composables/api/statuses.js';
@@ -85,6 +86,8 @@ export const useBattleReveal = () => {
   const facesShown = ref(false);
   const hintLines = ref([]);
   const cardsParked = ref(false);
+  const cardsDissolving = ref(false);
+  const dissolveProgress = ref(0);
   const finishReady = ref(false);
   const activeRecord = ref(null);
   const snapshotPlayers = ref(null);
@@ -94,6 +97,7 @@ export const useBattleReveal = () => {
   const revealIntroStarted = ref(false);
 
   let runId = 0;
+  let closing = false;
   let timers = new Map();
   let seenFinishKey = null;
   let shownStepKeys = new Set();
@@ -119,7 +123,10 @@ export const useBattleReveal = () => {
 
   const resetReveal = () => {
     runId += 1;
+    closing = false;
     clearTimers();
+    cardsDissolving.value = false;
+    dissolveProgress.value = 0;
     visible.value = false;
     liveActive.value = false;
     attackVisible.value = false;
@@ -142,10 +149,48 @@ export const useBattleReveal = () => {
     setBattleResultSummary('');
   };
 
-  const closeReveal = () => {
+  const animateDissolve = ms =>
+    new Promise(resolve => {
+      if (ms <= 0 || typeof requestAnimationFrame !== 'function') {
+        dissolveProgress.value = 1;
+        resolve();
+        return;
+      }
+      const current = runId;
+      const start = performance.now();
+      const tick = now => {
+        if (current !== runId) {
+          resolve();
+          return;
+        }
+        const progress = Math.min(1, (now - start) / Math.max(1, ms));
+        dissolveProgress.value = progress;
+        if (progress >= 1) {
+          resolve();
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+  const closeReveal = async closerId => {
+    if (closing) return;
+    const current = runId;
+    if (visible.value) {
+      closing = true;
+      cardsDissolving.value = true;
+      dissolveProgress.value = 0;
+      await animateDissolve(duration('battleCardDissolve'));
+      if (current !== runId) {
+        closing = false;
+        return;
+      }
+    }
+    closing = false;
     const shouldSend = awaitingBattleClose.value != null;
     resetReveal();
-    if (shouldSend) void onCloseBattle();
+    if (shouldSend) void onCloseBattle(closerId ?? null);
   };
 
   registerBattleDismiss(closeReveal);
@@ -212,8 +257,8 @@ export const useBattleReveal = () => {
       .join('~');
   });
 
-  // Выбор на карте/в окне: карты в центре прячем, чтобы не мешали
-  const cardsHidden = computed(() =>
+  // Выбор на карте/в окне: подсказка показывает текст свойства вместо одних строк
+  const choiceOpen = computed(() =>
     Boolean(targeting.value || movement.value || combat.value?.choice),
   );
   const battleWindowOpen = () => Boolean(targeting.value || movement.value || combat.value?.choice);
@@ -225,7 +270,10 @@ export const useBattleReveal = () => {
     // В локальной партии один человек ведёт все человеческие места: и против ботов, и сам с собой
     // (2–4 героя подряд). Онлайн-комната с несколькими людьми сюда не входит — там своё правило.
     const seating = view?.value?.settings?.seating;
-    return seating == null || seating === 'local';
+    if (seating != null && seating !== 'local') return false;
+    // Ручное завершение — только когда есть кому нажать: человек в бою или единственный
+    // человек-владелец (он закрывает и бой двух ботов). Иначе показ закроется сам по таймеру.
+    return battleClosesByHuman(awaitingBattleClose.value, list);
   };
 
   const ownerPrefix = (side, list) => {
@@ -330,7 +378,7 @@ export const useBattleReveal = () => {
     }
     await wait(TIMEOUTS.battleResultAutoClose);
     if (id !== runId) return;
-    closeReveal();
+    closeReveal(awaitingBattleClose.value?.playerId ?? null);
   };
 
   const buildFinished = (finish, recordPlayers) => {
@@ -627,6 +675,9 @@ export const useBattleReveal = () => {
     facesShown.value = false;
     hintLines.value = [];
     cardsParked.value = false;
+    cardsDissolving.value = false;
+    dissolveProgress.value = 0;
+    closing = false;
     finishReady.value = false;
     attackVisible.value = true;
     defenseVisible.value = Boolean(record.combat.defenseCard);
@@ -651,6 +702,9 @@ export const useBattleReveal = () => {
     facesShown.value = false;
     hintLines.value = [];
     cardsParked.value = false;
+    cardsDissolving.value = false;
+    dissolveProgress.value = 0;
+    closing = false;
     finishReady.value = false;
     revealStepMode.value = value?.revealMode === true;
     revealIntroStarted.value = false;
@@ -779,13 +833,15 @@ export const useBattleReveal = () => {
     facesShown,
     hintLines,
     cardsParked,
+    cardsDissolving,
+    dissolveProgress,
     finishReady,
     sides,
     attackCard,
     defenseCard,
     values,
     valueChanged,
-    cardsHidden,
+    choiceOpen,
     hintOptions,
     hintChoiceCount: choiceCount,
     hintChoicePicked: choicePicked,

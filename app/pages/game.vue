@@ -120,7 +120,7 @@ import StatusPlaque from '~/components/game/StatusPlaque.vue';
 import PlacementTray from '~/components/game/PlacementTray.vue';
 import BattleReveal from '~/components/game/BattleReveal.vue';
 import GameBoard from '~/components/board/Board.vue';
-import EffectReveal from '~/components/game/EffectReveal.vue';
+import EffectReveal from '~/components/cards/EffectReveal.vue';
 import HandFan from '~/components/game/HandFan.vue';
 import GameHeroList from '~/components/game/GameHeroList.vue';
 import HintsWindow from '~/components/game/HintsWindow.vue';

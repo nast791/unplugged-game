@@ -28,34 +28,11 @@
         </div>
       </div>
 
-      <svg class="pointer-events-none absolute size-0" aria-hidden="true">
-        <filter
-          id="effect-card-dissolve"
-          x="-10%"
-          y="-10%"
-          width="120%"
-          height="120%"
-          color-interpolation-filters="sRGB"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.35"
-            numOctaves="2"
-            seed="7"
-            result="noise"
-          />
-          <feColorMatrix
-            in="noise"
-            type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"
-            result="grain"
-          />
-          <feComponentTransfer in="grain" result="mask">
-            <feFuncA type="linear" :slope="DISSOLVE_SLOPE" :intercept="dissolveIntercept" />
-          </feComponentTransfer>
-          <feComposite in="SourceGraphic" in2="mask" operator="in" />
-        </filter>
-      </svg>
+      <GrainDissolveFilter
+        id="effect-card-dissolve"
+        :slope="DISSOLVE_SLOPE"
+        :intercept="dissolveIntercept"
+      />
     </div>
   </Teleport>
 </template>
@@ -65,6 +42,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import APicture from '~/components/atoms/APicture.vue';
 import Card from '~/components/cards/Card.vue';
+import GrainDissolveFilter from '~/components/cards/GrainDissolveFilter.vue';
 import { useHeroPacks } from '~/composables/api/heroes.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import {

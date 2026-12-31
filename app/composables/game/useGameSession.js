@@ -725,11 +725,17 @@ export const useGameSession = () => {
       await sendAction({ type: 'UI_BATTLE_STEP' });
     });
 
-  /** «Закрыть» в окне битвы: действие заканчивается, и только теперь движок передаёт ход. */
-  const onCloseBattle = () =>
+  /**
+   * «Закрыть» в окне битвы: действие заканчивается, и только теперь движок передаёт ход. Автозакрытие
+   * может прислать закрывающего явно: в бою двух ботов человек-зритель закрыть не вправе, а участник — да.
+   */
+  const onCloseBattle = closerId =>
     run(async () => {
       if (!awaitingBattleClose.value) return;
-      await sendAction({ type: 'UI_CLOSE_BATTLE' });
+      await sendAction({
+        type: 'UI_CLOSE_BATTLE',
+        ...(closerId == null ? {} : { playerId: String(closerId) }),
+      });
       await syncHotseat();
     });
 
