@@ -4,7 +4,7 @@ import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
 import { effectBrings, openEffect, pickedLabelsOf, runEffectMoment } from '#shared/cards/run.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { findPlayer, playerLabel } from '#shared/helpers/base.js';
+import { findPlayer, playerGender, playerLabel } from '#shared/helpers/base.js';
 import { cardKey, hasFighterForCard, isAttackCard, isEffectCard } from '#shared/helpers/cards.js';
 import { attackCandidates, attackRejection } from '#shared/helpers/combat.js';
 import { addStat, noteCardPlayed } from '#shared/helpers/stats.js';
@@ -335,6 +335,7 @@ export default {
         const reveal = partyState.effect?.choiceReveal;
         return HINTS.choose.effectChoice({
           name: playerLabel(partyState, reveal?.playerId ?? partyState.effect?.playerId),
+          gender: playerGender(partyState, reveal?.playerId ?? partyState.effect?.playerId),
           choices: reveal?.picked ?? [],
         });
       },
@@ -345,6 +346,7 @@ export default {
         const reveal = partyState.effect?.resultReveal;
         return HINTS.choose.effectDamage({
           name: reveal?.attacker ?? '',
+          gender: playerGender(partyState, reveal?.playerId ?? partyState.effect?.playerId),
           targets: reveal?.targets ?? [],
         });
       },

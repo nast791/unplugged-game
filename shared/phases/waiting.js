@@ -1,5 +1,5 @@
 import { HINTS } from '#shared/constants/hints.js';
-import { findFighter, playerLabel } from '#shared/helpers/base.js';
+import { findFighter, playerGender, playerLabel } from '#shared/helpers/base.js';
 import { isCombatParticipant } from '#shared/helpers/combat.js';
 
 const playerName = (partyState, playerId) => playerLabel(partyState, playerId);
@@ -64,6 +64,7 @@ export default {
         const reveal = partyState.effect?.choiceReveal;
         return HINTS.waiting.effectChoice({
           name: playerName(partyState, reveal?.playerId ?? partyState.effect?.playerId),
+          gender: playerGender(partyState, reveal?.playerId ?? partyState.effect?.playerId),
           choices: reveal?.picked ?? [],
         });
       },
@@ -74,6 +75,7 @@ export default {
         const reveal = partyState.effect?.resultReveal;
         return HINTS.waiting.effectDamage({
           name: reveal?.attacker ?? '',
+          gender: playerGender(partyState, reveal?.playerId ?? partyState.effect?.playerId),
           targets: reveal?.targets ?? [],
         });
       },

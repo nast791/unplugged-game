@@ -12,6 +12,8 @@ export const stateFields = {
   effect: ['self', 'team', 'enemy'],
   // последняя разыгранная эффектная карта для общей анимации: { seq, playerId, card }
   effectReveal: ['self', 'team', 'enemy'],
+  // последняя карта, сброшенная на усиление перемещения: общая анимация и подсказка
+  discardReveal: ['self', 'team', 'enemy'],
   // раскрытые карты — публичная информация: «Раскройте» значит «покажите всем»
   reveal: ['self', 'team', 'enemy'],
   movement: ['self', 'team', 'enemy'],

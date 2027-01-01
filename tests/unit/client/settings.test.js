@@ -58,6 +58,7 @@ describe('словарь длительностей и пресеты скоро
       'aiPause',
       'battleCardDissolve',
       'battleStep',
+      'discardRevealHold',
       'effectChoicePause',
       'effectResultPause',
       'effectRevealDissolve',

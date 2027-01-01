@@ -6,6 +6,44 @@
  */
 const statOf = (entry, key) => Number(entry?.stats?.[key]) || 0;
 
+/** Глаголы прошедшего времени в описаниях бейджей — для женского рода героя. */
+const FEMALE_FORMS = [
+  ['Выиграл', 'Выиграла'],
+  ['Совершил', 'Совершила'],
+  ['Добил', 'Добила'],
+  ['Завершил', 'Завершила'],
+  ['Проиграл', 'Проиграла'],
+  ['Получил', 'Получила'],
+  ['Нанес', 'Нанесла'],
+  ['Выступил', 'Выступила'],
+  ['Восстановил', 'Восстановила'],
+  ['Наложил', 'Наложила'],
+  ['Создал', 'Создала'],
+  ['Довёл', 'Довела'],
+  ['Сыграл', 'Сыграла'],
+  ['Держал', 'Держала'],
+  ['Прошёл', 'Прошла'],
+  ['Разыграл', 'Разыграла'],
+  ['Заблокировал', 'Заблокировала'],
+  ['Победил', 'Победила'],
+  ['Сбросил', 'Сбросила'],
+  ['Посетил', 'Посетила'],
+  ['выступал', 'выступала'],
+  ['победил', 'победила'],
+  ['восстановил', 'восстановила'],
+  ['получил', 'получила'],
+  ['проиграл', 'проиграла'],
+  ['нанёс', 'нанесла'],
+  ['сам ', 'сама '],
+];
+
+const descriptionFor = (description, gender) => {
+  let out = String(description ?? '');
+  if (!['female', 'f'].includes(String(gender))) return out;
+  for (const [male, female] of FEMALE_FORMS) out = out.replaceAll(male, female);
+  return out;
+};
+
 const countOf = (entry, key) =>
   Object.values(entry?.[key] ?? {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
 
@@ -301,10 +339,10 @@ export const BADGES = [
 ];
 
 /** Публичная часть описания без функции проверки — её получают окно итогов и тесты. */
-export const publicBadge = ({ id, title, description, priority }) => ({
+export const publicBadge = ({ id, title, description, priority }, gender = null) => ({
   id,
   title,
-  description,
+  description: descriptionFor(description, gender),
   priority,
 });
 
@@ -320,7 +358,7 @@ export const badgeGroups = results => {
         return badge.check(entry, results);
       })
         .sort((left, right) => left.priority - right.priority)
-        .map(publicBadge),
+        .map(badge => publicBadge(badge, entry.gender)),
     ]),
   );
 };

@@ -172,13 +172,19 @@ export const bonusCardIds = (partyState, playerId) =>
     .filter(card => cardBonus(card) > 0)
     .map(cardKey);
 
+/** Базовый лимит руки героя — поле `limitHand` его пака. */
+export const handLimitBaseFor = (partyState, playerId) =>
+  Number(findPlayer(partyState, playerId)?.limitHand) || 0;
+
 /**
- * Лимит руки игрока: общий `rules.maxHandSize`, если герой не поменял его правилом
- * `SET_HAND_LIMIT` (например, «Вечная мерзлота» Снежной королевы держит врагов на пяти картах).
- * Значение живёт на игроке (`player.handLimit`), его ставит и снимает само правило.
+ * Лимит руки игрока: базовый `limitHand` героя, временно перебитый правилом `SET_HAND_LIMIT`
+ * (например, «Вечная мерзлота» Снежной королевы держит врагов на пяти картах).
+ * Значение перебивки живёт на игроке (`player.handLimit`), его ставит и снимает само правило.
  */
 export const handLimitFor = (partyState, playerId) =>
-  Number(findPlayer(partyState, playerId)?.handLimit ?? rules.maxHandSize);
+  Number(
+    findPlayer(partyState, playerId)?.handLimit ?? handLimitBaseFor(partyState, playerId),
+  );
 
 /** Лимит руки касается только тех, кто ещё в партии: у сдавшегося руки как бы нет. */
 export const isHandOverLimit = (partyState, playerId) =>

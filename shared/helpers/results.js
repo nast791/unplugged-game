@@ -135,6 +135,7 @@ const playerResults = (partyState, player) => {
     // (`useHeroArt`) — иначе вкладка сдавшегося места подписана прочерком.
     heroId: hero == null ? (player.heroId == null ? null : String(player.heroId)) : String(hero.id),
     heroName: hero == null ? null : String(hero.name ?? hero.id),
+    gender: hero?.gender == null ? null : String(hero.gender),
     portrait: hero?.image == null ? null : String(hero.image),
     hp: hero == null ? 0 : Number(hero.currentHp) || 0,
     maxHp: hero == null ? null : Number(hero.startHp) || null,

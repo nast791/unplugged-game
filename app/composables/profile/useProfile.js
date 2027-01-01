@@ -16,6 +16,21 @@ const STORAGE_KEY = 'unplugged.profile.v1';
 
 export const DEFAULT_NICK = 'Игрок';
 
+export const profileNick = profile => String(profile?.nick ?? '').trim() || DEFAULT_NICK;
+
+const isImageAvatar = value => /^(?:\/|https?:\/\/)/i.test(String(value ?? ''));
+
+export const profileAvatarImage = profile => {
+  const avatar = String(profile?.avatar ?? '').trim();
+  if (!avatar) return DEFAULT_PROFILE_AVATAR;
+  return isImageAvatar(avatar) ? avatar : '';
+};
+
+export const profileAvatarIcon = profile => {
+  const avatar = String(profile?.avatar ?? '').trim();
+  return profileAvatarImage(profile) ? PROFILE_AVATAR_ICONS[0] : avatar || PROFILE_AVATAR_ICONS[0];
+};
+
 export const profileTitleLabel = profile => {
   const titles = Array.isArray(profile?.titles) ? profile.titles : [];
   const selected =
@@ -148,17 +163,11 @@ export const useProfile = () => {
 
   const reload = () => refresh(true);
 
-  const nick = computed(() => profile.value?.nick?.trim() || DEFAULT_NICK);
+  const nick = computed(() => profileNick(profile.value));
   const currency = computed(() => Number(profile.value?.currency) || 0);
-  const avatar = computed(() => profile.value?.avatar || '');
-  const isImageAvatar = value => /^(?:\/|https?:\/\/)/i.test(String(value ?? ''));
-  const avatarImage = computed(() => {
-    if (!avatar.value) return DEFAULT_PROFILE_AVATAR;
-    return isImageAvatar(avatar.value) ? avatar.value : '';
-  });
-  const avatarIcon = computed(() =>
-    avatarImage.value ? PROFILE_AVATAR_ICONS[0] : avatar.value || PROFILE_AVATAR_ICONS[0],
-  );
+  const avatar = computed(() => String(profile.value?.avatar ?? '').trim());
+  const avatarImage = computed(() => profileAvatarImage(profile.value));
+  const avatarIcon = computed(() => profileAvatarIcon(profile.value));
   const hasNickname = computed(() => Boolean(profile.value?.nick?.trim()));
 
   const saveProfile = async values => {

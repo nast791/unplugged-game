@@ -57,7 +57,7 @@ describe('phase choose', () => {
   it('переполненная рука не мешает объявить действие: сброс ждёт конца хода', () => {
     const overLimit = turnState();
     player(overLimit, '0').hand.cards = Array.from(
-      { length: rules.maxHandSize + 1 },
+      { length: player(overLimit, '0').limitHand + 1 },
       (_, index) => ({ id: `x${index}`, instanceId: `x${index}_0` }),
     );
 
@@ -323,6 +323,26 @@ describe('phase movement', () => {
     expect(() => movement.moves.PICK(state, { kind: 'card', id: 'atk_0', playerId: '0' })).toThrow(
       /усиление уже использовано/,
     );
+  });
+
+  it('пока карта усиления показана, шаг перемещения ждёт', () => {
+    const state = openMovement();
+    movement.moves.PICK(state, {
+      kind: 'card',
+      id: 'fx_0',
+      playerId: '0',
+      reveal: true,
+    });
+
+    expect(state.movement.bonusAwaiting).toBe(true);
+    expect(() =>
+      movement.moves.PICK(state, {
+        kind: 'cell',
+        id: 3,
+        fighterId: 'alpha',
+        playerId: '0',
+      }),
+    ).toThrow(/доиграйте/);
   });
 
   it('усилить можно только карту с bonus', () => {

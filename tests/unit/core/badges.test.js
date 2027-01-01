@@ -75,6 +75,22 @@ describe('каталог бейджей', () => {
     }
   });
 
+  it('женскому герою описания бейджей склоняются', () => {
+    const players = [
+      entry('a', {
+        alive: true,
+        gender: 'female',
+        stats: { heroKills: 2, combatsAsAttacker: 1, combatsLostAsAttacker: 1 },
+      }),
+    ];
+    const badges = badgeGroups(results(players)).get('a');
+
+    expect(badges.find(item => item.id === 'headhunter').description).toContain('Добила');
+    const unlucky = badges.find(item => item.id === 'unlucky').description;
+    expect(unlucky).toContain('Проиграла');
+    expect(unlucky).toContain('сама выступала');
+  });
+
   it('фильтрует бейджи по формату партии', () => {
     const players = [
       entry('a', { alive: true, team: 'A', stats: { heroKills: 2 } }),

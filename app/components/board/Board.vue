@@ -92,6 +92,7 @@
             @object-click="onObjectClick"
             @object-hover="onObjectHover"
             @object-leave="onObjectLeave"
+            @details-hidden="onDetailsHidden"
           />
         </TresGroup>
 
@@ -159,9 +160,18 @@ const {
   lineColor,
   colors,
 } = scene;
+const hiddenDetails = ref(new Set());
+const onDetailsHidden = ({ key, hidden }) => {
+  if (hiddenDetails.value.has(key) === hidden) return;
+  const next = new Set(hiddenDetails.value);
+  if (hidden) next.add(key);
+  else next.delete(key);
+  hiddenDetails.value = next;
+};
 const { statusItems, visibleStatusItems: revealedStatusItems } = useBoardStatuses({
   board,
   tokens,
+  detailsHidden: hiddenDetails,
 });
 const statusUrls = computed(() => [
   ...new Set(statusItems.value.map(item => item.art).filter(Boolean)),

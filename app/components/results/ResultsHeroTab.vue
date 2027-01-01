@@ -8,8 +8,24 @@
           </h3>
 
           <ul class="text-16 text-ink flex flex-col gap-6 leading-[1.3]">
-            <li>{{ HINTS.results.damage({ dealt: count('damageDealt'), taken: count('damageTaken') }) }}</li>
-            <li>{{ HINTS.results.combats({ won: count('combatsWon'), lost: count('combatsLost') }) }}</li>
+            <li>
+              {{
+                HINTS.results.damage({
+                  dealt: count('damageDealt'),
+                  taken: count('damageTaken'),
+                  gender: props.gender,
+                })
+              }}
+            </li>
+            <li>
+              {{
+                HINTS.results.combats({
+                  won: count('combatsWon'),
+                  lost: count('combatsLost'),
+                  gender: props.gender,
+                })
+              }}
+            </li>
             <li>{{ HINTS.results.kills({ heroes: count('heroKills'), assistants: assistantKills }) }}</li>
             <li>
               {{ HINTS.results.maxStrike({ value: count('maxAttackDamage') }) }}&nbsp;<span
@@ -92,6 +108,7 @@
                   received: receivedCount,
                   appliedNames,
                   receivedNames,
+                  gender: props.gender,
                 })
               }}
             </li>
@@ -142,6 +159,7 @@ import { useTerrains } from '~/composables/api/terrains.js';
 
 const props = defineProps({
   entry: { type: Object, required: true },
+  gender: { type: String, default: null },
   ongoing: { type: Boolean, default: false },
   achievements: { type: Array, default: () => [] },
 });

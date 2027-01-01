@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { rules } from '#shared/constants/rules.js';
 import { runUi } from '#shared/core.js';
 import { runAction } from '#shared/publicApi.js';
 import { ap, createState, hand, PHASES, player } from '../fixtures/state.js';
@@ -22,7 +21,7 @@ const overLimitState = () => {
   const me = player(state, '0');
   me.hand.cards = [
     ...me.hand.cards.slice(0, 3),
-    ...Array.from({ length: rules.maxHandSize }, (_, index) => extraCard(index)),
+    ...Array.from({ length: me.limitHand }, (_, index) => extraCard(index)),
   ];
   return state;
 };
@@ -30,20 +29,20 @@ const overLimitState = () => {
 describe('scenario: лимит руки в конце хода', () => {
   it('переполненная рука держит ход, сброс отдаёт его следующему игроку', () => {
     let state = overLimitState();
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize + 3);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand + 3);
 
     // объявляем перемещение (последнее действие) и закрываем его
     state = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
     state = runAction(state, { type: 'UI_OK', playerId: '0' });
 
     expect(ap(state)).toBe(0);
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize + 4);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand + 4);
     expect(state.hook).toBe(PHASES.turn);
 
     const ui = runUi(state, '0');
     expect(ui.phase).toBe('handLimit');
     expect(ui.hint).toContain('сбросьте ещё 4');
-    expect(ui.playableCardIds).toHaveLength(rules.maxHandSize + 4);
+    expect(ui.playableCardIds).toHaveLength(player(state, '0').limitHand + 4);
     expect(ui.controls.ok.visible).toBe(false);
 
     // сбрасываем по одной карте, пока рука не влезет в лимит
@@ -56,21 +55,21 @@ describe('scenario: лимит руки в конце хода', () => {
       });
     }
 
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand);
     expect(state.hook).toBe(PHASES.turn);
     expect(state.turn.playerId).toBe('1');
-    expect(ap(state)).toBe(rules.actionsPerTurn);
+    expect(ap(state)).toBe(player(state, '1').limitActions);
     expect(runUi(state, '1').phase).toBe('choose');
   });
 
   it('рука точно в лимите ход не задерживает', () => {
     let state = overLimitState();
-    player(state, '0').hand.cards = hand(player(state, '0')).slice(0, rules.maxHandSize - 1);
+    player(state, '0').hand.cards = hand(player(state, '0')).slice(0, player(state, '0').limitHand - 1);
 
     state = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
     state = runAction(state, { type: 'UI_OK', playerId: '0' });
 
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand);
     expect(state.turn.playerId).toBe('1');
   });
 });

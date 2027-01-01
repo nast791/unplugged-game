@@ -16,11 +16,11 @@
 | ------------------ | ----------------------------------------------------------------------------- | ------------- | ------------------------------------------------- |
 | **партия**         | одна игра от расстановки до победы                                            | game          | `state`, `createGame`                             |
 | **ход**            | очередь одного игрока: начало хода → действия → конец хода                    | turn          | `turn`, хуки `turnStart` / `turnEnd`              |
-| **действие**       | единица темпа хода: свой лимит у героя (`limitActions`), по умолчанию два | action        | `player.limitActions`, `turn.actionsTotal`, `SET_ACTIONS` |
+| **действие**       | единица темпа хода: свой лимит у героя (`limitActions`)                 | action        | `player.limitActions`, `turn.actionsTotal`, `SET_ACTIONS` |
 | **активный игрок** | тот, чей сейчас ход                                                           | active player | `ACTIVE_PLAYER`, `state.turn.playerId`            |
 | **место**          | позиция игрока за столом (1 — слева, 2 — справа, 3 — сверху, 4 — снизу)       | seat          | `shared/constants/seats.js`                       |
 | **фаза**           | шаг внутри хода: лимит руки → выбор → перемещение → атака → защита → ожидание | phase         | `shared/phases/`, `state.hook`                    |
-| **лимит руки**     | рука сверх предела: карты сбрасываются в конце хода                           | hand limit    | `HAND_OVER_LIMIT`, `rules.maxHandSize`            |
+| **лимит руки**     | рука сверх предела: карты сбрасываются в конце хода                           | hand limit    | `HAND_OVER_LIMIT`, `player.limitHand`, `handLimitFor` |
 | **истощение**      | урон герою за карту, которой не нашлось в колоде                              | exhaustion    | `rules.exhaustionDamage`                          |
 | **сдача**          | игрок прекращает партию                                                       | resign        | `RESIGN`, `SET_RESIGNED`                          |
 | **сид**            | число, из которого детерминированно рождается вся случайность партии          | seed          | `state.settings.seed`, `shared/helpers/random.js` |

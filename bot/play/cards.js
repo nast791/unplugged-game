@@ -79,7 +79,7 @@ const heroGene = (state, playerId, key, fallback = 0) => {
  * `rules.exhaustionDamage`. Без этих чисел знак пользы у `SET_CARDS { op: 'draw' }` неверен в обе
  * стороны: добор себе при полной руке считался полной пользой, а добор **противнику** — тоже пользой.
  *
- * Лимит руки берётся у **каждого игрока** (`player.handLimit`, иначе `rules.maxHandSize`), а не из правил
+ * Лимит руки берётся у **каждого игрока** (`player.handLimit`, иначе его `limitHand`), а не из правил
  * целиком: умение ставит свой лимит чужой стороне. «Вечная мерзлота» Снежной королевы при 5+ осколках в её
  * сбросе делает `SET_HAND_LIMIT { of: 'enemies', value: 5 }` — лимит 5 получают **её враги**, сама она
  * остаётся на 7 (`server/content/heroes/snow-queen/index.js`).
@@ -90,8 +90,8 @@ export const handContext = (state, playerId) => {
   const mine = players.find(player => String(player.id) === key) ?? null;
   const others = enemyPlayersOf(state, key);
   const limitOf = player => {
-    const limit = Number(player?.handLimit);
-    return Number.isFinite(limit) && limit > 0 ? limit : rules.maxHandSize;
+    const limit = Number(player?.handLimit ?? player?.limitHand);
+    return Number.isFinite(limit) && limit > 0 ? limit : 0;
   };
   const size = player => (player?.hand?.cards ?? []).length;
   const deck = player => (player?.deck?.cards ?? []).length;
@@ -115,7 +115,7 @@ export const handContext = (state, playerId) => {
     defenses: defenses(mine),
     deckDefenses: deckDefenses(mine),
     rivalHand: others.reduce((total, player) => total + size(player), 0),
-    rivalLimit: others.length > 0 ? Math.min(...others.map(limitOf)) : rules.maxHandSize,
+    rivalLimit: others.length > 0 ? Math.min(...others.map(limitOf)) : limitOf(mine),
     rivalDeck: others.reduce((total, player) => total + deck(player), 0),
     rivalMaterial: others.reduce((total, player) => total + material(player), 0),
     exhaust: Number(rules.exhaustionDamage) || 0,

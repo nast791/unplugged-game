@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { rules } from '#shared/constants/rules.js';
 import { resolvePhaseHint } from '#shared/helpers/base.js';
 import turn from '#shared/lifecycle/turn.js';
 import choose from '#shared/phases/choose.js';
@@ -8,7 +7,7 @@ import { createState, hand, player } from '../../fixtures/state.js';
 
 const overLimitState = (extra = 2) => {
   const state = createState({ actionsLeft: 0 });
-  player(state, '0').hand.cards = Array.from({ length: rules.maxHandSize + extra }, (_, index) => ({
+  player(state, '0').hand.cards = Array.from({ length: player(state, '0').limitHand + extra }, (_, index) => ({
     id: `x${index}`,
     instanceId: `x${index}_0`,
     type: 'effect',
@@ -51,7 +50,7 @@ describe('phase handLimit', () => {
     expect(resolvePhaseHint(handLimit.hints, state, '0')).toContain('сбросьте ещё 2');
 
     const ui = handLimit.ui(state, '0', {}, handLimit);
-    expect(ui.playableCardIds).toHaveLength(rules.maxHandSize + 2);
+    expect(ui.playableCardIds).toHaveLength(player(state, '0').limitHand + 2);
     expect(ui.disabledCardIds).toEqual([]);
     expect(ui.mustDiscard).toBe(2);
     expect(ui.controls.ok.visible).toBe(false);
@@ -62,14 +61,31 @@ describe('phase handLimit', () => {
     const state = overLimitState(2);
     handLimit.moves.PICK(state, { kind: 'card', id: 'x0_0', playerId: '0' });
 
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize + 1);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand + 1);
     expect(handLimit.active(state, '0')).toBe(true);
 
     handLimit.moves.PICK(state, { kind: 'card', id: 'x1_0', playerId: '0' });
 
-    expect(hand(player(state, '0'))).toHaveLength(rules.maxHandSize);
+    expect(hand(player(state, '0'))).toHaveLength(player(state, '0').limitHand);
     expect(handLimit.active(state, '0')).toBe(false);
     expect(turn.body(state)).toBe(true);
+  });
+
+  it('базовый лимит в подсказке — limitHand героя, а не общий лимит', () => {
+    const state = createState({ actionsLeft: 0 });
+    const me = player(state, '0');
+    me.limitHand = 5;
+    me.hand.cards = Array.from({ length: 7 }, (_, index) => ({
+      id: `hero${index}`,
+      instanceId: `hero${index}_0`,
+      type: 'effect',
+      value: 0,
+      bonus: 0,
+    }));
+
+    const hint = resolvePhaseHint(handLimit.hints, state, '0');
+    expect(hint).toContain('Рука больше 5');
+    expect(hint).not.toContain('Противник снизил');
   });
 
   it('отклоняет клик не по карте', () => {

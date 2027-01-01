@@ -23,10 +23,21 @@
           </div>
 
           <div data-effect-front class="absolute inset-0" :style="frontStyle">
-            <Card :card="shown.card" mode="hand" :tone="`card-${shown.card.type}`" />
+            <Card
+              :card="shown.card"
+              mode="hand"
+              :tone="`card-${shown.card.type}`"
+              :boost="shown.kind === 'discard'"
+            />
           </div>
         </div>
       </div>
+
+      <HintsWindow
+        v-if="shown.kind === 'discard' && hintShown"
+        :text="discardHint"
+        class="z-30"
+      />
 
       <GrainDissolveFilter
         id="effect-card-dissolve"
@@ -38,13 +49,15 @@
 </template>
 
 <script setup>
-// Разыгранная эффектная карта: полёт в центр, переворот и растворение
+// Разыгранная эффектная карта или сброс карты на усиление перемещения
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import APicture from '~/components/atoms/APicture.vue';
 import Card from '~/components/cards/Card.vue';
 import GrainDissolveFilter from '~/components/cards/GrainDissolveFilter.vue';
-import { useHeroPacks } from '~/composables/api/heroes.js';
+import HintsWindow from '~/components/game/HintsWindow.vue';
+import { useHeroArt, useHeroPacks } from '~/composables/api/heroes.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
+import { HINTS } from '#shared/constants/hints.js';
 import {
   setEffectRevealMounted,
   setEffectRevealShown,
@@ -52,8 +65,16 @@ import {
 } from '~/composables/game/useEffectReveal.js';
 import { useSettings } from '~/composables/settings/useSettings.js';
 
-const { effectReveal, players, you, finishEffectReveal } = useGameSession();
+const {
+  effectReveal,
+  discardReveal,
+  players,
+  you,
+  finishEffectReveal,
+  finishDiscardReveal,
+} = useGameSession();
 const { load, heroPack } = useHeroPacks();
+const { nameOf: heroNameOf } = useHeroArt();
 const { duration } = useSettings();
 
 load();
@@ -68,11 +89,13 @@ const shown = ref(null);
 const flying = ref(false);
 const flight = ref(null);
 const flipped = ref(false);
+const hintShown = ref(false);
 const dissolving = ref(false);
 const dissolveProgress = ref(0);
 
 const queue = [];
 let seenSeq = Number(effectReveal.value?.seq) || 0;
+let seenDiscardSeq = Number(discardReveal.value?.seq) || 0;
 let busy = false;
 let disposed = false;
 let runId = 0;
@@ -88,6 +111,19 @@ const cardBack = computed(
   () => heroPack(owner.value?.heroId ?? shown.value?.playerId)?.cardBack ?? '',
 );
 const ownerColor = computed(() => String(owner.value?.color ?? ''));
+const ownerName = computed(
+  () =>
+    heroNameOf(owner.value?.heroId) ||
+    String(owner.value?.name ?? owner.value?.id ?? '') ||
+    'Игрок',
+);
+const discardHint = computed(() =>
+  HINTS.client.discardBonus({
+    name: ownerName.value,
+    card: shown.value?.card?.title,
+    bonus: shown.value?.bonus ?? shown.value?.card?.bonus,
+  }),
+);
 
 const wait = ms =>
   new Promise(resolve => {
@@ -213,6 +249,7 @@ const hideCard = async () => {
   shown.value = null;
   flight.value = null;
   flying.value = false;
+  hintShown.value = false;
   dissolving.value = false;
   dissolveProgress.value = 0;
   await nextTick();
@@ -234,6 +271,7 @@ const skip = () => {
 
 const play = async reveal => {
   const current = (runId += 1);
+  const isDiscard = reveal.kind === 'discard';
   skipRequested = false;
   let offset = flightOffset(takeEffectRevealSource(reveal.card));
   if (!offset && typeof window !== 'undefined' && String(reveal.playerId) === String(you.value)) {
@@ -243,6 +281,7 @@ const play = async reveal => {
   flying.value = Boolean(flight.value);
   shown.value = reveal;
   flipped.value = false;
+  hintShown.value = false;
   dissolving.value = false;
   dissolveProgress.value = 0;
   visible.value = true;
@@ -259,12 +298,13 @@ const play = async reveal => {
   flipped.value = true;
   await wait(duration('effectRevealFlip'));
   if (await stopIfSkipped(current)) return;
-  await wait(duration('effectRevealHold'));
+  if (isDiscard) hintShown.value = true;
+  await wait(duration(isDiscard ? 'discardRevealHold' : 'effectRevealHold'));
   if (await stopIfSkipped(current)) return;
 
   dissolveProgress.value = 0;
   dissolving.value = true;
-  await animateDissolve(duration('effectRevealDissolve'));
+  await animateDissolve(duration(isDiscard ? 'battleCardDissolve' : 'effectRevealDissolve'));
   if (await stopIfSkipped(current)) return;
 
   await hideCard();
@@ -278,7 +318,10 @@ const drain = async () => {
     while (!disposed && queue.length) {
       const reveal = queue.shift();
       await play(reveal);
-      if (!disposed && reveal?.awaiting === true) await finishEffectReveal(reveal);
+      if (!disposed && reveal?.awaiting === true) {
+        if (reveal.kind === 'discard') await finishDiscardReveal(reveal);
+        else await finishEffectReveal(reveal);
+      }
     }
   } finally {
     setEffectRevealShown(false);
@@ -293,7 +336,20 @@ watch(
     if (next <= seenSeq) return;
     seenSeq = next;
     if (!effectReveal.value?.card || effectReveal.value.awaiting !== true) return;
-    queue.push(effectReveal.value);
+    queue.push({ ...effectReveal.value, kind: 'effect' });
+    void drain();
+  },
+  { flush: 'sync' },
+);
+
+watch(
+  () => discardReveal.value?.seq,
+  seq => {
+    const next = Number(seq) || 0;
+    if (next <= seenDiscardSeq) return;
+    seenDiscardSeq = next;
+    if (!discardReveal.value?.card || discardReveal.value.awaiting !== true) return;
+    queue.push({ ...discardReveal.value, kind: 'discard' });
     void drain();
   },
   { flush: 'sync' },
@@ -303,7 +359,11 @@ onMounted(() => {
   setEffectRevealMounted(true);
   // Перезагрузка посреди показа карты: доигрываем её и применяем свойства.
   if (effectReveal.value?.card && effectReveal.value.awaiting === true) {
-    queue.push(effectReveal.value);
+    queue.push({ ...effectReveal.value, kind: 'effect' });
+    void drain();
+  }
+  if (discardReveal.value?.card && discardReveal.value.awaiting === true) {
+    queue.push({ ...discardReveal.value, kind: 'discard' });
     void drain();
   }
 });

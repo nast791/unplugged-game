@@ -1,4 +1,3 @@
-import { rules } from '#shared/constants/rules.js';
 import { zoneCards } from '#shared/helpers/base.js';
 
 /** Имена lifecycle-хуков для тестов. */
@@ -14,6 +13,9 @@ export const ap = state => state.turn?.actionsLeft;
 export const hand = player => zoneCards(player?.hand);
 export const deck = player => zoneCards(player?.deck);
 export const discard = player => zoneCards(player?.discard);
+
+const DEFAULT_LIMIT_ACTIONS = 2;
+const DEFAULT_LIMIT_HAND = 7;
 
 const card = partial => ({
   type: 'effect',
@@ -66,8 +68,8 @@ export const createState = (patch = {}) => {
     turn: {
       index: 0,
       playerId: '0',
-      actionsTotal: rules.actionsPerTurn,
-      actionsLeft: rules.actionsPerTurn,
+      actionsTotal: DEFAULT_LIMIT_ACTIONS,
+      actionsLeft: DEFAULT_LIMIT_ACTIONS,
       bonus: { movement: 0, attack: 0, defense: 0, actions: 0 },
       actedRound: [],
     },
@@ -86,6 +88,8 @@ export const createState = (patch = {}) => {
         name: 'Alpha',
         order: 1,
         placementReady: true,
+        limitActions: DEFAULT_LIMIT_ACTIONS,
+        limitHand: DEFAULT_LIMIT_HAND,
         deck: zone([
           card({ id: 'deck_a', title: 'DeckA', bonus: 1 }),
           card({ id: 'deck_b', title: 'DeckB', bonus: 1 }),
@@ -141,6 +145,8 @@ export const createState = (patch = {}) => {
         name: 'Beta',
         order: 2,
         placementReady: true,
+        limitActions: DEFAULT_LIMIT_ACTIONS,
+        limitHand: DEFAULT_LIMIT_HAND,
         deck: zone([card({ id: 'deck_c', bonus: 1 })]),
         hand: zone([
           card({
@@ -167,7 +173,13 @@ export const createState = (patch = {}) => {
     ...rest,
   };
 
-  if (patchPlayers) state.players = patchPlayers;
+  if (patchPlayers) {
+    state.players = patchPlayers.map(player => ({
+      limitActions: DEFAULT_LIMIT_ACTIONS,
+      limitHand: DEFAULT_LIMIT_HAND,
+      ...player,
+    }));
+  }
   if (patchMap) state.map = patchMap;
   if (patchTurn) state.turn = { ...state.turn, ...patchTurn };
   if (phase != null) state.hook = phase;

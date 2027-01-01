@@ -96,6 +96,35 @@ describe('подсказка бойца и плашки статусов на д
     expect(statusItems.value.map(item => item.key)).toEqual(['resting-frozen']);
   });
 
+  it('плашки статусов скрыты, пока фишка не приземлилась', () => {
+    const board = {
+      radius: ref(72),
+      fighterStatusBadges: () => [
+        {
+          id: 'frozen',
+          title: 'Заморозка',
+          text: 'Не может двигаться',
+          anchor: { x: 0, y: 0, size: 10, outer: 7 },
+        },
+      ],
+    };
+    const tokens = ref([
+      {
+        key: 'B-alpha',
+        token: { fighter: {}, x: 0, y: 0 },
+        position: [0, 0, 0],
+        selected: false,
+      },
+    ]);
+    const detailsHidden = ref(new Set(['B-alpha']));
+    const { visibleStatusItems } = useBoardStatuses({ board, tokens, detailsHidden });
+
+    expect(visibleStatusItems.value).toEqual([]);
+
+    detailsHidden.value = new Set();
+    expect(visibleStatusItems.value.map(item => item.key)).toEqual(['B-alpha-frozen']);
+  });
+
   it('статус на клетке маршрута всплывает, когда идущий дошёл до неё', () => {
     const plan = statusRevealPlan({
       statusAdds: [

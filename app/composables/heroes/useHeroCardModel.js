@@ -1,5 +1,4 @@
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
-import { RULES } from '#shared/constants/tuning.js';
 
 /**
  * Модель карточки героя — один вид данных для страницы героев и окна героя в партии.
@@ -150,7 +149,7 @@ export const heroCardModel = (hero, { live = null, actionsTotal = null } = {}) =
   const liveRows = live ? rows.map(row => liveFighterRow(row, live)) : rows;
 
   // лимит действий: базовый из пака героя против выданного в этом ходу (`view.actionsTotal`)
-  const actionsBase = Number(hero.limitActions) || Number(RULES.actionsPerTurn) || 0;
+  const actionsBase = Number(hero.limitActions) || 0;
   const actionsCurrent = actionsTotal != null ? number(actionsTotal, actionsBase) : actionsBase;
   // лимит руки: базовый из пака против текущего у игрока (эффект может перебить, `player.handLimit`)
   const handBase = number(hero.limitHand);

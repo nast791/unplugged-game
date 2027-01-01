@@ -31,6 +31,7 @@
         :owner="hexOwner(player)"
         :label="hexLabel(player)"
         @click="openHero(player)"
+        @owner-click="openSeatProfile(player)"
       />
     </div>
   </section>
@@ -171,4 +172,21 @@ const openPile = (player, key) => {
 };
 
 const openHero = player => openModal('heroDetails', String(player.id));
+
+const openSeatProfile = player => {
+  const hero = heroOf(player);
+  openModal('profile', {
+    seat: {
+      playerId: String(player?.id ?? ''),
+      control: String(player?.control ?? ''),
+      hero: hero
+        ? {
+            id: String(player?.heroId ?? player?.id ?? ''),
+            name: String(hero.name ?? ''),
+            image: portraitOf(player),
+          }
+        : null,
+    },
+  });
+};
 </script>

@@ -106,7 +106,7 @@ Legacy больше не участвует: `gameEngine` только деле�
 ## 4. turnStart → turn → turnEnd (core)
 Подробная модель хода — блок-комментарий в конце `shared/lifecycle/turn.js`.
 **turnStart enter:** `nextAlivePlayerId` (мёртвых пропускаем) → `finishedSides` (≤1 живых сторон → gameEnd) →
-`turn.index += 1`, AP = `rules.actionsPerTurn`, бонусы сброшены, `actedRound` (+ `round++` на полном круге).
+`turn.index += 1`, AP = `player.limitActions`, бонусы сброшены, `actedRound` (+ `round++` на полном круге).
 **turn phases (приоритет):** `handLimit` → `choose` → `movement` → `attack` → `defense` → `waiting`.
 **Действие объявляется кликом** (`PICK`): колода — перемещение (добор 1 или истощение), карта attack|hybrid — бой,
 карта effect — эффект (движок карт ещё не мигрирован). Клиент шлёт только `PICK` и `UI_OK`; смысл клика решают фазы.
@@ -115,7 +115,7 @@ resolve → close), `targeting` (выбор цели), `lastCombat`/`lastBonus` 
 **Права:** активная фаза игрока = его allow-list; чужие клики core отклоняет, отдельных assertTurn/assertPending нет.
 **turnEnd:** пропускной — снимает моменты, проверяет лимит руки и уходит в `turnStart` через `next: 'turnStart'`.
 **Лимит руки** проверяется только в конце хода (фаза `handLimit` при AP 0): во время хода рука может быть
-больше `rules.maxHandSize` (добор за действие), иначе игрок с семью картами после добора не смог бы ходить.
+больше базового лимита героя (`player.limitHand`) (добор за действие), иначе игрок с полной рукой после добора не смог бы ходить.
 ---
 ## 4a. Способности героев (skills)
 Способность — данные в контенте героя (`player.skill`), механика — `shared/skills/run.js`.

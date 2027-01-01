@@ -175,24 +175,36 @@ vi.mock('~/components/game/GameHeroHex.vue', async () => {
         silent: { type: Boolean, default: false },
         portrait: { type: String, default: '' },
         battleRole: { type: String, default: '' },
+        control: { type: String, default: '' },
       },
-      setup(props) {
+      emits: ['click', 'ownerClick'],
+      setup(props, { emit }) {
         return () =>
-          h('button', {
-            'type': 'button',
-            'data-hex': props.name,
-            'data-active': String(props.active),
-            'data-dead': String(props.dead),
-            'data-silent': String(props.silent),
-            'data-color': props.color,
-            'data-hp': String(props.hp ?? ''),
-            'data-hp-percent': props.hpPercent == null ? '' : String(props.hpPercent),
-            'data-item': props.item,
-            'data-action-left': props.actionLeft == null ? '' : String(props.actionLeft),
-            'data-action-total': props.actionTotal == null ? '' : String(props.actionTotal),
-            'data-portrait': props.portrait,
-            'data-battle-role': props.battleRole,
-          });
+          h('div', [
+            h('button', {
+              'type': 'button',
+              'data-hex': props.name,
+              'data-active': String(props.active),
+              'data-dead': String(props.dead),
+              'data-silent': String(props.silent),
+              'data-color': props.color,
+              'data-hp': String(props.hp ?? ''),
+              'data-hp-percent': props.hpPercent == null ? '' : String(props.hpPercent),
+              'data-item': props.item,
+              'data-action-left': props.actionLeft == null ? '' : String(props.actionLeft),
+              'data-action-total': props.actionTotal == null ? '' : String(props.actionTotal),
+              'data-portrait': props.portrait,
+              'data-battle-role': props.battleRole,
+              onClick: event => emit('click', event),
+            }),
+            props.control
+              ? h('button', {
+                  type: 'button',
+                  'data-hex-owner-token': props.control,
+                  onClick: event => emit('ownerClick', event),
+                })
+              : null,
+          ]);
       },
     }),
   };
@@ -417,6 +429,28 @@ describe('панель карт героя', () => {
     await rowsOf(wrapper)[1].trigger('click');
 
     expect(openModal).toHaveBeenCalledWith('heroDetails', 'anubis');
+  });
+
+  it('открывает профиль игрока по клику на метку бота или человека', async () => {
+    const wrapper = mountRail();
+
+    await wrapper.find('[data-hex-owner-token="human"]').trigger('click');
+    expect(openModal).toHaveBeenLastCalledWith('profile', {
+      seat: {
+        playerId: 'anubis',
+        control: 'human',
+        hero: { id: 'anubis', name: 'Анубис', image: 'anubis-hero.png' },
+      },
+    });
+
+    await wrapper.find('[data-hex-owner-token="ai"]').trigger('click');
+    expect(openModal).toHaveBeenLastCalledWith('profile', {
+      seat: {
+        playerId: 'dorothy',
+        control: 'ai',
+        hero: { id: 'dorothy', name: 'Дороти', image: 'dorothy-hero.png' },
+      },
+    });
   });
 });
 

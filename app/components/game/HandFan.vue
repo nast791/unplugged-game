@@ -165,7 +165,10 @@ const requestPlay = async (card, sourceElement = null) => {
     keepHand: true,
   });
   pendingKey.value = '';
-  if (confirmed) playCard(card);
+  if (confirmed) {
+    rememberEffectRevealSource(card, sourceElement?.getBoundingClientRect?.());
+    playCard(card);
+  }
 };
 
 const sourceElementOf = (card, event) => {

@@ -75,14 +75,30 @@ import { DEFAULT_CAMPAIGN_LABEL } from '#shared/constants/ui.js';
 import { plural } from '#shared/helpers/plural.js';
 import APicture from '~/components/atoms/APicture.vue';
 import ProfileIdentity from '~/components/profile/ProfileIdentity.vue';
-import { profileTitleLabel, useProfile } from '~/composables/profile/useProfile.js';
+import {
+  profileAvatarIcon,
+  profileAvatarImage,
+  profileNick,
+  profileTitleLabel,
+  useProfile,
+} from '~/composables/profile/useProfile.js';
 
-const { profile, nick, avatarImage, avatarIcon } = useProfile();
+const props = defineProps({
+  profile: { type: Object, default: null },
+});
 
-const stats = computed(() => profile.value?.stats ?? {});
+const { profile: ownProfile } = useProfile();
+
+const activeProfile = computed(() => props.profile ?? ownProfile.value);
+
+const nick = computed(() => profileNick(activeProfile.value));
+const avatarImage = computed(() => profileAvatarImage(activeProfile.value));
+const avatarIcon = computed(() => profileAvatarIcon(activeProfile.value));
+
+const stats = computed(() => activeProfile.value?.stats ?? {});
 const wins = computed(() => Math.max(0, Number(stats.value.wins) || 0));
-const titleLabel = computed(() => profileTitleLabel(profile.value));
-const favoriteHero = computed(() => profile.value?.favoriteHero ?? null);
+const titleLabel = computed(() => profileTitleLabel(activeProfile.value));
+const favoriteHero = computed(() => activeProfile.value?.favoriteHero ?? null);
 const favoriteHeroLabel = computed(() => favoriteHero.value?.name || 'Дороти');
 const favoriteHeroImage = computed(() => favoriteHero.value?.image || '');
 const favoriteMatches = computed(
@@ -99,7 +115,7 @@ const favoriteMatchesLabel = computed(
     `${favoriteMatches.value} ${plural(favoriteMatches.value, 'партия', 'партии', 'партий')}`,
 );
 const campaignLabel = computed(
-  () => String(profile.value?.campaign?.label ?? '').trim() || DEFAULT_CAMPAIGN_LABEL,
+  () => String(activeProfile.value?.campaign?.label ?? '').trim() || DEFAULT_CAMPAIGN_LABEL,
 );
 
 const statTiles = computed(() => [
@@ -107,13 +123,13 @@ const statTiles = computed(() => [
     id: 'heroes',
     image: '/images/ui/heroes-opened.webp',
     label: 'Открыто героев:',
-    value: `${Math.max(0, Number(profile.value?.heroes?.opened) || 0)} / ${Math.max(0, Number(profile.value?.heroes?.total) || 0)}`,
+    value: `${Math.max(0, Number(activeProfile.value?.heroes?.opened) || 0)} / ${Math.max(0, Number(activeProfile.value?.heroes?.total) || 0)}`,
   },
   {
     id: 'achievements',
     image: '/images/ui/achievements.webp',
     label: 'Достижения:',
-    value: `${Math.max(0, Number(profile.value?.achievements?.completed) || 0)} / ${Math.max(0, Number(profile.value?.achievements?.total) || 0)}`,
+    value: `${Math.max(0, Number(activeProfile.value?.achievements?.completed) || 0)} / ${Math.max(0, Number(activeProfile.value?.achievements?.total) || 0)}`,
   },
   {
     id: 'campaign',

@@ -1,5 +1,4 @@
 import { assistantImportance, cardById, heroIds } from './pool.js';
-import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange, fighterStatuses, hasStatus } from '#shared/constants/statuses.js';
 import { nodeExtraTerrains } from '#shared/helpers/placement.js';
 import { remainingActions } from '#shared/helpers/turn.js';
@@ -597,7 +596,8 @@ export const handOverflowLoss = (state, viewerId) => {
   const overOf = player =>
     Math.max(
       0,
-      (player?.hand?.cards ?? []).length - (Number(player?.handLimit) || rules.maxHandSize),
+      (player?.hand?.cards ?? []).length -
+      Number(player?.handLimit ?? player?.limitHand ?? 0),
     );
   const mine = teamPlayersOf(state, viewerId);
   const others = enemyPlayersOf(state, viewerId);

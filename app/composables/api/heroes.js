@@ -39,12 +39,13 @@ export const useHeroArt = () => {
     (packOf(id)?.fighters ?? []).find(fighter => fighter.type === 'hero') ?? null;
 
   const nameOf = id => heroOf(id)?.name ?? packOf(id)?.name ?? null;
+  const genderOf = id => heroOf(id)?.gender ?? null;
   const imageOf = id => heroOf(id)?.image ?? packOf(id)?.portrait ?? null;
   /** Кадр настроения из пака; null — файла нет, окно показывает обычный портрет героя. */
   const artOf = (id, mood) =>
     (mood === 'defeat' ? packOf(id)?.art?.defeat : packOf(id)?.art?.victory) ?? null;
 
-  return { nameOf, imageOf, artOf };
+  return { nameOf, genderOf, imageOf, artOf };
 };
 
 export const useHeroQuery = id =>

@@ -31,7 +31,7 @@ describe('core: turnStart', () => {
     expect(next.round).toBe(1);
   });
 
-  it('бюджет хода берётся из limitActions героя, а не из общих правил', () => {
+  it('бюджет хода берётся из limitActions героя', () => {
     const base = createState();
     const state = createState({
       phase: PHASES.turnStart,

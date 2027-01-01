@@ -349,13 +349,15 @@ export const resultStateOf = (
   results,
   entry,
   resolveHeroName = hero => hero?.heroName ?? String(hero?.heroId ?? '—'),
+  resolveHeroGender = hero => hero?.gender ?? null,
 ) => {
   if (!entry) return '';
-  if (entry.alive) return HINTS.results.stateAlive();
+  const gender = entry.gender ?? resolveHeroGender(entry);
+  if (entry.alive) return HINTS.results.stateAlive({ gender });
   if (entry.resigned) {
     return entry.resignReason === 'timeout'
-      ? HINTS.results.stateTimeout()
-      : HINTS.results.stateResigned();
+      ? HINTS.results.stateTimeout({ gender })
+      : HINTS.results.stateResigned({ gender });
   }
   const round = Number(entry.diedRound) || 1;
   const killerEntry =
@@ -364,12 +366,16 @@ export const resultStateOf = (
       : (results?.players ?? []).find(other => other.playerId === entry.diedBy);
   const killerFighter = entry.diedByFighter ?? null;
   const killer = killerFighter?.name ?? (killerEntry ? resolveHeroName(killerEntry) : null);
+  const killerGender =
+    killerFighter?.gender ??
+    (killerEntry ? (killerEntry.gender ?? resolveHeroGender(killerEntry)) : null);
   return killer == null
-    ? HINTS.results.stateFallen({ round })
+    ? HINTS.results.stateFallen({ round, gender })
     : HINTS.results.stateFallenBy({
         round,
         hero: killer,
-        gender: killerFighter?.gender ?? null,
+        gender: killerGender,
+        fallenGender: gender,
         plural: killerFighter?.plural === true,
       });
 };

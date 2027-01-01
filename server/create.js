@@ -1,5 +1,4 @@
 import { modes } from '#shared/constants/modes.js';
-import { rules } from '#shared/constants/rules.js';
 import { runLifecycle } from '#shared/publicApi.js';
 import generateMap from '#shared/helpers/mapGenerator.js';
 import { heroes as HEROES, maps as MAPS } from './content/index.js';
@@ -125,8 +124,8 @@ export const createGame = (body, { testId, testSeed } = {}) => {
     buildPlayer(slot, HEROES[slot.heroId], seatIndex, mapState, rng),
   );
   const id = testId ?? `game_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-  // до первого turnStart бюджет хода — по лимиту действий первого героя (запасной — правило)
-  const initialActions = Number(players[0]?.limitActions) || rules.actionsPerTurn;
+  // до первого turnStart бюджет хода — по лимиту действий первого героя
+  const initialActions = Number(players[0]?.limitActions) || 0;
 
   const state = {
     id,

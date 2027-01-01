@@ -1,4 +1,3 @@
-import { rules } from '#shared/constants/rules.js';
 import { heroes } from '../../server/content/index.js';
 import { cancelCardIds, cardById, cardTypeById } from './pool.js';
 import { capabilitiesOf } from './capabilities.js';
@@ -302,12 +301,15 @@ export const lethalRiskOf = (state, targetPlayerId, { minHand = 1 } = {}) => {
 
 /**
  * **Атаки из его руки**: по каждому сопернику — среднее число его атакующей карты (`attack` / `hybrid`)
- * по остатку и вероятности «в руке хотя бы i таких карт», i = 1…`atMost` (по умолчанию — сколько действий
- * в ход, столько и ударов). Это вход цены «остаться без ответа» (`prices.js: defenseRiskOf`); дальность,
+ * по остатку и вероятности «в руке хотя бы i таких карт», i = 1…`atMost` (по умолчанию — `limitActions`
+ * героя-цели). Это вход цены «остаться без ответа» (`prices.js: defenseRiskOf`); дальность,
  * позиция и остаток действий не входят, как и у `lethalRiskOf`.
  */
-export const attackHandsOf = (state, targetPlayerId, { atMost = rules.actionsPerTurn } = {}) => {
-  const limit = Math.max(1, Number(atMost) || 1);
+export const attackHandsOf = (state, targetPlayerId, { atMost } = {}) => {
+  const target = (state?.players ?? []).find(
+    player => String(player.id) === String(targetPlayerId),
+  );
+  const limit = Math.max(1, Number(atMost ?? target?.limitActions) || 1);
   const hands = [];
   for (const { unseen } of remainingOf(state, targetPlayerId).opponents) {
     let copies = 0;

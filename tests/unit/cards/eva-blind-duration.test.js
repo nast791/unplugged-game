@@ -25,6 +25,8 @@ const seat = (id, heroId, order, cell) => ({
   heroId,
   order,
   placementReady: true,
+  limitActions: 2,
+  limitHand: 7,
   deck: zone([]),
   hand: zone([]),
   discard: zone([]),

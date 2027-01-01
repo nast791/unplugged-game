@@ -109,7 +109,7 @@ const props = defineProps({
 
 const emit = defineEmits(['watch', 'leave']);
 
-const { nameOf, imageOf, artOf } = useHeroArt();
+const { nameOf, genderOf, imageOf, artOf } = useHeroArt();
 
 const isVictory = computed(() => props.mode !== WINDOWS.defeat && props.winner?.isMine === true);
 const ongoing = computed(() => props.results?.finished === false);
@@ -135,11 +135,12 @@ const selectedEntry = computed(() => {
 
 const resultHeroName = entry =>
   entry?.heroName ?? nameOf(entry?.heroId) ?? String(entry?.heroId ?? '—');
+const resultHeroGender = entry => entry?.gender ?? genderOf(entry?.heroId);
 
 const selectedStateLine = computed(() => {
   const entry = selectedEntry.value;
   if (!entry) return '';
-  const state = resultStateOf(props.results, entry, resultHeroName);
+  const state = resultStateOf(props.results, entry, resultHeroName, resultHeroGender);
   return `${state} · ${HINTS.results.health({ hp: entry.hp, maxHp: entry.maxHp })}`;
 });
 

@@ -109,10 +109,10 @@ export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
     color: pack.color ?? null,
     // лимит руки героя из пака (`limitHand`): обязательное поле, эффект может временно перебить его
     // через `player.handLimit` (`SET_HAND_LIMIT`)
-    limitHand: Number(pack.limitHand) || null,
+    limitHand: Number(pack.limitHand),
     // лимит действий героя из пака (`limitActions`): столько действий в его ходу (`turn.actionsTotal`);
     // карты и способности могут временно изменить это число через `SET_ACTIONS`
-    limitActions: Number(pack.limitActions) || rules.actionsPerTurn,
+    limitActions: Number(pack.limitActions),
     skill: pack.skill ?? null,
     placementReady: false,
     numberedHeroCommitted: false,
@@ -291,9 +291,9 @@ export const buildHeroSummary = pack => {
     lore: pack.lore ?? '',
     color: pack.color ?? null,
     // лимит руки из пака: флажок карточки героя (`HeroFlag`), в партии эффект может его перебить
-    limitHand: Number(pack.limitHand) || null,
+    limitHand: Number(pack.limitHand),
     // лимит действий из пака: базовое число флажка и `turn.actionsTotal` в начале хода героя
-    limitActions: Number(pack.limitActions) || rules.actionsPerTurn,
+    limitActions: Number(pack.limitActions),
     // номер героя в сетке гексов страницы героев (порядок задаёт пак, `num` в его `index.js`);
     // у пака без номера — null, и сетка уводит такого героя в конец по алфавиту
     num: Number.isFinite(pack.num) ? pack.num : null,

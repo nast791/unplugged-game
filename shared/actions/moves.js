@@ -60,6 +60,19 @@ export const UI_EFFECT_REVEAL = (partyState, action = {}) => {
 };
 
 /**
+ * Карта усиления перемещения показана — снимаем паузу. Без ожидания (`awaiting`) действие
+ * ничего не делает, поэтому повторный клик безопасен.
+ */
+export const UI_DISCARD_REVEAL = (partyState, action = {}) => {
+  if (partyState?.discardReveal?.awaiting !== true) return partyState;
+  const seq = Number(action.seq);
+  if (Number.isFinite(seq) && Number(partyState.discardReveal?.seq) !== seq) return partyState;
+  partyState.discardReveal = { ...partyState.discardReveal, awaiting: false };
+  if (partyState.movement?.bonusAwaiting === true) delete partyState.movement.bonusAwaiting;
+  return partyState;
+};
+
+/**
  * Урон эффекта показан всем на паузе — можно продолжать очередь его шагов. Без ожидания
  * (`awaitingResult`) действие ничего не делает, поэтому повторный клик безопасен.
  */
@@ -151,6 +164,7 @@ export const commonMoves = {
   UI_OK,
   UI_BACK,
   UI_EFFECT_REVEAL,
+  UI_DISCARD_REVEAL,
   UI_EFFECT_CHOICE,
   UI_EFFECT_RESULT,
   UI_BATTLE_REVEAL,

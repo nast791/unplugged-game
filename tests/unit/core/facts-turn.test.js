@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { rules } from '#shared/constants/rules.js';
 import { runFact } from '#shared/core.js';
 import { createState, player } from '../../fixtures/state.js';
 
@@ -101,7 +100,7 @@ describe('facts хода', () => {
     expect(inLimit.ok).toBe(false);
     expect(inLimit.value.mustDiscard).toBe(0);
 
-    player(state, '0').hand.cards = Array.from({ length: rules.maxHandSize + 2 }, (_, index) => ({
+    player(state, '0').hand.cards = Array.from({ length: player(state, '0').limitHand + 2 }, (_, index) => ({
       id: `x${index}`,
       instanceId: `x${index}_0`,
       type: 'effect',

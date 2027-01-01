@@ -1,5 +1,4 @@
 import { runAction } from '#shared/publicApi.js';
-import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange } from '#shared/constants/statuses.js';
 import { cellDistances } from './actionFeatures.js';
 import { stillnessWeight } from './axes.js';
@@ -185,7 +184,8 @@ const leafRaw = (allies, others, mine) => {
   const handOver = player =>
     Math.max(
       0,
-      zoneCards(player?.hand).length - (Number(player?.handLimit) || rules.maxHandSize),
+      zoneCards(player?.hand).length -
+      Number(player?.handLimit ?? player?.limitHand ?? 0),
     );
   const assistants = player =>
     (player?.fighters ?? [])

@@ -486,6 +486,16 @@ const applyMovementBonus = (partyState, action) => {
    * В сбросе карта лежит целиком, поэтому наружу уходит копия: черновик не даёт править зону.
    */
   movement.card = { ...card };
+  if (action.reveal === true) {
+    partyState.discardReveal = {
+      seq: (Number(partyState.discardReveal?.seq) || 0) + 1,
+      playerId: String(playerId),
+      card: { ...card },
+      bonus: amount,
+      awaiting: true,
+    };
+    movement.bonusAwaiting = true;
+  }
   return partyState;
 };
 
@@ -522,7 +532,7 @@ const closeMovement = (partyState, action) => {
 /**
  * SET_MOVEMENT — черновик перемещения: открыть, шагнуть бойцом, усилить, закрыть.
  * params: { op: 'open' | 'step' | 'bonus' | 'close', playerId?, fighterId?, cellId?, cardId?,
- *           budget?, fighters?, optional?, throughEnemies?, damageOnPass? }
+ *           reveal?, budget?, fighters?, optional?, throughEnemies?, damageOnPass? }
  */
 export const SET_MOVEMENT = (partyState, action = {}) => {
   const op = action.op ?? 'open';

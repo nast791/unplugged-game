@@ -4,10 +4,7 @@
     title="Профиль"
     preset="modalParty"
     :close-btn="false"
-    :ui="{
-      modal_content: 'w-750 h-750',
-      modal_body: 'flex flex-col flex-1 gap-20 p-24',
-    }"
+    :ui="modalUi"
   >
     <template #header>
       <header class="relative shrink-0">
@@ -21,6 +18,7 @@
           </div>
 
           <ATabs
+            v-if="!seatView"
             v-model="activeTab"
             :items="PROFILE_TABS"
             preset="heroCardTabs"
@@ -38,12 +36,21 @@
     </template>
 
     <div class="flex flex-col flex-1">
-      <ProfileOverviewTab v-if="activeTab === 'overview'" />
+      <ProfileIdentity
+        v-if="botSeat"
+        :avatar-image="DEFAULT_PROFILE_AVATAR"
+        nick="Бот"
+        title="Искусственный интеллект"
+      />
+      <ProfileOverviewTab
+        v-else-if="seatView || activeTab === 'overview'"
+        :profile="viewedProfile"
+      />
       <ProfileAvatarTab v-else-if="activeTab === 'avatar'" ref="avatarTab" />
       <ProfileStatisticsTab v-else-if="activeTab === 'statistics'" />
     </div>
 
-    <template #footer>
+    <template v-if="!seatView" #footer>
       <ModalFooter :error="saveError">
         <AButton
           variant="cancel"
@@ -68,21 +75,32 @@
 
 <script setup>
 // Профиль игрока: шапка с вкладками, содержимое вкладок и футер
-import { PROFILE_TABS } from '#shared/constants/ui.js';
+import { DEFAULT_PROFILE_AVATAR, PROFILE_TABS } from '#shared/constants/ui.js';
 import AButton from '~/components/atoms/AButton.vue';
 import AClose from '~/components/atoms/AClose.vue';
 import AModal from '~/components/atoms/AModal.vue';
 import ATabs from '~/components/atoms/ATabs.vue';
 import ModalFooter from '~/components/modals/ModalFooter.vue';
 import ProfileAvatarTab from '~/components/profile/ProfileAvatarTab.vue';
+import ProfileIdentity from '~/components/profile/ProfileIdentity.vue';
 import ProfileOverviewTab from '~/components/profile/ProfileOverviewTab.vue';
 import ProfileStatisticsTab from '~/components/profile/ProfileStatisticsTab.vue';
 import { useProfile } from '~/composables/profile/useProfile.js';
-import { closeModal, useIsModalOpen } from '~/composables/ui/useModal.js';
+import { closeModal, useIsModalOpen, useModalPayload } from '~/composables/ui/useModal.js';
 
-const { reload } = useProfile();
+const { profile: ownProfile, reload } = useProfile();
 const activeTab = ref(PROFILE_TABS[0].id);
 const isOpen = useIsModalOpen('profile');
+const payload = useModalPayload('profile');
+const seatView = computed(() => Boolean(payload.value?.seat));
+const botSeat = computed(
+  () => seatView.value && String(payload.value?.seat?.control ?? '') === 'ai',
+);
+const modalUi = computed(() => ({
+  modal_content: seatView.value ? 'w-750' : 'w-750 h-750',
+  modal_body: 'flex flex-col flex-1 gap-20 p-24',
+}));
+const viewedProfile = computed(() => (seatView.value && !botSeat.value ? ownProfile.value : null));
 const avatarTab = ref(null);
 const saving = ref(false);
 const saveError = ref('');

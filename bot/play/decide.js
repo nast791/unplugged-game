@@ -1,5 +1,4 @@
 import { runAction, runUi } from '#shared/publicApi.js';
-import { rules } from '#shared/constants/rules.js';
 import { effectiveAttackRange, hasStatus } from '#shared/constants/statuses.js';
 import { fighterMatchesCard, hasFighterForCard } from '#shared/helpers/cards.js';
 import { roleOf } from './genome.js';
@@ -1730,7 +1729,8 @@ export const actionsFor = (
   const me = playerOf(state, playerId);
   const surplus = Math.max(
     0,
-    (me?.hand?.cards ?? []).length - (Number(me?.handLimit) || rules.maxHandSize),
+    (me?.hand?.cards ?? []).length -
+    Number(me?.handLimit ?? me?.limitHand ?? 0),
   );
   if (surplus > 0 && Number(gene('overflow', 1)) > 0) {
     // против давления на руку сброс излишка ещё дороже: карта уйдёт в сброс не только по лимиту
@@ -1864,6 +1864,7 @@ const enumerateActions = (
     return [{ weight: 1, action: { type: 'UI_CLOSE_BATTLE' } }];
   }
 
+  const ownPlayer = playerOf(state, playerId);
   const situation = {
     style,
     // чей это ход: профиль героя (`bot/play/hero-profiles.js`) накладывается на веса политики по нему
@@ -1871,7 +1872,7 @@ const enumerateActions = (
     hand: playerCards(state, playerId).length,
     // лимит руки берётся у игрока: умение его понижает (у Снежной королевы до 5), а добор сверх лимита
     // в конце хода уходит в сброс — это та же сожжённая карта колоды (`drawWeight`, ген `choke`)
-    handLimit: Number(playerOf(state, playerId)?.handLimit) || rules.maxHandSize,
+    handLimit: Number(ownPlayer?.handLimit ?? ownPlayer?.limitHand ?? 0),
     canDraw: canDrawCards(state, playerId),
     // запас колоды: она не перетасовывается, поэтому это число доборов до истощения
     fuel: deckSize(state, playerId),

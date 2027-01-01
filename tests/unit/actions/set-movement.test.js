@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
+import { UI_DISCARD_REVEAL } from '#shared/actions/moves.js';
 import { createState, discard, hand, player } from '../../fixtures/state.js';
 
 /**
@@ -108,6 +109,35 @@ describe('SET_MOVEMENT', () => {
 
     expect(state.movement.card).toEqual(card);
     expect(state.movement.card).not.toBe(card);
+  });
+
+  it('bonus с reveal: сброс ждёт показа до UI_DISCARD_REVEAL', () => {
+    const state = opened();
+    const card = hand(player(state, '0')).find(entry => entry.instanceId === 'fx_0');
+
+    SET_MOVEMENT(state, { op: 'bonus', playerId: '0', cardId: 'fx_0', reveal: true });
+
+    expect(state.movement.bonusAwaiting).toBe(true);
+    expect(state.discardReveal).toMatchObject({
+      playerId: '0',
+      card,
+      bonus: 2,
+      awaiting: true,
+    });
+    expect(state.discardReveal.card).not.toBe(card);
+
+    const seq = state.discardReveal.seq;
+    UI_DISCARD_REVEAL(state, { seq });
+    expect('bonusAwaiting' in state.movement).toBe(false);
+    expect(state.discardReveal.awaiting).toBe(false);
+  });
+
+  it('bonus без reveal ничего не ждёт', () => {
+    const state = opened();
+    SET_MOVEMENT(state, { op: 'bonus', playerId: '0', cardId: 'fx_0' });
+
+    expect('bonusAwaiting' in state.movement).toBe(false);
+    expect(state.discardReveal).toBeUndefined();
   });
 
   it('bonus отклоняет карту без усиления и отсутствующую карту', () => {

@@ -113,7 +113,6 @@ globalThis.ref = ref;
 
 const { createGame } = await import('../../server/create.js');
 const { load, remove, save } = await import('../../server/party.js');
-const { rules } = await import('#shared/constants/rules.js');
 const { getModalPayload, isModalOpen } = await import('~/composables/ui/useModal.js');
 const { useGameSession } = await import('~/composables/game/useGameSession.js');
 const { useGameView } = await import('~/composables/game/useGameView.js');
@@ -144,7 +143,7 @@ const setup = () => {
     player.placementReady = true;
     for (const fighter of player.fighters ?? []) fighter.currentPosition = null;
   }
-  eva.hand.cards = Array.from({ length: rules.maxHandSize + 2 }, (_, index) => ({
+  eva.hand.cards = Array.from({ length: eva.limitHand + 2 }, (_, index) => ({
     id: `over${index}`,
     instanceId: `over${index}_0`,
     title: `Карта ${index}`,
@@ -177,6 +176,7 @@ afterEach(() => remove(PARTY));
 describe('переполненная рука в клиенте', () => {
   it('окно руки открывается само, копит выбор двух карт и сбрасывает их по «Подтвердить»', async () => {
     const { evaId } = setup();
+    const evaLimit = load(PARTY).players.find(player => String(player.id) === evaId).limitHand;
     useGameView().__start(load(PARTY), evaId);
     const wrapper = await mountWindow();
     const session = mountedSession;
@@ -191,7 +191,7 @@ describe('переполненная рука в клиенте', () => {
     expect(wrapper.text()).toContain('она уйдёт в свой сброс');
     expect(wrapper.find('[data-hand-choice-ok]').exists()).toBe(true);
     expect(wrapper.find('[data-hand-choice-ok]').attributes('disabled')).toBeDefined();
-    expect(wrapper.findAll('[data-hand-choice]')).toHaveLength(rules.maxHandSize + 2);
+    expect(wrapper.findAll('[data-hand-choice]')).toHaveLength(evaLimit + 2);
     // рука на экране в это время не кликается
     expect(session.isCardPlayable(session.myHand.value[0])).toBe(false);
 
@@ -203,7 +203,7 @@ describe('переполненная рука в клиенте', () => {
     await nextTick();
 
     // карта только отмечена: рука ещё не изменилась, окно осталось
-    expect(evaHand()).toHaveLength(rules.maxHandSize + 2);
+    expect(evaHand()).toHaveLength(evaLimit + 2);
     expect(isModalOpen('hand')).toBe(true);
     expect(confirm().attributes('disabled')).toBeDefined();
 
@@ -216,7 +216,7 @@ describe('переполненная рука в клиенте', () => {
     await nextTick();
 
     // рука влезла в лимит — ход пошёл дальше, окно закрылось само
-    expect(evaHand()).toHaveLength(rules.maxHandSize);
+    expect(evaHand()).toHaveLength(evaLimit);
     expect(String(host().turn.playerId)).not.toBe(evaId);
     expect(isModalOpen('hand')).toBe(false);
   });

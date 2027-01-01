@@ -63,7 +63,7 @@
             </TresMesh>
 
             <BoardOrb
-              v-if="!piece.candidate && !piece.selected && !piece.selectable && !piece.picked && piece.role"
+              v-if="settled && !piece.candidate && !piece.selected && !piece.selectable && !piece.picked && piece.role"
               :piece="piece"
               :texture="orbTextureOf?.(piece.role) ?? null"
               @object-click="onClick"
@@ -85,7 +85,7 @@
     </TresGroup>
 
     <BoardHeart
-      v-if="hpBadges && !piece.selected && !piece.selectable && !piece.picked"
+      v-if="hpBadges && settled && !piece.selected && !piece.selectable && !piece.picked"
       :piece="piece"
       :hp-texture-of="hpTextureOf"
       @object-click="onClick"
@@ -97,7 +97,7 @@
 
 <script setup>
 // Фишка бойца
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Vector2 } from 'three';
 import BoardCheck from '~/components/board/BoardCheck.vue';
 import BoardHeart from '~/components/board/BoardHeart.vue';
@@ -116,6 +116,23 @@ const props = defineProps({
 });
 
 const { duration } = useSettings();
+const emit = defineEmits(['object-click', 'object-hover', 'object-leave', 'details-hidden']);
+let detailsMounted = false;
+
+// Сердце, статусы и шар роли показываем только после приземления: пока фишка парит, вращается
+// на ребре или летит по маршруту, они скрыты.
+const settled = ref(true);
+const setSettled = value => {
+  if (settled.value === value) return;
+  settled.value = value;
+  if (detailsMounted) {
+    emit('details-hidden', { key: props.piece.key, hidden: !value });
+  }
+};
+onMounted(() => {
+  detailsMounted = true;
+  emit('details-hidden', { key: props.piece.key, hidden: !settled.value });
+});
 
 const tokenProfile = computed(() => {
   const radius = props.piece.tokenRadius * BOARD.token.radius;
@@ -152,6 +169,7 @@ let moveFrom = [0, 0, 0];
 let moveTo = [0, 0, 0];
 let movePath = [];
 let moveSegment = 0;
+let moving = false;
 
 const stopMove = () => {
   if (moveFrame == null) return;
@@ -180,7 +198,9 @@ const stepMove = now => {
       return;
     }
     moveFrame = null;
+    moving = false;
     position.value = [...props.piece.position];
+    setSettled(mode === 'idle');
     return;
   }
   moveFrame = requestAnimationFrame(stepMove);
@@ -188,7 +208,17 @@ const stepMove = now => {
 
 const startPath = points => {
   stopMove();
-  movePath = points.map(point => [...point]);
+  moving = true;
+  setSettled(false);
+  const last = points.length - 1;
+  const transitLift = points.length > 2 ? props.piece.tokenRadius * BOARD.token.hover : 0;
+  // Промежуточные клетки маршрута фишка проходит на подъёме: не ложится на чужую фишку,
+  // а только финальная клетка — посадка.
+  movePath = points.map((point, index) => [
+    point[0],
+    (Number(point[1]) || 0) + (index > 0 && index < last ? transitLift : 0),
+    point[2],
+  ]);
   moveSegment = 0;
   moveFrom = [...movePath[0]];
   moveTo = [...(movePath[1] ?? movePath[0])];
@@ -278,6 +308,7 @@ const enterIdle = () => {
   tiltZ.value = 0;
   spin.value = 0;
   showCheck.value = false;
+  setSettled(!moving);
 };
 
 const enterHover = () => {
@@ -285,6 +316,7 @@ const enterHover = () => {
   startedAt = null;
   from = snapshot();
   showCheck.value = false;
+  setSettled(false);
   schedule();
 };
 
@@ -293,6 +325,7 @@ const enterEdge = () => {
   startedAt = null;
   from = snapshot();
   showCheck.value = false;
+  setSettled(false);
   schedule();
 };
 
@@ -301,6 +334,7 @@ const enterFall = () => {
   startedAt = null;
   from = snapshot();
   showCheck.value = false;
+  setSettled(false);
   schedule();
 };
 
@@ -388,7 +422,7 @@ watch(
     props.piece.selectable === true,
   ],
   applyMode,
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 );
 
 onBeforeUnmount(() => {
@@ -397,7 +431,6 @@ onBeforeUnmount(() => {
   stop();
 });
 
-const emit = defineEmits(['object-click', 'object-hover', 'object-leave']);
 const onClick = event => emit('object-click', event);
 const onHover = event => emit('object-hover', event);
 const onLeave = event => emit('object-leave', event);

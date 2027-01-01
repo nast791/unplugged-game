@@ -155,7 +155,7 @@ export default [
     value: 2,
     bonus: 2,
     quantity: 2,
-    fighter: 'eva',
+    fighter: 'any',
     text: 'ПОСЛЕ БИТВЫ: Закончите ход оппонента.',
     rules: [
       {
@@ -192,7 +192,7 @@ export default [
     value: 3,
     bonus: 3,
     quantity: 2,
-    fighter: 'eva',
+    fighter: 'any',
     text: 'МГНОВЕННО: Отмените все свойства карты оппонента.',
     rules: [
       {
@@ -211,7 +211,7 @@ export default [
     value: 4,
     bonus: 2,
     quantity: 2,
-    fighter: 'eva',
+    fighter: 'any',
     statuses: ['blinded'],
     text: 'ПОСЛЕ БИТВЫ: Если вы победили или цель под Ослеплением, посмотрите 3 верхние карты своей колоды — две возьмите в руку, одну положите под низ колоды.',
     rules: [
@@ -474,7 +474,7 @@ export default [
     value: 3,
     bonus: 2,
     quantity: 1,
-    fighter: 'eva',
+    fighter: 'any',
     text: 'МГНОВЕННО: Удалите все отрицательные статусы со своего бойца. ПОСЛЕ БИТВЫ: Можете поменяться местами с бойцом противника из этой битвы.',
     rules: [
       {

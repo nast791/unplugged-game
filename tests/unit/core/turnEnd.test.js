@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { rules } from '#shared/constants/rules.js';
 import turn from '#shared/lifecycle/turn.js';
 import turnEnd from '#shared/lifecycle/turnEnd.js';
 import turnStart from '#shared/lifecycle/turnStart.js';
@@ -26,7 +25,7 @@ describe('lifecycle turnEnd', () => {
     const state = createState({ phase: PHASES.turnEnd, actionsLeft: 0 });
     expect(turnEnd.body(state)).toBe(true);
 
-    player(state, '0').hand.cards = Array.from({ length: rules.maxHandSize + 1 }, (_, index) => ({
+    player(state, '0').hand.cards = Array.from({ length: player(state, '0').limitHand + 1 }, (_, index) => ({
       id: `x${index}`,
       instanceId: `x${index}_0`,
     }));
@@ -65,7 +64,7 @@ describe('lifecycle turnEnd', () => {
     expect(next.turn.index).toBe(2);
     expect(next.round).toBe(1);
     expect(next.turn.actedRound).toEqual(['0', '1']);
-    expect(ap(next)).toBe(rules.actionsPerTurn);
+    expect(ap(next)).toBe(player(next, '1').limitActions);
     expect(next.turn.bonus).toEqual({
       movement: 0,
       attack: 0,

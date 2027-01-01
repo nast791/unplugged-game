@@ -216,4 +216,46 @@ describe('словарь подсказок', () => {
 
     expect(leaked).toEqual([]);
   });
+
+  it('женский герой получает женские формы глаголов', () => {
+    const female = 'female';
+    expect(
+      HINTS.choose.effectChoice({ name: 'Снежная королева', choices: ['Восстановите 2'], gender: female }),
+    ).toContain('выбрала');
+    expect(
+      HINTS.waiting.effectChoice({ name: 'Снежная королева', choices: ['Восстановите 2'], gender: female }),
+    ).toContain('выбрала');
+    expect(
+      HINTS.choose.effectDamage({ name: 'Снежная королева', targets: [], gender: female }),
+    ).toContain('нанесла');
+    expect(HINTS.results.winner({ hero: 'Снежная королева', gender: female })).toContain('Победила');
+    expect(HINTS.results.stateAlive({ gender: female })).toContain('Жива');
+    expect(HINTS.results.stateFallen({ round: 6, gender: female })).toContain('Погибла');
+    expect(
+      HINTS.results.stateFallenBy({
+        round: 6,
+        hero: 'Амат',
+        gender: female,
+        fallenGender: female,
+      }),
+    ).toContain('Погибла');
+    expect(
+      HINTS.results.stateFallenBy({
+        round: 6,
+        hero: 'Амат',
+        gender: female,
+        fallenGender: female,
+      }),
+    ).toContain('добила Амат');
+    expect(HINTS.results.stateResigned({ gender: female })).toContain('Выбыла: сдалась');
+    expect(HINTS.results.stateTimeout({ gender: female })).toContain('Выбыла: время вышло');
+    expect(HINTS.results.damage({ dealt: 2, taken: 3, gender: female })).toContain('нанесла');
+    expect(HINTS.results.damage({ dealt: 2, taken: 3, gender: female })).toContain('получила');
+    expect(HINTS.results.combats({ won: 1, lost: 2, gender: female })).toContain('выиграла');
+    expect(HINTS.results.combats({ won: 1, lost: 2, gender: female })).toContain('проиграла');
+    expect(HINTS.results.cards({ played: 2, left: 3, gender: female })).toContain('разыграла');
+    expect(
+      HINTS.results.statusesSummary({ applied: 1, received: 2, gender: female }),
+    ).toContain('получила');
+  });
 });

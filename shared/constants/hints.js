@@ -27,19 +27,25 @@ import { plural } from '../helpers/plural.js';
 const optionalTail = ' — или закончите эффект без выбора';
 const optional = pick => `${pick}${optionalTail}`;
 
+/** Род героя/помощника: в подсказках глагол прошедшего времени согласуется с ним. */
+const isFemale = gender => ['female', 'f'].includes(String(gender));
+const verbFor = (gender, male, female) => (isFemale(gender) ? female : male);
+
 /** Что выбрал игрок в окне вариантов эффекта: одна строка для него и для остальных. */
 const chosenLine = context => {
-  const { name, choices } = context ?? {};
+  const { name, choices, gender } = context ?? {};
   const list = Array.isArray(choices) ? choices.map(String).filter(Boolean) : [];
   const who = String(name ?? '').trim() || 'Игрок';
+  const chose = verbFor(gender, 'выбрал', 'выбрала');
+  const made = verbFor(gender, 'сделал', 'сделала');
   return list.length
-    ? `${who} выбрал: ${list.map(choice => `«${choice}»`).join(', ')}`
-    : `${who} сделал выбор`;
+    ? `${who} ${chose}: ${list.map(choice => `«${choice}»`).join(', ')}`
+    : `${who} ${made} выбор`;
 };
 
 /** Урон эффекта: одна строка для выбравшего и для остальных. */
 const effectDamageLine = context => {
-  const { name, targets } = context ?? {};
+  const { name, targets, gender } = context ?? {};
   const list = (Array.isArray(targets) ? targets : [])
     .map(target => {
       const label = String(target?.name ?? '').trim() || '—';
@@ -47,11 +53,13 @@ const effectDamageLine = context => {
     })
     .filter(Boolean);
   const who = String(name ?? '').trim() || 'Игрок';
-  return list.length ? `${who} нанёс урон: ${list.join(', ')}` : `${who} нанёс урон`;
+  const dealt = verbFor(gender, 'нанёс', 'нанесла');
+  return list.length ? `${who} ${dealt} урон: ${list.join(', ')}` : `${who} ${dealt} урон`;
 };
 
 /** Строка о победителе: одна формулировка на оба окна итогов, разница только в «!». */
-const winnerLine = ({ hero, owner }) => `Победил ${hero}${owner == null ? '' : ` (${owner})`}`;
+const winnerLine = ({ hero, owner, gender } = {}) =>
+  `${verbFor(gender, 'Победил', 'Победила')} ${hero}${owner == null ? '' : ` (${owner})`}`;
 
 export const HINTS = {
   /** `pickNumHero` — выбор героя на номерную клетку (у кого героев больше одного). */
@@ -254,6 +262,13 @@ export const HINTS = {
       [summary && `${summary}.`, 'Ждём закрытия окна битвы.'].filter(Boolean).join(' '),
     /** Действие отклонено, пока свой итог битвы не закрыт: сначала прочитать. */
     battleWait: () => 'Ознакомьтесь с результатами битвы и закройте окно.',
+    /** Карта ушла в сброс на усиление перемещения: `name` — герой, `card` — название, `bonus` — число. */
+    discardBonus: ({ name, card, bonus } = {}) => {
+      const who = String(name ?? '').trim() || 'Игрок';
+      const title = String(card ?? '').trim() || '—';
+      const amount = Number(bonus) || 0;
+      return `${who}. В сброс ушла карта «${title}» для увеличения дальности перемещения на ${amount}.`;
+    },
   },
 
   /**
@@ -266,9 +281,9 @@ export const HINTS = {
     /** Подпись под «Вы проиграли», когда места выбыли по таймеру, а не смертью героев. */
     timeout: () => 'Время на действие вышло',
     victory: () => 'Вы победили!',
-    /** `hero` — имя героя-победителя, `owner` — «бот» или имя места. */
-    winner: ({ hero, owner }) => winnerLine({ hero, owner }),
-    winnerLoud: ({ hero, owner }) => `${winnerLine({ hero, owner })}!`,
+    /** `hero` — имя героя-победителя, `owner` — «бот» или имя места, `gender` — род героя. */
+    winner: ({ hero, owner, gender }) => winnerLine({ hero, owner, gender }),
+    winnerLoud: ({ hero, owner, gender }) => `${winnerLine({ hero, owner, gender })}!`,
     ownerBot: () => 'бот',
     ownerPlayer: () => 'игрок',
     continues: () => 'Партия продолжается',
@@ -279,27 +294,29 @@ export const HINTS = {
     /** Подпись над владельцем героя в «Общем»: ник места или «бот». */
     playedBy: () => 'Играл',
     round: ({ round }) => `Раунд ${round}`,
-    stateAlive: () => 'Жив',
-    stateFallen: ({ round }) => `Погиб в ${round}-м раунде`,
+    stateAlive: ({ gender } = {}) => verbFor(gender, 'Жив', 'Жива'),
+    stateFallen: ({ round, gender } = {}) =>
+      `${verbFor(gender, 'Погиб', 'Погибла')} в ${round}-м раунде`,
     // Имя в именительном падеже: склонение не угадать («Амат», «Бета», «Тото»), поэтому впереди глагол.
-    // Род и число — у бойца, нанёсшего последний удар: помощник-самка добивает «добила», группа — «добили».
-    stateFallenBy: ({ round, hero, gender = 'male', plural = false }) => {
-      const verb = plural
-        ? 'добили'
-        : ['female', 'f'].includes(String(gender))
-          ? 'добила'
-          : 'добил';
-      return `Погиб в ${round}-м раунде · ${verb} ${hero}`;
+    // Род павшего — для «Погиб/Погибла», род и число убийцы — для «добил/добила/добили».
+    stateFallenBy: ({ round, hero, gender = 'male', fallenGender = 'male', plural = false } = {}) => {
+      const verb = plural ? 'добили' : verbFor(gender, 'добил', 'добила');
+      return `${verbFor(fallenGender, 'Погиб', 'Погибла')} в ${round}-м раунде · ${verb} ${hero}`;
     },
-    stateResigned: () => 'Выбыл: сдался',
-    stateTimeout: () => 'Выбыл: время вышло',
+    stateResigned: ({ gender } = {}) =>
+      verbFor(gender, 'Выбыл: сдался', 'Выбыла: сдалась'),
+    stateTimeout: ({ gender } = {}) =>
+      verbFor(gender, 'Выбыл: время вышло', 'Выбыла: время вышло'),
     health: ({ hp, maxHp }) => (maxHp == null ? `Здоровье: ${hp}` : `Здоровье: ${hp} из ${maxHp}`),
     healthShort: ({ hp, maxHp } = {}) =>
       maxHp == null ? `${Number(hp) || 0} ОЗ` : `${Number(hp) || 0}/${Number(maxHp) || 0} ОЗ`,
-    damage: ({ dealt, taken }) => `Урон: нанёс ${dealt} · получил ${taken}`,
-    combats: ({ won, lost }) => `Битвы: выиграл ${won} · проиграл ${lost}`,
+    damage: ({ dealt, taken, gender } = {}) =>
+      `Урон: ${verbFor(gender, 'нанёс', 'нанесла')} ${dealt} · ${verbFor(gender, 'получил', 'получила')} ${taken}`,
+    combats: ({ won, lost, gender } = {}) =>
+      `Битвы: ${verbFor(gender, 'выиграл', 'выиграла')} ${won} · ${verbFor(gender, 'проиграл', 'проиграла')} ${lost}`,
     kills: ({ heroes, assistants }) => `Убито: героев ${heroes} · помощников ${assistants}`,
-    cards: ({ played, left }) => `Карты: разыграл ${played} · в колоде ${left}`,
+    cards: ({ played, left, gender } = {}) =>
+      `Карты: ${verbFor(gender, 'разыграл', 'разыграла')} ${played} · в колоде ${left}`,
     cardsSummary: ({ played, discarded, left } = {}) =>
       `Сыграно: ${Number(played) || 0} · Сброшено: ${Number(discarded) || 0} · Осталось в колоде: ${Number(left) || 0}`,
     cardTypes: ({ attack, defense, hybrid, effect } = {}) =>
@@ -340,9 +357,10 @@ export const HINTS = {
       received = 0,
       appliedNames = [],
       receivedNames = [],
+      gender,
     } = {}) => {
       const list = names => (names.length ? ` (${names.join(', ')})` : '');
-      return `Статусы: наложено ${Number(applied) || 0}${list(appliedNames)} · получил ${Number(received) || 0}${list(receivedNames)}`;
+      return `Статусы: наложено ${Number(applied) || 0}${list(appliedNames)} · ${verbFor(gender, 'получил', 'получила')} ${Number(received) || 0}${list(receivedNames)}`;
     },
     achievementsUnavailable: () => 'Особые достижения пока недоступны',
     achievementsNone: () => 'Особых достижений в этой партии нет',

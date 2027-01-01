@@ -1,8 +1,8 @@
 import { SET_CARDS } from '#shared/actions/cards.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { rules } from '#shared/constants/rules.js';
 import {
   handCardIds,
+  handLimitBaseFor,
   handLimitFor,
   hasActions,
   hasMoment,
@@ -21,7 +21,7 @@ export default {
         HINTS.handLimit.discardCards({
           limit: handLimitFor(partyState, playerId),
           count: mustDiscardCount(partyState, playerId),
-          base: rules.maxHandSize,
+          base: handLimitBaseFor(partyState, playerId),
         }),
     },
   },
@@ -65,7 +65,7 @@ export default {
  Фаза handLimit: сброс руки в конце хода.
 
  1. Активна, когда ход мой, действий не осталось, ни один момент (перемещение, бой, выбор цели) не в работе
-    и карт в руке больше rules.maxHandSize. Стоит первой в hook.phases и перебивает choose.
+    и карт в руке больше базового лимита героя (`player.limitHand`). Стоит первой в hook.phases и перебивает choose.
  2. Подсказка сверху показывает, сколько карт осталось сбросить.
  3. Клиент открывает окно руки (`HandWindow` по `ui.phase === 'handLimit'`) и даёт выбрать сразу
     столько карт, сколько лишних (`ui.mustDiscard`), затем подтвердить сброс. Клики по картам на

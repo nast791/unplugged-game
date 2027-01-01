@@ -2,7 +2,6 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h } from 'vue';
-import { rules } from '../../../shared/constants/rules.js';
 
 /**
  * Панель карт героя над гексом: рука (сколько в руке / лимит), колода и сброс. Сниженный эффектом
@@ -36,7 +35,7 @@ const base = {
   deckCount: 25,
   deckVisible: true,
   discardCount: 3,
-  limitHand: rules.maxHandSize,
+  limitHand: 7,
 };
 
 const mountPanel = (player = {}) =>
@@ -51,7 +50,7 @@ describe('молекула PilesPanel', () => {
   it('показывает руку с лимитом, колоду и сброс', () => {
     const wrapper = mountPanel();
 
-    expect(zone(wrapper, 'hand').text()).toBe(`5/${rules.maxHandSize}`);
+    expect(zone(wrapper, 'hand').text()).toBe('5/7');
     expect(zone(wrapper, 'deck').text()).toBe('25');
     expect(zone(wrapper, 'discard').text()).toBe('3');
   });

@@ -53,12 +53,13 @@
       </ATooltip>
     </div>
 
-    <span
+    <button
       v-if="controlArt"
+      type="button"
       data-control-badge
-      class="pointer-events-none absolute -top-2 left-6 flex size-36 items-center justify-center rounded-full bg-[#d6d9db]"
-      role="img"
+      class="pointer-events-auto absolute -top-2 left-6 flex size-36 items-center justify-center rounded-full bg-[#d6d9db]"
       :aria-label="controlLabel"
+      @click="emit('ownerClick', $event)"
     >
       <APicture
         :src="controlArt"
@@ -68,7 +69,7 @@
         aria-hidden="true"
         class="relative size-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]"
       />
-    </span>
+    </button>
 
     <span
       v-if="props.teamColor"
@@ -154,7 +155,7 @@ const props = defineProps({
   label: { type: String, default: '' },
 });
 
-const emit = defineEmits(['click']);
+const emit = defineEmits(['click', 'ownerClick']);
 
 const { name, portrait, initials } = useHero(() => ({
   name: props.name,

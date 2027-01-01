@@ -165,6 +165,18 @@ describe('показ выбора вариантов эффекта', () => {
     expect(applied.effect).toBeNull();
   });
 
+  it('женщина-герой получает женскую форму выбора', () => {
+    const state = buildState();
+    state.players[0].name = 'Снежная королева';
+    state.players[0].fighters[0].name = 'Снежная королева';
+    state.players[0].fighters[0].gender = 'female';
+
+    const gated = markAndConfirm(playShown(state), 'heal');
+
+    expect(runUi(gated, '0').hint).toContain('Снежная королева выбрала');
+    expect(runUi(gated, '1').hint).toContain('Снежная королева выбрала');
+  });
+
   it('устаревший номер показа не применяет выбор', () => {
     const gated = markAndConfirm(playShown(buildState()), 'heal');
     const stale = runAction(gated, { type: 'UI_EFFECT_CHOICE', playerId: '0', seq: 999 });
@@ -269,6 +281,18 @@ describe('показ урона эффекта', () => {
     expect(applied.effect).toBeNull();
     expect(applied.targeting).toBeNull();
     expect(hpOf(applied, 'beta')).toBe(11);
+  });
+
+  it('женщина-герой наносит урон в женском роде', () => {
+    const state = buildDamageState();
+    state.players[0].name = 'Снежная королева';
+    state.players[0].fighters[0].name = 'Снежная королева';
+    state.players[0].fighters[0].gender = 'female';
+
+    const gated = playDamage(state);
+
+    expect(runUi(gated, '0').hint).toContain('Снежная королева нанесла урон');
+    expect(runUi(gated, '1').hint).toContain('Снежная королева нанесла урон');
   });
 
   it('выбор цели вручную: урон показан после клика и тоже ждёт паузы', () => {

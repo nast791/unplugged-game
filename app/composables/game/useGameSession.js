@@ -1,7 +1,7 @@
 import { nextTick } from 'vue';
 import { runUi } from '#shared/core.js';
 import { HINTS } from '#shared/constants/hints.js';
-import { cardKey, isEffectCard } from '#shared/helpers/cards.js';
+import { cardBonus, cardKey, isEffectCard } from '#shared/helpers/cards.js';
 import {
   fighterClickIntent,
   fighterPickExpected,
@@ -147,6 +147,7 @@ export const useGameSession = () => {
   const lastCombat = computed(() => view.value?.lastCombat ?? null);
   const lastSkill = computed(() => view.value?.lastSkill ?? null);
   const effectReveal = computed(() => view.value?.effectReveal ?? null);
+  const discardReveal = computed(() => view.value?.discardReveal ?? null);
   // выбор вариантов эффекта показан всем на паузе: окна выбора и кнопки действия ждут чтения.
   // Считаем по обоим состояниям: после UI_EFFECT_CHOICE локальный hostState уже без паузы,
   // а view ещё какое-то время держит старое окно — иначе оно успевает открыться повторно.
@@ -657,12 +658,18 @@ export const useGameSession = () => {
       message.value = 'Эту карту сейчас разыграть нельзя';
       return;
     }
+    const movementBonus =
+      Boolean(movement.value) &&
+      movement.value.source == null &&
+      movement.value.bonusUsed !== true &&
+      cardBonus(card) > 0;
+    const showsReveal =
+      ((isEffectCard(card) || movementBonus) && effectRevealMounted().value) ||
+      defenseShowsBattle();
     return pick({
       kind: 'card',
       id: cardKey(card),
-      ...((isEffectCard(card) && effectRevealMounted().value) || defenseShowsBattle()
-        ? { reveal: true }
-        : {}),
+      ...(showsReveal ? { reveal: true } : {}),
     });
   };
 
@@ -674,6 +681,22 @@ export const useGameSession = () => {
     try {
       await sendAction({
         type: 'UI_EFFECT_REVEAL',
+        playerId: String(reveal.playerId ?? playerId.value ?? ''),
+        seq: reveal.seq,
+      });
+    } catch (err) {
+      message.value = err instanceof Error ? err.message : String(err);
+    }
+  };
+
+  /** Карта усиления перемещения доиграна, снимаем паузу движения. */
+  const finishDiscardReveal = async played => {
+    const reveal = discardReveal.value;
+    if (!reveal || reveal.awaiting !== true) return;
+    if (played?.seq != null && String(played.seq) !== String(reveal.seq)) return;
+    try {
+      await sendAction({
+        type: 'UI_DISCARD_REVEAL',
         playerId: String(reveal.playerId ?? playerId.value ?? ''),
         seq: reveal.seq,
       });
@@ -955,6 +978,7 @@ export const useGameSession = () => {
     combatInfo,
     revealedCards,
     effectReveal,
+    discardReveal,
     effectChoiceAwaiting,
     effectResultAwaiting,
     finishEffectResult,
@@ -994,6 +1018,7 @@ export const useGameSession = () => {
     finishBattleReveal,
     nextBattleStep,
     finishEffectReveal,
+    finishDiscardReveal,
     finishEffectChoice,
     discardHandCard,
     onChoiceClick,

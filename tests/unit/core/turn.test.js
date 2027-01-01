@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { rules } from '#shared/constants/rules.js';
 import turn from '#shared/lifecycle/turn.js';
 import { runAction, runLifecycle } from '#shared/publicApi.js';
 import { createState, PHASES } from '../../fixtures/state.js';
@@ -68,7 +67,7 @@ describe('lifecycle turn: каркас хука', () => {
 
   it('body: ход не закрыт, пока рука сверх лимита', () => {
     const state = turnState({ actionsLeft: 0 });
-    state.players[0].hand = handOf(rules.maxHandSize + 1);
+    state.players[0].hand = handOf(state.players[0].limitHand + 1);
     expect(turn.body(state)).toBe(false);
   });
 

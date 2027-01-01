@@ -1,4 +1,3 @@
-import { rules } from '#shared/constants/rules.js';
 import { clearDamageDealt } from '#shared/helpers/damage.js';
 import { finishedSides, nextAlivePlayerId, queryPlayers } from '#shared/facts/players.js';
 
@@ -20,9 +19,9 @@ export default {
     const playerId = String(nextPlayerId);
     state.turn = { ...state.turn, playerId };
 
-    // Бюджет действий хода задаёт герой пака (`limitActions`); правила — только запасной вариант
+    // Бюджет действий хода задаёт герой пака (`limitActions`)
     const activePlayer = (state.players ?? []).find(player => String(player.id) === playerId);
-    const actionsTotal = Number(activePlayer?.limitActions) || rules.actionsPerTurn;
+    const actionsTotal = Number(activePlayer?.limitActions) || 0;
 
     // «двигался в этом ходу» — флаг живёт ровно один ход: в начале хода он снят у всех бойцов.
     // Вместе с ним снимается «наносил урон в этом ходу» (`shared/helpers/damage.js`): у умения
@@ -92,7 +91,7 @@ export default {
  4. Если осталась одна сторона (FFA: один игрок; команда: одна team), то gameEnd, winner — первый живой по order, actionsLeft = 0.
  5. Прибавляем к счетчику ходов 1 (turn.index += 1).
  6. Общее количество действий и оставшееся количество действий в ходе сбрасываем на `limitActions`
-    героя (`player.limitActions`, запасной вариант — `rules.actionsPerTurn`).
+    героя (`player.limitActions`).
  7. Обнуляем все временные бонусы (movement, attack, defense, actions).
  8. В turn.actedRound добавляем текущего игрока (id мёртвых выпадают, без дублей). Если ход вернулся к тому,
     кто в этом круге уже ходил, — круг закрыт: round += 1, actedRound = [текущий игрок].

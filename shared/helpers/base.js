@@ -25,6 +25,16 @@ export const playerLabel = (partyState, playerId) => {
   return String(hero?.name ?? player.id ?? playerId);
 };
 
+/** Род героя игрока — для согласования глаголов в подсказках («выбрала», «нанесла»). */
+export const playerGender = (partyState, playerId) => {
+  const player = findPlayer(partyState, playerId);
+  if (!player) return null;
+  const hero = [...(player.fighters ?? []), ...(player.lost ?? [])].find(
+    fighter => fighter.type === 'hero',
+  );
+  return hero?.gender == null ? null : String(hero.gender);
+};
+
 /** Карты зоны — и массив, и { visibility, cards }. */
 export const zoneCards = zone => {
   if (Array.isArray(zone)) return zone;

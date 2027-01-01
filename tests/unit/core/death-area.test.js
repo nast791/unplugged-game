@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { SET_HEALTH } from '#shared/actions/health.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
 import { runAction, runFact, runUi } from '#shared/core.js';
-import { rules } from '#shared/constants/rules.js';
 import { promotePendingTargeting } from '#shared/helpers/targeting.js';
 import { runSkillMoment } from '#shared/skills/run.js';
 import eva from '../../../server/content/heroes/eva/index.js';
@@ -287,7 +286,7 @@ describe('«Девять жизней»: гибель и возврат', () => 
     expect(next.targeting).toBeFalsy();
     // следующее действие движка передаёт ход дальше: Ева возвращается и снова ходит
     expect(next.turn.playerId).toBe('0');
-    expect(next.turn.actionsLeft).toBe(rules.actionsPerTurn);
+    expect(next.turn.actionsLeft).toBe(player(next, '0').limitActions);
   });
 
   it('жетон ушёл, пока окно ждало: возврата нет, но и падения нет', () => {

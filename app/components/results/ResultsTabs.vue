@@ -19,6 +19,7 @@
       <AScroll class="min-h-0" preset="scrollMatchStats">
         <ResultsHeroTab
           :entry="entry"
+          :gender="heroGenderOf(entry)"
           :ongoing="ongoing"
           :achievements="achievementsOf(entry)"
         />
@@ -33,7 +34,7 @@
             :key="entry.playerId"
             :entry="entry"
             :name="heroNameOf(entry)"
-            :state-text="resultStateOf(props.results, entry, heroNameOf)"
+            :state-text="resultStateOf(props.results, entry, heroNameOf, heroGenderOf)"
             :place="resultPlaceOf(props.results, entry)"
             :ongoing="ongoing"
             :damage-max="maxDamage"
@@ -65,7 +66,7 @@ const props = defineProps({
   ids: { type: Array, default: () => [] },
 });
 
-const { nameOf } = useHeroArt();
+const { nameOf, genderOf } = useHeroArt();
 
 const withTotal = computed(() => props.ids.map(String).includes('total'));
 const seats = computed(() => props.ids.map(String).filter(id => id !== 'total'));
@@ -73,6 +74,7 @@ const ongoing = computed(() => props.results?.finished === false);
 
 const heroNameOf = entry =>
   entry?.heroName ?? nameOf(entry?.heroId) ?? String(entry?.heroId ?? '—');
+const heroGenderOf = entry => entry?.gender ?? genderOf(entry?.heroId);
 
 const sortEntries = list => {
   if (!ongoing.value) {

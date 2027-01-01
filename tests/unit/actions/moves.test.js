@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SET_COMBAT } from '#shared/actions/combat.js';
 import { SET_MOVEMENT } from '#shared/actions/movement.js';
 import { SET_TARGETING } from '#shared/actions/targeting.js';
-import { RESIGN, UI_BACK, UI_CLOSE_BATTLE, UI_OK } from '#shared/actions/moves.js';
+import { RESIGN, UI_BACK, UI_CLOSE_BATTLE, UI_DISCARD_REVEAL, UI_OK } from '#shared/actions/moves.js';
 import { createState, player } from '../../fixtures/state.js';
 
 /**
@@ -87,6 +87,34 @@ describe('moves: UI_CLOSE_BATTLE', () => {
 
   it('без открытого итога — ошибка', () => {
     expect(() => UI_CLOSE_BATTLE(createState(), { playerId: '0' })).toThrow(/уже закрыт/);
+  });
+});
+
+describe('moves: UI_DISCARD_REVEAL', () => {
+  const withReveal = () => {
+    const state = createState();
+    SET_MOVEMENT(state, { op: 'open', playerId: '0' });
+    SET_MOVEMENT(state, { op: 'bonus', playerId: '0', cardId: 'fx_0', reveal: true });
+    return state;
+  };
+
+  it('снимает ожидание показа карты усиления', () => {
+    const state = withReveal();
+    expect(state.movement.bonusAwaiting).toBe(true);
+
+    const next = UI_DISCARD_REVEAL(state, { seq: state.discardReveal.seq });
+
+    expect(next.discardReveal.awaiting).toBe(false);
+    expect('bonusAwaiting' in next.movement).toBe(false);
+  });
+
+  it('чужой seq и повторный вызов ничего не меняют', () => {
+    const state = withReveal();
+    const same = UI_DISCARD_REVEAL(state, { seq: state.discardReveal.seq + 1 });
+    expect(same).toBe(state);
+
+    UI_DISCARD_REVEAL(state, { seq: state.discardReveal.seq });
+    expect(UI_DISCARD_REVEAL(state, { seq: state.discardReveal.seq })).toBe(state);
   });
 });
 

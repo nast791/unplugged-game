@@ -160,6 +160,10 @@ export default {
     PICK: (partyState, action) => {
       const playerId = action.playerId;
 
+      if (partyState.movement?.bonusAwaiting === true) {
+        throw new Error('PICK: сначала доиграйте карту усиления перемещения');
+      }
+
       if (action.kind === 'cell') {
         const cellId = cellIdOf(action);
         const reason = movementRejection(partyState, playerId, action.fighterId, cellId);
@@ -180,6 +184,7 @@ export default {
           op: 'bonus',
           playerId,
           cardId: action.id,
+          reveal: action.reveal === true,
         });
       }
 

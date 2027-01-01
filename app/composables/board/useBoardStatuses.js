@@ -36,11 +36,15 @@ export const statusRevealPlan = ({
   return [...delays.entries()].map(([key, delay]) => ({ key, delay }));
 };
 
-export const useBoardStatuses = ({ board, tokens }) => {
+export const useBoardStatuses = ({ board, tokens, detailsHidden = null }) => {
   const { statusOf } = useStatuses();
   const { duration } = useSettings();
   const hiddenStatusKeys = ref(new Set());
   const revealTimers = new Set();
+  const hiddenByToken = computed(() => {
+    const value = detailsHidden?.value;
+    return value instanceof Set ? value : null;
+  });
 
   const clearStatusReveal = () => {
     for (const timer of revealTimers) clearTimeout(timer);
@@ -131,6 +135,7 @@ export const useBoardStatuses = ({ board, tokens }) => {
           if (!art) return null;
           return {
             key: `${piece.key}-${badge.id}`,
+            pieceKey: piece.key,
             badge,
             art,
             position: [
@@ -147,7 +152,10 @@ export const useBoardStatuses = ({ board, tokens }) => {
   });
 
   const visibleStatusItems = computed(() =>
-    statusItems.value.filter(item => !hiddenStatusKeys.value.has(item.key)),
+    statusItems.value.filter(
+      item =>
+        !hiddenStatusKeys.value.has(item.key) && !hiddenByToken.value?.has(item.pieceKey),
+    ),
   );
 
   return { statusItems, visibleStatusItems };
