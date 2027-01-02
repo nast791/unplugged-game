@@ -48,6 +48,7 @@
 </template>
 
 <script setup>
+import { provide } from 'vue';
 import {
   DialogClose,
   DialogContent,
@@ -62,11 +63,14 @@ import AClose from '~/components/atoms/AClose.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { useUI } from '~/composables/ui/useUI';
 import {
+  MODAL_LAYER,
   addActiveModal,
   getActiveModals,
   removeActiveModal,
   useModalPayload,
 } from '~/composables/ui/useModal';
+
+provide(MODAL_LAYER, true);
 
 const props = defineProps({
   name: { type: String, default: '' },

@@ -38,10 +38,10 @@ describe('useHero', () => {
     const view = useHero(() => ({
       name: 'Ева',
       portrait: '/eva.webp',
-      hexPortrait: '/eva-hex.webp',
+      hexPortrait: '/eva-2.webp',
     }));
 
-    expect(view.hexPortrait.value).toBe('/eva-hex.webp');
+    expect(view.hexPortrait.value).toBe('/eva-2.webp');
   });
 
   it('закрытый герой помечен `locked`', () => {

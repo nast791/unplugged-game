@@ -47,18 +47,25 @@
 
     <TopActions v-if="!revealOpen" :compact="compact" @toggle-view="toggleCompact" />
 
-    <div
-      v-if="!revealOpen"
-      class="pointer-events-none absolute top-70 right-14 z-20 flex flex-col items-end gap-6"
-    >
-      <StatusPlaque :stage="stageLabel" :counter="stageTime" />
+    <Teleport to="[data-layout='default']">
+      <div
+        v-if="!revealOpen"
+        class="pointer-events-none absolute top-80 right-14 z-[95] flex flex-col items-end gap-8"
+        :class="handShown ? 'bottom-205' : 'bottom-12'"
+      >
+        <div class="pointer-events-none relative z-20 flex flex-col items-end gap-6">
+          <StatusPlaque :stage="stageLabel" :counter="stageTime" />
 
-      <LimitPlaque
-        :visible="activeLimitSeconds > 0"
-        :expired="activeLimitExpired"
-        :text="activeLimitExpired ? activeLimitExpiredText : activeLimitText"
-      />
-    </div>
+          <LimitPlaque
+            :visible="activeLimitSeconds > 0"
+            :expired="activeLimitExpired"
+            :text="activeLimitExpired ? activeLimitExpiredText : activeLimitText"
+          />
+        </div>
+
+        <GameLogPanel />
+      </div>
+    </Teleport>
 
     <BattleReveal :hint="gameHint" :compact="compact" />
 
@@ -123,6 +130,7 @@ import GameBoard from '~/components/board/Board.vue';
 import EffectReveal from '~/components/cards/EffectReveal.vue';
 import HandFan from '~/components/game/HandFan.vue';
 import GameHeroList from '~/components/game/GameHeroList.vue';
+import GameLogPanel from '~/components/game/GameLogPanel.vue';
 import HintsWindow from '~/components/game/HintsWindow.vue';
 import TopActions from '~/components/game/TopActions.vue';
 import ConfirmModal from '~/components/modals/ConfirmModal.vue';
@@ -140,6 +148,7 @@ import { useEffectResultPause } from '~/composables/game/useEffectResultPause.js
 import { battleRevealHints } from '~/composables/battle/useBattleRevealGate.js';
 import { WINDOWS, useGameOver } from '~/composables/results/useGameOver.js';
 import { useGameSession } from '~/composables/game/useGameSession.js';
+import { useGameLog } from '~/composables/game/useGameLog.js';
 import { useGameView } from '~/composables/game/useGameView.js';
 import { useProfile } from '~/composables/profile/useProfile.js';
 import { ensureClock, useClock } from '~/composables/game/useClock.js';
@@ -152,6 +161,7 @@ import BrandLogo from '~/svg/brand/logo.svg';
 const route = useRoute();
 const { bootstrap, clear, gameId } = useGameView();
 const { load: loadProfile } = useProfile();
+const { open: gameLogOpen } = useGameLog();
 
 const compact = ref(false);
 
@@ -174,7 +184,10 @@ onMounted(() => {
   partyTouch = setInterval(keepPartyAlive, LIMITS.partyTouch);
 });
 
-onUnmounted(() => clearInterval(partyTouch));
+onUnmounted(() => {
+  clearInterval(partyTouch);
+  gameLogOpen.value = false;
+});
 
 const toggleCompact = () => {
   compact.value = !compact.value;

@@ -10,7 +10,11 @@
     </SelectTrigger>
 
     <SelectPortal>
-      <SelectContent :class="styles.select_content" position="popper" :side-offset="6">
+      <SelectContent
+        :class="cn(styles.select_content, modalLayer && 'z-[110]')"
+        position="popper"
+        :side-offset="6"
+      >
         <AScroll :ui="styles">
           <SelectViewport :class="styles.select_viewport">
             <slot>
@@ -55,7 +59,9 @@ import {
   SelectViewport,
 } from 'reka-ui';
 import AScroll from '~/components/atoms/AScroll.vue';
+import { useModalLayer } from '~/composables/ui/useModal.js';
 import { useUI } from '~/composables/ui/useUI';
+import { cn } from '~/ui/cn.js';
 
 const props = defineProps({
   options: { type: Array, default: () => [] },
@@ -75,6 +81,8 @@ const { styles } = useUI(
   () => props.preset,
   () => props.ui,
 );
+
+const modalLayer = useModalLayer();
 
 defineExpose({
   open: () => {

@@ -132,7 +132,6 @@ import { useBoardScene } from '~/composables/board/useBoardScene.js';
 import { useBoardSession } from '~/composables/board/useBoardSession.js';
 import { useBoardStatuses } from '~/composables/board/useBoardStatuses.js';
 import { useBoardTextures } from '~/composables/board/useBoardTextures.js';
-import { useSettings } from '~/composables/settings/useSettings.js';
 import { BOARD } from '~/constants/board.js';
 
 const props = defineProps({
@@ -204,7 +203,6 @@ const {
   zoomBy,
   groundPoint,
 } = useBoardCamera({ bounds: board.bounds, size });
-const { landHints } = useSettings();
 const {
   tipPoint,
   tipText,
@@ -213,7 +211,7 @@ const {
   onObjectLeave,
   onStatusEnter,
   onStatusLeave,
-} = useBoardHover({ board, wrapRef, landHints });
+} = useBoardHover({ board, wrapRef });
 const { onWheel, onMouseDown, onPointerDown, isClickSuppressed } = useBoardPointer({
   panBy,
   tiltBy,

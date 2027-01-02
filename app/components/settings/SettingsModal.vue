@@ -93,8 +93,6 @@ import { useSettings } from '~/composables/settings/useSettings.js';
 const {
   animation,
   setAnimation,
-  landHints,
-  setLandHints,
   battleManualFinish,
   setBattleManualFinish,
 } = useSettings();
@@ -107,14 +105,12 @@ const { items, background, setBackground } = useScreenBackground();
  */
 const draft = reactive({
   animation: animation.value,
-  landHints: landHints.value,
   battleManualFinish: battleManualFinish.value,
   backgroundId: background.value?.id ?? null,
 });
 
 const syncDraft = () => {
   draft.animation = animation.value;
-  draft.landHints = landHints.value;
   draft.battleManualFinish = battleManualFinish.value;
   draft.backgroundId = background.value?.id ?? null;
 };
@@ -139,15 +135,6 @@ const settingsFields = computed(() => [
     props: { 'options': ANIMATION_SPEED_OPTIONS, 'aria-label': 'Скорость анимации' },
   },
   {
-    key: 'landHints',
-    kind: markRaw(ASwitch),
-    label: 'Названия земель при наведении',
-    value: draft.landHints,
-    help: 'Наведите курсор на клетку без бойца — над ней появится название земли. У цветной клетки перечислены все её земли.',
-    helpLabel: 'Подсказка: названия земель при наведении',
-    props: { 'aria-label': 'Названия земель при наведении' },
-  },
-  {
     key: 'battleManualFinish',
     kind: markRaw(ASwitch),
     label: 'Ручное завершение битвы',
@@ -160,13 +147,11 @@ const settingsFields = computed(() => [
 
 const setFieldValue = (key, value) => {
   if (key === 'animation') draft.animation = value;
-  else if (key === 'landHints') draft.landHints = value;
   else if (key === 'battleManualFinish') draft.battleManualFinish = value;
 };
 
 const save = () => {
   if (draft.animation !== animation.value) setAnimation(draft.animation);
-  if (draft.landHints !== landHints.value) setLandHints(draft.landHints);
   if (draft.battleManualFinish !== battleManualFinish.value) {
     setBattleManualFinish(draft.battleManualFinish);
   }

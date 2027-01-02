@@ -1,5 +1,16 @@
 <template>
-  <picture v-bind="rootAttrs" :class="pictureClass">
+  <div v-if="props.protected" v-bind="rootAttrs" :class="pictureClass">
+    <canvas
+      ref="protectedCanvas"
+      :class="styles.picture_img"
+      :role="props.alt ? 'img' : undefined"
+      :aria-label="props.alt || undefined"
+      :aria-hidden="props.alt ? undefined : 'true'"
+      draggable="false"
+      @contextmenu.prevent
+    />
+  </div>
+  <picture v-else v-bind="rootAttrs" :class="pictureClass">
     <source
       v-for="entry in sources"
       :key="entry.media"
@@ -22,6 +33,7 @@
 </template>
 
 <script setup>
+import { useProtectedImage } from '~/composables/ui/useProtectedImage.js';
 import { useUI } from '~/composables/ui/useUI';
 import { cn } from '~/ui/cn.js';
 
@@ -48,6 +60,7 @@ const props = defineProps({
 
   densities: { type: Array, default: () => [1, 2] },
   preload: { type: Boolean, default: false },
+  protected: { type: Boolean, default: false },
 
   loading: { type: String, default: '' },
   modifiers: { type: Object, default: () => ({}) },
@@ -123,11 +136,20 @@ const sources = computed(() => {
 
 const fallback = computed(() => ({ src: url(props.src), srcset: srcset(props.src) }));
 
+// Защищённый холст повторяет `object-fit` пресета, чтобы не менять кадрирование.
+const protectedFit = computed(() =>
+  String(styles.value.picture_img ?? '').includes('object-contain') ? 'contain' : 'cover',
+);
+const { canvas: protectedCanvas } = useProtectedImage({
+  source: () => (props.protected ? fallback.value.src : ''),
+  fit: protectedFit,
+});
+
 const loadingAttr = computed(() => props.loading || (props.preload ? 'eager' : 'lazy'));
 const decodingAttr = computed(() => (loadingAttr.value === 'eager' ? 'sync' : 'async'));
 
 const preloadLinks = computed(() => {
-  if (!props.preload || !props.src) return [];
+  if (props.protected || !props.preload || !props.src) return [];
 
   const entries = [
     ...sources.value,

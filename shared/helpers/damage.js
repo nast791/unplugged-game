@@ -80,6 +80,21 @@ export const healthSnapshot = partyState => {
   return snapshot;
 };
 
+/** Здоровье и максимум бойца после шага — для строк урона/лечения в журнале и подсказках. */
+export const healthStats = partyState => {
+  const stats = new Map();
+  for (const player of partyState?.players ?? []) {
+    for (const fighter of [...(player.fighters ?? []), ...(player.lost ?? [])]) {
+      const maxHp = Number(fighter.startHp);
+      stats.set(String(fighter.id), {
+        hp: Number(fighter.currentHp ?? 0),
+        ...(Number.isFinite(maxHp) ? { maxHp } : {}),
+      });
+    }
+  }
+  return stats;
+};
+
 /**
  * Бойцы, ушедшие с поля **вместе с погибшим героем**, а не от урона: их здоровье в `lost` обнулено
  * записью смерти, и без этого признака окно битвы записывало бы смерть свиты в урон свойства
@@ -121,13 +136,22 @@ export const damagedSince = (partyState, snapshot) => {
  */
 export const hurtSince = (partyState, snapshot) => {
   const after = healthSnapshot(partyState);
+  const stats = healthStats(partyState);
   const retired = removedWithHeroIds(partyState);
   const hurt = [];
 
   for (const [fighterId, hp] of snapshot) {
     if (retired.has(fighterId)) continue;
     const now = after.has(fighterId) ? after.get(fighterId) : 0;
-    if (now < hp) hurt.push({ fighterId, amount: hp - now });
+    if (now < hp) {
+      const info = stats.get(fighterId);
+      hurt.push({
+        fighterId,
+        amount: hp - now,
+        hp: now,
+        ...(info?.maxHp != null ? { maxHp: info.maxHp } : {}),
+      });
+    }
   }
 
   return hurt;
@@ -139,11 +163,20 @@ export const hurtSince = (partyState, snapshot) => {
  */
 export const healedSince = (partyState, snapshot) => {
   const after = healthSnapshot(partyState);
+  const stats = healthStats(partyState);
   const healed = [];
 
   for (const [fighterId, hp] of snapshot) {
     const now = after.has(fighterId) ? after.get(fighterId) : 0;
-    if (now > hp) healed.push({ fighterId, amount: now - hp });
+    if (now > hp) {
+      const info = stats.get(fighterId);
+      healed.push({
+        fighterId,
+        amount: now - hp,
+        hp: now,
+        ...(info?.maxHp != null ? { maxHp: info.maxHp } : {}),
+      });
+    }
   }
 
   return healed;

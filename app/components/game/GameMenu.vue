@@ -2,7 +2,7 @@
   <Teleport to="body">
     <section
       v-if="open"
-      class="bg-app/78 backdrop-blur-16 fixed inset-0 z-[80] flex items-center justify-center p-24"
+      class="bg-app/78 backdrop-blur-16 fixed inset-0 z-[100] flex items-center justify-center p-24"
       aria-label="Меню партии"
       @click.self="closeGameMenu()"
       @contextmenu.prevent
@@ -51,14 +51,17 @@
 
 <script setup>
 // Меню игры
+import { provide } from 'vue';
 import AButton from '~/components/atoms/AButton.vue';
 import AClose from '~/components/atoms/AClose.vue';
 import AScroll from '~/components/atoms/AScroll.vue';
 import { useGameSession } from '~/composables/game/useGameSession.js';
 import { askConfirm } from '~/composables/ui/useConfirm.js';
 import { closeGameMenu, openGameMenu, useGameMenu } from '~/composables/game/useGameMenu.js';
-import { getActiveModals, openModal } from '~/composables/ui/useModal.js';
+import { MODAL_LAYER, getActiveModals, openModal } from '~/composables/ui/useModal.js';
 import { notify } from '~/composables/ui/useToast';
+
+provide(MODAL_LAYER, true);
 
 const { open } = useGameMenu();
 const { isGameOver, onResign } = useGameSession();

@@ -1,7 +1,7 @@
 <template>
   <Teleport v-if="exited" to="body">
     <section
-      class="bg-app/95 backdrop-blur-8 fixed inset-0 z-[100] flex flex-col items-center justify-center gap-20"
+      class="bg-app/95 backdrop-blur-8 fixed inset-0 z-[120] flex flex-col items-center justify-center gap-20"
     >
       <Icon name="lucide:door-open" class="text-dim size-64" aria-hidden="true" />
       <h2 class="text-32 font-semibold">Вы вышли из игры</h2>

@@ -181,7 +181,7 @@ describe('профиль игрока: контент', () => {
       matches: 0,
       wins: 0,
     });
-    expect(payload.favoriteHero.image).toContain('avatar-dorothy-hex.webp');
+    expect(payload.favoriteHero.image).toContain('avatar-dorothy.webp');
     expect(payload.heroStats).toEqual([]);
     expect(payload.heroes).toEqual({
       opened: expect.any(Number),
@@ -237,14 +237,14 @@ describe('профиль игрока: контент', () => {
       {
         id: 'anubis',
         name: 'Анубис',
-        image: expect.stringContaining('avatar-anubis-scarab.webp'),
+        image: expect.stringContaining('avatar-anubis-2.webp'),
         matches: 3,
         wins: 1,
       },
       {
         id: 'dorothy',
         name: 'Дороти',
-        image: expect.stringContaining('avatar-dorothy-hex.webp'),
+        image: expect.stringContaining('avatar-dorothy.webp'),
         matches: 2,
         wins: 2,
       },
@@ -313,14 +313,20 @@ describe('профиль игрока: контент', () => {
     expect(applyPlayerPatch(base, { email: 'other@example.com' })).toEqual(base);
   });
 
-  it('титул проверяется по доступным, аватар героя — по переданному списку', () => {
+  it('титул проверяется по доступным, аватары героев и помощников — по переданному списку', () => {
     const base = { ...playerProfile, achievements: { ...profileStates } };
     const heroAvatar = profileHeroAvatars()[0];
 
     expect(heroAvatar).toBeTruthy();
+    expect(profileHeroAvatars().filter(avatar => avatar.heroId === 'anubis')).toHaveLength(
+      (heroes.anubis.cosmetics?.avatars ?? []).length +
+        1 +
+        (heroes.anubis.assistants ?? []).length,
+    );
+    const amat = heroes.anubis.assistants.find(fighter => fighter.id === 'amat');
     expect(
-      profileHeroAvatars().filter(avatar => avatar.heroId === 'anubis'),
-    ).toHaveLength((heroes.anubis.cosmetics?.avatars ?? []).length + 1);
+      profileHeroAvatars().some(avatar => avatar.image?.includes(`/anubis/images/${amat.image}`)),
+    ).toBe(true);
     expect(applyPlayerPatch(base, { titleId: 'novice' }).titleId).toBe('novice');
     expect(() => applyPlayerPatch(base, { titleId: 'unknown' })).toThrow();
     expect(

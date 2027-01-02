@@ -4,7 +4,7 @@
       ref="root"
       data-esc-layer
       data-keep-selection
-      class="bg-app/85 backdrop-blur-8 fixed inset-0 z-[80] flex cursor-zoom-out flex-col items-center justify-center gap-16 p-24"
+      class="bg-app/85 backdrop-blur-8 fixed inset-0 z-[100] flex cursor-zoom-out flex-col items-center justify-center gap-16 p-24"
       tabindex="-1"
       @click="emit('close')"
       @contextmenu.prevent="emit('close')"
@@ -80,10 +80,14 @@
 
 <script setup>
 // Увеличенный просмотр карты из руки или боя
+import { provide } from 'vue';
 import AButton from '~/components/atoms/AButton.vue';
 import ATooltip from '~/components/atoms/ATooltip.vue';
 import Card from '~/components/cards/Card.vue';
 import { TOOLTIPS } from '~/constants/tooltips.js';
+import { MODAL_LAYER } from '~/composables/ui/useModal';
+
+provide(MODAL_LAYER, true);
 
 const props = defineProps({
   card: { type: Object, required: true },

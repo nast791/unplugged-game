@@ -17,6 +17,7 @@ const declared = pack => [
   ...pack.heroes.map(fighter => fighter.hex),
   ...(pack.assistants || []).map(fighter => fighter.hex),
   ...Object.values(pack.images || {}),
+  ...(pack.cards || []).map(card => card?.art),
   ...Object.values(pack.cosmetics || {}).flatMap(list =>
     Array.isArray(list) ? list.map(option => option?.file ?? option?.image) : [],
   ),
@@ -46,7 +47,7 @@ describe('арт героев', () => {
 
   it('второй аватар Анубиса объявлен и хранится в 1024², без уменьшения', async () => {
     const option = (heroes.anubis.cosmetics?.avatars ?? []).find(entry => entry.id === 'scarab');
-    expect(option?.file).toBe('avatar-anubis-scarab.webp');
+    expect(option?.file).toBe('avatar-anubis-2.webp');
 
     const { width, height } = await sharp(
       join(ART_DIR, 'anubis', 'images', option.file),
@@ -57,7 +58,7 @@ describe('арт героев', () => {
 
   it('третий аватар Анубиса объявлен и хранится в 1024², без уменьшения', async () => {
     const option = (heroes.anubis.cosmetics?.avatars ?? []).find(entry => entry.id === 'shadow');
-    expect(option?.file).toBe('avatar-anubis-shadow.webp');
+    expect(option?.file).toBe('avatar-anubis-3.webp');
 
     const { width, height } = await sharp(
       join(ART_DIR, 'anubis', 'images', option.file),
@@ -68,7 +69,7 @@ describe('арт героев', () => {
 
   it('второй аватар Евы объявлен и хранится в 1024², без уменьшения', async () => {
     const option = (heroes.eva.cosmetics?.avatars ?? []).find(entry => entry.id === 'grumpy');
-    expect(option?.file).toBe('avatar-eva-grumpy.webp');
+    expect(option?.file).toBe('avatar-eva-2.webp');
 
     const { width, height } = await sharp(
       join(ART_DIR, 'eva', 'images', option.file),

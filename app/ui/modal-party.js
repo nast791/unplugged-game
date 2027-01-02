@@ -1,8 +1,8 @@
 export default {
-  modal_overlay: 'fixed inset-0 z-[80] bg-app/78 backdrop-blur-16',
+  modal_overlay: 'fixed inset-0 z-[100] bg-app/78 backdrop-blur-16',
   // рамка и фон — как у «Меню партии» (`.party-menu-frame`), заголовок — как в шапке карточки героя
   modal_content:
-    'party-menu-frame rounded-10 fixed top-1/2 left-1/2 z-[80] flex max-h-[90dvh] w-1360 max-w-[calc(100dvw-48*var(--spacing))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden text-ink',
+    'party-menu-frame rounded-10 fixed top-1/2 left-1/2 z-[100] flex max-h-[90dvh] w-1360 max-w-[calc(100dvw-48*var(--spacing))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden text-ink',
   modal_header: 'block p-0',
   modal_body: 'flex flex-col gap-20 px-24 py-24',
   modal_footer: 'block p-0',

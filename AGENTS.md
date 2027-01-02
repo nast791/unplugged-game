@@ -49,6 +49,7 @@
 | Герой: правила пака, карты, алгоритм | `.docs/hero-algorithm.md` |
 | Статусы бойца: реестр, как ставить из карты, что закрывают, как показаны | `.docs/statuses.md` |
 | Баланс героев и замеры | `.docs/hero-balance.md` |
+| Контентные партии: карты, новые герои, обучение без сброса | `.docs/content-plan.md` |
 | Возможности карт по типам | `.docs/card-capabilities.md` |
 | Механики игры: эффекты, условия, кто из героев что использует | `.docs/mechanics.md` |
 | Монетизация, запас героев | `.docs/monetization.md`, `.docs/hero-reserve.md` |
@@ -86,7 +87,7 @@
 | `shared/helpers/` | `placement.js`, `mapGenerator.js`, `random.js`, `combat.js`, `ui.js`, `color.js` (яркость цвета — подпись на плашке и контраст палитры), `plural.js` (русское согласование числа); `heroDifficulty.js` — балл сложности героя и шкала 1–5; `stats.js` + `results.js` — счётчики партии и сводка для окон итогов (`.docs/game-screen.md`), `fork.js` — форк состояния на ход |
 | `shared/skills/` | способности героев и их моменты |
 | `server/content/` | `heroes/{anubis,dorothy,eva,ifrit,snow-queen}` (у каждого `index.js`, `cards.js`, паспорт); общих карт нет — колоды собираются только своими; `terrains/index.js` — палитра земель (имя, цвет, плитка) и список для генератора `MAP_TERRAIN_IDS`, `terrains/images/*.webp` — текстуры по одной на землю; клиент берёт палитру с `/api/content/terrains`, картинки — с `/api/content/terrains/images/{файл}`; `statuses/index.js` — **вид** статусов бойца (название, текст, картинка плашки, цвет), клиент берёт его с `/api/content/statuses`, картинки — с `/api/content/statuses/images/{файл}`, а правила статусов — в `shared/constants/statuses.js`; `season/index.js` — текущий сезон (номер, название, описание), клиент берёт его с `/api/content/season`; `tips/index.js` — советы лобби (строки под меню), клиент берёт их с `/api/content/tips` |
-| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `achievements.js` (статистика игрока и правила достижений — `.docs/achievements.md`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
+| `server/` | `create.js` (сборка партии), `party.js` (state в памяти + `view`), `game-log.js` (журнал партии: записи из переходов состояния), `achievements.js` (статистика игрока и правила достижений — `.docs/achievements.md`), `real-games.js` (запись реальных партий для обучения), `api/` (Nitro) |
 | `app/pages/`, `app/composables/` | страницы `lobby.vue` (лобби), `game.vue` (партия), `heroes.vue` (герои: сетка и карточка), `achievements.vue` (достижения), `error.vue`; композаблы — в доменных папках как у компонентов, общие интерфейсные — в `ui/`, запросы контента — в `api/`; полный список и правила в `.docs/rules/architecture.mdc` |
 | `app/components/{atoms,board,cards,heroes,game,results,lobby,settings,profile,achievements,layout,modals}/` | атомы на `reka-ui` (префикс `A`) и доменные папки-слайсы как в FSD: доска, карты, герои, партия, итоги, лобби, настройки, профиль, достижения, каркас, общие окна; внутри папки компоненты лежат плоско, без `molecules/` и `organisms/`; каждый компонент импортируется явно; конвенции — `.docs/rules/code-style.mdc`, вёрстка — `.docs/ui.md` |
 | `app/constants/` | клиентские константы: `cards.js`, `health.js`, `animation.js`, `tooltips.js`, `board.js` (доска и фигуры: `HIGHLIGHTS`, цвета по тону, геометрия 3D), `game-setup.js` (варианты и поля настройки стола); в композаблах констант нет |
@@ -184,7 +185,7 @@ node node_modules\nuxt\bin\nuxt.mjs build    # ожидаем BUILD_EXIT=0
 | Переучивание бота, победы по всем героям, профиль героя (что влияет, что нет), рекомендации по коридору | `.docs/skills/bot-balance/SKILL.md` |
 | Аудит перед merge: что проверить целиком | `.docs/skills/audit/SKILL.md` |
 | Ревью диффа по правилам проекта | `.docs/skills/code-review/SKILL.md` |
-| Гекс-аватар героя из присланного PNG: кадр, WebP, имя, папка, отступ сверху | `.docs/skills/hex-avatar/SKILL.md` |
+| Основной аватар-гекс героя из присланного PNG: кадр, WebP, имя, папка, отступ сверху | `.docs/skills/hex-avatar/SKILL.md` |
 | Промт для кадра (фон, арт, аватар): один текст по-русски, без негатива; затем WebP и тон фона | `.docs/skills/illustration-prompt/SKILL.md` |
 
 Скил — это порядок работы и чек-лист, а не второй экземпляр правил: правила кода в `.docs/rules/`, каждая

@@ -44,13 +44,13 @@ export default {
   images: {
     hero: 'hero.webp',
     back: 'card-back.webp',
-    hex: 'avatar-eva-hex.webp',
+    hex: 'avatar-eva.webp',
     victory: 'avatar-eva-victory.webp',
     defeat: 'avatar-eva-defeat.webp',
   },
   cosmetics: {
     avatars: [
-      { id: 'grumpy', file: 'avatar-eva-grumpy.webp', label: 'Сердитая' },
+      { id: 'grumpy', file: 'avatar-eva-2.webp', label: 'Сердитая' },
     ],
   },
   statuses: ['blinded'],

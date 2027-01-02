@@ -49,6 +49,7 @@ export const save = state => {
     playStartedAt:
       previous?.playStartedAt ||
       (state.hook && String(state.hook) !== 'gameStart' ? now : 0),
+    logContext: previous?.logContext ?? null,
   });
   trimParties();
 };
@@ -67,6 +68,14 @@ export const timing = id => {
   return entry
     ? { placementStartedAt: entry.placementStartedAt, playStartedAt: entry.playStartedAt }
     : null;
+};
+
+export const gameLogContext = id => parties.get(String(id))?.logContext ?? null;
+
+export const setGameLogContext = (id, context) => {
+  const entry = parties.get(String(id));
+  if (!entry) return;
+  entry.logContext = context ?? null;
 };
 
 /** «Вкладка открыта»: отметка о том, что экран партии жив, — такую партию лимит не вытеснит. */

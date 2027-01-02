@@ -1,11 +1,11 @@
 <template>
-  <Teleport to="body" :disabled="!pendingKey">
+  <Teleport to="body">
     <section
       v-if="orderedHand.length"
       data-hand-fan
       data-keep-selection
-      class="pointer-events-none fixed right-0 flex items-end justify-end"
-      :class="pendingKey ? 'z-[85]' : 'z-20'"
+      class="pointer-events-none fixed right-0 flex items-end justify-end text-ink"
+      :class="pendingKey ? 'z-[105]' : 'z-[97]'"
       :style="{ bottom: `calc(var(--spacing) * -${SINK})` }"
     >
       <div

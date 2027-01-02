@@ -1,11 +1,23 @@
 <template>
-  <div
-    class="relative w-full shrink-0 transition-[height] ease-out"
-    :class="props.collapsed ? 'h-0' : 'h-[48%]'"
-    data-card-art
-  >
-    <div class="bg-surface-2 absolute inset-0 overflow-hidden" :style="placeholderStyle">
-      <APicture v-if="card.art" :src="card.art" :alt="card.title" class="size-full" />
+  <div class="relative w-full shrink-0" data-card-art>
+    <div
+      class="grid transition-[grid-template-rows] ease-out"
+      :class="props.collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+    >
+      <div class="min-h-0 overflow-hidden">
+        <div class="relative aspect-[4/3] w-full">
+          <div class="bg-surface-2 absolute inset-0 overflow-hidden" :style="placeholderStyle">
+            <APicture
+              v-if="card.art"
+              :src="card.art"
+              provider="none"
+              :alt="card.title"
+              class="size-full"
+              :ui="{ picture_img: 'object-contain' }"
+            />
+          </div>
+        </div>
+      </div>
     </div>
 
     <div

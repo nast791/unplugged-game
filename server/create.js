@@ -59,8 +59,8 @@ const optionalInteger = raw => {
   return Number.isInteger(value) ? value : null;
 };
 
-/** testId/testSeed — только для unit-тестов */
-export const createGame = (body, { testId, testSeed } = {}) => {
+/** testId/testSeed — только для unit-тестов; journal включает очередь сработавших умений для журнала */
+export const createGame = (body, { testId, testSeed, journal = false } = {}) => {
   const valid = validateCreate(body, { heroes: HEROES, maps: MAPS });
   if (valid !== true) throw badRequest(valid.errors.join('; '));
 
@@ -158,16 +158,21 @@ export const createGame = (body, { testId, testSeed } = {}) => {
     players,
     combat: null,
     effectReveal: null,
-    log: { battles: [], feed: [] },
+    log: { seq: 0, entries: [], round: null, turn: null, lastSkillKey: null, keyEvents: [] },
   };
 
-  save(runLifecycle(state));
-  return load(id) ?? state;
+  const entered = runLifecycle(state);
+  if (journal === true) {
+    entered.journal = true;
+    entered.skillEvents = [];
+  }
+  save(entered);
+  return load(id) ?? entered;
 };
 
 /** Ответ на создание партии: полное состояние для хоста (без сида) и проекция на игрока. */
 export const createGameResponse = (body, opts) => {
-  const state = createGame(body, opts);
+  const state = createGame(body, { ...opts, journal: true });
   const playerId =
     body.playerId != null && String(body.playerId).trim()
       ? String(body.playerId).trim()

@@ -32,7 +32,7 @@ export default {
       attackRange: 1,
       size: 1,
       image: 'avatar-amat.webp',
-      hex: 'avatar-amat-hex.webp',
+      hex: 'avatar-amat.webp',
     },
   ],
   items: [
@@ -58,14 +58,14 @@ export default {
   images: {
     hero: 'hero.webp',
     back: 'card-back.webp',
-    hex: 'avatar-anubis-hex.webp',
+    hex: 'avatar-anubis.webp',
     victory: 'avatar-anubis-victory.webp',
     defeat: 'avatar-anubis-defeat.webp',
   },
   cosmetics: {
     avatars: [
-      { id: 'scarab', file: 'avatar-anubis-scarab.webp', label: 'Скарабей' },
-      { id: 'shadow', file: 'avatar-anubis-shadow.webp', label: 'Тень' },
+      { id: 'scarab', file: 'avatar-anubis-2.webp', label: 'Скарабей' },
+      { id: 'shadow', file: 'avatar-anubis-3.webp', label: 'Тень' },
     ],
   },
   tags: [{ id: 'scales', name: 'Весы' }],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playerLabel } from '#shared/helpers/base.js';
 import { load, view } from '../../../server/party.js';
-import { createGame } from '../../../server/create.js';
+import { createGame, createGameResponse } from '../../../server/create.js';
 import { sortPlayersByTeam } from '../../../server/builders.js';
 import { maps } from '../../../server/content/index.js';
 
@@ -15,6 +15,19 @@ const validBody = {
 };
 
 describe('POST /api/game/create', () => {
+  it('очередь умений включается только у хоста живой партии', () => {
+    const direct = createGame({ ...validBody }, { testId: 'no-journal', testSeed: 1 });
+    expect(direct.journal).toBeUndefined();
+    expect(direct.skillEvents).toBeUndefined();
+
+    const { host } = createGameResponse(
+      { ...validBody },
+      { testId: 'with-journal', testSeed: 1 },
+    );
+    expect(host.journal).toBe(true);
+    expect(host.skillEvents).toEqual([]);
+  });
+
   it('createGame → state на сервере; неподтверждённая расстановка чужих позиций не отдаёт', () => {
     createGame(
       {

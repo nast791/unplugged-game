@@ -3,8 +3,8 @@
     <div
       v-if="visible && shown"
       data-keep-selection
-      class="pointer-events-auto fixed inset-0 z-[70] flex items-center justify-center"
-      :style="{ zIndex: 70 }"
+      class="pointer-events-auto fixed inset-0 z-[98] flex items-center justify-center"
+      :style="{ zIndex: 98 }"
       @click.self="skip"
     >
       <div
@@ -50,7 +50,7 @@
 
 <script setup>
 // Разыгранная эффектная карта или сброс карты на усиление перемещения
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import APicture from '~/components/atoms/APicture.vue';
 import Card from '~/components/cards/Card.vue';
 import GrainDissolveFilter from '~/components/cards/GrainDissolveFilter.vue';
@@ -64,6 +64,9 @@ import {
   takeEffectRevealSource,
 } from '~/composables/game/useEffectReveal.js';
 import { useSettings } from '~/composables/settings/useSettings.js';
+import { MODAL_LAYER } from '~/composables/ui/useModal.js';
+
+provide(MODAL_LAYER, true);
 
 const {
   effectReveal,

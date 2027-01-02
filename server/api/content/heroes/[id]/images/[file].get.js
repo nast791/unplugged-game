@@ -19,6 +19,9 @@ const declaredFiles = pack => {
     if (fighter?.image) files.add(String(fighter.image));
     if (fighter?.hex) files.add(String(fighter.hex));
   }
+  for (const card of pack.cards ?? []) {
+    if (card?.art) files.add(String(card.art));
+  }
   for (const list of Object.values(pack.cosmetics ?? {})) {
     if (!Array.isArray(list)) continue;
     for (const option of list) {

@@ -81,7 +81,7 @@ export const createState = (patch = {}) => {
     lastBonus: null,
     map: structuredClone(miniMap),
     settings: {},
-    log: { battles: [], feed: [] },
+    log: { seq: 0, entries: [], round: null, turn: null, lastSkillKey: null },
     players: [
       {
         id: '0',

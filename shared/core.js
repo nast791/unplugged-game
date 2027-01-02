@@ -101,7 +101,9 @@ export const runAction = (partyState, action) => {
 
   // Ход считается на форке: кирпичи правят вложенные объекты на месте, а входное состояние
   // обязано остаться прежним (`shared/helpers/fork.js`, инвариант — `tests/unit/core/immutability.test.js`)
-  let state = moveHandler(forkState(partyState), action);
+  const started = forkState(partyState);
+  if (started.journal === true) started.skillEvents = [];
+  let state = moveHandler(started, action);
   // действие закончилось (закрыли бой, сняли эффект) — списываем его и открываем отложенные окна
   // выбора: возврат бойца после гибели ждёт именно этого момента (`SET_TARGETING { defer: 'actionEnd' }`).
   // Порядок важен: списание — до открытия окна, иначе окно само держало бы действие незакрытым.

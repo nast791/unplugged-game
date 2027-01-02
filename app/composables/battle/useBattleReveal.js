@@ -414,37 +414,64 @@ export const useBattleReveal = () => {
     }
   };
 
+  const healthText = (info, verb) => {
+    const hp = Number(info?.hp);
+    if (!Number.isFinite(hp)) return '';
+    if (hp <= 0) return ' (погиб)';
+    const maxHp = Number(info?.maxHp);
+    return Number.isFinite(maxHp) ? ` (${verb} ${hp}/${maxHp})` : ` (${verb} ${hp})`;
+  };
+
   const damageLinesOf = (record, allSteps) => {
     const names = new Map();
+    const health = new Map();
     for (const player of record.players ?? []) {
       for (const fighter of [...(player?.fighters ?? []), ...(player?.lost ?? [])]) {
         names.set(String(fighter.id), String(fighter.name ?? fighter.id));
       }
     }
-    const damage = new Map();
-    const add = (fighterId, amount) => {
+    for (const [fighterId, info] of Object.entries(record.combat.health ?? {})) {
+      health.set(String(fighterId), info);
+    }
+    const hurt = new Map();
+    const heal = new Map();
+    const add = (map, fighterId, amount) => {
       if (fighterId == null || !amount) return;
       const key = String(fighterId);
-      damage.set(key, (damage.get(key) ?? 0) + amount);
+      map.set(key, (map.get(key) ?? 0) + amount);
     };
     for (const step of allSteps) {
       for (const hit of step.hurt ?? []) {
         if (hit.name) names.set(String(hit.fighterId), hit.name);
-        add(hit.fighterId, Number(hit.amount) || 0);
+        add(hurt, hit.fighterId, Number(hit.amount) || 0);
       }
-      for (const heal of step.heal ?? []) add(heal.fighterId, -(Number(heal.amount) || 0));
+      for (const entry of step.heal ?? []) {
+        if (entry.name) names.set(String(entry.fighterId), entry.name);
+        add(heal, entry.fighterId, Number(entry.amount) || 0);
+      }
     }
     const cardDamage = Number(record.combat.combatDamage) || 0;
-    if (cardDamage > 0) add(record.combat.targetFighterId, cardDamage);
+    if (cardDamage > 0) add(hurt, record.combat.targetFighterId, cardDamage);
 
-    return [...damage.entries()]
+    const damageLines = [...hurt.entries()]
       .filter(([, amount]) => amount > 0)
       .map(([fighterId, amount]) => ({
         damage: true,
         noIcon: true,
         textTone: 'text-gold-light',
-        text: `${names.get(fighterId) ?? fighterId}: урон ${amount}`,
+        text: `${names.get(fighterId) ?? fighterId}: урон ${amount}${healthText(health.get(fighterId), 'осталось')}`,
       }));
+    const healLines = [...heal.entries()]
+      .filter(([, amount]) => amount > 0)
+      .map(([fighterId, amount]) => ({
+        damage: true,
+        heal: true,
+        noIcon: true,
+        textTone: 'text-info',
+        text: `${names.get(fighterId) ?? fighterId}: лечение ${amount}${healthText(health.get(fighterId), 'стало')}`,
+      }));
+
+    return [...damageLines, ...healLines];
   };
 
   const runFinishSequence = async (id, record, { preserveAttack, preserveDefense }) => {

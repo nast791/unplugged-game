@@ -35,6 +35,7 @@ export const cardUiView = (card, extra = {}) => ({
   options: (card?.options ?? []).map(entry => ({ ...entry })),
   quantity: card?.quantity ?? null,
   fighter: card?.fighter ?? null,
+  art: card?.art ?? null,
   tags: cardTags(card),
   ...extra,
 });

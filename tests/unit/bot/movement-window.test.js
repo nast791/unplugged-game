@@ -88,6 +88,26 @@ const cellsOf = (state, fighterId) =>
     .filter(option => option.action.kind === 'cell' && option.action.fighterId === fighterId)
     .map(option => Number(option.action.id));
 
+/**
+ * Окно эффекта на двух бойцов, один из которых заморожен. Движок оставляет подвижным только Амат,
+ * поэтому подставляет её клетки; Анубис остаётся в списке окна, но `PICK` за него движок отклонит.
+ */
+const frozenEffectState = () => {
+  const state = popState();
+  state.players[0].fighters[0].statuses = { frozen: { until: 'turnEnd' } };
+  state.movement = {
+    playerId: '0',
+    budget: 2,
+    throughEnemies: true,
+    optional: true,
+    fighters: ['anubis', 'amat'],
+    origins: { anubis: 2, amat: 3 },
+    moves: [],
+    source: 'dorothy_10',
+  };
+  return state;
+};
+
 describe('окно перемещения «одного из двух»', () => {
   it('после первого шага двигают только того, кого уже повели', () => {
     const options = windowState({ active: 'amat' });
@@ -111,6 +131,13 @@ describe('окно перемещения «одного из двух»', () =>
       skipAllowed: true,
     });
     expect(options.some(option => option.action.type === 'UI_OK')).toBe(true);
+  });
+
+  it('замороженному бойцу окно эффекта не отдаёт клетки второго', () => {
+    const options = frozenEffectState();
+
+    expect(cellsOf(options, 'anubis')).toEqual([]);
+    expect(cellsOf(options, 'amat').length).toBeGreaterThan(0);
   });
 });
 

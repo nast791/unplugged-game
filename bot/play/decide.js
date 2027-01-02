@@ -9,7 +9,7 @@ import { genesOf } from './policy.js';
 import { enemyPlayersOf } from './teams.js';
 import { bodyValueOf, aliveSiblings, tiedCardsRemaining } from './body.js';
 import { nodeAllTerrains, playerFightersPlaced } from '#shared/helpers/placement.js';
-import { remainingActions } from '#shared/helpers/turn.js';
+import { remainingActions, movementFighterRejection } from '#shared/helpers/turn.js';
 import { bonusCardIds } from '#shared/helpers/turn.js';
 import {
   windowComplete as targetingComplete,
@@ -922,10 +922,15 @@ const placementActions = (state, playerId, weights, weightsOf = null) => {
  */
 const movementFighters = (state, playerId, movement) => {
   const own = fightersOf(state, playerId).filter(fighter => fighter.currentPosition != null);
-  if (movement.fighters == null) return own.map(fighter => fighter.id);
-
-  const allowed = new Set(movement.fighters.map(String));
-  return own.filter(fighter => allowed.has(String(fighter.id))).map(fighter => fighter.id);
+  const allowedIds = movement.fighters == null ? null : new Set(movement.fighters.map(String));
+  const allowed =
+    allowedIds == null ? own : own.filter(fighter => allowedIds.has(String(fighter.id)));
+  // Замороженный боец может стоять в списке окна эффекта рядом с тем, кто ещё может идти. Движок
+  // для такого окна подставляет клетки единственного подвижного, поэтому без этой проверки бот
+  // предлагал `PICK` замороженному, и партия падала (`PICK: боец dorothy заморожен`).
+  return allowed
+    .filter(fighter => movementFighterRejection(state, movement, playerId, fighter.id) == null)
+    .map(fighter => fighter.id);
 };
 
 /** Стихии клетки: постоянные и временные (дополнительный кусок до конца хода) — одним списком. */

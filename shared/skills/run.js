@@ -29,6 +29,7 @@ export const runSkillMoment = (partyState, playerId, moment) => {
       const afterPicked = runRules(picked, skill.rules, 'picked', {
         playerId: ownerId,
         source: skill.id,
+        skill: skill.id,
       });
       return closeTargetingWindow(afterPicked, ownerId);
     },

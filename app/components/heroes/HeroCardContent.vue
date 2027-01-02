@@ -19,7 +19,7 @@
         :ui="activeTab === 'deck' ? { scroll_viewport: '[&>div]:h-full' } : {}"
         @scroll="onScroll"
       >
-        <div :class="activeTab === 'deck' ? 'flex h-full flex-col p-24' : 'p-24'">
+        <div :class="activeTab === 'deck' ? 'flex min-h-full flex-col p-24' : 'p-24'">
           <HeroOverviewTab
             v-if="activeTab === 'overview'"
             :hero="props.hero"

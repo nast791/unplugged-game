@@ -43,6 +43,10 @@
         </ul>
       </AScroll>
     </template>
+
+    <template #log>
+      <ResultsLogTab :results="props.results" />
+    </template>
   </ATabs>
 </template>
 
@@ -54,6 +58,7 @@ import { HINTS } from '#shared/constants/hints.js';
 import { matchAchievements } from '#shared/helpers/results.js';
 import ResultsHeroTab from '~/components/results/ResultsHeroTab.vue';
 import ResultsHeroPlaceRow from '~/components/results/ResultsHeroPlaceRow.vue';
+import ResultsLogTab from '~/components/results/ResultsLogTab.vue';
 import { useHeroArt } from '~/composables/api/heroes.js';
 import {
   resultFinalPlaceOf,
@@ -129,16 +134,15 @@ const maxCombats = computed(() =>
   ),
 );
 
-const items = computed(() =>
-  [
-    ...(withTotal.value ? [{ id: 'total', label: HINTS.results.totalTab() }] : []),
-    ...shown.value.map(entry => ({
-      id: entry.playerId,
-      label: heroNameOf(entry),
-      disabled: ongoing.value && entry.alive === true,
-    })),
-  ].slice(0, 5),
-);
+const items = computed(() => [
+  ...(withTotal.value ? [{ id: 'total', label: HINTS.results.totalTab() }] : []),
+  ...shown.value.map(entry => ({
+    id: entry.playerId,
+    label: heroNameOf(entry),
+    disabled: ongoing.value && entry.alive === true,
+  })),
+  { id: 'log', label: HINTS.results.logTab() },
+]);
 
 const active = defineModel('active', { default: undefined });
 

@@ -36,7 +36,7 @@ describe('урон свойства: свита, ушедшая с героем,
 
     // 3 здоровья героя, а не 3 + 1 + 1
     expect(damagedSince(state, before)).toBe(3);
-    expect(hurtSince(state, before)).toEqual([{ fighterId: 'hero', amount: 3 }]);
+    expect(hurtSince(state, before)).toEqual([{ fighterId: 'hero', amount: 3, hp: 0 }]);
   });
 
   it('обычная смерть помощника по-прежнему считается уроном', () => {
@@ -46,6 +46,6 @@ describe('урон свойства: свита, ушедшая с героем,
     SET_HEALTH(state, { fighterId: 'crow_1', delta: -10, playerId: '1' });
 
     expect(damagedSince(state, before)).toBe(1);
-    expect(hurtSince(state, before)).toEqual([{ fighterId: 'crow_1', amount: 1 }]);
+    expect(hurtSince(state, before)).toEqual([{ fighterId: 'crow_1', amount: 1, hp: 0 }]);
   });
 });

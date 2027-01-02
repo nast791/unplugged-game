@@ -37,6 +37,9 @@ const withoutNames = state => {
   const copy = structuredClone(state);
   for (const player of copy.players ?? []) player.name = '';
   for (const slot of copy.settings?.heroes ?? []) slot.name = '';
+  // журнал нужен только живой партии: в обучении движок не должен копить события умений
+  delete copy.journal;
+  delete copy.skillEvents;
   return copy;
 };
 

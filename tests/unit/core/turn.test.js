@@ -116,6 +116,18 @@ describe('lifecycle turn: счётчик действий', () => {
    * объявление действия снимает её вместе с итогами прошлого действия. Раньше она оставалась в
    * состоянии навсегда, и плашка «Умение» на карточке висела до конца хода (жалоба владельца).
    */
+  it('очередь событий журнала очищается на старте нового действия', () => {
+    const state = turnState();
+    state.journal = true;
+    state.skillEvents = [
+      { playerId: '0', skillId: 's', moment: 'turnStart', text: 'x', ruleIndex: 0 },
+    ];
+
+    const next = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
+    expect(next.skillEvents).toEqual([]);
+    expect(state.skillEvents).toHaveLength(1);
+  });
+
   it('объявленное действие снимает отметку сработавшего умения', () => {
     const marked = runLifecycle(
       turnState({

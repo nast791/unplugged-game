@@ -19,6 +19,7 @@ import {
   isAttackCard,
   isDefenseCard,
 } from '#shared/helpers/cards.js';
+import { healthStats } from '#shared/helpers/damage.js';
 import {
   attackCandidates,
   attackTargets,
@@ -923,6 +924,7 @@ const closeCombat = partyState => {
     partyState.lastCombat = {
       ...partyState.lastCombat,
       effects: (combat.effects ?? []).map(step => ({ ...step })),
+      health: Object.fromEntries([...healthStats(partyState)].map(([id, info]) => [id, info])),
     };
   }
   partyState.combat = null;

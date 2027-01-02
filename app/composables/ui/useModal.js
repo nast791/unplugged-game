@@ -1,4 +1,7 @@
-import { computed, reactive, ref, toValue, watch } from 'vue';
+import { computed, inject, reactive, ref, toValue, watch } from 'vue';
+
+export const MODAL_LAYER = Symbol('modal-layer');
+export const useModalLayer = () => inject(MODAL_LAYER, false);
 
 const activeModals = ref([]);
 const modalPayloads = ref({});

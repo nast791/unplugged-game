@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../../../shared/constants/tuning.js';
-import { load, remove, save, touch } from '../../../server/party.js';
+import { load, remove, save, touch, gameLogContext, setGameLogContext } from '../../../server/party.js';
 
 /**
  * Память партий (`server/party.js`): лимит вытеснения не трогает партию, чья вкладка ещё открыта.
@@ -123,5 +123,16 @@ describe('память партий: лимит и открытая вкладк
     expect(load('old-fresh')).toBeNull();
     remove(first);
     for (let index = 0; index < LIMITS.parties; index += 1) remove(`wave-${index}`);
+  });
+
+  it('хранит контекст журнала в записи партии, а не в состоянии', () => {
+    const id = 'log-context';
+    party(id);
+    setGameLogContext(id, { pendingAction: { kind: 'movement' } });
+    save({ ...stateOf(id), hook: 'turn' });
+
+    expect(gameLogContext(id)).toEqual({ pendingAction: { kind: 'movement' } });
+    expect(load(id)).not.toHaveProperty('logContext');
+    remove(id);
   });
 });

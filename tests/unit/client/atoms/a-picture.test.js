@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { mockNuxtImport } from '@nuxt/test-utils/runtime';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../support/vue-globals.js';
 
 vi.mock('~/composables/ui/useUI', () => import('../../../support/use-ui-mock.js'));
@@ -28,6 +28,10 @@ beforeEach(() => {
   image.mockClear();
   image.getSizes.mockClear();
   head.callback = null;
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('APicture', () => {
@@ -97,5 +101,19 @@ describe('APicture', () => {
       provider: 'none',
     });
     expect(wrapper.find('img').attributes('srcset')).toContain('w=300');
+  });
+
+  it('protected рисует арт в canvas без img и не ставит preload', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const wrapper = mount(APicture, {
+      props: { src: '/photo.webp', alt: 'Фото', protected: true, preload: true },
+    });
+
+    expect(wrapper.find('img').exists()).toBe(false);
+    const canvas = wrapper.find('canvas');
+    expect(canvas.exists()).toBe(true);
+    expect(canvas.attributes('role')).toBe('img');
+    expect(canvas.attributes('aria-label')).toBe('Фото');
+    expect(head.callback().link).toEqual([]);
   });
 });

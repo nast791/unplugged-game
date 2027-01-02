@@ -11,32 +11,42 @@
     <div v-if="!hasFilters || filtered.length" class="min-w-0 flex-1 overflow-x-auto">
       <div
         v-if="!hasFilters"
-        class="grid w-full min-w-836 grid-cols-[repeat(4,calc(var(--spacing)*200))] justify-between gap-12"
+        class="grid w-full min-w-850 grid-cols-[repeat(4,calc(var(--spacing)*208))] justify-between gap-x-6 gap-y-12"
       >
         <div v-for="column in columns" :key="column.type" class="flex flex-col items-center gap-12">
-          <Card
+          <div
             v-for="card in column.cards"
             :key="card.id"
-            :card="card"
-            mode="window"
-            :owner-label="ownerLabel(card)"
-            :tone="`card-${card.type}`"
-          />
+            class="h-[calc(var(--spacing)*312)] w-full"
+          >
+            <Card
+              :card="card"
+              mode="window"
+              :owner-label="ownerLabel(card)"
+              :tone="`card-${card.type}`"
+              class="origin-top-left scale-[1.04]"
+            />
+          </div>
         </div>
       </div>
 
       <div
         v-else
-        class="grid w-full min-w-836 grid-cols-[repeat(4,calc(var(--spacing)*200))] justify-between gap-12"
+        class="grid w-full min-w-850 grid-cols-[repeat(4,calc(var(--spacing)*208))] justify-between gap-x-6 gap-y-12"
       >
-        <Card
+        <div
           v-for="card in filtered"
           :key="card.id"
-          :card="card"
-          mode="window"
-          :owner-label="ownerLabel(card)"
-          :tone="`card-${card.type}`"
-        />
+          class="h-[calc(var(--spacing)*312)] w-full"
+        >
+          <Card
+            :card="card"
+            mode="window"
+            :owner-label="ownerLabel(card)"
+            :tone="`card-${card.type}`"
+            class="origin-top-left scale-[1.04]"
+          />
+        </div>
       </div>
     </div>
 

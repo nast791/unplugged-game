@@ -210,6 +210,12 @@ describe('SET_COMBAT: защита и расчёт', () => {
       defenseCard: discard(player(state, '1'))[0],
       // отчёт боя хранит разрешённую очередь свойств (у этих карт её нет)
       effects: [],
+      // снимок здоровья на закрытии боя: по нему подсказки и журнал пишут остаток
+      health: {
+        alpha: { hp: 15 },
+        pawn: { hp: 4 },
+        beta: { hp: 12 },
+      },
     });
     expect(player(state, '1').fighters[0].currentHp).toBe(12);
     expect(discard(player(state, '0')).map(card => card.instanceId)).toEqual(['atk_0']);

@@ -23,7 +23,7 @@
         data-battle-hint-result
         class="text-15 text-cream leading-[1.2]"
       >
-        <span>Результат: </span>
+        <span class="text-gold-light">Результат: </span>
         <template v-for="(part, partIndex) in line.resultParts" :key="partIndex">
           <template v-if="part.card">
             <span>{{ part.before }}</span>
@@ -55,7 +55,7 @@
             </ATooltip>
             <span>{{ part.after }}</span>
           </template>
-          <span v-else>{{ part.text }}</span>
+          <span v-else :class="part.tone">{{ part.text }}</span>
         </template>
       </div>
     </div>

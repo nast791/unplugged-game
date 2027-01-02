@@ -114,43 +114,6 @@ describe('настройка скорости', () => {
   });
 });
 
-describe('подсказка о землях клетки', () => {
-  it('по умолчанию выключена', () => {
-    const { landHints } = useSettings();
-
-    expect(landHints.value).toBe(false);
-  });
-
-  it('включается и переживает перезагрузку', async () => {
-    const { setLandHints, landHints } = useSettings();
-    setLandHints(true);
-
-    expect(landHints.value).toBe(true);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).landHints).toBe(true);
-
-    vi.resetModules();
-    const fresh = await import('../../../app/composables/settings/useSettings.js');
-    expect(fresh.useSettings().landHints.value).toBe(true);
-  });
-
-  it('в старых настройках ключа нет — читается как «выключено»', async () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ animation: 'fast' }));
-    vi.resetModules();
-    const fresh = await import('../../../app/composables/settings/useSettings.js');
-
-    expect(fresh.useSettings().landHints.value).toBe(false);
-    expect(fresh.useSettings().animation.value).toBe('fast');
-  });
-
-  it('«включено» — строго булево: строка из хранилища не включает подсказку', async () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ landHints: 'yes' }));
-    vi.resetModules();
-    const fresh = await import('../../../app/composables/settings/useSettings.js');
-
-    expect(fresh.useSettings().landHints.value).toBe(false);
-  });
-});
-
 describe('ручное завершение битвы', () => {
   it('по умолчанию включено', () => {
     const { battleManualFinish } = useSettings();

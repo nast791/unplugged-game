@@ -238,6 +238,32 @@ describe('окно битвы: результат шага', () => {
     expect(step.result).not.toContain('выбрана карта');
   });
 
+  it('урон и лечение в результате шага показывают остаток здоровья', () => {
+    const withHealth = {
+      ...combat,
+      effects: [
+        {
+          order: 1,
+          side: 'attacker',
+          moment: 'duringCombat',
+          cardId: 'anubis_06_1',
+          status: 'applied',
+          text: 'Свойство.',
+          hurt: [
+            { fighterId: 'snow-queen', amount: 2, hp: 13, maxHp: 15 },
+          ],
+          heal: [{ fighterId: 'anubis', amount: 1, hp: 15, maxHp: 15 }],
+        },
+      ],
+    };
+
+    const steps = battleSteps(withHealth, players, statusInfo);
+    const step = steps.find(entry => entry.moment === 'duringCombat');
+
+    expect(step.result).toContain('Снежная королева: урон 2 (осталось 13/15)');
+    expect(step.result).toContain('Анубис: лечение 1 (стало 15/15)');
+  });
+
   it('выбранная и сразу сброшенная карта печатается одной строкой', () => {
     const card = {
       id: 'eva_01',

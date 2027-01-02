@@ -16,7 +16,7 @@ describe('профиль: поля с сервера', () => {
         {
           id: 'anubis',
           name: 'Анубис',
-          image: '/api/content/heroes/anubis/images/avatar-anubis-scarab.webp',
+          image: '/api/content/heroes/anubis/images/avatar-anubis-2.webp',
           matches: 3,
           wins: 1,
         },
@@ -24,7 +24,7 @@ describe('профиль: поля с сервера', () => {
       favoriteHero: {
         id: 'dorothy',
         name: 'Дороти',
-        image: '/api/content/heroes/dorothy/images/avatar-dorothy-hex.webp',
+        image: '/api/content/heroes/dorothy/images/avatar-dorothy.webp',
         matches: 4,
         wins: 2,
       },
@@ -44,7 +44,7 @@ describe('профиль: поля с сервера', () => {
       {
         id: 'anubis',
         name: 'Анубис',
-        image: '/api/content/heroes/anubis/images/avatar-anubis-scarab.webp',
+        image: '/api/content/heroes/anubis/images/avatar-anubis-2.webp',
         matches: 3,
         wins: 1,
       },
@@ -52,7 +52,7 @@ describe('профиль: поля с сервера', () => {
     expect(profile.favoriteHero).toEqual({
       id: 'dorothy',
       name: 'Дороти',
-      image: '/api/content/heroes/dorothy/images/avatar-dorothy-hex.webp',
+      image: '/api/content/heroes/dorothy/images/avatar-dorothy.webp',
       matches: 4,
       wins: 2,
     });

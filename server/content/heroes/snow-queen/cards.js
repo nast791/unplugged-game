@@ -22,6 +22,7 @@ export default [
     bonus: 1,
     quantity: 3,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_01.webp',
     tags: ['shard'],
     terrains: ['ice'],
     text: 'ПОСЛЕ БИТВЫ: Если выиграли — можете поставить участвовавшего в битве бойца оппонента на любую свободную клетку льда.',
@@ -71,6 +72,7 @@ export default [
     bonus: 2,
     quantity: 2,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_02.webp',
     statuses: ['frozen'],
     text: 'ВО ВРЕМЯ БИТВЫ: При 4 и более осколках атакующий заморожен — он не может перемещаться или телепортироваться до конца своего следующего хода.',
     rules: [
@@ -103,6 +105,7 @@ export default [
     bonus: 2,
     quantity: 3,
     fighter: 'crow',
+    art: 'card-snow-queen_03.webp',
     text: 'ПОСЛЕ БИТВЫ: Если ворона победила, посмотрите руку игрока из этой битвы и выберите из неё 1 карту — оппонент сбрасывает её.',
     rules: [
       {
@@ -147,6 +150,7 @@ export default [
     bonus: 3,
     quantity: 3,
     fighter: 'any',
+    art: 'card-snow-queen_04.webp',
     tags: ['shard'],
     text: 'ВО ВРЕМЯ БИТВЫ: Можете сбросить карту с меткой осколка из руки — значение карты становится 4.',
     rules: [
@@ -183,6 +187,7 @@ export default [
     bonus: 3,
     quantity: 2,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_05.webp',
     text: 'ВО ВРЕМЯ БИТВЫ: Оппонент сбрасывает 1 случайную карту из руки. Значение этой карты увеличивается на бонус сброшенной карты.',
     rules: [
       {
@@ -214,6 +219,7 @@ export default [
     bonus: 2,
     quantity: 3,
     fighter: 'any',
+    art: 'card-snow-queen_06.webp',
     tags: ['shard'],
     terrains: ['ice'],
     text: 'ВО ВРЕМЯ БИТВЫ: Если ваш боец в этой битве стоит на клетке льда, значение карты становится 5. При 6 и более осколках значение становится 7 на любой клетке.',
@@ -247,6 +253,7 @@ export default [
     bonus: 4,
     quantity: 2,
     fighter: 'any',
+    art: 'card-snow-queen_07.webp',
     text: 'ПОСЛЕ БИТВЫ: Если вы победили, возьмите карту и восстановите 1 здоровье своему бойцу из этой битвы.',
     rules: [
       {
@@ -273,6 +280,7 @@ export default [
     bonus: 3,
     quantity: 2,
     fighter: 'crow',
+    art: 'card-snow-queen_08.webp',
     text: 'ПОСЛЕ БИТВЫ: Нанесите этой вороне 1 урон. Если она погибает от этого эффекта, получите 1 действие в этом ходу.',
     rules: [
       {
@@ -300,7 +308,7 @@ export default [
     ],
   },
   {
-    // зеркало показывает чужую силу: если враг на льду, меняет значения и замораживает его до конца его хода
+    // зеркало показывает чужую силу: если враг на льду, меняет значения и замораживает его до конца его следующего хода
     id: 'snow-queen_09',
     title: 'Ледяное зеркало',
     type: 'hybrid',
@@ -308,14 +316,15 @@ export default [
     bonus: 2,
     quantity: 3,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_09.webp',
     tags: ['shard'],
     terrains: ['ice'],
     statuses: ['frozen'],
-    text: 'ВО ВРЕМЯ БИТВЫ: Если боец оппонента в этой битве стоит на клетке льда, поменяйте значения этой карты и карты оппонента местами и наложите на бойца оппонента заморозку до конца его хода.',
+    text: 'ВО ВРЕМЯ БИТВЫ: Если боец оппонента в этой битве стоит на клетке льда, поменяйте значения этой карты и карты оппонента местами и наложите на бойца оппонента заморозку до конца его следующего хода.',
     rules: [
       {
         moment: 'duringCombat',
-        text: 'Если боец оппонента в этой битве стоит на клетке льда, поменяйте значения этой карты и карты оппонента местами и наложите на бойца оппонента заморозку до конца его хода.',
+        text: 'Если боец оппонента в этой битве стоит на клетке льда, поменяйте значения этой карты и карты оппонента местами и наложите на бойца оппонента заморозку до конца его следующего хода.',
         when: [
           { fact: 'COMBAT', params: { select: 'opponent' }, var: 'foe' },
           { fact: 'FIGHTERS', params: { fighterIds: '$foe', terrain: 'ice' }, min: 1 },
@@ -329,7 +338,7 @@ export default [
             fighterIds: '$foe',
             status: 'frozen',
             value: true,
-            until: 'ownerTurnEnd',
+            until: 'ownerNextTurnEnd',
           },
         ],
       },
@@ -344,6 +353,7 @@ export default [
     bonus: 1,
     quantity: 2,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_10.webp',
     text: 'МГНОВЕННО: При 3 и более осколках отмените свойства карты оппонента, которые ещё не сработали.',
     rules: [
       {
@@ -368,6 +378,7 @@ export default [
     bonus: 1,
     quantity: 1,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_11.webp',
     text: 'Снежная королева может пройти до 4 клеток сквозь бойцов оппонента. Каждый проход через бойца наносит ему 1 урон.',
     rules: [
       {
@@ -404,6 +415,7 @@ export default [
     bonus: 1,
     quantity: 2,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_12.webp',
     text: 'При 2 и более осколках нанесите 2 урона каждому бойцу оппонента в области королевы, затем замешайте 1 случайную карту с осколком из сброса в колоду.',
     rules: [
       {
@@ -445,6 +457,7 @@ export default [
     bonus: 1,
     quantity: 2,
     fighter: 'snow-queen',
+    art: 'card-snow-queen_13.webp',
     text: 'Верните поверженную Кристальную ворону на любую свободную клетку с 1 здоровьем, затем возьмите карту.',
     rules: [
       {

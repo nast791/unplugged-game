@@ -5,6 +5,7 @@
         v-if="heroPortrait"
         :src="heroPortrait"
         provider="none"
+        protected
         :alt="name"
         preset="heroArt"
         class="size-500 shrink-0"

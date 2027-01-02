@@ -32,7 +32,7 @@ export default {
       attackRange: 1,
       size: 1,
       image: 'avatar-ash.webp',
-      hex: 'avatar-ash-hex.webp',
+      hex: 'avatar-ash.webp',
     },
   ],
   items: [],
@@ -109,7 +109,7 @@ export default {
   images: {
     hero: 'hero.webp',
     back: 'card-back.webp',
-    hex: 'avatar-ifrit-hex.webp',
+    hex: 'avatar-ifrit.webp',
     victory: 'avatar-ifrit-victory.webp',
     defeat: 'avatar-ifrit-defeat.webp',
   },

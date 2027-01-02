@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute top-8 left-12 z-30 flex h-26 items-center gap-12" data-card-detail-value>
+  <div class="absolute top-8 left-8 z-30 flex h-26 items-center gap-12" data-card-detail-value>
     <div class="flex items-center gap-4">
       <span class="size-12 shrink-0 rounded-full" :class="type.plate" data-card-type-dot />
 

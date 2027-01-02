@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 
-vi.mock('~/composables/api/terrains.js', () => ({
-  useTerrains: () => ({ nameOf: id => String(id) }),
-}));
-
 vi.mock('~/composables/api/statuses.js', () => ({
   useStatuses: () => ({
     statusOf: id =>

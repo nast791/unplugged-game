@@ -31,8 +31,8 @@ export const HIGHLIGHTS = {
 // Цвета доски по тону фона.
 export const BOARD_TONE = {
   dark: {
-    side: '#aeafb0', // боковая грань клетки
-    link: '#aeafb0', // цвет соединительных линий
+    side: '#f3e6ca', // боковая грань клетки
+    link: '#f3e6ca', // цвет соединительных линий
   },
   light: {
     side: '#1E293B', // боковая грань клетки

@@ -1,5 +1,6 @@
 import { createError, defineEventHandler, readBody } from 'h3';
-import { load, save, timing, view } from '../../party.js';
+import { gameLogContext, load, save, setGameLogContext, timing, view } from '../../party.js';
+import { logPartyTransition } from '../../game-log.js';
 import { recordCompletedMatch } from '../../achievements.js';
 import { loadProfileStore, saveProfileStore } from '../../profile-store.js';
 import { recordRealAction } from '../../real-games.js';
@@ -26,6 +27,20 @@ export default defineEventHandler(async event => {
   recordRealAction(body.gameId, body.action, body.state);
   loadProfileStore();
   if (recordCompletedMatch(current, body.state)) saveProfileStore();
-  save(structuredClone(body.state));
-  return { ...view(body.state, body.playerId), clock: timing(body.gameId) };
+  let loggedState = body.state;
+  try {
+    const transition = logPartyTransition({
+      current,
+      next: body.state,
+      action: body.action,
+      context: gameLogContext(body.gameId),
+    });
+    loggedState = transition.state;
+    setGameLogContext(body.gameId, transition.context);
+  } catch (error) {
+    console.warn('game-log:', error);
+    loggedState = { ...body.state, log: current.log ?? body.state.log };
+  }
+  save(structuredClone(loggedState));
+  return { ...view(loggedState, body.playerId), clock: timing(body.gameId) };
 });

@@ -273,6 +273,27 @@ describe('показ битвы', () => {
     expect(reveal.finishReady.value).toBe(true);
   });
 
+  it('итоговые строки урона и лечения показывают остаток здоровья бойца', async () => {
+    const finish = finishedCombat();
+    finish.__steps[1].heal = [{ fighterId: 'other', amount: 1, name: 'Запасной' }];
+    finish.health = {
+      bystander: { hp: 5, maxHp: 10 },
+      other: { hp: 8, maxHp: 9 },
+    };
+
+    const { reveal } = await startBattle(finish);
+
+    expect(reveal.hintLines.value.map(line => line.text)).toContain(
+      'Сосед: урон 5 (осталось 5/10)',
+    );
+    expect(reveal.hintLines.value.map(line => line.text)).toContain(
+      'Запасной: урон 3 (осталось 8/9)',
+    );
+    expect(reveal.hintLines.value.map(line => line.text)).toContain(
+      'Запасной: лечение 1 (стало 8/9)',
+    );
+  });
+
   it('пока выбирают цель, бой не показывается; карта защиты сразу со своим значением', async () => {
     scope = effectScope();
     const reveal = scope.run(() => useBattleReveal());

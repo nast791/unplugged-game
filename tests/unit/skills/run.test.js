@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isMoment, moments } from '#shared/constants/moments.js';
+import { runAction } from '#shared/publicApi.js';
 import { runSkillMoment } from '#shared/skills/run.js';
 import { ap, createState, hand, PHASES, player } from '../../fixtures/state.js';
 
@@ -53,6 +54,81 @@ describe('skills: runSkillMoment', () => {
     const picked = runSkillMoment(withPickedTarget(started), '0', 'picked');
     expect(player(picked, '1').fighters[0].currentHp).toBe(10);
     expect(player(picked, '0').fighters[0].currentHp).toBe(15);
+  });
+
+  it('с включённым журналом копит метки всех сработавших умений', () => {
+    const state = stateWith([
+      {
+        moment: 'turnStart',
+        when: [
+          {
+            fact: 'FIGHTERS',
+            params: { side: 'opponent' },
+            min: 1,
+            var: 'targets',
+          },
+        ],
+        then: [{ action: 'SET_TARGETING', op: 'open', candidates: '$targets' }],
+      },
+      {
+        moment: 'picked',
+        when: [{ fact: 'PICKED', var: 'picked' }],
+        then: [{ action: 'SET_HEALTH', fighterIds: '$picked', delta: -3 }],
+      },
+    ]);
+    state.journal = true;
+    state.skillEvents = [];
+
+    const started = runSkillMoment(state, '0', 'turnStart');
+    expect(started.skillEvents).toHaveLength(1);
+    expect(started.skillEvents[0]).toMatchObject({
+      skillId: 'test_skill',
+      moment: 'turnStart',
+      ruleIndex: 0,
+    });
+
+    const picked = runSkillMoment(
+      withPickedTarget(structuredClone(started)),
+      '0',
+      'picked',
+    );
+    expect(picked.skillEvents.map(entry => entry.moment)).toEqual(['turnStart', 'picked']);
+    expect(picked.skillEvents[1].ruleIndex).toBe(1);
+    expect(started.skillEvents).toHaveLength(1);
+  });
+
+  it('runAction копит срабатывания умений за действие', () => {
+    const state = createState({
+      phase: PHASES.turn,
+      actionsLeft: 1,
+      _enteredHooks: { gameStart: true, turn: true },
+    });
+    player(state, '0').skill = {
+      id: 'test_skill',
+      type: 'skill',
+      title: 'Test',
+      text: 'Умение',
+      rules: [
+        {
+          moment: 'turnEnd',
+          text: 'В конце хода.',
+          then: [{ action: 'SET_HAND_LIMIT', of: 'enemies', value: 5 }],
+        },
+      ],
+    };
+    state.journal = true;
+    state.skillEvents = [];
+
+    const opened = runAction(state, { type: 'PICK', kind: 'deck', playerId: '0' });
+    const closed = runAction(opened, { type: 'UI_OK', playerId: '0' });
+
+    expect(closed.skillEvents).toHaveLength(1);
+    expect(closed.skillEvents[0]).toMatchObject({
+      skillId: 'test_skill',
+      moment: 'turnEnd',
+      ruleIndex: 0,
+    });
+    expect(opened.skillEvents).toEqual([]);
   });
 
   it('без отметки цели правило момента picked не срабатывает', () => {

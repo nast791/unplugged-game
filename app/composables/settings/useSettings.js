@@ -12,7 +12,6 @@ const settings = ref(null);
 
 const emptySettings = () => ({
   animation: DEFAULT_ANIMATION_SPEED,
-  landHints: false,
   background: null,
   battleManualFinish: true,
 });
@@ -42,8 +41,6 @@ const load = () => {
     ...emptySettings(),
     ...(stored ?? {}),
     animation: animationSpeed(stored?.animation).id,
-    // подсказка о землях выключена по умолчанию: в старых настройках её ещё нет
-    landHints: stored?.landHints === true,
     // фон выбирается по id из контента: пока игрок не выбрал, id нет и экран берёт фон по умолчанию
     background: typeof stored?.background === 'string' ? stored.background : null,
     // ручное завершение битвы — по умолчанию включено (решение владельца)
@@ -60,9 +57,6 @@ const patch = values => {
 };
 
 const animation = computed(() => settings.value?.animation ?? DEFAULT_ANIMATION_SPEED);
-
-/** Подсказка о землях клетки при наведении: по умолчанию выключена (`emptySettings`). */
-const landHints = computed(() => settings.value?.landHints === true);
 
 /** Ручное завершение битвы: по умолчанию включено, выключение — автозакрытие после расчёта. */
 const battleManualFinish = computed(() => settings.value?.battleManualFinish !== false);
@@ -82,7 +76,6 @@ export const useSettings = () => {
   return {
     settings,
     animation,
-    landHints,
     battleManualFinish,
     scale,
     duration,
@@ -91,9 +84,6 @@ export const useSettings = () => {
     setAnimation: id => {
       patch({ animation: animationSpeed(id).id });
       applyAnimationScale();
-    },
-    setLandHints: value => {
-      patch({ landHints: value === true });
     },
     setBattleManualFinish: value => {
       patch({ battleManualFinish: value === true });

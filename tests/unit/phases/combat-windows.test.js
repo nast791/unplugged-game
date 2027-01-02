@@ -442,7 +442,7 @@ describe('запись боя: что шаг сделал по факту', () =
     const after = playDefense(state);
     const hurt = steps(after).flatMap(step => step.hurt ?? []);
 
-    expect(hurt).toEqual([{ fighterId: 'beta', amount: 3 }]);
+    expect(hurt).toEqual([{ fighterId: 'beta', amount: 3, hp: 10 }]);
   });
 
   it('замена защиты записывает, какую карту сбросил защитник', () => {

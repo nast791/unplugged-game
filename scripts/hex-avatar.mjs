@@ -5,7 +5,7 @@
  *
  *   node scripts/hex-avatar.mjs .workbuddy/generated-images/dorothy-hex-source.png dorothy
  *
- * Второй аргумент — id героя (файл ляжет в `server/content/heroes/<id>/images/avatar-<id>-hex.webp`)
+ * Второй аргумент — id героя (файл ляжет в `server/content/heroes/<id>/images/avatar-<id>.webp`)
  * или готовый путь к .webp. `--crop` — сторона квадрата в исходнике (весь исходник), `--scale` — доля
  * кадра под арт (1), `--center` — центр кадра по X (середина исходника), `--quality` (92).
  *
@@ -53,7 +53,7 @@ const left = Math.min(Math.max(0, Math.round(centerX - crop / 2)), meta.width - 
 
 const output = target.endsWith('.webp')
   ? path.resolve(ROOT, target)
-  : path.join(ROOT, 'server/content/heroes', target, 'images', `avatar-${target}-hex.webp`);
+  : path.join(ROOT, 'server/content/heroes', target, 'images', `avatar-${target}.webp`);
 try {
   await access(path.dirname(output));
 } catch {

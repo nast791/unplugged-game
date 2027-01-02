@@ -7,7 +7,7 @@
 
       <TooltipPortal>
         <TooltipContent
-          :class="styles.tooltip_content"
+          :class="cn(styles.tooltip_content, modalLayer && 'z-[110]')"
           :side="props.side"
           :side-offset="props.sideOffset"
         >
@@ -38,7 +38,9 @@ import {
   TooltipTrigger,
 } from 'reka-ui';
 import { ARROW_EDGE, ARROW_PATH, ARROW_STYLE, ARROW_VIEW_BOX } from '~/ui/tooltip-arrow.js';
+import { useModalLayer } from '~/composables/ui/useModal.js';
 import { useUI } from '~/composables/ui/useUI';
+import { cn } from '~/ui/cn.js';
 
 const props = defineProps({
   text: { type: String, default: '' },
@@ -54,4 +56,6 @@ const { styles } = useUI(
   () => props.preset,
   () => props.ui,
 );
+
+const modalLayer = useModalLayer();
 </script>

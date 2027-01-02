@@ -1,6 +1,6 @@
 /**
  * «Ледяное зеркало» (snow-queen_09): гибрид 2 с меткой `shard`; если боец оппонента в этой битве
- * стоит на льду, значения карт меняются местами, а боец получает заморозку до конца своего хода.
+ * стоит на льду, значения карт меняются местами, а боец получает заморозку до конца своего следующего хода.
  * Тест проверяет условие, обмен и заморозку до расчёта, отсутствие эффекта без льда и то, что
  * сыгранная карта становится осколком в сбросе.
  */
@@ -136,7 +136,7 @@ describe('карта snow-queen_09 «Ледяное зеркало»', () => {
         fighterIds: '$foe',
         status: 'frozen',
         value: true,
-        until: 'ownerTurnEnd',
+        until: 'ownerNextTurnEnd',
       },
     ]);
   });
@@ -153,7 +153,7 @@ describe('карта snow-queen_09 «Ледяное зеркало»', () => {
     expect(fighterOf(after, '0', 'snow-queen').currentHp).toBe(16);
     expect(fighterOf(after, '1', 'ifrit').currentHp).toBe(14);
     expect(fighterOf(after, '1', 'ifrit').statuses?.frozen).toMatchObject({
-      until: 'ownerTurnEnd',
+      until: 'ownerNextTurnEnd',
     });
     // рука противника больше не страдает, а карта королевы уходит в сброс и считается осколком
     expect(hand(player(after, '1')).map(entry => entry.id)).toEqual(['foe_a', 'foe_b']);

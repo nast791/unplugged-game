@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, reactive, ref, watch } from 'vue';
 
 /**
- * Окно настроек: **фон стола** (плитки), **скорость анимации** (быстро / средне / медленно) и
- * переключатель **названий земель при наведении**. Ничего не применяется по клику: правки копятся
- * в черновике и уходят в настройки только по «Сохранить»; закрыли окно без кнопки — настройки прежние.
+ * Окно настроек: **фон стола** (плитки) и **скорость анимации** (быстро / средне / медленно).
+ * Ничего не применяется по клику: правки копятся в черновике и уходят в настройки только по
+ * «Сохранить»; закрыли окно без кнопки — настройки прежние.
  *
  * `SettingsModal.vue` — SFC приложения: `computed`/`ref`/`reactive`/`watch` приходят автоимпортами Nuxt,
  * в тесте кладём их в `globalThis` до импорта компонента (так же, как `table-setup-loading.test.js`).
@@ -169,53 +169,6 @@ describe('окно настроек: скорость анимации', () => {
 
     await open();
     expect(radioByLabel('Средне').getAttribute('aria-checked')).toBe('true');
-
-    wrapper.unmount();
-  });
-});
-
-describe('окно настроек: подсказка о землях', () => {
-  const landSwitch = () => document.querySelector('[role="switch"]');
-
-  it('показывает переключатель выключенным', async () => {
-    const wrapper = mountModal();
-    await open();
-
-    expect(dialogText()).toContain('Названия земель при наведении');
-    expect(landSwitch().getAttribute('aria-checked')).toBe('false');
-    expect(useSettings().landHints.value).toBe(false);
-
-    wrapper.unmount();
-  });
-
-  it('включение копится в черновике и пишется по «Сохранить»', async () => {
-    const wrapper = mountModal();
-    await open();
-
-    landSwitch().click();
-    await nextTick();
-    expect(landSwitch().getAttribute('aria-checked')).toBe('true');
-    expect(useSettings().landHints.value).toBe(false);
-
-    saveButton().click();
-    await nextTick();
-    expect(useSettings().landHints.value).toBe(true);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).landHints).toBe(true);
-
-    wrapper.unmount();
-  });
-
-  it('закрыли без «Сохранить» — подсказка не включилась', async () => {
-    const wrapper = mountModal();
-    await open();
-
-    landSwitch().click();
-    await nextTick();
-    await closeWithoutSave();
-    expect(useSettings().landHints.value).toBe(false);
-
-    await open();
-    expect(landSwitch().getAttribute('aria-checked')).toBe('false');
 
     wrapper.unmount();
   });

@@ -186,11 +186,11 @@
 волны, если контроль и кражи покажут, что недобирают.
 
 **Что проверено в коде:** `blinded` живёт `sourceTurnEnd` («до конца следующего хода наложившего»,
-`shared/constants/statuses.js`), а `frozen` — `ownerTurnEnd`; «Пузом кверху» — `SET_ACTIONS to: 0`, а не
+`shared/constants/statuses.js`), а `frozen` — `ownerNextTurnEnd`; «Пузом кверху» — `SET_ACTIONS to: 0`, а не
 `delta: -1`. Значит оба гена различают то, что сейчас не различается.
 
 **Что проверено в коде:** `blinded` действительно живёт `sourceTurnEnd` («до конца следующего хода
-наложившего», `shared/constants/statuses.js`), а `frozen` — `ownerTurnEnd`; «Пузом кверху» действительно
+наложившего», `shared/constants/statuses.js`), а `frozen` — `ownerNextTurnEnd`; «Пузом кверху» действительно
 `SET_ACTIONS to: 0`, а не `delta: -1`. Значит оба гена различают то, что сейчас не различается.
 
 ## Открытые вопросы

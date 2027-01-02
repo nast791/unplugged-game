@@ -123,13 +123,26 @@ const avatarOptions = computed(() => {
     const list = options.length
       ? options
       : [{ id: HERO_COSMETIC_DEFAULT, image: pack.hexPortrait || pack.portrait || '' }];
-    return list
+    const heroAvatars = list
       .map(option => {
         const image = String(option.image || '');
         if (!image) return null;
         return { id: image, image, label: String(pack.name || pack.id || '') };
       })
       .filter(option => option && option.label);
+    const assistantAvatars = (pack.fighters ?? [])
+      .filter(fighter => fighter.type === 'assistant')
+      .map(fighter => {
+        const image = String(fighter.image || fighter.hexPortrait || '');
+        if (!image) return null;
+        return {
+          id: image,
+          image,
+          label: String(fighter.name || fighter.id || pack.name || ''),
+        };
+      })
+      .filter(option => option && option.label);
+    return [...heroAvatars, ...assistantAvatars];
   });
 
   return [

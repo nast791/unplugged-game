@@ -44,11 +44,12 @@ export const buildConnections = nodes =>
     { seen: new Set(), list: [] },
   ).list;
 
-export const buildDeck = (cards = []) =>
+export const buildDeck = (cards = [], heroId = null) =>
   cards.flatMap(card =>
     Array.from({ length: card.quantity || 1 }, (_, i) => ({
       ...card,
       image: card.image ?? null,
+      art: heroImageUrl(heroId, card.art),
       effects: structuredClone(card.effects ?? []),
       instanceId: `${card.id}_${i + 1}`,
     })),
@@ -95,7 +96,7 @@ export const buildFighters = (pack, mapState, seatIndex) => {
 };
 
 export const buildPlayer = (slot, pack, seatIndex, mapState, rng) => {
-  const deck = shuffle(buildDeck(pack.cards ?? []), rng);
+  const deck = shuffle(buildDeck(pack.cards ?? [], pack.id), rng);
   const hand = [];
   while (hand.length < rules.openingHand && deck.length) hand.push(deck.pop());
 
@@ -233,11 +234,11 @@ export const heroCosmeticOptions = pack => {
 /** Открытые герои профиля: пока владение не подключено, открыт весь пул контента. */
 export const openedHeroIds = () => Object.keys(heroes);
 
-/** Аватары открытых героев для окна профиля: базовый и добавленные варианты каждого героя. */
+/** Аватары открытых героев и их помощников для окна профиля: базовый и добавленные варианты героя + аватар каждого помощника. */
 export const profileHeroAvatars = () =>
   openedHeroIds().flatMap(heroId => {
     const pack = heroes[heroId];
-    return heroCosmeticOptions(pack)
+    const heroAvatars = heroCosmeticOptions(pack)
       .avatars.map(option => ({
         heroId,
         id: `${heroId}:${option.id}`,
@@ -245,6 +246,15 @@ export const profileHeroAvatars = () =>
         label: pack.name ?? heroId,
       }))
       .filter(avatar => avatar.image);
+    const assistantAvatars = (pack.assistants ?? [])
+      .map(fighter => ({
+        heroId,
+        id: `${heroId}:assistant:${fighter.id}`,
+        image: fighter.image ? heroImageUrl(heroId, fighter.image) : null,
+        label: fighter.name ?? fighter.id ?? pack.name ?? heroId,
+      }))
+      .filter(avatar => avatar.image);
+    return [...heroAvatars, ...assistantAvatars];
   });
 
 /** Выбранный в профиле аватар героя (косметика), с откатом на базовый. */
@@ -279,6 +289,7 @@ export const buildHeroSummary = pack => {
     text: card.text ?? '',
     quantity: Number(card.quantity) || 1,
     fighter: card.fighter ?? null,
+    art: heroImageUrl(pack.id, card.art),
     // метки колоды: теги, земли и статусы заданы в карте явно (`cards.js`), ничего не выводим
     tags: (card.tags ?? []).map(String),
     terrains: (card.terrains ?? []).map(String),

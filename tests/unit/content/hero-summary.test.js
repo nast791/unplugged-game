@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heroes } from '../../../server/content/index.js';
-import { buildHeroSummary, heroCosmeticOptions } from '../../../server/builders.js';
+import { buildDeck, buildHeroSummary, heroCosmeticOptions } from '../../../server/builders.js';
 import { heroImageUrl } from '../../../server/utils.js';
 
 /**
@@ -26,6 +26,19 @@ describe('buildHeroSummary', () => {
       expect(summary.deckSize).toBe(30);
       expect(summary.fighters.every(fighter => fighter.hp >= 0 && fighter.move >= 0)).toBe(true);
     }
+  });
+
+  it('арт карты отдаётся адресом, а без объявления арта карта его не получает', () => {
+    const guarded = buildHeroSummary(heroes.anubis).cards.find(card => card.id === 'anubis_01');
+    expect(guarded.art).toBe(heroImageUrl('anubis', 'card-anubis_01.webp'));
+
+    const plainCard = { id: 'test_plain', title: 'Без арта', type: 'attack', quantity: 2 };
+    const plainSummary = buildHeroSummary({ ...heroes.anubis, cards: [plainCard] });
+    expect(plainSummary.cards[0].art).toBeNull();
+
+    const deck = buildDeck(heroes.anubis.cards, 'anubis');
+    expect(deck.find(card => card.id === 'anubis_01').art).toBe(guarded.art);
+    expect(buildDeck([plainCard], 'anubis').every(card => card.art === null)).toBe(true);
   });
 
   it('метки карт берутся из самого контента, а не выводятся из правил', () => {
@@ -114,7 +127,7 @@ describe('buildHeroSummary', () => {
       ...heroes.dorothy,
       cosmetics: {
         avatars: [
-          { id: 'reward', file: 'avatar-dorothy-hex.webp', label: 'Награда' },
+          { id: 'reward', file: 'avatar-dorothy-2.webp', label: 'Награда' },
         ],
         cardBacks: [{ id: 'shop', file: 'card-back.webp', label: 'Магазин' }],
       },
@@ -125,7 +138,7 @@ describe('buildHeroSummary', () => {
     expect(options.cardBacks.map(option => option.id)).toEqual(['default', 'shop']);
     expect(options.avatars[1]).toMatchObject({
       label: 'Награда',
-      image: heroImageUrl('dorothy', 'avatar-dorothy-hex.webp'),
+      image: heroImageUrl('dorothy', 'avatar-dorothy-2.webp'),
     });
     expect(options.finishers).toEqual([]);
   });
@@ -133,14 +146,14 @@ describe('buildHeroSummary', () => {
   it('у Анубиса в настройках есть дополнительные аватары', () => {
     const avatars = buildHeroSummary(heroes.anubis).cosmetics.avatars;
     expect(avatars.map(option => option.id)).toEqual(['default', 'scarab', 'shadow']);
-    expect(avatars[1].image).toBe(heroImageUrl('anubis', 'avatar-anubis-scarab.webp'));
-    expect(avatars[2].image).toBe(heroImageUrl('anubis', 'avatar-anubis-shadow.webp'));
+    expect(avatars[1].image).toBe(heroImageUrl('anubis', 'avatar-anubis-2.webp'));
+    expect(avatars[2].image).toBe(heroImageUrl('anubis', 'avatar-anubis-3.webp'));
   });
 
   it('у Евы в настройках есть второй аватар', () => {
     const avatars = buildHeroSummary(heroes.eva).cosmetics.avatars;
     expect(avatars.map(option => option.id)).toEqual(['default', 'grumpy']);
-    expect(avatars[1].image).toBe(heroImageUrl('eva', 'avatar-eva-grumpy.webp'));
+    expect(avatars[1].image).toBe(heroImageUrl('eva', 'avatar-eva-2.webp'));
   });
 
   it('отдаёт номер героя: по нему сетка страницы героев расставляет гексы', () => {

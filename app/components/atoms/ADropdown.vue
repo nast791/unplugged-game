@@ -6,7 +6,7 @@
 
     <DropdownMenuPortal>
       <DropdownMenuContent
-        :class="styles.dropdown_content"
+        :class="cn(styles.dropdown_content, modalLayer && 'z-[110]')"
         :align="props.align"
         :side-offset="props.sideOffset"
       >
@@ -50,7 +50,9 @@ import {
   DropdownMenuTrigger,
 } from 'reka-ui';
 import AScroll from '~/components/atoms/AScroll.vue';
+import { useModalLayer } from '~/composables/ui/useModal.js';
 import { useUI } from '~/composables/ui/useUI';
+import { cn } from '~/ui/cn.js';
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -66,4 +68,6 @@ const { styles } = useUI(
   () => props.preset,
   () => props.ui,
 );
+
+const modalLayer = useModalLayer();
 </script>

@@ -156,11 +156,20 @@ export const runRules = (
   // Умение, чьи правила сработали: `lastSkill` — отметка «умение только что отработало». По ней карточка
   // героя показывает плашку «Умение» даже там, где окна выбора не было (умение применилось само).
   if (skill != null && matched.length > 0) {
-    partyState.lastSkill = {
+    const matchedRule = matched[0]?.rule ?? null;
+    const marker = {
       playerId: playerId == null ? null : String(playerId),
       skillId: String(skill),
       moment,
+      text: matchedRule?.text ?? null,
     };
+    partyState.lastSkill = marker;
+    if (partyState.journal === true) {
+      partyState.skillEvents = [
+        ...(Array.isArray(partyState.skillEvents) ? partyState.skillEvents : []),
+        { ...marker, ruleIndex: matchedRule ? rules.indexOf(matchedRule) : -1 },
+      ];
+    }
   }
 
   try {

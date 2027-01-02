@@ -153,6 +153,14 @@ const cardsWord = count => {
   return 'карт';
 };
 
+const healthSuffix = (entry, verb) => {
+  const hp = Number(entry?.hp);
+  if (!Number.isFinite(hp)) return '';
+  if (hp <= 0) return ' (погиб)';
+  const maxHp = Number(entry?.maxHp);
+  return Number.isFinite(maxHp) ? ` (${verb} ${hp}/${maxHp})` : ` (${verb} ${hp})`;
+};
+
 const stepResultParts = step => {
   const parts = [];
   // выбранная и сброшенная карта — те же строки, что и раскрытая: у имени подсказка с текстом,
@@ -203,7 +211,15 @@ const stepResultParts = step => {
   }
   // род бойца не угадать («Дороти», «Тото»), поэтому урон пишется без глагола
   for (const hit of step.hurt ?? []) {
-    parts.push({ text: `${hit.name || 'боец'}: урон ${hit.amount}` });
+    parts.push({
+      text: `${hit.name || 'боец'}: урон ${hit.amount}${healthSuffix(hit, 'осталось')}`,
+    });
+  }
+  for (const heal of step.heal ?? []) {
+    parts.push({
+      text: `${heal.name || 'боец'}: лечение ${heal.amount}${healthSuffix(heal, 'стало')}`,
+      tone: 'text-info',
+    });
   }
 
   return parts.flatMap((part, index) => (index === 0 ? [part] : [{ text: '; ' }, part]));
@@ -342,10 +358,13 @@ export const battleSteps = (combat, players = [], statusInfo = () => null) => {
       ...hit,
       name: fighterNameOf(players, hit.fighterId),
     }));
-    // лечение считает итог: вылеченный в битве боец урона не получает
-    const heal = (Array.isArray(step.heal) ? step.heal : []).map(entry => ({ ...entry }));
+    // лечение показываем отдельной строкой результата, а не вычитаем из урона
+    const heal = (Array.isArray(step.heal) ? step.heal : []).map(entry => ({
+      ...entry,
+      name: fighterNameOf(players, entry.fighterId),
+    }));
     // текст правила приходит из движка: у веток одного свойства он свой, угадывать по номеру нельзя
-    const resultParts = stepResultParts({ ...step, hurt });
+    const resultParts = stepResultParts({ ...step, hurt, heal });
     const sameSteps = (combat?.effects ?? []).filter(
       entry =>
         entry.side === step.side &&
